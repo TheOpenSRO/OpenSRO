@@ -202,7 +202,10 @@ func _note_slice(frame: int) -> void:
 ## [...], npcs 22)`, then `; off the main thread: terrain 214 [read 1, ...]`
 ## when offthread() recorded any (round 565). A cell with no groups is
 ## `built in 0 ms` with no list.
-func end_cell(frame: int) -> String:
+##
+## Not `counted`: a centre cell's terrain, whose objects come as a cell of
+## their own (round 1188), so that the grid's count stays its cells'.
+func end_cell(frame: int, counted: bool = true) -> String:
 	if not _cell_open:
 		return ""
 	var total_usec := 0
@@ -218,7 +221,8 @@ func end_cell(frame: int) -> String:
 				subs.append("%s %d" % [p, int(int(_phase_usec[g][p]) / 1000.0)])
 			text += " [" + ", ".join(subs) + "]"
 		parts.append(text)
-	cells += 1
+	if counted:
+		cells += 1
 	_note_slice(frame)
 	var name := _cell_name
 	_cell_open = false

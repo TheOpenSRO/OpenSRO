@@ -462,7 +462,9 @@ func _test_a_commit_in_parts(map_pk2: Pk2Reader, data_pk2: Pk2Reader) -> void:
 	sub.source_code = "\n".join(PackedStringArray([
 		"extends \"res://scripts/World3D.gd\"",
 		"var spawned: Array = []",
+		"var terrains := 0",
 		"func _terrain_commit(_job: Dictionary) -> float:",
+		"\tterrains += 1",
 		"\treturn 0.0",
 		"func _try_spawn_region_npcs(region_x: int, region_y: int) -> void:",
 		"\tspawned.append(\"%d/%d\" % [region_x, region_y])",
@@ -489,7 +491,7 @@ func _test_a_commit_in_parts(map_pk2: Pk2Reader, data_pk2: Pk2Reader) -> void:
 		var idle := WorkerThreadPool.add_task(func(): pass, true, "r1186 parts test")
 		while not WorkerThreadPool.is_task_completed(idle):
 			OS.delay_msec(1)
-		(w.get("_cell_jobs") as Array).append({"task": idle, "cell": cell, "job": {"objects": objects}})
+		(w.get("_cell_jobs") as Array).append({"task": idle, "cell": cell, "job": {"objects": objects} if limit == 0 else {"objects": objects, "terrain_stands": true}})
 		var calls := 0
 		var early := 0
 		while int(w.call("_cells_left")) > 0 and calls < 1000:
@@ -511,6 +513,7 @@ func _test_a_commit_in_parts(map_pk2: Pk2Reader, data_pk2: Pk2Reader) -> void:
 		_check(early == 0, "until its last object is in, the cell is queued, not loaded, and has no NPCs")
 		_check(grid.loaded_cells.has("0_0") and not grid.queued_cells.has("0_0") and w.get("spawned") == ["97/168"],
 			"then it is loaded, and its NPCs' pass ran once")
+		_check(int(w.get("terrains")) == (1 if limit == 0 else 0), "a centre cell's terrain is not committed again")
 		var container: Node3D = w.get("_object_containers")["_97_168"]
 		var nodes: Array = []
 		for child in container.get_children():

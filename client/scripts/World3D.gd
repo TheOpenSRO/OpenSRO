@@ -7271,13 +7271,22 @@ func _load_region_neighborhood(center_x: int, center_y: int, radius: int = REGIO
 	var t0 := Time.get_ticks_usec()
 	var center_near_height := _try_load_real_terrain("%d\\%d.m" % [center_x, center_y], texture_override, centre_offset, "_%d_%d" % [center_x, center_y], true, anchor)
 	var t1 := Time.get_ticks_usec()
-	_try_load_real_map_objects("%d\\%d.o" % [center_x, center_y], centre_offset, "_%d_%d" % [center_x, center_y])
-	var t2 := Time.get_ticks_usec()
-	# The centre cell is loaded here rather than through _load_region_cell,
-	# so it needs its own NPC pass -- without this the one region the player
-	# is actually standing in is the only one with nobody in it.
-	_try_spawn_region_npcs(center_x, center_y)
-	_note_cell_built(t0, t1, t2, Time.get_ticks_usec())
+	# Round 1188: behind the loading screen its objects and NPCs come as a
+	# streamed cell's do (_dispatch_centre_objects). Only the ground and the
+	# walkable graph, both the terrain's, are needed to stand the player.
+	# MEASURED: they were 0.3 to 0.7 s of the screen's first, frozen frame.
+	var objects_later := _threaded_load() and _loading_screen != null
+	if objects_later:
+		_load_timings.group("terrain", t1 - t0)
+		print(_load_timings.end_cell(Engine.get_frames_drawn(), false))
+	else:
+		_try_load_real_map_objects("%d\\%d.o" % [center_x, center_y], centre_offset, "_%d_%d" % [center_x, center_y])
+		var t2 := Time.get_ticks_usec()
+		# The centre cell is loaded here rather than through _load_region_cell,
+		# so it needs its own NPC pass -- without this the one region the player
+		# is actually standing in is the only one with nobody in it.
+		_try_spawn_region_npcs(center_x, center_y)
+		_note_cell_built(t0, t1, t2, Time.get_ticks_usec())
 
 	_update_zone_label_for_region(center_x, center_y)
 	_grid_origin_region = Vector2i(frame_x, frame_y)
@@ -7289,7 +7298,8 @@ func _load_region_neighborhood(center_x: int, center_y: int, radius: int = REGIO
 		NetClient.wire_height_anchor = _grid_shared_anchor_height
 	_grid_has_origin = true
 	_grid.loaded_cells.clear()
-	_grid.mark_loaded(cdx, cdy, center_x, center_y)
+	if not objects_later:
+		_grid.mark_loaded(cdx, cdy, center_x, center_y)
 	_monster_cells_dirty = true
 	# The centre cell is (cdx, cdy) -- (0, 0) while the frame is the centre;
 	# the neighbours stream in from here. Set the stream cell to it (not the
@@ -7324,6 +7334,28 @@ func _load_region_neighborhood(center_x: int, center_y: int, radius: int = REGIO
 	for cell in neighbours:
 		_grid.queued_cells[cell["key"]] = true
 		_load_queue.append(cell)
+	if objects_later:
+		_dispatch_centre_objects(center_x, center_y, cdx, cdy, centre_offset)
+
+## The centre cell's objects as the first cell job: its terrain stands, so the
+## job has none ("terrain_stands", _load_region_cell). The bodies of its NPCs
+## are asked for now, not when the cell closes.
+func _dispatch_centre_objects(rx: int, ry: int, dx: int, dy: int, offset: Vector3) -> void:
+	var key := "%d_%d" % [dx, dy]
+	_grid.queued_cells[key] = true
+	var objects := _objects_job("%d\\%d.o" % [rx, ry], offset, "_%d_%d" % [rx, ry])
+	objects["threaded"] = true
+	objects["dispatched_frame"] = Engine.get_frames_drawn()
+	_cell_jobs.append({
+		"task": WorkerThreadPool.add_task(_objects_prepare.bind(objects), true, "objects %d/%d" % [rx, ry]),
+		"cell": {"rx": rx, "ry": ry, "dx": dx, "dy": dy, "key": key, "dist": 0},
+		"job": {"objects": objects, "terrain_stands": true}})
+	_load_npc_tables()
+	for uid in _npc_uids_by_region.get("%d_%d" % [rx, ry], {}):
+		var rec: NpcSpawnNet.Record = _npc_records.get(uid)
+		var model := _npc_record_model(rec) if rec != null else ""
+		if model != "" and not _npc_static_models.has(model) and not _npc_templates.has(model):
+			_npc_templates.request(model, _assemble_npc_model)
 
 ## Loads one real region cell (terrain + objects) at grid position (dx, dy)
 ## relative to _grid_origin_region, and marks it loaded in _grid.loaded_cells.
@@ -7348,7 +7380,7 @@ func _load_region_cell(region_x: int, region_y: int, dx: int, dy: int, shared_an
 	var t0 := Time.get_ticks_usec()
 	if prepared.is_empty():
 		_try_load_real_terrain("%d\\%d.m" % [region_x, region_y], "", offset, suffix, false, shared_anchor, false)
-	else:
+	elif not prepared.get("terrain_stands", false):
 		_terrain_commit(prepared)
 	var t1 := Time.get_ticks_usec()
 	if prepared.has("objects"):

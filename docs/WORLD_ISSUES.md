@@ -7483,6 +7483,19 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1188 — the first cell's objects come behind the moving loading screen
+
+- The cell the player stands in was built whole in the loading screen's first frame. MEASURED before: 0.5 s
+  of it on an AMD handheld, 0.6-0.9 s on Intel HD 630 PCs, two thirds of that its objects.
+- With the screen up, only its terrain is built there (the ground and the walkable graph, all that standing
+  the player needs). Its objects prepare on a worker and are placed as the other cells' are (round 1186); its
+  NPCs' models are asked for at the same time. Without a screen, or with `OPENSRO_SYNC_LOAD=1`, as before.
+- The log has two `cell x/y built` lines for it, the terrain's and the objects'; the grid counts it once.
+- MEASURED, render box, native library on, two runs each: longest frame of the entry 268-405 ms to 86-100, frames
+  over 100 ms 1 to 0; the same 2,696 objects and 42 NPCs. A signed-in client entered Jangan and changed zone
+  three times behind the screen, landing where it did before.
+- Tests: `world/objects_prepare_test.gd`.
+
 ## Round 1187 — the bot's skills, a profile for each character, and the minimap's buttons
 
 - **The bot cast nothing from Auto-Skills.** It read `Media.pk2` alone; the client reads its files through the
