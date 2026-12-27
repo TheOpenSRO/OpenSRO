@@ -1045,7 +1045,7 @@ pct} in landing order (`noteBlow`, at most 64 a tick, OURS) and goes through `ta
 
 The species with no `_RefTactics` row (OpenSRO's are all such today) use rule 2 (OURS,
 `ai.TacticsRetargetRule`): it is the rule of 1394 of the 1743 rows (rule 0: 347, rule 1: 2) and of
-15967 of 16381 nest placements. OPEN: CreditAttacker's immobile-monster guard; the record's
+15967 of 16381 nest placements. OPEN: the record's
 attacker under `dtnt` with param_3+0x14 set; the debuff record's +0x2dc/+0x2e0 condition.
 
 ## The skill choice: triggers first, then a weighted draw (round 260)
