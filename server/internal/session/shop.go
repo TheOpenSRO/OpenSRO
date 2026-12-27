@@ -308,6 +308,9 @@ func handleShopBuy(ctx context.Context, sess *gateway.Session, p *proto.Packet, 
 	if deadBySession(hub, sess) {
 		return sess.Send(&proto.Packet{Opcode: OpShopBuyResult, Data: (&ShopBuyResult{Reason: deadRefusal}).Encode()})
 	}
+	if _, _, stalled := stallOf(characterID); stalled {
+		return sess.Send(&proto.Packet{Opcode: OpShopBuyResult, Data: (&ShopBuyResult{Reason: stallBusyReason}).Encode()})
+	}
 	if !interactionInReach(hub, sess, 1) {
 		return sess.Send(&proto.Packet{Opcode: OpShopBuyResult, Data: (&ShopBuyResult{Reason: "out of interaction range"}).Encode()})
 	}
@@ -389,6 +392,9 @@ func handleShopSell(ctx context.Context, sess *gateway.Session, p *proto.Packet,
 	haltForStorageOperation(hub, sess)
 	if deadBySession(hub, sess) {
 		return sess.Send(&proto.Packet{Opcode: OpShopSellResult, Data: (&ShopSellResult{Reason: deadRefusal}).Encode()})
+	}
+	if _, _, stalled := stallOf(characterID); stalled {
+		return sess.Send(&proto.Packet{Opcode: OpShopSellResult, Data: (&ShopSellResult{Reason: stallBusyReason}).Encode()})
 	}
 	if !interactionInReach(hub, sess, 1) {
 		return sess.Send(&proto.Packet{Opcode: OpShopSellResult, Data: (&ShopSellResult{Reason: "out of interaction range"}).Encode()})

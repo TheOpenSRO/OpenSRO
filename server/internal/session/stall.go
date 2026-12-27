@@ -179,6 +179,10 @@ type StallDeps struct {
 
 var stallRT atomic.Pointer[StallDeps]
 
+// stallBusyReason refuses an item operation while the player's stall is open
+// (CGObjPC::StorageOperation's mode 4 check, s:0x50f7b8..s:0x50f7e8).
+const stallBusyReason = "cannot do that while a stall is open"
+
 // stallSaleSeq numbers the sales for their ledger keys.
 var stallSaleSeq atomic.Uint64
 
