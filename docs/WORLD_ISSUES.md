@@ -7483,6 +7483,19 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1201 — the open debug panel no longer stalls the game
+
+- The user: "when I open the debug menu (shift+f3) the game freezes multiple times a second and goes away when I close
+  it". The panel builds its report twice a second.
+- MEASURED: each report read the whole session log twice (23 to 38 ms a read at 5.8 MB, so worse the longer the game
+  ran) and asked the renderer for the graphics card's name, which waits for the render thread (3 to 28 ms).
+- Now one read of the log's last 64 KB (more only when 400 lines need it: `DebugPanel.tail_lines`, the bug report's too),
+  the card's name and the archives' sizes looked up once, and the text laid out the frame after the report is made.
+- MEASURED on Windows, vsync on, standing in Jangan with a 5.8 MB log, the longest frame in 8 s with the panel open,
+  before / now: two Intel HD 630 PCs 157 / 39 ms and 162 / 37 ms, an AMD handheld 86 / 19 ms; frames over twice the
+  median 2 a second / none. With the panel closed: 35 to 40 ms and 17 ms.
+- Test: `ui/debug_panel_test.gd`: the same lines as reading the whole file, also when the read starts inside a character.
+
 ## Round 1200 — animated and cloth scenery is copied without waiting for the renderer
 
 - Round 1182 copied still map objects node by node and left the animated and the cloth ones (trees, flags, awnings)

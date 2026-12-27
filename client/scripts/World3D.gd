@@ -31437,26 +31437,12 @@ func _open_log_dir() -> bool:
 ## /errors: the last `count` script-error lines from this session's log file.
 func _recent_script_errors(count: int) -> PackedStringArray:
 	var out: PackedStringArray = []
-	for line in _tail_log_lines(400):
+	for line in DebugPanel._tail_log_lines(400):
 		if line.contains("SCRIPT ERROR") or line.begins_with("ERROR") or line.contains("Parse Error"):
 			out.append(line)
 	if out.size() > count:
 		out = out.slice(out.size() - count)
 	return out
-
-## The last `n` lines of the log file (user://logs/opensro.log), or empty if
-## it cannot be read.
-func _tail_log_lines(n: int) -> PackedStringArray:
-	var path := "user://logs/opensro.log"
-	if not FileAccess.file_exists(path):
-		return PackedStringArray()
-	var f := FileAccess.open(path, FileAccess.READ)
-	if f == null:
-		return PackedStringArray()
-	var all := f.get_as_text().split("\n")
-	if all.size() > n:
-		return all.slice(all.size() - n)
-	return all
 
 func _set_wire_logging(on: bool) -> void:
 	_wire_logging = on

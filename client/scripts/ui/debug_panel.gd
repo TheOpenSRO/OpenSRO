@@ -59,6 +59,7 @@ var _teleport_edit: LineEdit
 var _free_camera: CheckButton
 var _camera_mask := 0
 var _build_line := ""
+var _next_text := ""
 var _wireframes_generated := false
 
 func _init(world: Node3D) -> void:
@@ -236,14 +237,21 @@ func _label(text: String) -> Label:
 func _process(delta: float) -> void:
 	if not visible:
 		return
+	# The report one frame, its text laid out the next: together they were a
+	# lost frame at 120 Hz (round 1201).
+	if _next_text != "":
+		_text.text = _next_text
+		_next_text = ""
+		return
 	_since_refresh += delta
 	if _since_refresh < REFRESH_SECONDS:
 		return
 	_since_refresh = 0.0
-	_text.text = diagnostics()
+	_next_text = diagnostics()
 
 func toggle() -> void:
 	visible = not visible
+	_next_text = ""
 	if visible:
 		_text.text = diagnostics()
 
@@ -294,9 +302,7 @@ static func diagnostics_for(world: Node3D, build_line: String = "") -> String:
 	var p: Vector3 = world.player.global_position
 	lines.append("== build")
 	lines.append("client %s" % build_line)
-	lines.append("Godot %s on %s | gpu %s | api %s" % [
-		Engine.get_version_info().string, OS.get_name(),
-		RenderingServer.get_video_adapter_name(), RenderingServer.get_video_adapter_api_version()])
+	lines.append("Godot %s on %s | %s" % [Engine.get_version_info().string, OS.get_name(), adapter_line()])
 	# Round 889: the renderer and graphics API drawing, and why.
 	lines.append(RendererChoice.driver_summary())
 	# Which asset readers loaded this world (round 668): the startup log line.
@@ -386,12 +392,7 @@ static func diagnostics_for(world: Node3D, build_line: String = "") -> String:
 	lines.append("== archives")
 	for entry in [["Data", Pk2Config.data_path()], ["Map", Pk2Config.map_path()], ["Media", Pk2Config.media_path()]]:
 		var path: String = entry[1]
-		var size_text := "missing"
-		if path != "" and FileAccess.file_exists(path):
-			var file := FileAccess.open(path, FileAccess.READ)
-			if file != null:
-				size_text = "%.1f MB" % (file.get_length() / 1048576.0)
-		lines.append("%s %s (%s)" % [entry[0], path if path != "" else "(not set)", size_text])
+		lines.append("%s %s (%s)" % [entry[0], path if path != "" else "(not set)", _archive_size(path)])
 	# Round 789: the archive set -- the source mode, the base archives, the
 	# packs over them (highest first) and custom/. Which layer serves a path:
 	# OPENSRO_QA_WHICH or client/tools/which_layer.gd (docs/DEBUG_TOOLS.md).
@@ -422,9 +423,10 @@ static func diagnostics_for(world: Node3D, build_line: String = "") -> String:
 
 	# The tail of the log and the session's script errors, so a pasted report
 	# carries what a tester would otherwise have to attach the log file for.
-	var log_lines := _tail_log_lines(20)
+	var recent := _tail_log_lines(400)
+	var log_lines := recent.slice(maxi(0, recent.size() - 20))
 	var errors: PackedStringArray = []
-	for line in _tail_log_lines(400):
+	for line in recent:
 		if line.contains("SCRIPT ERROR") or line.begins_with("ERROR") or line.contains("Parse Error"):
 			errors.append(line)
 	if errors.size() > 20:
@@ -441,16 +443,58 @@ static func diagnostics_for(world: Node3D, build_line: String = "") -> String:
 ## The last `n` lines of the session log (user://logs/opensro.log), or empty
 ## if it cannot be read -- for the Copy payload above.
 static func _tail_log_lines(n: int) -> PackedStringArray:
-	var path := "user://logs/opensro.log"
-	if not FileAccess.file_exists(path):
+	return tail_lines("user://logs/opensro.log", n)
+
+## The last `n` non-empty lines of the file at `path`, or empty if it cannot be
+## read. Only the file's end is read (round 1201): the panel refreshes twice a
+## second, and a session's log of 5.8 MB took 23 to 38 ms a read (MEASURED).
+const TAIL_BYTES := 65536
+
+static func tail_lines(path: String, n: int) -> PackedStringArray:
+	if n <= 0 or not FileAccess.file_exists(path):
 		return PackedStringArray()
 	var f := FileAccess.open(path, FileAccess.READ)
 	if f == null:
 		return PackedStringArray()
-	var all := f.get_as_text().split("\n", false)
-	if all.size() > n:
-		return all.slice(all.size() - n)
-	return all
+	var length := f.get_length()
+	var want := TAIL_BYTES
+	while true:
+		var from := maxi(0, length - want)
+		f.seek(from)
+		var bytes := f.get_buffer(length - from)
+		if from > 0:
+			# The read starts inside a line, perhaps inside a character.
+			var cut := bytes.find(10)
+			bytes = bytes.slice(cut + 1) if cut >= 0 else PackedByteArray()
+		var all := bytes.get_string_from_utf8().split("\n", false)
+		if all.size() >= n or from == 0:
+			return all.slice(maxi(0, all.size() - n))
+		want *= 4
+	return PackedStringArray()
+
+## The size of the archive at `path`, which the game holds open and never
+## writes: looked up once.
+static var _archive_sizes := {}
+
+static func _archive_size(path: String) -> String:
+	if path == "" or not FileAccess.file_exists(path):
+		return "missing"
+	if not _archive_sizes.has(path):
+		var file := FileAccess.open(path, FileAccess.READ)
+		if file == null:
+			return "missing"
+		_archive_sizes[path] = "%.1f MB" % (file.get_length() / 1048576.0)
+	return _archive_sizes[path]
+
+## "gpu <name> | api <version>", asked once: with a render thread of its own
+## the renderer answers only when that thread is free, 3 to 28 ms (MEASURED),
+## and the answer never changes.
+static var _adapter := ""
+
+static func adapter_line() -> String:
+	if _adapter == "":
+		_adapter = "gpu %s | api %s" % [RenderingServer.get_video_adapter_name(), RenderingServer.get_video_adapter_api_version()]
+	return _adapter
 
 func _copy() -> void:
 	DisplayServer.clipboard_set(diagnostics())
