@@ -199,6 +199,8 @@ type CharacterJSON struct {
 	Online     bool   `json:"online"`
 	Race       string `json:"race"`
 	Gender     string `json:"gender"`
+	RefObjID   int64  `json:"ref_obj_id"`
+	Scale      int    `json:"scale"`
 	Level      int    `json:"level"`
 	MaxLevel   int    `json:"max_level"`
 	Exp        int64  `json:"exp"`
@@ -256,7 +258,7 @@ func (s *Server) character(c *call) error {
 	}
 	r := s.reads()
 	out := CharacterJSON{Source: "stored", ID: ch.ID, Name: ch.Name, AccountID: ch.AccountID, Account: s.accountName(c.ctx, ch.AccountID),
-		Race: raceName(ch.Gender), Gender: ch.Gender, Level: ch.Level, MaxLevel: max(ch.MaxLevel, ch.Level), Exp: ch.Exp,
+		Race: raceName(ch.Gender), Gender: ch.Gender, RefObjID: ch.RefObjID, Scale: ch.Scale, Level: ch.Level, MaxLevel: max(ch.MaxLevel, ch.Level), Exp: ch.Exp,
 		Gold: ch.Gold, StatPoints: ch.StatPoints, Str: ch.Str, Int: ch.Int, HP: ch.HP, BerserkOrbs: ch.HwanCount,
 		Zone: ch.Zone, Region: storedRegion(ch), X: ch.PosX, Y: ch.PosY, Z: ch.PosZ, DeletingAt: timePtr(ch.DeletedAt),
 		NotKept: notKept}
@@ -356,6 +358,7 @@ type ItemsJSON struct {
 	Equipment []SlotJSON `json:"equipment"`
 	// JobSlot is the job suit's slot (equipment slot 8), apart.
 	JobSlot   []SlotJSON `json:"job_slot"`
+	BagSize   int        `json:"bag_size,omitempty"`
 	Inventory []SlotJSON `json:"inventory"`
 	Avatar    []SlotJSON `json:"avatar"`
 	Pets      []PetJSON  `json:"pets"`
@@ -394,6 +397,9 @@ func (s *Server) characterItems(c *call) error {
 		return err
 	}
 	out.Inventory = v.slots(bag)
+	if store, ok := r.Bag.(inventory.Store); ok {
+		out.BagSize = inventory.CapacityOf(c.ctx, store, ch.ID)
+	}
 	if r.Avatars != nil {
 		av, err := r.Avatars.Peek(c.ctx, ch.ID)
 		if err != nil {

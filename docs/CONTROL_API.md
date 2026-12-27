@@ -603,7 +603,7 @@ without case. An unknown name or id is **404** `not_found`; a malformed one **40
 |---|---|---|
 | GET | `/v1/characters?q=&limit=&offset=` | `{"q","limit","offset","total","count","characters":[{"id","name","account","account_id","level","race","online","guild","deleting"}]}`. `q` matches the character's name **or its account's**. `race` is `china` or `europe`; `guild` is `{"id","name"}` or `null`; `deleting` is a character pending deletion. |
 | GET | `/v1/characters/{name}` | The character's state; see below. |
-| GET | `/v1/characters/{name}/items` | `{"source","id","name","equipment":[slot],"job_slot":[slot],"inventory":[slot],"avatar":[slot],"pets":[pet]}`. |
+| GET | `/v1/characters/{name}/items` | `{"source","id","name","bag_size","equipment":[slot],"job_slot":[slot],"inventory":[slot],"avatar":[slot],"pets":[pet]}`. |
 | GET | `/v1/accounts/{name}/storage` | `{"account","account_id","gold","size","items":[slot]}`: the account's warehouse and its stored gold. |
 | GET | `/v1/guilds?q=&limit=&offset=` | `{"q","limit","offset","total","count","guilds":[{"id","name","level","gp","members","master":{"id","name"},"union_id"}]}`. `union_id` is `null` outside a union. |
 | GET | `/v1/guilds/{guild}` | `{guild}` is an id or a name (a whole number is an id). See below. |
@@ -615,7 +615,7 @@ without case. An unknown name or id is **404** `not_found`; a malformed one **40
 
 ```json
 {"source":"live","id":41,"name":"Aria","account":"alice","account_id":12,"online":true,
- "race":"china","gender":"china_woman","level":32,"max_level":32,"exp":120455,"sp":3120,
+ "race":"china","gender":"china_man","ref_obj_id":1907,"scale":34,"level":32,"max_level":32,"exp":120455,"sp":3120,
  "gold":845000,"stat_points":0,"str":51,"int":78,"hp":1490,"max_hp":1490,"mp":1210,"max_mp":1650,
  "dead":false,"berserk_orbs":2,"zone":"jangan","region":25001,"x":2438.5,"y":-32.1,"z":102.3,
  "local":{"region":25001,"x":1478.5,"y":-32.1,"z":857.7},
@@ -682,7 +682,7 @@ server keeps it (nothing is worked out for the read; what is not kept is `null`,
 
 ```json
 {"slot":6,"slot_name":"weapon","ref_id":3632,"code":"ITEM_CH_SWORD_01_A_DEF","count":1,"plus":7,"adv_plus":0,
- "durability":41,"magic_options":[{"id":11,"value":3,"code":"MATTR_STR"}]}
+ "durability":41,"variance":"0","magic_options":[{"id":11,"value":3,"code":"MATTR_STR"}]}
 ```
 
 `slot` is the index in its own container: 0-12 for the equipment, and from 0 for the bag, the
@@ -694,6 +694,14 @@ slot (8) is listed apart as `job_slot`. `code` is the item table's code name. `p
 for an item without durability. `magic_options` are the blue options as stored: the raw option id
 and value, and the magic option table's code when the server has the table
 (`-magic-options-csv`). `creator` appears on a specialty good (its buyer's name).
+
+Since v0.1.857, character details include the stored `ref_obj_id` (body) and packed
+`scale` (proportions). The items response includes `bag_size` when the store reports
+capacity, excluding equipment. Every slot carries its packed `variance` as an unsigned
+decimal string so a browser keeps every bit. An optional `model_item_id` changes
+only the appearance. Optional `sockets` lists drilled sockets as
+`{"slot":0,"level":1,"option":123,"stone":456}`. Slots start at zero. An empty
+socket has zero level, option skill ID and stone item ID.
 
 **A pet** is one of the character's COS, found through each pet summon item in the bag and each
 ride or transport that is out:

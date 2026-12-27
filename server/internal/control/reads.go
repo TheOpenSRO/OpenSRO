@@ -242,7 +242,18 @@ type SlotJSON struct {
 	Durability   *int              `json:"durability"`
 	MagicOptions []MagicOptionJSON `json:"magic_options"`
 	// Creator is the name an item carries (a specialty good's buyer).
-	Creator string `json:"creator,omitempty"`
+	Creator     string       `json:"creator,omitempty"`
+	ModelItemID int64        `json:"model_item_id,omitempty"`
+	Variance    uint64       `json:"variance,string"`
+	Sockets     []SocketJSON `json:"sockets,omitempty"`
+}
+
+// SocketJSON identifies a drilled socket, including one with no stone.
+type SocketJSON struct {
+	Slot   int    `json:"slot"`
+	Level  uint8  `json:"level"`
+	Option uint32 `json:"option"`
+	Stone  uint32 `json:"stone"`
 }
 
 // equipmentSlotNames are equipment.Slot's names, by index.
@@ -280,17 +291,22 @@ func (v *itemView) item(id int64) *refdata.Item {
 	return it
 }
 
-func (v *itemView) slot(index int, itemID int64, count int, opt, adv uint8, dur int, params []uint64, creator string) SlotJSON {
-	out := SlotJSON{Slot: index, RefID: itemID, Count: max(count, 1), Plus: int(opt), AdvPlus: int(adv), Creator: creator,
-		MagicOptions: []MagicOptionJSON{}}
+func (v *itemView) slot(index int, itemID int64, count int, inst inventory.Instance) SlotJSON {
+	out := SlotJSON{Slot: index, RefID: itemID, Count: max(count, 1), Plus: int(inst.OptLevel), AdvPlus: int(inst.AdvElixir), Creator: inst.Creator,
+		ModelItemID: inst.Model, Variance: inst.Variance, MagicOptions: []MagicOptionJSON{}}
+	for i, socket := range inst.Sockets {
+		if socket.Made {
+			out.Sockets = append(out.Sockets, SocketJSON{Slot: i, Level: socket.Level, Option: socket.Option, Stone: socket.Stone})
+		}
+	}
 	if it := v.item(itemID); it != nil {
 		out.Code = it.CodeName
 	}
-	if dur >= 0 {
-		d := dur
+	if inst.Durability >= 0 {
+		d := inst.Durability
 		out.Durability = &d
 	}
-	for _, p := range params {
+	for _, p := range inst.MagParams {
 		mo := MagicOptionJSON{ID: inventory.MagParamOption(p), Value: inventory.MagParamValue(p)}
 		if v.opts != nil {
 			if row := v.opts.ByID(mo.ID); row != nil {
@@ -305,13 +321,13 @@ func (v *itemView) slot(index int, itemID int64, count int, opt, adv uint8, dur 
 func (v *itemView) slots(in []inventory.Slot) []SlotJSON {
 	out := make([]SlotJSON, 0, len(in))
 	for _, sl := range in {
-		out = append(out, v.slot(sl.Index, sl.ItemID, sl.Quantity, sl.OptLevel, sl.AdvElixir, sl.Durability, sl.MagParams, sl.Creator))
+		out = append(out, v.slot(sl.Index, sl.ItemID, sl.Quantity, sl.Instance()))
 	}
 	return out
 }
 
 func (v *itemView) worn(e equipment.Equipped) SlotJSON {
-	out := v.slot(int(e.Slot), e.ItemID, e.Count(), e.OptLevel, e.AdvElixir, e.Durability, e.MagParams, "")
+	out := v.slot(int(e.Slot), e.ItemID, e.Count(), e.Instance())
 	if i := int(e.Slot); i >= 0 && i < len(equipmentSlotNames) {
 		out.SlotName = equipmentSlotNames[i]
 	}

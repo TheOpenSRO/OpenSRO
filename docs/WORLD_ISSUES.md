@@ -7483,6 +7483,16 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1210 — character appearance and item details in the Control API
+
+**OURS.** Operators can now read a character's body, proportions and bag capacity
+alongside the inventory. Equipment, bags and storage report cosmetic overrides,
+sockets and the full variance word. The existing read permissions apply. No
+archive data passes through the game server.
+
+**Tests.** Control fixtures cover the character fields, equipped item override,
+empty and filled sockets, bag size and an exact variance above 2^53.
+
 ## Round 1209 — An avatar's luck raises the reinforce chance (pull request #61 from Zeidev)
 
 **READ** (`CEnchant_Reinforce::GetSuccessRate`, `s:0x506df0`). The reinforce chance is slot 6's rate (the elixir's or

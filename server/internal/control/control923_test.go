@@ -167,7 +167,8 @@ func newFixture923With(t *testing.T, reads bool, tweak func(*fixture923, *Deps))
 
 	// Aria's bag: a sword +7 with a blue option (then worn), potions, a job
 	// suit (then worn), a pet's summon item.
-	must(t, f.bag.AddItemInstance(ctx, aria, item923Sword, 1, inventory.Instance{Durability: 40, OptLevel: 7,
+	must(t, f.bag.AddItemInstance(ctx, aria, item923Sword, 1, inventory.Instance{Durability: 40, OptLevel: 7, Model: 12347, Variance: 123,
+		Sockets:   inventory.Sockets{1: {Made: true}, 2: {Made: true, Level: 3, Option: 456, Stone: 789}},
 		MagParams: []uint64{inventory.MagParam(opt923Str, 3)}, AdvElixir: 2}))
 	must(t, f.bag.AddItemInstance(ctx, aria, item923Potion, 20, inventory.Instance{Durability: -1}))
 	must(t, f.bag.AddItemInstance(ctx, aria, item923Suit, 1, inventory.Instance{Durability: 10}))
@@ -434,6 +435,9 @@ func TestControl923Character(t *testing.T) {
 	if m["x"] != 111.5 || m["z"] != 222.25 || m["region"] != 25000.0 || m["mp"] != 50.0 {
 		t.Fatalf("Aria is not shown where the world has her (the row says 10/20): %v", m)
 	}
+	if m["ref_obj_id"] != float64(f.row("Aria").RefObjID) || m["scale"] != float64(f.row("Aria").Scale) {
+		t.Fatal("missing character appearance")
+	}
 	if m["level"] != 12.0 || m["exp"] != 345.0 || m["gold"] != float64(f.row("Aria").Gold) || m["stat_points"] != 3.0 || m["str"] != 30.0 ||
 		m["int"] != 25.0 || m["sp"] != 77.0 || m["max_hp"] == nil || m["max_mp"] == nil {
 		t.Fatalf("Aria's stats: %v", m)
@@ -487,6 +491,12 @@ func TestControl923Items(t *testing.T) {
 	if len(eq) != 1 || eq[0]["slot_name"] != "weapon" || eq[0]["code"] != "ITEM_TEST_SWORD" || eq[0]["plus"] != 7.0 ||
 		eq[0]["adv_plus"] != 2.0 || eq[0]["durability"] != 40.0 || eq[0]["count"] != 1.0 {
 		t.Fatalf("equipment %v", eq)
+	}
+	if m["bag_size"] != float64(f.bag.Capacity()) || eq[0]["model_item_id"] != 12347.0 || eq[0]["variance"] != "123" {
+		t.Fatalf("item appearance or capacity %v", m)
+	}
+	if sockets := list(eq[0], "sockets"); len(sockets) != 2 || sockets[0]["slot"] != 1.0 || sockets[0]["option"] != 0.0 || sockets[1]["stone"] != 789.0 || sockets[1]["level"] != 3.0 || sockets[1]["option"] != 456.0 {
+		t.Fatalf("sockets %v", sockets)
 	}
 	mo := eq[0]["magic_options"].([]any)[0].(map[string]any)
 	if mo["id"] != float64(opt923Str) || mo["value"] != 3.0 || mo["code"] != "MATTR_STR" {
@@ -712,5 +722,18 @@ func TestControl923ReadsChangeNothing(t *testing.T) {
 	must(t, err)
 	if len(before) != len(after) || before[0].Durability != after[0].Durability || after[0].Durability != -1 {
 		t.Fatalf("the bag changed: %+v -> %+v", before, after)
+	}
+}
+
+// Packed variance can exceed the exact integer range of browser numbers.
+func TestItemVariancePrecision(t *testing.T) {
+	v := &itemView{}
+	slots := v.slots([]inventory.Slot{{Variance: 1<<57 + 3}})
+	raw, err := json.Marshal(slots[0])
+	must(t, err)
+	var fields map[string]any
+	must(t, json.Unmarshal(raw, &fields))
+	if fields["variance"] != "144115188075855875" {
+		t.Fatalf("variance %v", fields["variance"])
 	}
 }
