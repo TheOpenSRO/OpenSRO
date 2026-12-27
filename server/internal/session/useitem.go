@@ -1189,6 +1189,16 @@ func UseItemHandler(chars character.Store, inv inventory.Store, items combat.Ite
 		if it.TypeID1 == 3 && it.TypeID2 == 3 && (it.TypeID3 == 9 || it.TypeID3 == 15) {
 			haltForStorageOperation(hub, sess)
 		}
+		// CGObjPC::OnUseItemReq's CheckReqLevel: a row whose character-level
+		// requirement (type 1) is not met answers 0x186C.
+		for _, req := range [][2]int{{it.ReqLevelType1, it.ReqLevel1}, {it.ReqLevelType2, it.ReqLevel2},
+			{it.ReqLevelType3, it.ReqLevel3}, {it.ReqLevelType4, it.ReqLevel4}} {
+			if req[0] == 1 && req[1] > 0 {
+				if owned, err := chars.GetByID(ctx, characterID); err == nil && owned != nil && owned.Level < req[1] {
+					return sendUseResult(sess, &UseItemResult{Error: "your level is too low to use that item", Code: 0x186C, Remaining: int32(have)})
+				}
+			}
+		}
 		note.characterID, note.refItemID = characterID, it.ID
 		// Round 873 (resurrectfill.go): a resurrection scroll from the bag
 		// revives its dead user where it lies -- inside an instanced world
