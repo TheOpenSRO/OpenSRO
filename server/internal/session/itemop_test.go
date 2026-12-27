@@ -12,6 +12,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/npcspawn"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/shop"
@@ -189,6 +190,23 @@ func TestItemOpFlow(t *testing.T) {
 	if ewr, err := DecodeEnterWorldResult(send(OpEnterWorld, (&EnterWorldRequest{CharacterName: "Aria"}).Encode()).Data); err != nil || !ewr.OK {
 		t.Fatalf("enter world: %+v %v", ewr, err)
 	}
+	// The client's sale, buy back and deposit name NPC 7; it must exist in
+	// reach and its interaction must be open with services 1 and 3.
+	e, ok := hub.EntityByCharacterID(c.ID)
+	if !ok {
+		t.Fatal("Aria is not in the world")
+	}
+	if e.Zone != "jangan" {
+		t.Skipf("the test NPC stands in the jangan frame; the world put Aria in %q", e.Zone)
+	}
+	npc := npcAt(7, e.Pos.X, e.Pos.Z, npcspawn.FromNest)
+	npc.UID = 7
+	npc.Flags, npc.Interact = npcspawn.FlagInteractions, []byte{1, 3}
+	installNPCsForTest(t, npc)
+	npcInteractions.mu.Lock()
+	npcInteractions.m[e.Session.ID()] = &npcInteraction{entity: 7, mode: 6}
+	npcInteractions.mu.Unlock()
+	t.Cleanup(func() { ForgetNPCInteraction(e.Session.ID()) })
 
 	// Split 20 of 50 into slot 1; the refusals (gs:0x4b2450).
 	expect("split", send(OpItemMove, encodeItemMove(ItemMoveRequest{Type: 0, Src: 0, Dst: 1, Count: 20})), OpItemMoveResult, []byte{1, 0, 13, 14, 20, 0, 0})
