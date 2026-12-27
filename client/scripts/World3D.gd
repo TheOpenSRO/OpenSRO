@@ -14945,8 +14945,20 @@ func _apply_player_equipment_visual(equipped: Dictionary) -> void:
 		_body_animation_path(body, BsrReader.AnimationEntry.TYPE_STAND, _player_weapon_group),
 		_body_animation_path(body, BsrReader.AnimationEntry.TYPE_RUN, _player_weapon_group),
 		_body_animation_path(body, BsrReader.AnimationEntry.TYPE_SITTING, _player_weapon_group)])
-	_refresh_paper_doll(look, body)
-	_refresh_player_portrait(skeleton, look, body)
+	# Round 1196: a spirit or a berserk that starts or ends changes neither
+	# picture, so they are not built again for it.
+	var pictured := [look.for_picture().kind(body), ref_obj_id, scale, gender]
+	var state := look.spirit_skill + "|" + look.mode
+	if pictured != _pictured or state == _pictured_state or _paper_doll == null:
+		_refresh_paper_doll(look, body)
+		_refresh_player_portrait(skeleton, look, body)
+		_pictured = pictured if _hud_panels != null and _hud_player_info != null else []
+	_pictured_state = state
+
+## Round 1196: what the paper doll and the portrait were last dressed from, and
+## the spirit and berserk the body had then.
+var _pictured: Array = []
+var _pictured_state := ""
 
 ## Round 838 (OURS): the worn slots' model switcher choices the body was last
 ## dressed with, {slot: the row the item is drawn as} (CharacterLook.models_of
@@ -14993,6 +15005,8 @@ func _refresh_paper_doll(look: CharacterLook, body: String) -> void:
 		_paper_doll.set_active(_hud_panels.paper_doll_shown())
 		_hud_panels.paper_doll_shown_changed.connect(_paper_doll.set_active)
 		_hud_panels.paper_doll_measure_requested.connect(_log_paper_doll_pose)
+	# Round 1196: never in a devil's or angel's spirit, nor with berserk's hair.
+	look = look.for_picture()
 	# With the glow (round 734, INFERRED, weapon_glow.md OPEN 10): the
 	# window's avatar is a character object, and the client's copy of one
 	# character's dress onto another (UI_SILKMALL::FUN_00a617d0) carries
@@ -15021,17 +15035,15 @@ func _refresh_paper_doll(look: CharacterLook, body: String) -> void:
 func _refresh_player_portrait(skel: Skeleton3D, look: CharacterLook, body: String) -> void:
 	if _hud_player_info == null or skel == null or not is_instance_valid(skel):
 		return
-	var copy := skel.duplicate() as Skeleton3D
+	var copy := _picture_copy(skel, look, body)
 	if copy == null:
 		return
-	# Round 794: the cloth meshes back on their own skin (ClothDriver).
-	ClothDriver.clean_copy(copy)
+	look = look.for_picture()
 	# The glow comes along with the copy (the portrait borrows the equipment
 	# window's avatar: INFERRED, as _refresh_paper_doll), on the Linear-view
 	# glow shader PlayerPortrait gives it (round 734's review, F1); its
 	# particle effects do not -- a duplicated EfpEffect has no simulation,
 	# and a picture rendered once would hold one still frame of them (OURS).
-	EquipGlow.strip_particles(copy)
 	var pose := _body_animation_for(body, PlayerPortrait.ANI_POSE, _look_group(look, body))
 	_hud_player_info.set_portrait(copy, pose)
 	var p := _hud_player_info.portrait()
@@ -31062,7 +31074,7 @@ func _skin_preview_body(ref_obj_id: int, scale: int, keep_gear: bool) -> Skeleto
 	# Round 843: a model switcher's choice is drawn here too, with the item's
 	# own glow and seal where its row has none. Round 847: the body's own look
 	# on the chosen model (CharacterLook.on_body), only its arms off its sex.
-	var look := _player_look_last.on_body(ref_obj_id, scale)
+	var look := _player_look_last.on_body(ref_obj_id, scale).for_picture()
 	if not keep_gear:
 		look = look.arms_only()
 	var body := _body_key_for(ref_obj_id, "")
@@ -45096,8 +45108,9 @@ func _exchange_portraits(partner_id: int) -> void:
 		return
 	var light: Array = _portrait_zone_light if _portrait_zone_light.size() == 2 else []
 	if _player_skeleton != null and is_instance_valid(_player_skeleton):
-		var group := _look_group(_player_look_last, _player_body)
-		_hud_panels.set_exchange_portrait(true, _exchange_body_copy(_player_skeleton),
+		var own_look := _visible_look(_own_id(), _player_look_last)
+		var group := _look_group(own_look.for_picture(), _player_body)
+		_hud_panels.set_exchange_portrait(true, _picture_copy(_player_skeleton, own_look, _player_body),
 			_body_animation_for(_player_body, BsrReader.AnimationEntry.TYPE_STAND, group), light)
 	var node = _other_bodies.get(partner_id)
 	if node == null or not is_instance_valid(node):
@@ -45107,24 +45120,34 @@ func _exchange_portraits(partner_id: int) -> void:
 	var body := String((node as Node).get_meta("body", ""))
 	if skel != null:
 		body = String(skel.get_meta("body", body))
-		_hud_panels.set_exchange_portrait(false, _exchange_body_copy(skel),
-			_body_animation_for(body, BsrReader.AnimationEntry.TYPE_STAND, _look_group(_visible_look(partner_id & 0xffffffff, _other_look(partner_id)), body)), light)
+		var partner_look := _visible_look(partner_id & 0xffffffff, _other_look(partner_id))
+		_hud_panels.set_exchange_portrait(false, _picture_copy(skel, partner_look, body),
+			_body_animation_for(body, BsrReader.AnimationEntry.TYPE_STAND, _look_group(partner_look.for_picture(), body)), light)
 	elif _other_build_args.has(partner_id) and body != "":
 		# Not dressed yet (drawn as a ghost or queued): dressed here from its
 		# look. Round 847: with its pluses and a switched item's own id, as
 		# its body will be dressed (before, from the spawn's items alone: no
 		# glow).
-		var look := _other_look(partner_id)
+		var look := _other_look(partner_id).for_picture()
 		var built := _build_assembled_character(look, body)
 		if built != null:
 			_hud_panels.set_exchange_portrait(false, built,
 				_body_animation_for(body, BsrReader.AnimationEntry.TYPE_STAND, _look_group(look, body)), light)
 
-## A copy of a dressed body for a picture, as the player block's portrait
-## takes one (_refresh_player_portrait): its cloth back on its own skin and
-## no particle effects (a still picture would hold one frame of them).
-func _exchange_body_copy(skel: Skeleton3D) -> Skeleton3D:
-	var copy := skel.duplicate() as Skeleton3D
+## A copy of the dressed body `skel` for a picture (the player block's
+## portrait, the exchange window's): its cloth back on its own skin (round 794,
+## ClothDriver) and no particle effects (a still picture would hold one frame
+## of them). Round 1196: a body in a devil's or angel's spirit or in berserk is
+## dressed again without it (CharacterLook.for_picture).
+func _picture_copy(skel: Skeleton3D, look: CharacterLook, body: String) -> Skeleton3D:
+	var plain: Skeleton3D = null
+	if look.spirit_skill != "" or look.mode != "":
+		plain = _build_assembled_character(look.for_picture(), body)
+		if plain == null:
+			return null
+	var copy := (plain if plain != null else skel).duplicate() as Skeleton3D
+	if plain != null:
+		plain.free()
 	if copy == null:
 		return null
 	ClothDriver.clean_copy(copy)

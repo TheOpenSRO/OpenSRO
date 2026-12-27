@@ -138,7 +138,10 @@ its own looping clip, hung on `Bip01 Head`, and its own particles on two of its 
   table replaced it.
 - Twelve whole berserk bodies (`res\item\hwanlooks\`: panda, penguin and silver) lie in the archive with no row that
   names them. They are not drawn.
-- OPEN: whether the character window's doll shows the hair. OpenSRO's does, since it wears what the character wears.
+- The character's pictures (the equipment window, the portraits, the exchange window) do not show the hair (round
+  1196); the helmet or hat stays in them. READ: the effect's start (c:0xa54020 -> c:0xa53850 -> c:0x4ecd30) hangs its
+  rows on the world's body alone, and a picture copies only the avatars' item ids and nine worn slots (c:0xa619e0).
+  INFERRED: that nothing else brings the hair to them.
 
 ## The flash (READ, own player only)
 

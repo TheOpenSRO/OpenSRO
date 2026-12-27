@@ -7483,6 +7483,27 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1196 — a character's pictures show no devil's or angel's spirit, nor berserk's hair
+
+- The user: the spirit shows in the inventory's character preview when it should not. READ, the original agrees:
+  the equipment window has a character of its own (`CIFEquipment` +0x36c), dressed again by c:0x6abc50 ->
+  c:0xa619e0 from the avatars' item ids and the worn slots 8 to 0, and nothing else.
+- READ: the transformation belongs to the skill, not to the item. The skill's start hangs its rows on the
+  world object's body alone (c:0xa53850 -> c:0x4ecd30, the object's +0x9c) and its end takes them off there
+  (c:0x4ece40). No other caller hangs a skill's rows. The spirit item itself draws nothing (round 789).
+- The other pictures are dressed the same way: the player block's portrait and the exchange window's two
+  (c:0x7b2a20), the item mall's preview (c:0xa617d0) and the skin change's (c:0x7ee450). All of them follow now.
+- Cause here: one look dresses the world's body and the pictures (round 847), and the spirit is part of it since
+  round 1083. `CharacterLook.for_picture` is the look a picture takes: no spirit body, and the held weapon's
+  stance. Round 1118's note that the trade window shows a partner in the spirit's standing clip no longer holds.
+- Berserk's hair (round 1193) goes the same way (c:0xa54020 -> c:0xa53850) and is left out of the pictures too.
+- The window's figure and the portrait are not built again when only a spirit or a berserk starts or ends.
+- MEASURED on screen (no server, the spirit switched on by a test hook): before, the preview showed the demon's body
+  with its head outside the picture; after, the character in the worn armour. The world's body still transforms.
+- The world's body, other players' bodies and the crowd are unchanged.
+- OPEN: whether an event team's battle suit shows in these pictures (c:0xa619e0 does not copy it; here it shows).
+- Tests: `ui/character_visual_change_test.gd`, `world/spirit_held_spawn_test.gd`.
+
 ## Round 1195 — a place hunted for long no longer runs dry, and the Macro Bot knows where it stands
 
 The user: "the mobs take a long time to respawn so after I clear out an area my bot stays inactive."

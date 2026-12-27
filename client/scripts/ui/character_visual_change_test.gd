@@ -240,6 +240,15 @@ func _test_spirit() -> void:
 				_check(piece["models"][0] == "blade.bsr", "the weapon is still built (the world hides it per clip)")
 			else:
 				_check(piece["models"][0] == prefix + str(piece["vis_slot"]) + ".bsr", "each piece uses its own model for this body")
+	# Round 1196: a picture of the character wears the equipment alone.
+	var picture := look.for_picture()
+	var pictured := a._resolve_wears(picture.items(), false, false)
+	_check(pictured[0].size() == 1 and pictured[0][0]["id"] == 10 and pictured[2] == "" and picture.kind("test") == original,
+		"a picture shows the sword and no spirit")
+	_check(look.spirit_skill == code, "the world's look keeps the spirit")
+	look.mode = "SYSTEM_CH_HWANMODE"
+	_check(look.for_picture().kind("test") == original and look.mode != "", "nor berserk's hair, which the world's look keeps")
+	look.mode = ""
 	look.spirit_skill = ""
 	var normal := a._resolve_wears(look.items(), false, false)
 	_check(normal[0].size() == 1 and normal[0][0]["id"] == 10 and normal[2] == "" and look.kind("test") == original, "expiry restores the ordinary equipment")

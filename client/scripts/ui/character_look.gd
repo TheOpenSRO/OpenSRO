@@ -312,6 +312,20 @@ func arms_only() -> CharacterLook:
 			l.worn.erase(key)
 	return l
 
+## This look as the client's pictures of a character show it: without the
+## devil's or angel's spirit and without berserk's hair. READ: each picture is a character of its own,
+## dressed from the avatars' item ids and the worn slots 8 to 0 and nothing else
+## (0xa619e0; the equipment window's 0x6abc50, the player block and the exchange
+## window 0x7b2a20, the item mall 0xa617d0, the skin change 0x7ee450). The
+## transformation belongs to the skill, the hair to the berserk effect: the start
+## of either hangs its rows on the world's body alone (0xa54020 -> 0xa53850 ->
+## 0x4ecd30, the object's +0x9c). The spirit item itself draws nothing.
+func for_picture() -> CharacterLook:
+	var l := copy()
+	l.spirit_skill = ""
+	l.mode = ""
+	return l
+
 ## The equipment without its avatars, then `refs` (RefItemIDs, 0 skipped) as
 ## avatars with no plus: the item mall's preview, which dresses a copy of the
 ## Equipment window's character with the try-on's avatars (READ 0xa617d0 mode

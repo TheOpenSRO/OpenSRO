@@ -145,8 +145,9 @@ func _test_exchange_portrait(world: Node) -> void:
 	world.call("_exchange_portraits", 50)
 	var groups: Array = world.get("groups_seen")
 	var last_group := String(groups[-1][1]) if not groups.is_empty() else ""
-	_check(last_group == "avatar_nasrun2",
-		"the partner's exchange portrait uses the devil stance look group (got '%s')" % last_group)
+	# Round 1196 (READ c:0x7b2a20 -> 0xa619e0): the picture has no spirit.
+	_check(last_group == "default",
+		"the partner's exchange portrait stands without the devil stance (got '%s')" % last_group)
 	var portraits: Array = hud.get("portraits")
 	_check(portraits.size() == 1 and not bool(portraits[0][0]),
 		"the partner portrait was handed to the window")

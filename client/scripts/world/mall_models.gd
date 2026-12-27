@@ -170,7 +170,7 @@ func build_body(avatars: Array) -> Dictionary:
 	var own_look = world.get("_player_look_last")
 	if not (own_look is CharacterLook):
 		return {}
-	var look: CharacterLook = (own_look as CharacterLook).with_avatars(avatars)
+	var look: CharacterLook = (own_look as CharacterLook).with_avatars(avatars).for_picture()
 	var skel = world.call("_build_assembled_character", look, body)
 	if skel == null:
 		return {}
