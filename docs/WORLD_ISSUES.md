@@ -7483,6 +7483,29 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1228 — No item use while an NPC is open (pull request #68 from Zeidev)
+
+**What.** Using an item while an NPC is open, its talk, its store or its storage, is refused with
+0x1835, and the item is kept. A potion is an item too, from the auto potion as well.
+
+**READ, the original's server** (`Item_HandleUseItem`, `s:0x510980`). The interaction byte
+`[pc+0x30]+6` is read at `s:0x510a5b`; anything but 0 and 1 is refused 0x1835 (`s:0x510a75`),
+before the slot is looked at. Here it covers the NPC's modes, 5 and 6.
+
+**While merging, the client.**
+
+- Closing the quest's reward window without taking the reward sends the end of the talk, `0x704B`,
+  as the original's does (READ, `CNIFQuestReward`, `c:0x78fc20`). Ours sent nothing. The server
+  held the NPC open until a teleport: no other NPC opened, and with this round no potion would
+  have worked.
+- 0x1835 shows the game's own line, `UIIT_MSG_STRGERR_CANT_USEITEM_WHILE_INTERACT`.
+
+A client without this round's fix can still get stuck that way, so the client release goes out
+before a server that runs this.
+
+**OPEN.** The original refuses the same way at every other value of the byte: 2 and 7 (the
+exchange) and 4 (the stall), those names INFERRED. OpenSRO does not refuse an item there.
+
 ## Round 1227 — Opening an NPC ends the hide buff (pull request #67 from Zeidev)
 
 **What.** Asking an NPC to open a service (`0x7046`) ends the character's hide buff, whether the NPC

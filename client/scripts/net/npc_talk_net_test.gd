@@ -152,7 +152,7 @@ func _test_reselect() -> void:
 	var other := Node3D.new()
 	other.set_meta("npc_uid", 42)
 	client.set("_connected", true)
-	for panel in ["store", "storage"]:
+	for panel in ["store", "storage", "questreward"]:
 		var sent: Array = []
 		var net := NpcTalkNet.new()
 		net.send = func(op: int, payload: PackedByteArray) -> void: sent.append([op, payload.decode_u32(0)])

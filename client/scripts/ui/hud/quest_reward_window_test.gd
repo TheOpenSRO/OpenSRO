@@ -4,6 +4,8 @@ extends SceneTree
 ## reward table's columns, on made-up rows.
 ## Run: godot --headless --path client --script res://scripts/ui/hud/quest_reward_window_test.gd
 
+const ErrorText = preload("res://scripts/net/error_text.gd")
+
 var _failures := 0
 var _said: Array = []
 var _taken: Array = []
@@ -54,6 +56,26 @@ func _initialize() -> void:
 		["UIIT_STT_QUESTREWARD_SP", 3], ["UIIT_STT_QUESTREWARD_AP", 7]], "the values that are not zero, in order")
 	_check(QuestRewardWindow.refusal(0, 1) == QuestRewardWindow.MSG_NONE and QuestRewardWindow.refusal(1, 2) == QuestRewardWindow.MSG_FEW
 		and QuestRewardWindow.refusal(1, 1) == "" and QuestRewardWindow.refusal(0, 0) == "", "what the button says")
+	# Round 1228: a reward left untaken ends the talk, a paid one does not.
+	var hud := QuestHud.new()
+	var left: Array = []
+	hud.reward_left.connect(func() -> void: left.append(1))
+	hud.reward = QuestRewardWindow.new()
+	hud.reward.visible = false
+	root.add_child(hud.reward)
+	hud._wire_reward()
+	hud.reward_quest = 3
+	hud.reward.show()
+	_check(left.is_empty(), "opening the reward window ends nothing")
+	hud.reward.hide()
+	_check(left.size() == 1 and hud.reward_quest == 0, "closing it with the reward not taken ends the talk")
+	hud.reward_quest = 3
+	hud.reward.show()
+	hud.on_reward_result(true, 0)
+	_check(left.size() == 1 and not hud.reward.visible, "a paid reward closes it and sends nothing")
+	hud.reward.free()
+	hud.free()
+	_check(ErrorText.SCROLL_UIIT_BY_CODE.get(0x1835, "") == "UIIT_MSG_STRGERR_CANT_USEITEM_WHILE_INTERACT", "0x1835 names the game's line")
 	var w := QuestRewardWindow.new()
 	w.message.connect(func(k: String) -> void: _said.append(k))
 	w.taken.connect(func(c: Array) -> void: _taken.append(c))

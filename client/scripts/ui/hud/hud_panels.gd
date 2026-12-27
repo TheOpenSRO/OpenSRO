@@ -2067,6 +2067,9 @@ func _quest_hud() -> QuestHud:
 		quest_hud.message.connect(func(t: String) -> void:
 			exchange_banner.emit(t)
 			exchange_system_line.emit(t, HudSystemMessage.TYPE_ALWAYS))
+		# Round 1228 (READ: closing CNIFQuestReward sends 0x704B, c:0x78fc20).
+		# Without it the server keeps the NPC open.
+		quest_hud.reward_left.connect(func() -> void: npc_window_hidden.emit("questreward"))
 		quest_hud.bind_reward = func(w: QuestRewardWindow) -> void:
 			w.item_of = _item_by_code
 			w.icon_of = _item_icon

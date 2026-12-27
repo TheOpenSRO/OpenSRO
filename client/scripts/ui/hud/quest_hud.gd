@@ -69,6 +69,8 @@ var reward_place: Callable
 
 ## A line of the reward window for the player.
 signal message(text: String)
+## The reward window was closed with its reward not taken.
+signal reward_left
 
 var info: HudWindow = null
 var _info_full_width: float
@@ -365,10 +367,7 @@ func open_reward(id: int, text: String) -> HudWindow:
 			reward = null
 			return null
 		reward.centre()
-		reward.message.connect(func(key: String) -> void: message.emit(_ui(key, key)))
-		reward.taken.connect(func(chosen: Array) -> void:
-			if state != null and reward_quest != 0:
-				state.take_reward(reward_quest, chosen))
+		_wire_reward()
 		if bind_reward.is_valid():
 			bind_reward.call(reward)
 	reward_quest = id
@@ -379,11 +378,22 @@ func open_reward(id: int, text: String) -> HudWindow:
 		", ".join(reward_lines(id)), reward.pick, reward.offers.size()])
 	return reward
 
+func _wire_reward() -> void:
+	reward.message.connect(func(key: String) -> void: message.emit(_ui(key, key)))
+	reward.taken.connect(func(chosen: Array) -> void:
+		if state != null and reward_quest != 0:
+			state.take_reward(reward_quest, chosen))
+	reward.visibility_changed.connect(func() -> void:
+		if not reward.visible and reward_quest != 0:
+			reward_quest = 0
+			reward_left.emit())
+
 func on_reward_result(ok: bool, error: int) -> void:
 	if ok:
+		# Before the hide: a paid reward's talk is over (the server's 0xB04B).
+		reward_quest = 0
 		if reward != null and is_instance_valid(reward):
 			reward.hide()
-		reward_quest = 0
 	else:
 		message.emit(_ui("UIIT_STT_QUESTREWARD_ERROR", "The reward could not be given."))
 		print("QuestHud: reward refused, error %d" % error)
