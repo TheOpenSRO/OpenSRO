@@ -234,7 +234,7 @@ Find all the effects this applies to and what exact times they trigger."
         archive's skill, which the server refuses). Making them act as their mall twins is OURS.
   - [x] **The re-check's other triggers**: round 882's `gearreqs.go` re-check runs after every
         equipment move, durability change and avatar move, over the whole requirement list.
-- [ ] **Params with no reader**: an avatar's `hpna`/`mpna` (52/53), `luca` (173), `mdia` (188),
+- [ ] **Params with no reader**: an avatar's `hpna`/`mpna` (52/53), `mdia` (188),
       `umdu` (259) and a player's damage-taken multipliers 174..177 (`dara`) are carried in the
       totals and change nothing; `brna`'s leaf (param 10, gated on `+0x190`) is not followed.
 - [ ] **Which use awakens a devil's spirit in retail** (vslot 325's caller), the `0x3078` after a

@@ -7483,6 +7483,18 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1209 — An avatar's luck raises the reinforce chance (pull request #61 from Zeidev)
+
+**READ** (`CEnchant_Reinforce::GetSuccessRate`, `s:0x506df0`). The reinforce chance is slot 6's rate (the elixir's or
+the powder's, Lucky's +5) plus the character's param 173 (`0xad`), truncated to whole percentage points; the floor
+of 10 and the ceiling of 100 come after it (`docs/protocol/alchemy.md`, 4 and 5).
+
+**What changed.** `alchemist.run` passes the character's param 173 to `alchemy.Reinforce`; it passed 0. An avatar's
+`luca` (`MATTR_AVATAR_LUCK`) was already carried in the character's totals and changed nothing until now.
+
+**Tests.** `TestAlchemyReinforceUsesParam173`: a roll of 30 against the elixir's 25 % wins with 25 points of
+param 173.
+
 ## Round 1208 — level-up quest cards fit the frame
 
 - MEASURED in the layouts. The 315 × 142 window gives the scroll manager 298 × 96 at (9, 37).
