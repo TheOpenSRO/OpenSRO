@@ -492,6 +492,9 @@ func sendWornList(ctx context.Context, sess *gateway.Session, store equipment.St
 func handleEquip(ctx context.Context, sess *gateway.Session, p *proto.Packet, chars character.Store, store equipment.Store, inv inventory.Store, items ItemLookup, trades *trade.Hub, hub *world.Hub) error {
 	// Round 869: the session's own world (gameworlds.go).
 	hub = hub.For(sess)
+	// CGObjPC::StorageOperation's opening StopMove (s:0x50f620); equip is a
+	// retail 0x7034 type on OpenSRO's own message.
+	haltForStorageOperation(hub, sess)
 	req, err := DecodeEquipRequest(p.Data)
 	if err != nil {
 		return sess.Send(&proto.Packet{Opcode: OpEquipmentResult, Data: (&EquipmentResult{Error: "malformed request"}).Encode()})
@@ -552,6 +555,9 @@ func handleEquip(ctx context.Context, sess *gateway.Session, p *proto.Packet, ch
 func handleUnequip(ctx context.Context, sess *gateway.Session, p *proto.Packet, chars character.Store, store equipment.Store, items ItemLookup, trades *trade.Hub, hub *world.Hub) error {
 	// Round 869: the session's own world (gameworlds.go).
 	hub = hub.For(sess)
+	// CGObjPC::StorageOperation's opening StopMove (s:0x50f620); unequip is a
+	// retail 0x7034 type on OpenSRO's own message.
+	haltForStorageOperation(hub, sess)
 	req, err := DecodeUnequipRequest(p.Data)
 	if err != nil {
 		return sess.Send(&proto.Packet{Opcode: OpEquipmentResult, Data: (&EquipmentResult{Error: "malformed request"}).Encode()})

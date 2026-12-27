@@ -42,7 +42,7 @@ func TestBagPagesSizeAndMoves(t *testing.T) {
 		t.Fatalf("seed move: %v", err)
 	}
 
-	handle := gateway.Chain(LoginHandler(accounts), InventoryHandler(chars, inv, nil), InventoryMoveHandler(chars, inv, nil))
+	handle := gateway.Chain(LoginHandler(accounts), InventoryHandler(chars, inv, nil), InventoryMoveHandler(chars, inv, nil, nil))
 	addr, cleanup := startTestServer(t, handle)
 	defer cleanup()
 	conn := dialTestServer(t, addr)
@@ -169,7 +169,7 @@ func TestLowerSizeKeepsHeldItemsReachable(t *testing.T) {
 	// The operator lowers the default: the character has no size of its own.
 	inv.SetCapacityFunc(inventory.BagCapacity(chars, 32))
 
-	handle := gateway.Chain(LoginHandler(accounts), InventoryHandler(chars, inv, nil), InventoryMoveHandler(chars, inv, nil))
+	handle := gateway.Chain(LoginHandler(accounts), InventoryHandler(chars, inv, nil), InventoryMoveHandler(chars, inv, nil, nil))
 	addr, cleanup := startTestServer(t, handle)
 	defer cleanup()
 	conn := dialTestServer(t, addr)

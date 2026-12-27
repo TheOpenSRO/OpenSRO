@@ -130,7 +130,7 @@ func newScrollRig(t *testing.T, level int) *scrollRig {
 		ActionHandler(rig.hub),
 		// Round 862: what the gate lets through answers as usual (the sit,
 		// the emote, the bag move), and every request it passes is recorded.
-		MotionHandler(rig.hub), EmoteHandler(rig.hub), InventoryMoveHandler(rig.chars, rig.inv, items),
+		MotionHandler(rig.hub), EmoteHandler(rig.hub), InventoryMoveHandler(rig.chars, rig.inv, items, rig.hub),
 		func(_ context.Context, _ *gateway.Session, p *proto.Packet) error {
 			rig.mu.Lock()
 			rig.reached = append(rig.reached, p.Opcode)

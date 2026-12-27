@@ -3184,7 +3184,7 @@ func main() {
 			return equipment.GiveStartingKit(ctx, inv, eq, c.ID, c.Gender)
 		}, zerkTracker),
 		session.InventoryHandler(chars, inv, refItems),
-		session.InventoryMoveHandler(chars, inv, refItems),
+		session.InventoryMoveHandler(chars, inv, refItems, hub),
 		session.EquipmentHandlerWithBroadcast(chars, eq, inv, refItems, trades, hub),
 		session.CharacterStatsHandler(chars, eq, refItems, skills, manaTracker),
 		session.SpendStatPointsHandler(chars, eq, refItems, skills, manaTracker),
