@@ -7483,6 +7483,25 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1207 — the loading screen's shaders are made at the character list
+
+- MEASURED (a frame split under the loading screen, HD 630): its late frames are the far crowd's twin shaders, 65 to
+  80 ms each on the main thread; 4 or 5 of the 18 fit under the black before the list (round 1189), so about 13 were
+  left. Work taken out beside them did not show: with the effects' shaders alone made earlier (their 0.2 to 0.3 s
+  frame gone) the screen lifted no sooner on any PC.
+- Now `ShaderWarm` makes the rest of the twins, then the effects' shaders, on a worker while the list is up, one
+  at a time. What a quick Start leaves is made under the loading screen as before. Forward+ with the separate render
+  thread only.
+- MEASURED, real sign-ins, five each way in turns, 2 s hold at the list, the world scene's start to the lift, median before /
+  now: three HD 630 PCs 4.14 / 3.36, 4.35 / 3.68 and 4.60 / 3.86 s, no run overlapping; an AMD handheld 3.09 / 2.75 s,
+  within its noise.
+- The price, taken by the user's choice: the list's frames over 60 ms, 0 to 2 before, are 7 or 8 on the HD 630 PCs (0.5
+  to 0.7 s together) and up to 3 on the handheld, once per start of the game. After the lift most HD 630 runs have
+  one frame of 72 to 87 ms in the first 40; one of fifteen had one before. OPEN: which shader or work that is.
+- READ (Godot 4.8): a shader's cached variants are loaded by a group task over the whole pool, so a quad core pays wherever
+  it is done. Only the base group of variants is loaded, there is none to leave out.
+- Test: `efp/efp_warm_test.gd`; `world/crowd_gpu_test.gd` (`_test_prewarm_next`).
+
 ## Round 1206 — the sound buses are added under the audio lock
 
 - READ (Godot 4.8 `audio_server.cpp`): `add_bus` grows the engine's list of buses and its name map without the audio

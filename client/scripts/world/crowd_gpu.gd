@@ -2724,16 +2724,24 @@ static func known_shaders() -> Array:
 ## one a frame: character select while its list is up, then the world's loading
 ## screen for the shaders the cells brought.
 static func prewarm_next() -> bool:
+	var twin := prewarm_take()
+	_prewarm_rid(twin)
+	return twin != null
+
+## That twin with its code set, not made on the render server yet: the
+## caller's get_rid does it (ShaderWarm, on a worker). Null when none is left.
+static func prewarm_take() -> Shader:
 	if not enabled:
-		return false
+		return null
 	for known in known_shaders():
 		for sh: Shader in [known, ObjectLoader.appear_fade_shader(known)]:
 			if sh == null or _prewarmed.has(sh):
 				continue
 			_prewarmed[sh] = true
-			_prewarm_rid(twin_shader(sh))
-			return true
-	return false
+			var twin := twin_shader(sh)
+			if twin != null:
+				return twin
+	return null
 
 func _prewarm_shader(sh: Shader) -> void:
 	if sh == null or _prewarmed.has(sh):

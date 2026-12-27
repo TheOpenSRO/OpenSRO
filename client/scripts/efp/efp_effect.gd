@@ -671,24 +671,47 @@ func set_glow_anchor(at: Vector3, bias: float) -> void:
 	for m in _glow_materials:
 		m.set_shader_parameter("glow_anchor", v)
 
-## Builds every plate, mesh and link shader with its glow twin (round 720's
-## review: the glow shader's first compile cost 75 ms on the main thread as
-## a gate's region bound). Returns the shaders made.
+## Every plate, mesh and link shader with its glow twin (round 720's review:
+## the glow shader's first compile cost 75 ms on the main thread as a gate's
+## region bound). Returns the shaders, making those not made yet.
 static func warm_glow_shaders() -> Array[Shader]:
 	var out: Array[Shader] = []
-	for cls in ["mix", "add", "add_one", "darken", "other"]:
-		for no_cull in [false, true]:
-			for link in [false, true]:
-				var sh := _shader(cls, no_cull, link)
-				out.append(sh)
-				out.append(glow_shader(sh))
-				# The display-blended twins the objects' ambient effects draw
-				# with (round 722), for the classes plates and meshes use.
-				if not link and cls in ["mix", "add", "add_one"] and VideoOptions.forward_plus_running():
-					var dsh := display_shader(sh)
-					out.append(dsh)
-					out.append(glow_shader(dsh))
+	for i in range(WARM_SLOTS):
+		var sh := _warm_slot(i)
+		if sh != null:
+			out.append(sh)
 	return out
+
+static var WARM_CLASSES: Array[String] = ["mix", "add", "add_one", "darken", "other"]
+## class x cull x link x (plain, its glow twin, the display twin, its glow twin)
+const WARM_SLOTS := 5 * 2 * 2 * 4
+static var _warm_at := 0
+
+## The shader of one slot of warm_glow_shaders; null where there is none.
+static func _warm_slot(i: int) -> Shader:
+	var kind := i % 4
+	var link := (i >> 2) % 2 == 1
+	var cls := WARM_CLASSES[i >> 4]
+	# The display-blended twins the objects' ambient effects draw with (round
+	# 722), for the classes plates and meshes use.
+	if kind >= 2 and (link or not cls in ["mix", "add", "add_one"] or not VideoOptions.forward_plus_running()):
+		return null
+	var sh := _shader(cls, (i >> 3) % 2 == 1, link)
+	if kind >= 2:
+		sh = display_shader(sh)
+	return glow_shader(sh) if kind % 2 == 1 else sh
+
+## The next of warm_glow_shaders, its code set and the render server not asked
+## yet; null when none is left. Round 1207 (OURS): character select has them
+## made on a worker (ShaderWarm), so the world's start finds them made instead
+## of making all of them in one frame behind the loading screen.
+static func warm_take() -> Shader:
+	while _warm_at < WARM_SLOTS:
+		var sh := _warm_slot(_warm_at)
+		_warm_at += 1
+		if sh != null:
+			return sh
+	return null
 
 ## Draws every EFP shader and its glow twin once, as tiny instanced quads in
 ## front of `camera`, so their pipelines compile behind the loading screen

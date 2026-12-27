@@ -868,6 +868,7 @@ func _qa_frame_time_tick(delta: float) -> void:
 ## frame; at the list each was a frame of 80 ms on a quad core (MEASURED). What
 ## the black does not cover is left to the world's loading screen.
 var _prewarm_left := true
+var _shaders_left := true
 
 func _process(delta: float) -> void:
 	_qa_frame_time_tick(delta)
@@ -883,6 +884,9 @@ func _process(delta: float) -> void:
 		if _prewarm_left:
 			_prewarm_left = CrowdGpu.prewarm_next()
 		return
+	# Round 1207 (OURS): the rest, and the effects' shaders, on a worker.
+	if _shaders_left:
+		_shaders_left = ShaderWarm.step()
 	var done := _path == null or _path.finished()
 	_qa_pending_probe_tick(delta)
 	match state:
