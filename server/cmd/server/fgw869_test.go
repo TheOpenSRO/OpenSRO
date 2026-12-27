@@ -32,6 +32,7 @@ func TestPillarSummon(t *testing.T) {
 	mgr := gameworld.NewManager(gameworld.ManagerConfig{})
 	w := mgr.AttachOpenWorld(world.NewHub(), monsters, grounditem.NewHub())
 	pillar := combat.Monster{ID: 1, RefObjID: 36034, CodeName: "MOB_GOD_PILLAR_TOGUI_35_50", Zone: "jangan", X: 100, Z: 200, BCRadius: 10}
+	onRing := 0
 	for run := 0; run < 20; run++ {
 		ids := b.pillarSummon(w, pillar)
 		if len(ids) < 5 || len(ids) > 7 {
@@ -43,9 +44,16 @@ func TestPillarSummon(t *testing.T) {
 				t.Fatalf("minion %+v", m)
 			}
 			// At the executor's minimum: the pillar's 10 + 30 + the Envy's 7.
-			if d := (m.X-100)*(m.X-100) + (m.Z-200)*(m.Z-200); d < 46.9*46.9 || d > 47.1*47.1 {
+			// A radius die of 0 (1 in 32768) puts a tuple's minions on the
+			// pillar (nest.HatchOffsetMin).
+			if d := (m.X-100)*(m.X-100) + (m.Z-200)*(m.Z-200); d != 0 && (d < 46.9*46.9 || d > 47.1*47.1) {
 				t.Errorf("minion at %.1f, %.1f: %.2f off, want 47", m.X, m.Z, d)
+			} else if d != 0 {
+				onRing++
 			}
 		}
+	}
+	if onRing < 80 {
+		t.Errorf("%d minions at the minimum, want nearly all of 100 or more", onRing)
 	}
 }
