@@ -7483,6 +7483,19 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1225 — A quest or event item's use ends the walk (pull request #65 from Zeidev)
+
+**What.** Using a quest or event item (TypeID 3/3/9) or a 3/3/15 item ends the character's walk.
+Every other item, a potion included, leaves the walk alone here.
+
+**READ, the original's server** (`Item_HandleUseItem`, `s:0x510980`). With no refusal so far
+(`s:0x510db2`) the item's slot `0xb8` (`0x483850`: 3/3/9) or slot `0x44c` (`0x483b20`: 3/3/15) is
+asked, and a yes calls the mover's stop, slot `0x4b0` (`s:0x510dfb`). That comes after the life state
+(`0x1889`) and the "cannot be used" refusal (`0x183e`), and before the siege's `0x18f3`
+(`s:0x510e19`) and the use itself (`s:0x510e96`). OpenSRO stops at the same place in its order.
+
+**OPEN.** The composite's orb fill stops the walk too (`FUN_004a0600`, noted in `composite.go`).
+
 ## Round 1224 — Opening an NPC ends the walk (pull request #64 from Zeidev)
 
 **What.** Asking an NPC to open its store, storage or any other service (`0x7046`) ends the

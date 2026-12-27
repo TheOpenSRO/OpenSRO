@@ -1107,8 +1107,8 @@ func CompositeHandler(chars character.Store, items combat.ItemLookup, keeper *Co
 		// the position block (+0x7c..+0x90 into +0xa10..), and resets the
 		// stance when the body state is 2 or 3 -- INFERRED a movement stop.
 		// Item_HandleUseItem makes the same call on one of its paths (after
-		// its vtable +0xb8 / +0x44c tests), and OpenSRO's item uses do not
-		// stop movement on any.
+		// its vtable +0xb8 / +0x44c tests), which UseItemHandler does since
+		// round 1225.
 		//
 		// FUN_004a0600: AddHwanCount(Param1 byte). The count is PERSISTED
 		// FIRST (composite review): a store error then leaves the grant, the

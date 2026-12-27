@@ -51,6 +51,7 @@ Thank you to everyone whose work is part of OpenSRO.
   - Every item move ends the walk ([#62](https://github.com/TheOpenSRO/OpenSRO/pull/62))
   - Bag and gear moves end the walk ([#63](https://github.com/TheOpenSRO/OpenSRO/pull/63))
   - Opening an NPC ends the walk ([#64](https://github.com/TheOpenSRO/OpenSRO/pull/64))
+  - A quest or event item's use ends the walk ([#65](https://github.com/TheOpenSRO/OpenSRO/pull/65))
   - The cursor notices a window opening under a still mouse ([#15](https://github.com/TheOpenSRO/OpenSRO/pull/15))
   - The minimap's signs over its frame ([#14](https://github.com/TheOpenSRO/OpenSRO/pull/14))
   - The exchange trusts the union's allied guilds ([#16](https://github.com/TheOpenSRO/OpenSRO/pull/16))
