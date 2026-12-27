@@ -1485,7 +1485,7 @@ func TestPotionQueueHoldsNoQueueWideLockAcrossAStoreCall(t *testing.T) {
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		_, _, _, _, err := q.drink(ctx, chars, nil, nil, aria.ID, true, 125, 0, 200, 200)
+		_, _, _, _, err := q.drink(ctx, chars, nil, aria.ID, true, 125, 0, 200, 200)
 		ariaDrink <- err
 	}()
 	select {
@@ -1499,7 +1499,7 @@ func TestPotionQueueHoldsNoQueueWideLockAcrossAStoreCall(t *testing.T) {
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		c, changed, err := q.step(ctx, chars, nil, nil, aria.ID)
+		c, changed, err := q.step(ctx, chars, nil, aria.ID)
 		if err != nil || !changed || c == nil {
 			ariaStep <- fmt.Sprintf("Aria's step: %+v, changed %v, err %v", c, changed, err)
 			return
@@ -1512,12 +1512,12 @@ func TestPotionQueueHoldsNoQueueWideLockAcrossAStoreCall(t *testing.T) {
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		newHP, _, gotHP, _, err := q.drink(ctx, chars, nil, nil, bea.ID, true, 125, 0, 200, 200)
+		newHP, _, gotHP, _, err := q.drink(ctx, chars, nil, bea.ID, true, 125, 0, 200, 200)
 		if err != nil || newHP != 75 || gotHP != 25 {
 			bea1 <- fmt.Sprintf("Bea's drink at 50/200: HP %d, %d at once, err %v; want 75, 25", newHP, gotHP, err)
 			return
 		}
-		c, changed, err := q.step(ctx, chars, nil, nil, bea.ID)
+		c, changed, err := q.step(ctx, chars, nil, bea.ID)
 		if err != nil || !changed || c == nil || c.HP != 100 {
 			bea1 <- fmt.Sprintf("Bea's step: %+v, changed %v, err %v; want HP 100", c, changed, err)
 			return
@@ -1626,7 +1626,7 @@ func TestPotionQueueTickStuckInAStoreCallHoldsUpNoOtherDrink(t *testing.T) {
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		_, _, _, _, err := q.drink(ctx, chars, nil, nil, aria.ID, true, 125, 0, 200, 200)
+		_, _, _, _, err := q.drink(ctx, chars, nil, aria.ID, true, 125, 0, 200, 200)
 		ariaDrink <- err
 	}()
 
@@ -1634,7 +1634,7 @@ func TestPotionQueueTickStuckInAStoreCallHoldsUpNoOtherDrink(t *testing.T) {
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		newHP, _, gotHP, _, err := q.drink(ctx, chars, nil, nil, bea.ID, true, 125, 0, 200, 200)
+		newHP, _, gotHP, _, err := q.drink(ctx, chars, nil, bea.ID, true, 125, 0, 200, 200)
 		if err != nil || newHP != 75 || gotHP != 25 {
 			bea1 <- fmt.Sprintf("Bea's drink at 50/200: HP %d, %d at once, err %v; want 75, 25", newHP, gotHP, err)
 			return
@@ -1757,7 +1757,7 @@ func TestPotionDrinkThatFailsLeavesTheQueueAsItWas(t *testing.T) {
 
 	// Nothing queued before: 50 + 0 <= 200 queues {25, 4}, and the failed
 	// heal takes it back out.
-	if _, _, _, _, err := q.drink(ctx, chars, nil, nil, c.ID, true, 125, 0, 200, 200); err == nil {
+	if _, _, _, _, err := q.drink(ctx, chars, nil, c.ID, true, 125, 0, 200, 200); err == nil {
 		t.Fatal("an absolute drink succeeded with a failing Heal")
 	}
 	if ids := q.characters(); len(ids) != 0 {
@@ -1766,7 +1766,7 @@ func TestPotionDrinkThatFailsLeavesTheQueueAsItWas(t *testing.T) {
 
 	// One entry of 4 x 30 queued before: it is kept, the failed drink's is not.
 	q.pushLocked(c.ID, potionPoolHP, potionEntry{step: 30, count: 4})
-	if _, _, _, _, err := q.drink(ctx, chars, nil, nil, c.ID, true, 125, 0, 200, 200); err == nil {
+	if _, _, _, _, err := q.drink(ctx, chars, nil, c.ID, true, 125, 0, 200, 200); err == nil {
 		t.Fatal("an absolute drink succeeded with a failing Heal")
 	}
 	if got := queuedFor(q, c.ID, potionPoolHP); got != 120 {
@@ -1774,7 +1774,7 @@ func TestPotionDrinkThatFailsLeavesTheQueueAsItWas(t *testing.T) {
 	}
 	// A percentage 200 at 50/200 overflows alone (50 + 200 - 200 > 0) and
 	// would empty the list; failed, the list comes back whole.
-	if _, _, _, _, err := q.drink(ctx, chars, nil, nil, c.ID, false, 200, 0, 200, 200); err == nil {
+	if _, _, _, _, err := q.drink(ctx, chars, nil, c.ID, false, 200, 0, 200, 200); err == nil {
 		t.Fatal("a percentage drink succeeded with a failing Heal")
 	}
 	if got := queuedFor(q, c.ID, potionPoolHP); got != 120 {
