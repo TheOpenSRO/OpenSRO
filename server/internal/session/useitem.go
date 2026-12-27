@@ -1199,12 +1199,16 @@ func UseItemHandler(chars character.Store, inv inventory.Store, items combat.Ite
 		}
 		// CheckEquipRequirements (0x4919e0, called at 0x510e96):
 		// the requirement categories are or-ed within a type and and-ed
-		// across them, so (1,1)+(1,40) is met at level 1. OPEN: the tier
-		// category (0x301) has no character source here, so it is not
-		// enforced.
+		// across them, so (1,1)+(1,40) is met at level 1. The tier category
+		// (0x301) compares the character's Hwan level and refuses 0x18F7.
 		if owned, err := chars.GetByID(ctx, characterID); err == nil && owned != nil {
-			if rerr := equipment.CheckRequirements(equipment.RequirementsOf(it), owned.Level, nil, nil); rerr != nil {
-				return sendUseResult(sess, &UseItemResult{Error: "your level is too low to use that item", Code: 0x186C, Remaining: int32(have)})
+			tier := func() (int, bool) { return int(hwanLevelOf(characterID)), true }
+			if rerr := equipment.CheckRequirements(equipment.RequirementsOf(it), owned.Level, nil, tier); rerr != nil {
+				code, msg := uint16(0x186C), "your level is too low to use that item"
+				if errors.Is(rerr, equipment.ErrTierTooLow) {
+					code, msg = 0x18F7, "your hwan level is too low to use that item"
+				}
+				return sendUseResult(sess, &UseItemResult{Error: msg, Code: code, Remaining: int32(have)})
 			}
 		}
 		note.characterID, note.refItemID = characterID, it.ID
