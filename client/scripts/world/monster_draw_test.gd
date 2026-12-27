@@ -727,7 +727,7 @@ func _test_class_scale(world: Node) -> void:
 ## class scale; an ordinary row without it keeps 1.0.
 func _test_row_scale(world: Node) -> void:
 	var rows := []
-	for pair in [["MOB_A", "150"], ["MOB_B", "100"]]:
+	for pair in [["MOB_A", "150"], ["MOB_B", "100"], ["MOB_TQ_SNAKEWOMAN", "500"], ["MOB_TQ_SNAKEMAN", "34"]]:
 		var cols := PackedStringArray()
 		cols.resize(60)
 		for i in range(60):
@@ -744,6 +744,8 @@ func _test_row_scale(world: Node) -> void:
 	var scales := NpcTableReader.parse_monster_scale(bytes, {})
 	_check(int(scales.get("MOB_A", 0)) == 150 and not scales.has("MOB_B"),
 		"parse_monster_scale keeps only a non-default Scale (150; 100 omitted)")
+	_check(not scales.has("MOB_TQ_SNAKEWOMAN") and int(scales.get("MOB_TQ_SNAKEMAN", 0)) == 34,
+		"the Tomb Snake Mistress is of her sisters' size (round 1203); the others keep the table's")
 	await _clear_monsters(world)
 	var bodies: Dictionary = world.get("_monster_bodies")
 	world.set("_monster_scale_by_code", {"MOB_TEST_2": 150})

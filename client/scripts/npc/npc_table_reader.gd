@@ -361,6 +361,10 @@ static func parse_slope_tilt(data: PackedByteArray, into: Dictionary = {}) -> Di
 ## Parses one part into {code -> percent} for monster rows (TypeID 1/2/1)
 ## whose value is not the default 100, merging into `into`.
 const COL_SCALE := 48
+## OURS (round 1203, the user's decision): sizes kept instead of the table's.
+## The Tomb Snake Mistress has 500 there, five times her sisters' size on the
+## same model and the only row with it, and the original draws her so (READ).
+const SCALE_OURS := {"MOB_TQ_SNAKEWOMAN": 100}
 static func parse_monster_scale(data: PackedByteArray, into: Dictionary = {}) -> Dictionary:
 	for line in _lines(data):
 		if not line.contains("\tMOB_"):
@@ -375,7 +379,7 @@ static func parse_monster_scale(data: PackedByteArray, into: Dictionary = {}) ->
 		var v := cols[COL_SCALE].strip_edges()
 		if not code.begins_with("MOB_") or not v.is_valid_int():
 			continue
-		var scale := int(v)
+		var scale: int = SCALE_OURS.get(code, int(v))
 		if scale > 0 and scale != 100:
 			into[code] = scale
 		else:

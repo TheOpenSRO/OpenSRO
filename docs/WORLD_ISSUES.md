@@ -7483,6 +7483,14 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1203 — the Tomb Snake Mistress is drawn at her sisters' size
+
+- The user: she stands there giant-sized without being a giant. READ: her characterdata Scale (column 48) is 500, the
+  only 500 in the table; the Tomb Snake Woman and Lady, on the same model, have 100. The original multiplies by it
+  without a limit (c:0x9d3a22 to 0x9d3a53), as we do since round 1128.
+- OURS, the user's decision: `NpcTableReader.SCALE_OURS` keeps her at 100. Champion and giant grow her as any other.
+- Test: `world/monster_draw_test.gd`.
+
 ## Round 1202 — A trace waits for the running attack to end (pull request #56 from Zeidev)
 
 **READ** (`Push`, `s:0x4ad630`; `FinishFront`, `s:0x4ad390`; `0x4ad320`; the keep-up phase, `s:0x4ad8e0`; the
