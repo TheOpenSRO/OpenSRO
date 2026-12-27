@@ -287,3 +287,26 @@ func TestControl949Groups(t *testing.T) {
 		t.Fatalf("no hooks: %d", code)
 	}
 }
+
+func TestControl949AutoEquipMenu(t *testing.T) {
+	f, g := newFixture949(t)
+	if _, m := f.get("/v1/ui/menu"); m["auto_equip_visibility"] != true {
+		t.Fatal(m)
+	}
+	policy := map[string]any{"grade": "moon", "below_top": 2, "plus": 6, "cleric_rod": true}
+	put := func() int {
+		code, _, _ := f.do("PUT", "/v1/ui/menu", map[string]any{"entries": []any{map[string]any{"id": "gear", "label": "Gear", "auto_equip": policy}}})
+		return code
+	}
+	if put() != 200 || len(g.menu) != 1 || g.menu[0].AutoEquip == nil || g.menu[0].AutoEquip.BelowTop != 2 {
+		t.Fatal(g.menu)
+	}
+	for key, bad := range map[string]any{"grade": "invalid", "below_top": -1, "plus": 251} {
+		old := policy[key]
+		policy[key] = bad
+		if put() != 400 {
+			t.Fatal(key)
+		}
+		policy[key] = old
+	}
+}

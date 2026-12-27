@@ -18,7 +18,7 @@ package session
 //   - the pieces carry inventory.AutoGear as their name string. That mark is
 //     what sells them for 1 gold (shop.SellTaxed) and keeps them from being
 //     broken down (compoundFits), and what "upgrade" looks for;
-//   - mode "all" fills every slot and puts the character's own pieces in the
+//   - both modes leave higher degrees on. Mode "all" fills other slots and puts the character's own pieces in the
 //     bag; a marked piece is replaced where it is and is gone. Mode "upgrade"
 //     changes only marked pieces that have a better one;
 //   - a European also gets a marked cleric rod in the bag, unless a cleric
@@ -39,12 +39,14 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/durability"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/events"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/gm"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/metrics"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/uihook"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
 
@@ -176,10 +178,14 @@ func highestMastery(levels map[int64]int, ids ...int64) int64 {
 	return best
 }
 
+func autoEuropeanMastery(levels map[int64]int) int64 {
+	return highestMastery(levels, 513, 514, 515, 516, 517, 518)
+}
+
 // autoWeapon is the weapon type for an empty hand (OURS).
 func autoWeapon(country int, levels map[int64]int) int {
 	if country == equipment.CountryEurope {
-		switch highestMastery(levels, 513, 514, 515, 516, 517, 518) {
+		switch autoEuropeanMastery(levels) {
 		case 514:
 			return autoTwoStaff
 		case 515:
@@ -207,7 +213,7 @@ func autoWeapon(country int, levels map[int64]int) int {
 // 515 and 518, robes 514 and 516 to 518).
 func autoArmour(country int, levels map[int64]int) int {
 	if country == equipment.CountryEurope {
-		switch highestMastery(levels, 513, 514, 515, 516, 517, 518) {
+		switch autoEuropeanMastery(levels) {
 		case 513:
 			return equipment.FamilyEuropeHeavy
 		case 515:
@@ -258,17 +264,135 @@ var autoAccessories = []struct {
 	piece int
 }{{equipment.SlotEarring, 1}, {equipment.SlotNecklace, 2}, {equipment.SlotRingLeft, 3}, {equipment.SlotRingRight, 3}}
 
+type autoLoadout struct {
+	c      *character.Character
+	levels map[int64]int
+	rows   map[equipment.Slot]*refdata.Item
+	held   map[equipment.Slot]equipment.Equipped
+}
+
+func readAutoLoadout(ctx context.Context, gmd *gm.Deps, cid int64) (autoLoadout, error) {
+	c, err := gmd.Chars.GetByID(ctx, cid)
+	if err != nil {
+		return autoLoadout{}, err
+	}
+	levels, err := gmd.Skills.MasteryLevels(ctx, cid)
+	if err != nil {
+		return autoLoadout{}, err
+	}
+	on, err := gmd.Equip.Get(ctx, cid)
+	if err != nil {
+		return autoLoadout{}, err
+	}
+	held := map[equipment.Slot]equipment.Equipped{}
+	rows := map[equipment.Slot]*refdata.Item{}
+	for _, x := range on {
+		held[x.Slot] = x
+		it, err := gmd.Items.GetItem(ctx, x.ItemID)
+		if err != nil {
+			return autoLoadout{}, fmt.Errorf("auto-equip: worn item %d: %w", x.ItemID, err)
+		}
+		rows[x.Slot] = it
+	}
+
+	return autoLoadout{c, levels, rows, held}, nil
+}
+
+// autoAvailable checks the final set, even if the next piece unlocks later.
+// On a store error leave the button available. The grant always checks again.
+func autoAvailable(ctx context.Context, gmd *gm.Deps, cid int64, policy *uihook.AutoEquip) bool {
+	table, err := autoTableOf(ctx, gmd.Items)
+	if err != nil {
+		return true
+	}
+	capLevel := settings.Get().LevelCap
+	degree := table.top(capLevel) - policy.BelowTop
+	if degree < 1 {
+		return false
+	}
+	load, err := readAutoLoadout(ctx, gmd, cid)
+	if err != nil {
+		return true
+	}
+	c := *load.c
+	if capLevel == 0 {
+		capLevel = settings.MaxLevelSetting
+	}
+	c.Level = capLevel
+	// Keep the actual rankings for weapon and armour selection. Project
+	// trained masteries to the cap for the wear requirements only.
+	mastery := masteryLookup(characterCountry(&c), load.levels)
+	finalMastery := func(id int) (int, bool) {
+		n, ok := mastery(id)
+		if n > 0 || (characterCountry(&c) == equipment.CountryEurope && int64(id) == autoEuropeanMastery(load.levels)) {
+			return capLevel, true
+		}
+		return n, ok
+	}
+	grade := autoGrades[policy.Grade]
+	plan := planAutoGearWithMastery(table, &c, load.rows, load.levels, grade, degree, policy.ClericRod, finalMastery)
+	r := control.AutoEquipRequest{Mode: control.AutoEquipAll, Plus: policy.Plus}
+	for _, p := range plan.wear {
+		x := load.held[p.slot]
+		if p.item != nil && (x.Creator != inventory.AutoGear || autoStale(load.rows[p.slot], p.item, x.Instance(), r)) {
+			return true
+		}
+	}
+	// The spare rod and other issued pieces in the bag also grow in place.
+	peek, ok := gmd.Inv.(inventory.Peeker)
+	if !ok {
+		return true
+	}
+	bag, err := peek.Peek(ctx, cid)
+	if err != nil {
+		return true
+	}
+	needRod := plan.rod != nil
+	for _, slot := range bag {
+		if slot.Creator != inventory.AutoGear {
+			continue
+		}
+		it, err := gmd.Items.GetItem(ctx, slot.ItemID)
+		if err != nil || it == nil {
+			return true
+		}
+		if it.TypeID3 == equipment.FamilyWeapon && it.TypeID4 == autoClericRod {
+			needRod = false
+		}
+		want := table.best(&c, autoKind{it.TypeID3, it.TypeID4, grade}, degree, finalMastery)
+		if want != nil && want.ItemClass >= it.ItemClass && autoStale(it, want, slot.Instance(), r) {
+			return true
+		}
+	}
+	return needRod
+}
+
 // planAutoGear is the set for c over what it wears.
 func planAutoGear(t *autoTable, c *character.Character, worn map[equipment.Slot]*refdata.Item, levels map[int64]int, grade string, degree int, rod bool) autoPlan {
+	return planAutoGearWithMastery(t, c, worn, levels, grade, degree, rod, masteryLookup(characterCountry(c), levels))
+}
+
+func planAutoGearWithMastery(t *autoTable, c *character.Character, worn map[equipment.Slot]*refdata.Item, levels map[int64]int, grade string, degree int, rod bool, mastery func(int) (int, bool)) autoPlan {
 	var p autoPlan
 	country := characterCountry(c)
-	mastery := masteryLookup(country, levels)
 	best := func(family, piece int) *refdata.Item {
 		return t.best(c, autoKind{family, piece, grade}, degree, mastery)
 	}
 	put := func(slot equipment.Slot, family, piece int) *refdata.Item {
 		it := best(family, piece)
-		if it != nil {
+		// A protected slot still counts toward the chosen armour family.
+		// A two-handed weapon must also be allowed to clear the shield.
+		higher := func(slot equipment.Slot) bool {
+			old := worn[slot]
+			return old != nil && old.TypeID2 == equipment.TypeEquipment && itemDegree(old) > itemDegree(it)
+		}
+		if it == nil {
+			return nil
+		}
+		if slot == equipment.SlotWeapon && it.TwoHanded && (higher(slot) || higher(equipment.SlotShield)) {
+			return nil
+		}
+		if !higher(slot) {
 			p.wear = append(p.wear, autoWear{slot, it})
 		}
 		return it
@@ -405,28 +529,11 @@ func (w *ctlWrites) autoEquip(ctx context.Context, r control.AutoEquipRequest) (
 		if err := claimIn(ctx, r.Claim); err != nil {
 			return err
 		}
-		c, err := gmd.Chars.GetByID(ctx, cid)
+		load, err := readAutoLoadout(ctx, gmd, cid)
 		if err != nil {
 			return err
 		}
-		levels, err := gmd.Skills.MasteryLevels(ctx, cid)
-		if err != nil {
-			return err
-		}
-		on, err := gmd.Equip.Get(ctx, cid)
-		if err != nil {
-			return err
-		}
-		held := map[equipment.Slot]equipment.Equipped{}
-		rows := map[equipment.Slot]*refdata.Item{}
-		for _, x := range on {
-			held[x.Slot] = x
-			it, err := gmd.Items.GetItem(ctx, x.ItemID)
-			if err != nil {
-				return fmt.Errorf("auto-equip: worn item %d: %w", x.ItemID, err)
-			}
-			rows[x.Slot] = it
-		}
+		c, rows, levels, held := load.c, load.rows, load.levels, load.held
 		plan := planAutoGear(table, c, rows, levels, grade, out.Degree, r.ClericRod)
 		inBag, err := gmd.Inv.List(ctx, cid)
 		if err != nil {
@@ -566,6 +673,9 @@ func (w *ctlWrites) autoEquip(ctx context.Context, r control.AutoEquipRequest) (
 			sendToPeer(e.Session, &proto.Packet{Opcode: OpInventoryListResult,
 				Data: bagListResult(ctx, gmd.Inv, cid, now, gmd.Items).Encode()})
 		}
+	}
+	if uiCapable(e.Session) {
+		uiSendMenu(e.Session, false)
 	}
 	return out, nil
 }

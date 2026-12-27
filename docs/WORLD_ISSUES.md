@@ -7483,6 +7483,24 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1232 — Auto-equip keeps higher degrees and hides after the final set
+
+**OURS.** The manual grant treated every slot as replaceable. At level 110 it could
+put a degree 11 set into the bag and dress the player in degree 10. A previously
+issued higher piece could be lost if the operator lowered the limit.
+
+Both paths in `server/internal/session/autoequip1181.go` now skip higher degrees
+before moving or discarding anything. A two-handed weapon also checks the shield.
+The menu uses the same item selection at the server's level cap with the operator's
+grade, degree offset, plus and spare rod choice. The server filters the entry for
+each character and rejects late clicks. OpenFilter v0.3.1 supplies the settings
+when the server advertises support. No new client packet or stored flag is needed.
+
+**Tests.** `TestAutoEquipHigherDegree`, `TestAutoEquipMixedHigherShield`,
+`TestAutoEquipMenuFinalSet` and `TestAutoEquipFinalMasteryAndRod` cover personal
+and issued gear, mixed slots, two clients, re-entry, changed limits and European
+masteries. `TestControl949AutoEquipMenu` checks the menu API.
+
 ## Round 1231 — End the hide buff on a monster capsule and a summon scroll (pull request #69 from Zeidev)
 
 **What.** Two more uses end the hide buff, besides opening an NPC (round 1227): a monster mask
