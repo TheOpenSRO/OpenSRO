@@ -42,3 +42,15 @@ func TestDeathEndsOpenMarketSearch(t *testing.T) {
 		t.Fatal("death left the market search open")
 	}
 }
+
+// The logout request's CloseTradeAndStall ends an open market search before
+// the countdown starts.
+func TestLogoutEndsOpenMarketSearch(t *testing.T) {
+	f := setupMarketTest(t)
+	sess := f.open(t, "A")
+	t.Cleanup(func() { stopLogout(sess) })
+	handleLogoutRequest(sess, f.hub, []byte{1})
+	if marketRT.Load().isOpen(f.ariaID) {
+		t.Fatal("the logout countdown left the market search open")
+	}
+}
