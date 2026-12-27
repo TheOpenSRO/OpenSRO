@@ -151,14 +151,7 @@ func interactionInReach(hub *world.Hub, sess *gateway.Session, service byte) boo
 
 // NPCTalkHandler answers 0x7045, 0x7046 and 0x704B, and OpenSRO's own
 // OpNpcAction (round 872, fgwreset.go).
-func NPCTalkHandler(hub *world.Hub, trades *trade.Hub, scrolls ...*ScrollCaster) gateway.Handler {
-	var caster *ScrollCaster
-	for _, s := range scrolls {
-		if s != nil {
-			caster = s
-			break
-		}
-	}
+func NPCTalkHandler(hub *world.Hub, trades *trade.Hub) gateway.Handler {
 	return func(ctx context.Context, sess *gateway.Session, p *proto.Packet) error {
 		// Round 869: the session's own world (gameworlds.go).
 		hub := hub.For(sess)
@@ -166,7 +159,7 @@ func NPCTalkHandler(hub *world.Hub, trades *trade.Hub, scrolls ...*ScrollCaster)
 		case npctalk.OpSelect:
 			handleNPCSelect(sess, p.Data, hub, trades)
 		case npctalk.OpOpen:
-			handleNPCOpen(sess, p.Data, hub, trades, caster)
+			handleNPCOpen(sess, p.Data, hub, trades)
 		case npctalk.OpEnd:
 			handleNPCEnd(sess, p.Data, hub)
 		case testnpc.OpNpcAction:
@@ -300,7 +293,7 @@ func handleNPCSelect(sess *gateway.Session, data []byte, hub *world.Hub, trades 
 // handleNPCOpen is GObjPC_HandleShopMsg_046 (0x510250): busy 0x1C0B first,
 // then the target and the offered-id test (5) on the select's set, then the
 // id's own gate, then {1, id} and the mode.
-func handleNPCOpen(sess *gateway.Session, data []byte, hub *world.Hub, trades *trade.Hub, scrolls *ScrollCaster) {
+func handleNPCOpen(sess *gateway.Session, data []byte, hub *world.Hub, trades *trade.Hub) {
 	// Round 869: the session's own world (gameworlds.go).
 	hub = hub.For(sess)
 	// CGObjPC::OnNPCTalkReq ends the hide buff (sSkillActor::End(0)) before it
@@ -329,8 +322,7 @@ func handleNPCOpen(sess *gateway.Session, data []byte, hub *world.Hub, trades *t
 		offeredSet = nil
 	}
 	npcInteractions.mu.Unlock()
-	if busy || (trades != nil && trades.Busy(e.CharacterID)) ||
-		attackHoldsMove(sess, e.CharacterID) || (scrolls != nil && scrolls.Casting(e.CharacterID)) {
+	if busy || (trades != nil && trades.Busy(e.CharacterID)) || attackHoldsMove(sess, e.CharacterID) {
 		sendNPCTalk(sess, npctalk.OpOpenResult, npctalk.EncodeFail(npctalk.CodeBusy))
 		return
 	}

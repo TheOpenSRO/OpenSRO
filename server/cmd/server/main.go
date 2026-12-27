@@ -3308,7 +3308,7 @@ func main() {
 		session.PingHandler(),
 		// The retail NPC interaction (round 727): select 0x7045 -> 0xB045
 		// with the NPC's interaction ids, open 0x7046 -> 0xB046, end 0x704B.
-		session.NPCTalkHandler(hub, trades, scrollCaster),
+		session.NPCTalkHandler(hub, trades),
 		// The battle arena's sign-up (round 1040): 0x74D3 -> 0x34D2.
 		session.ArenaHandler(hub),
 		session.TempleHandler(hub),

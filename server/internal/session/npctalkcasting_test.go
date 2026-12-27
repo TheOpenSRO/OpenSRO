@@ -3,6 +3,7 @@ package session
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
@@ -33,8 +34,9 @@ func TestNPCTalkOpenRefusedWhileCasting(t *testing.T) {
 	authenticate(sess, 1, "Aria")
 	hub.Enter(sess, c.ID, "Aria", 1, "jangan", world.Position{X: 50, Z: 0})
 	t.Cleanup(func() { ForgetNPCInteraction(sess.ID()) })
-	scrolls := &ScrollCaster{casting: map[int64]*scrollCast{c.ID: {}}}
-	handle := NPCTalkHandler(hub, trade.NewHub(), scrolls)
+	handle := NPCTalkHandler(hub, trade.NewHub())
+	keepUp.armRun(c.ID, 9001, time.Hour, &swingCast{}, func(*autoRun) (time.Duration, bool) { return time.Hour, true })
+	t.Cleanup(func() { keepUp.Cancel(c.ID) })
 	if err := handle(ctx, sess, &proto.Packet{Opcode: npctalk.OpOpen,
 		Data: npctalk.EncodeOpen(npc.UID, 1)}); err != nil {
 		t.Fatal(err)
@@ -48,7 +50,7 @@ func TestNPCTalkOpenRefusedWhileCasting(t *testing.T) {
 	if string(got) != string(npctalk.EncodeFail(npctalk.CodeBusy)) {
 		t.Fatalf("NPC open while casting: % x, want busy", got)
 	}
-	delete(scrolls.casting, c.ID)
+	keepUp.Cancel(c.ID)
 	if err := handle(ctx, sess, &proto.Packet{Opcode: npctalk.OpOpen,
 		Data: npctalk.EncodeOpen(npc.UID, 1)}); err != nil {
 		t.Fatal(err)
