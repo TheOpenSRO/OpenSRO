@@ -304,6 +304,7 @@ func handleShopBuy(ctx context.Context, sess *gateway.Session, p *proto.Packet, 
 	if errStr != "" {
 		return sess.Send(&proto.Packet{Opcode: OpShopBuyResult, Data: (&ShopBuyResult{Reason: errStr}).Encode()})
 	}
+	haltForStorageOperation(hub, sess)
 	if !interactionInReach(hub, sess) {
 		return sess.Send(&proto.Packet{Opcode: OpShopBuyResult, Data: (&ShopBuyResult{Reason: "out of interaction range"}).Encode()})
 	}
@@ -382,6 +383,7 @@ func handleShopSell(ctx context.Context, sess *gateway.Session, p *proto.Packet,
 	if errStr != "" {
 		return sess.Send(&proto.Packet{Opcode: OpShopSellResult, Data: (&ShopSellResult{Reason: errStr}).Encode()})
 	}
+	haltForStorageOperation(hub, sess)
 	if !interactionInReach(hub, sess) {
 		return sess.Send(&proto.Packet{Opcode: OpShopSellResult, Data: (&ShopSellResult{Reason: "out of interaction range"}).Encode()})
 	}

@@ -94,6 +94,17 @@ func ForgetNPCInteraction(id uint64) {
 	npcInteractions.mu.Unlock()
 }
 
+// haltForStorageOperation is CGObjPC::StorageOperation's opening StopMove:
+// every shop and warehouse item operation ends the mover's current leg.
+func haltForStorageOperation(hub *world.Hub, sess *gateway.Session) {
+	if hub == nil || sess == nil {
+		return
+	}
+	if e, ok := hub.For(sess).EntityBySession(sess.ID()); ok {
+		haltForState(hub, e.CharacterID)
+	}
+}
+
 // NPCInteractionMode is the session's INTERACTMODE (tests, and the store and
 // warehouse handlers when they move to it).
 // interactionInReach reports whether the session's open NPC interaction is
