@@ -33,9 +33,11 @@ func TestNPCTalkOpenRefusedInOpenMarket(t *testing.T) {
 	authenticate(sess, 1, "Aria")
 	hub.Enter(sess, c.ID, "Aria", 1, "jangan", world.Position{X: 50, Z: 0})
 	t.Cleanup(func() { ForgetNPCInteraction(sess.ID()) })
-	marketRT.Store(&marketRuntime{open: map[int64]uint64{c.ID: sess.ID()}})
+	trades := trade.NewHub()
+	OpenMarketHandler(MarketDeps{Hub: hub, Trades: trades}, nil)
+	marketRT.Load().open[c.ID] = sess.ID()
 	t.Cleanup(func() { marketRT.Store(nil) })
-	handle := NPCTalkHandler(hub, trade.NewHub())
+	handle := NPCTalkHandler(hub, trades)
 	if err := handle(ctx, sess, &proto.Packet{Opcode: npctalk.OpOpen,
 		Data: npctalk.EncodeOpen(npc.UID, 1)}); err != nil {
 		t.Fatal(err)

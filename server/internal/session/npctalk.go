@@ -322,8 +322,7 @@ func handleNPCOpen(sess *gateway.Session, data []byte, hub *world.Hub, trades *t
 		offeredSet = nil
 	}
 	npcInteractions.mu.Unlock()
-	if busy || (trades != nil && trades.Busy(e.CharacterID)) || attackHoldsMove(sess, e.CharacterID) ||
-		(marketRT.Load() != nil && marketRT.Load().isOpen(e.CharacterID)) {
+	if busy || (trades != nil && trades.Busy(e.CharacterID)) || attackHoldsMove(sess, e.CharacterID) {
 		sendNPCTalk(sess, npctalk.OpOpenResult, npctalk.EncodeFail(npctalk.CodeBusy))
 		return
 	}
