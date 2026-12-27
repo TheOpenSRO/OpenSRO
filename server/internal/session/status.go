@@ -728,6 +728,14 @@ func (s *statusRuntime) recovered(characterID int64, amount int, mp bool) int {
 	return statuseffect.Recovered(amount, cut)
 }
 
+// zombie reports whether characterID holds the zombie state: its HP potions
+// hurt instead of healing (0x49b912).
+func (s *statusRuntime) zombie(characterID int64) bool {
+	holds := false
+	s.holderRead(characterID, func(h *statuseffect.Holder) { holds = h.Holds(statuseffect.SlotZombie) })
+	return holds
+}
+
 // parryAfterShock scales the complete param 9, including the innate
 // character rate and equipment (READ 0x4a4850, abnormal scale slot).
 func (s *statusRuntime) parryAfterShock(id int64, rate float64) float64 {

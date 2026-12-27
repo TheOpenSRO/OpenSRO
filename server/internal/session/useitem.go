@@ -819,6 +819,24 @@ func (q *PotionQueue) drink(ctx context.Context, chars character.Store, mp *mana
 	if mp != nil {
 		curMP = mp.Current(characterID, maxMP)
 	}
+	// A zombie's drink is not queued (0x49b91b..0x49b937): ConsumeHpMp takes the whole
+	// HP amount now, clamped at 1 HP, and ApplyHPMPDelta gives the MP amount
+	// now (its recover cut still applies). The one-second steps never test
+	// the state, so only a drink as a zombie takes this branch.
+	if statusFX.zombie(characterID) {
+		dmg := min(hp, max(c.HP-1, 0))
+		newHP, newMP = c.HP, curMP
+		if dmg > 0 {
+			if newHP, _, err = chars.ApplyDamage(ctx, characterID, dmg); err != nil {
+				return 0, 0, 0, 0, err
+			}
+		}
+		mpAmount = statusFX.recovered(characterID, mpAmount, true)
+		if mpAmount > 0 && mp != nil {
+			newMP = mp.Restore(characterID, maxMP, mpAmount)
+		}
+		return newHP, newMP, newHP - c.HP, newMP - curMP, nil
+	}
 	q.mu.Lock()
 	saved, had := q.saveLocked(characterID)
 	nowHP, nowMP := q.landLocked(characterID, absolute, hp, mpAmount, c.HP, maxHP, curMP, maxMP)
@@ -1002,32 +1020,18 @@ func potionQueueTick(ctx context.Context, hub *world.Hub, chars character.Store,
 // potions nil gives the handler a queue of its own that nothing steps: only
 // what lands at once arrives (tests that do not follow the steps).
 //
-// Two DISCLOSED GAPS sit between it and the pool:
+// A zombie's drink is the one exception (0x49b912): the HP amount hurts at
+// once through ConsumeHpMp, clamped at 1 HP, and the MP amount lands with
+// ApplyHPMPDelta; the queue is skipped (drink).
 //
-//   - A zombie (status bit 0x20 at pc+0xd34, the status manager at pc+0xd30;
-//     slot 5 in docs/protocol/status_effects.md) is HURT by the HP amount:
-//     0x49b912 sends it to vtable +0x308 (slot 194, IGObj::ConsumeHpMp) and
-//     applies the MP amount directly. Characters carry states since round
-//     659, but this path does not read the zombie bit yet (OPEN, round 786).
-//   - Panic and combustion, the next paragraph.
-//
-// ApplyHPMPDelta's own step is a no-op ONLY while neither panic nor combustion
-// is on the character, and OpenSRO does not model it.
-// GObjPC::FUN_004a86a0 (ApplyHPMPDelta) multiplies the HP amount by
-// (1 - param143/100) and the MP amount by (1 - param144/100) before the adjust
-// that writes the pool (`MOV EAX,0x8f` / `MOV EAX,0x90` into
+// ApplyHPMPDelta's recover cut (GObjPC::FUN_004a86a0) multiplies the HP amount
+// by (1 - param143/100) and the MP amount by (1 - param144/100) before the
+// adjust that writes the pool (`MOV EAX,0x8f` / `MOV EAX,0x90` into
 // ParamKeeper_GetParamChecked 0x4b3740 on the keeper at +0x1ec, then 0x4a86c9
 // `fdiv` by the 100.0 at .rdata 0xb45af0, `fld1`, `fsubrp` (DE E1: 1 - p/100),
-// `fimul` the amount). The 2026-09-15 finding that "neither has a SetParam
-// site anywhere in the binary" was wrong: AbnormalState_Panic_Apply21
-// (0x4a5320) writes param 143 (0x4a5418 `mov edi,0x8f`; 0x4a541d
-// `call 0x4b3510` ParamKeeper_SetParam) and AbnormalState_Combustion_Apply22
-// (0x4a54a0) writes 144 (0x4a5598 `mov edi,0x90`; 0x4a559d), each from the
-// effect's +0x34 value, while the state is on -- recorded since round 248 in
-// docs/protocol/status_effects.md (bits 21/22) and
-// docs/protocol/param_writers.md. So a panic (combustion) effect cuts a
-// potion's HP (MP) by its percentage, and OpenSRO heals the full amount
-// regardless.
+// `fimul` the amount). AbnormalState_Panic_Apply21 (0x4a5320) writes param
+// 143 and AbnormalState_Combustion_Apply22 (0x4a54a0) writes 144 while the
+// state is on; applyPotion applies that cut through statusFX.recovered.
 //
 // An item whose CanUse bit is clear (refdata.Item.CanUse, itemdata column 24)
 // is refused before its type or reuse delay is read, as the engine refuses it

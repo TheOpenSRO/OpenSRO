@@ -7483,6 +7483,23 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1199 — A zombie's HP potion hurts instead of healing (pull request #57 from Zeidev)
+
+**READ** (`CGItemExpendable`'s use, `s:0x49b90c..0x49b946`; `CGObjChar::ConsumeHpMp`, `s:0x4a8770`;
+`ApplyHPMPDelta`, `s:0x4a86a0`; the potion step, `s:0x49a510`). A zombie (status bit 0x20) that drinks a
+recovery potion loses the whole HP amount at once and gains the whole MP amount at once. Nothing is queued.
+`ConsumeHpMp` takes at most current HP - 1, so the drink cannot kill, and the panic cut does not apply to
+the loss; the combustion cut applies to the MP. The state is tested at the drink only: a potion drunk
+before it goes on healing step by step.
+
+**What changed.** `PotionQueue.drink` takes that branch before it queues anything (`statusFX.zombie`).
+Added while merging: the reply keeps the player's MP when the potion has no MP amount (it said 0).
+
+**The client** shows no "Recovered" line for a loss; its bars follow the reply.
+
+**Tests.** `zombiepotion1146_test.go`: the whole amount with nothing queued, the last HP kept, earlier
+steps still healing, and the MP of both kinds of potion. Closes the zombie potion that round 786 left open.
+
 ## Round 1198 — An immobile unique ignores an attacker out of its sight (pull request #55 from Zeidev)
 
 **READ** (`CreditAttacker`, `s:0x5473c0`; `CAIState::OnAttacked`, `s:0x558ea0`; `CAIState_BATTLE::OnAttacked`,
