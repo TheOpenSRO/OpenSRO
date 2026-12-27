@@ -7483,6 +7483,19 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1237 — Answer code 3 for a berserk activation while already berserk (pull request #74 from Zeidev)
+
+**What.** A berserk activation while berserk is already running is refused with code 3. It was
+refused before, without a code. The client shows no line for 3, as in the original.
+
+**READ, the original's server.** `GObjPC_HandleBerserkMsg` (`s:0x515b30`) tests in this order: the
+arrival's protection (4, `s:0x515b69`), a transformation or hiding (5, `s:0x515b7a`..`0x515bca`),
+berserk already (3, `s:0x515bf9`), then the orbs (1, `s:0x515c00`). The code 3 sits at the same
+place here.
+
+**OPEN.** Too few orbs are still answered without the original's code 1: the client's line for a
+gauge that is not full is OURS and hangs on the missing code.
+
 ## Round 1236 — Refuse opening an NPC during an attack's windup (pull request #73 from Zeidev)
 
 **What.** An NPC does not open during an attack's windup, or while a skill chain still has a blow

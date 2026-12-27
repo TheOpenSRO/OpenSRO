@@ -171,6 +171,13 @@ func handleBerserk(ctx context.Context, sess *gateway.Session, p *proto.Packet, 
 			Gauge: int32(zerk.Gauge(characterID)), Active: zerk.Active(characterID), Code: 5,
 		}).Encode()})
 	}
+	// GObjPC_HandleBerserkMsg_0a7: berserk already answers 3, after the
+	// protection and transform/hide refusals and before the orbs are counted.
+	if zerk.Active(characterID) {
+		return sess.Send(&proto.Packet{Opcode: OpBerserkResult, Data: (&BerserkResult{
+			Gauge: int32(zerk.Gauge(characterID)), Active: true, Code: 3,
+		}).Encode()})
+	}
 	// Round 940: a scoped rule refuses an activation the gauge would make
 	// (scopedrules940.go); the orbs are kept.
 	if zerk.Charges(characterID) >= berserk.Orbs && !zerk.Active(characterID) &&
