@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.858**, updated 2026-12-27.
+Client **v0.1.859**, updated 2026-12-27.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -385,7 +385,7 @@ OpenFilter is an optional web panel and proxy for OpenSRO servers.
 | Player moderation | ✅ Supported | Kick, mute or ban players from the panel. |
 | Connection limits | ✅ Supported | Cap connections per address and restrict simultaneous logins. |
 | Chat filters | ✅ Supported | Filter words and set message length limits. |
-| Auto-equip | ✅ Supported | A button beside the minimap gives players a Seal set for their level and upgrades it when they teleport. |
+| Auto-equip | ✅ Supported | The minimap button gives Seal gear and upgrades it on teleport. Higher-degree gear stays on. The button hides after the last upgrade with OpenFilter v0.3.1. |
 | Automatic rewards | ✅ Supported | Award silk or items for leveling up, killing uniques or enhancing gear. |
 
 <details>
