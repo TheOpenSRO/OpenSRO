@@ -253,6 +253,13 @@ func endOpenMarketSearch(sess *gateway.Session) {
 	}
 }
 
+// endOpenMarketSearchForCharacter is the same by character id (a death).
+func endOpenMarketSearchForCharacter(characterID int64) {
+	if rt := marketRT.Load(); rt != nil {
+		rt.forgetCharacter(characterID)
+	}
+}
+
 func (rt *marketRuntime) forget(session uint64) {
 	rt.mu.Lock()
 	defer rt.mu.Unlock()
@@ -260,6 +267,17 @@ func (rt *marketRuntime) forget(session uint64) {
 		if rt.open[v.character] == session {
 			delete(rt.open, v.character)
 		}
+		delete(rt.views, session)
+	}
+}
+
+// forgetCharacter closes a character's market when the caller only has its
+// id (a death's LeaveTradeStates, s:0x4def00's state byte 6 = 9).
+func (rt *marketRuntime) forgetCharacter(characterID int64) {
+	rt.mu.Lock()
+	defer rt.mu.Unlock()
+	if session, ok := rt.open[characterID]; ok {
+		delete(rt.open, characterID)
 		delete(rt.views, session)
 	}
 }

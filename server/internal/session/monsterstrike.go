@@ -874,6 +874,7 @@ func finishKill(ctx context.Context, deps strikeDeps, c *character.Character, ca
 	cancelActions(characterID)
 	exchangeEnd(characterID, ExchangeErrCancel)
 	stallEnd(characterID, StallErrClosedDeath)
+	endOpenMarketSearchForCharacter(characterID)
 	endNPCTalkOnDeath(deps.hub, characterID)
 	// A death ends every buff on this path too (the rounds 636-640
 	// integration review), as markDead's does on the dead-state path (round

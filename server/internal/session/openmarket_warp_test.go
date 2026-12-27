@@ -3,6 +3,7 @@ package session
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
@@ -25,5 +26,19 @@ func TestWarpEndsOpenMarketSearch(t *testing.T) {
 	}
 	if _, still := rt.views[sess.ID()]; still {
 		t.Fatal("the warp left the market view behind")
+	}
+}
+
+// A death ends an open market search too (LeaveTradeStates, s:0x52b040's
+// state byte 6 = 9).
+func TestDeathEndsOpenMarketSearch(t *testing.T) {
+	f := setupMarketTest(t)
+	f.open(t, "A")
+	if !marketRT.Load().isOpen(f.ariaID) {
+		t.Fatal("setup: the market is not open")
+	}
+	markDead(strikeDeps{hub: f.hub}, f.ariaID, time.Now())
+	if marketRT.Load().isOpen(f.ariaID) {
+		t.Fatal("death left the market search open")
 	}
 }
