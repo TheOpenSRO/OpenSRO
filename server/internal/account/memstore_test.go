@@ -85,7 +85,7 @@ func TestAuthenticateReturnsCopyNotInternalPointer(t *testing.T) {
 
 // The warehouse size (round 498): 0 until an expansion is stored, then grown
 // from max(stored, base) by the amount, refused -- unchanged -- past the
-// ceiling. The numbers are the warehouse's: base storage.DefaultCapacity (50),
+// ceiling. The numbers are the warehouse's: base storage.DefaultCapacity (50 until round 1238),
 // +30 a use, ceiling 210 (ExpandInventory kind 3, 0x4e194d `cmp ecx,0xd2`).
 func TestMemStoreChestSize(t *testing.T) {
 	ctx := context.Background()

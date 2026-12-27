@@ -270,6 +270,14 @@ func _check_gestures() -> void:
 	script.source_code = RECORDER
 	_check(script.reload() == OK, "the recording HudPanels compiles")
 	var panels = script.new()
+	# Round 1238: where a deposit goes, and -1 when the storage is full.
+	var held := []
+	for i in 50:
+		held.append({"slot_index": i})
+	_check(panels.first_free_storage_slot(held, 50) == -1, "a storage of 50 with 50 stacks is full")
+	_check(panels.first_free_storage_slot(held, 150) == 50, "with five pages the next slot is 50")
+	held.remove_at(7)
+	_check(panels.first_free_storage_slot(held, 50) == 7, "a gap is filled first")
 	panels.set("_items_loaded", true)
 	var item := ItemTableReader.Item.new()
 	item.id = 7

@@ -55,20 +55,21 @@ import (
 // refuses once current + 30 would pass 0xd2 = 210
 // (inventory.MaxStorageExpansionSlots).
 //
-// So this number is DISCLOSED, not grounded: 50 is what this server has
-// enforced since the warehouse existed (inherited from the bag's
-// SlotsPerCharacter), kept so no tester's reach shrinks. The client pages the
+// So this number is OURS (round 1238): five pages, 150. It is also the size
+// the original's own limits point to (INFERRED, see MaxAdditions). It was 50
+// until then, inherited from the bag's SlotsPerCharacter. The client pages the
 // warehouse by 30 (CIFStorageRoom::Create builds 0x1e slot controls and
-// addresses a slot as cell + page*0x1e, client 0x6cd350), so 50 shows as a
-// full page and a page of 20. It is the size of every account whose
+// addresses a slot as cell + page*0x1e, client 0x6cd350), so 50 showed as a
+// full page and a second one whose last ten cells took nothing: a size should
+// be a multiple of 30. It is the size of every account whose
 // `accounts.chest_size` is still 0 -- OpenSRO's stand-in for the missing
 // `_ChestInfo` row. The warehouse expansion item (round 498, Expand) stores a
 // size from here upwards, capped at MaxCapacity.
-const DefaultCapacity = 50
+const DefaultCapacity = 150
 
 // MaxCapacity is the largest warehouse the game's expander allows: the kind-3
 // path refuses when current + amount would exceed 0xd2, so 210 -- and with the
-// item's 30-slot steps from 50 the reachable sizes are 80, 110, 140, 170, 200.
+// item's 30-slot steps from 150 the reachable sizes are 180 and 210.
 const MaxCapacity = inventory.MaxStorageExpansionSlots
 
 // MaxAdditions is how many times one account may use the warehouse expansion
@@ -76,9 +77,8 @@ const MaxCapacity = inventory.MaxStorageExpansionSlots
 // description, MEASURED from the archive's textdata, round 838). The original
 // gets the limit out of its sizes -- a 150-slot chest (INFERRED: the only
 // 30-slot page count that lets two +30 uses pass the READ 210 bound and refuses
-// a third) -- and keeps no count. OpenSRO's start is the disclosed 50 above,
-// which would let five uses through, so the limit is counted in the size
-// instead (OURS): AdditionCeiling.
+// a third) -- and keeps no count. OpenSRO starts at 150 too since round 1238;
+// AdditionCeiling still counts the limit in the size, for any other start.
 const MaxAdditions = 2
 
 // AdditionCeiling is the largest warehouse the expansion item may leave, an
@@ -168,7 +168,7 @@ type Balances struct {
 // (round 501): a Withdraw from a slot at or past DefaultCapacity of an
 // expanded warehouse whose bag add is then refused, when the chest-size read
 // ALSO fails for move's refund -- the refund is bounded by DefaultCapacity, so
-// it fails if slots 0..49 hold no room for it, and move returns its "character
+// it fails if slots 0..149 hold no room for it, and move returns its "character
 // may have lost an item" error. It needs the bag to refuse and the read to
 // fail within one request. The warehouse store takes it through
 // SetCapacityFunc; the game reads the same field for its bound

@@ -6,6 +6,7 @@
 // Every rule here is READ from SR_GameServer.exe unless marked:
 //
 //   - the size is a table by guild level, s:0xc6b5f0 = {0, 0, 30, 60, 90, 120}
+//     (OURS since round 1238: 150 at level 5, five pages)
 //     (GObjPC::FUN_005c4ba0 indexes it with CGuild::GetLevel; FUN_004e1ad0
 //     builds the chest with it, container type 4, ceiling 0xd2);
 //   - level 2 is the floor (0x4c4a UIIT_MSG_GUILD_WAREHOUSE_LIMIT, s:0x5c7468);
@@ -48,8 +49,9 @@ import (
 const MinLevel = 2
 
 // slotsByLevel is the storage's size by guild level (READ s:0xc6b5f0, dwords;
-// its only reader is s:0x5c4ba8).
-var slotsByLevel = [...]int{0, 0, 30, 60, 90, 120}
+// its only reader is s:0x5c4ba8), but for level 5: the original's 120 is 150
+// here, five pages (OURS, round 1238).
+var slotsByLevel = [...]int{0, 0, 30, 60, 90, 150}
 
 // MaxSlots is the container's ceiling (READ s:0x4e1b2d `mov ecx,0xd2`).
 const MaxSlots = 0xd2

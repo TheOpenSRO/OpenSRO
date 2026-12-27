@@ -182,7 +182,7 @@ func both(t *testing.T, run func(t *testing.T, f *fixture)) {
 
 // The READ size table and the fee.
 func TestCapacityAndFee(t *testing.T) {
-	for level, want := range map[int]int{0: 0, 1: 0, 2: 30, 3: 60, 4: 90, 5: 120} {
+	for level, want := range map[int]int{0: 0, 1: 0, 2: 30, 3: 60, 4: 90, 5: 150} {
 		if got := Capacity(level); got != want {
 			t.Errorf("Capacity(%d) = %d, want %d", level, got, want)
 		}

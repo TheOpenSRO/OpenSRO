@@ -3897,6 +3897,7 @@ func _ask_cannot_buyback(slot: int, qty: int, item: ItemTableReader.Item) -> voi
 ## The server's reason for a deposit short of its fee (session.StorageNotEnoughGold).
 const STORAGE_NOT_ENOUGH_GOLD_REASON := "not enough gold"
 const STRGERR_NOT_ENOUGH_GOLD := "UIIT_MSG_STRGERR_NOT_ENOUGH_GOLD"
+const STORAGE_FULL_TEXT := "Your storage is full."
 
 ## A textuisystem line by key, or `fallback` when the table lacks it.
 func _ui_line(key: String, fallback: String) -> String:
@@ -4502,6 +4503,16 @@ func _storage_slot_still_holds(slot: int, item_id: int, q: int) -> bool:
 	print("HudPanels: withdraw not sent -- warehouse slot %d no longer holds item %d x%d" % [slot, item_id, q])
 	return false
 
+## The first empty slot of a warehouse of `capacity` slots, or -1 when it is full.
+static func first_free_storage_slot(slots: Array, capacity: int) -> int:
+	var taken := {}
+	for entry in slots:
+		taken[int(entry.slot_index)] = true
+	for i in range(maxi(capacity, 1)):
+		if not taken.has(i):
+			return i
+	return -1
+
 ## The retail deposit (0x7034 type 2, round 728 review): the whole stack --
 ## the request carries no count (c:0x7950b0 0x46 -> 0x13 sets none, READ) --
 ## into the warehouse's first empty slot (OURS: the original names the slot
@@ -4512,16 +4523,12 @@ func _do_deposit(bag_slot: int, _quantity: int) -> void:
 		return
 	if not NetClient.is_connected_to_server():
 		return
-	var taken := {}
-	for entry in _storage_slots_cache:
-		taken[int(entry.slot_index)] = true
-	var dst := -1
-	for i in range(maxi(_storage_capacity, 1)):
-		if not taken.has(i):
-			dst = i
-			break
+	var dst := first_free_storage_slot(_storage_slots_cache, _storage_capacity)
 	if dst < 0:
 		print("HudPanels: deposit not sent -- the warehouse has no empty slot")
+		# Round 1238 (OURS: the line's words; no text of the tables names a full
+		# storage). Before it the drop did nothing and said nothing.
+		system_notice.emit(STORAGE_FULL_TEXT)
 		return
 	NetClient.deposit_retail(bag_slot, dst, npc_uid)
 

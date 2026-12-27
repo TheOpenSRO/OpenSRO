@@ -510,7 +510,7 @@ func TestUseItemScalesPotionByLevelAndStr(t *testing.T) {
 // Param1 30, Param2 1 -- the warehouse) and ITEM_MALL_INVENTORY_ADDITION
 // (24365, 3/3/13/17, 32 / 0 -- the bag), both MaxStack 1 and CanUse 1.
 //
-//   - The warehouse item grows the account's warehouse from 50 by 30 a use,
+//   - The warehouse item grows the account's warehouse from 150 by 30 a use,
 //     heals nothing and is consumed; OpStorageList then reports the new size.
 //   - At 200 the next use is refused with 0x18fe (200 + 30 is not below
 //     0xd3, ExpandInventory 0x4e194d) and the item is kept.
@@ -643,15 +643,15 @@ func TestUseWarehouseExpansionItem(t *testing.T) {
 	if _, n := count(warehouseAddition); n != 5 {
 		t.Errorf("%d warehouse items left, want 5 (one consumed)", n)
 	}
-	if got := capacity(); got != 80 {
-		t.Fatalf("after one warehouse item the warehouse is %d, want 80", got)
+	if got := capacity(); got != 180 {
+		t.Fatalf("after one warehouse item the warehouse is %d, want 180", got)
 	}
 
 	if res := use(warehouseAddition); res.Error != "" {
-		t.Fatalf("expanding to 110: refused %q", res.Error)
+		t.Fatalf("expanding to 210: refused %q", res.Error)
 	}
-	if got := capacity(); got != 110 {
-		t.Fatalf("warehouse is %d, want 110", got)
+	if got := capacity(); got != 210 {
+		t.Fatalf("warehouse is %d, want 210", got)
 	}
 
 	// The third use: "Limited to 2 times only per account." (round 838) --
@@ -662,8 +662,8 @@ func TestUseWarehouseExpansionItem(t *testing.T) {
 	if _, n := count(warehouseAddition); n != 4 {
 		t.Errorf("the refused warehouse item was consumed: %d left, want 4", n)
 	}
-	if got := capacity(); got != 110 {
-		t.Errorf("after the refusal the warehouse is %d, want 110", got)
+	if got := capacity(); got != 210 {
+		t.Errorf("after the refusal the warehouse is %d, want 210", got)
 	}
 
 	// The bag item: refused with 0x18fe, kept, heals nothing.

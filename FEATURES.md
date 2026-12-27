@@ -104,7 +104,7 @@ Talk to merchants, store your gear and pick up quests.
 | NPC facing | 🟡 Partial | Most NPCs face the original direction. 27 still use a fallback. |
 | NPC talk window | ✅ Supported | Talk to NPCs to see their services. |
 | NPC shops | ✅ Supported | Browse 30 items per page, buy back items or Ctrl+click to sell quickly. Stay near the NPC while you trade. |
-| Storage (warehouse) | ✅ Supported | Store items and gold for other characters on your account. |
+| Storage (warehouse) | ✅ Supported | Store items and gold for other characters on your account. It has five pages, or seven with two expansion items. |
 | Repair NPCs | ✅ Supported | Repair one item or check the total cost before repairing everything. |
 | Quests | ✅ Supported | Play 671 quests, including party, timed and job quests. Scroll through new quests at level-up and pick a reward when offered a choice. The other 25 quests are unavailable. |
 | Guild manager NPC | ✅ Supported | Manage members, storage and guild upgrades, and claim war rewards. |
@@ -225,7 +225,7 @@ Trade directly, open a stall or shop through the stall network.
 | Item mall (silk) | ✅ Supported | Press F10 to browse, search, preview and buy items with silk. |
 | Item mall items | ✅ Supported | Shop for avatars, pets, mounts, tickets, skill resets and D17, D18 or D21 gear appearances. |
 | Item chest | ✅ Supported | Claim overflow purchases under the minimap. Take All updates your bag immediately. |
-| Guild storage | ✅ Supported | Share items through the guild manager’s storage. Alt+click moves an item in or out. |
+| Guild storage | ✅ Supported | Share items through the guild manager’s storage, with five pages at guild level 5. Alt+click moves an item in or out. |
 
 ## Social
 

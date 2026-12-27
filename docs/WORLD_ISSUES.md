@@ -7483,6 +7483,27 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1238 — Storage starts with five pages, and says when it is full
+
+**Report.** A storage of two pages took no more items although its second page showed empty cells.
+
+**Cause.** An account's storage had 50 slots. The window shows 30 a page, so the second page had 20
+slots and ten cells that took nothing. The client found no empty slot, did not send the item and
+said nothing.
+
+**OURS, asked for.** Every account starts with 150 slots, five pages (`storage.DefaultCapacity`). A
+guild's storage has 150 at level 5; the lower levels keep the original's sizes, whose own level 5 is
+120 (READ, `s:0xc6b5f0`). The expansion item still adds 30 twice, to the 210 that is the original's
+ceiling (READ, `s:0x4e194d`). That 150 plus two uses is exactly 210 makes 150 the original's likely
+start as well (INFERRED).
+
+**Stored sizes.** An account that had used the expansion has its whole size stored (80 or 110). The
+server adds the same 100 to those once, when it opens the database, so nobody loses slots they
+bought.
+
+**The client.** A full storage now says "Your storage is full." in the system channel. The words are
+OURS.
+
 ## Round 1237 — Answer code 3 for a berserk activation while already berserk (pull request #74 from Zeidev)
 
 **What.** A berserk activation while berserk is already running is refused with code 3. It was

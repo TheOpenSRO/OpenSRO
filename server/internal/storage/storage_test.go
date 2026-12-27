@@ -275,7 +275,7 @@ func TestExpandIsPerAccountAndCapped(t *testing.T) {
 		t.Fatalf("fresh account: Aria sees %d, Bram %d, want %d both", a, b, DefaultCapacity)
 	}
 
-	// Fill all 50 slots with distinct items; the 51st deposit has nowhere to go.
+	// Fill every slot with distinct items; one more deposit has nowhere to go.
 	for i := 0; i < DefaultCapacity; i++ {
 		if err := f.svc.Warehouse.AddItem(ctx, aid, int64(1000+i), 1); err != nil {
 			t.Fatalf("filling slot %d: %v", i, err)
@@ -286,39 +286,39 @@ func TestExpandIsPerAccountAndCapped(t *testing.T) {
 		t.Fatalf("seeding Bram's bag: %v", err)
 	}
 	if err := f.svc.Deposit(ctx, f.bram.ID, slotOf(t, f.svc.Bag, f.bram.ID, extra).Index, 1); !errors.Is(err, inventory.ErrNoRoom) {
-		t.Fatalf("the 51st deposit into a 50-slot warehouse: got %v, want ErrNoRoom", err)
+		t.Fatalf("a deposit into a full warehouse: got %v, want ErrNoRoom", err)
 	}
 
-	// Aria uses an expansion; the account's warehouse is 80 for both.
+	// Aria uses an expansion; the account's warehouse is 180 for both.
 	n, err := f.svc.Expand(ctx, f.aria.ID, inventory.WarehouseAdditionSlots)
-	if err != nil || n != 80 {
-		t.Fatalf("Expand = %d, %v; want 80", n, err)
+	if err != nil || n != 180 {
+		t.Fatalf("Expand = %d, %v; want 180", n, err)
 	}
-	if a, b := capacityOf(f.aria), capacityOf(f.bram); a != 80 || b != 80 {
-		t.Fatalf("after one expansion Aria sees %d, Bram %d, want 80 both", a, b)
+	if a, b := capacityOf(f.aria), capacityOf(f.bram); a != 180 || b != 180 {
+		t.Fatalf("after one expansion Aria sees %d, Bram %d, want 180 both", a, b)
 	}
 	if err := f.svc.Deposit(ctx, f.bram.ID, slotOf(t, f.svc.Bag, f.bram.ID, extra).Index, 1); err != nil {
 		t.Fatalf("Bram's deposit after the expansion: %v", err)
 	}
-	if got := slotOf(t, f.svc.Warehouse, aid, extra).Index; got != 50 {
-		t.Fatalf("Bram's deposit landed in slot %d, want 50 (the first new slot)", got)
+	if got := slotOf(t, f.svc.Warehouse, aid, extra).Index; got != DefaultCapacity {
+		t.Fatalf("Bram's deposit landed in slot %d, want %d (the first new slot)", got, DefaultCapacity)
 	}
-	if err := f.svc.Withdraw(ctx, f.aria.ID, 50, 1); err != nil {
-		t.Fatalf("withdrawing from slot 50: %v", err)
+	if err := f.svc.Withdraw(ctx, f.aria.ID, DefaultCapacity, 1); err != nil {
+		t.Fatalf("withdrawing from slot %d: %v", DefaultCapacity, err)
 	}
 
 	// The second use is the account's last (round 838: "Limited to 2 times
 	// only per account."), whichever of its characters makes it.
-	if n, err := f.svc.Expand(ctx, f.bram.ID, inventory.WarehouseAdditionSlots); err != nil || n != 110 {
-		t.Fatalf("the second Expand = %d, %v; want 110", n, err)
+	if n, err := f.svc.Expand(ctx, f.bram.ID, inventory.WarehouseAdditionSlots); err != nil || n != 210 {
+		t.Fatalf("the second Expand = %d, %v; want 210", n, err)
 	}
 	for _, c := range []*character.Character{f.aria, f.bram} {
 		if _, err := f.svc.Expand(ctx, c.ID, inventory.WarehouseAdditionSlots); !errors.Is(err, ErrExpansionRefused) {
 			t.Fatalf("a third Expand by %s: got %v, want ErrExpansionRefused", c.Name, err)
 		}
 	}
-	if got := capacityOf(f.bram); got != 110 {
-		t.Fatalf("a refused expansion left %d, want 110", got)
+	if got := capacityOf(f.bram); got != 210 {
+		t.Fatalf("a refused expansion left %d, want 210", got)
 	}
 
 	// The ceiling is the default plus two uses, inside the READ bound
@@ -329,14 +329,14 @@ func TestExpandIsPerAccountAndCapped(t *testing.T) {
 	if got := AdditionCeiling(100); got != MaxCapacity {
 		t.Fatalf("AdditionCeiling(100) = %d, want MaxCapacity %d", got, MaxCapacity)
 	}
-	// A size already past the ceiling (grown before round 838) is refused, and
-	// kept.
+	// A size that leaves no room for a whole use (200, grown before round 838)
+	// is refused, and kept.
 	g := expandable(newFixture(t))
-	if n, err := g.accounts.ExpandChest(ctx, g.account.ID, 150, 30, MaxCapacity); err != nil || n != 180 {
-		t.Fatalf("seeding 180: %d, %v", n, err)
+	if n, err := g.accounts.ExpandChest(ctx, g.account.ID, 150, 50, MaxCapacity); err != nil || n != 200 {
+		t.Fatalf("seeding 200: %d, %v", n, err)
 	}
 	if _, err := g.svc.Expand(ctx, g.aria.ID, inventory.WarehouseAdditionSlots); !errors.Is(err, ErrExpansionRefused) {
-		t.Fatalf("Expand from 180: got %v, want ErrExpansionRefused", err)
+		t.Fatalf("Expand from 200: got %v, want ErrExpansionRefused", err)
 	}
 }
 

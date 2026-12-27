@@ -45,8 +45,8 @@ func TestSlotsPerCharacterFitsTheEngine(t *testing.T) {
 	}
 	// The warehouse item's 30 slots never overshoot its own cap from a full
 	// page count, and the bag item's 32 fit under the quest-raised cap once.
-	if DefaultCapacityFits := 50 + 5*WarehouseAdditionSlots; DefaultCapacityFits > MaxStorageExpansionSlots {
-		t.Errorf("five warehouse additions from 50 reach %d, above the 210 cap", DefaultCapacityFits)
+	if DefaultCapacityFits := 150 + 2*WarehouseAdditionSlots; DefaultCapacityFits > MaxStorageExpansionSlots {
+		t.Errorf("two warehouse additions from 150 reach %d, above the 210 cap", DefaultCapacityFits)
 	}
 	if 45+InventoryAdditionSlots > MaxSlotsDefault {
 		t.Errorf("one bag addition from the retail 45 (%d) overshoots the 77 cap", 45+InventoryAdditionSlots)

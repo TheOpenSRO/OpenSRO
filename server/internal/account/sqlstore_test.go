@@ -3,6 +3,7 @@ package account
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"testing"
 )
@@ -145,9 +146,9 @@ var (
 	_ Registerer = (*SQLStore)(nil)
 )
 
-// The warehouse size persists (round 498): 0 for a new account, 80 after one
-// expansion from the default 50 -- still 80 through a reopen -- and
-// ErrChestFull, unchanged, once 200 + 30 would pass the 210 ceiling.
+// The warehouse size persists (round 498): 0 for a new account, 180 after one
+// expansion from the default 150 -- still 180 through a reopen -- and
+// ErrChestFull, unchanged, once 210 + 30 would pass the 210 ceiling.
 func TestSQLStoreChestSizeRoundTrip(t *testing.T) {
 	store := openTestSQLStore(t)
 	ctx := context.Background()
@@ -158,8 +159,8 @@ func TestSQLStoreChestSizeRoundTrip(t *testing.T) {
 	if n, err := store.ChestSize(ctx, acc.ID); err != nil || n != 0 {
 		t.Fatalf("ChestSize of a new account = %d, %v; want 0, nil", n, err)
 	}
-	if n, err := store.ExpandChest(ctx, acc.ID, 50, 30, 210); err != nil || n != 80 {
-		t.Fatalf("ExpandChest = %d, %v; want 80", n, err)
+	if n, err := store.ExpandChest(ctx, acc.ID, 150, 30, 210); err != nil || n != 180 {
+		t.Fatalf("ExpandChest = %d, %v; want 180", n, err)
 	}
 	if err := store.Close(); err != nil {
 		t.Fatalf("Close: %v", err)
@@ -169,27 +170,56 @@ func TestSQLStoreChestSizeRoundTrip(t *testing.T) {
 		t.Fatalf("OpenSQLStore (second open): %v", err)
 	}
 	defer s2.Close()
-	if n, err := s2.ChestSize(ctx, acc.ID); err != nil || n != 80 {
-		t.Fatalf("ChestSize after reopen = %d, %v; want 80", n, err)
+	if n, err := s2.ChestSize(ctx, acc.ID); err != nil || n != 180 {
+		t.Fatalf("ChestSize after reopen = %d, %v; want 180", n, err)
 	}
-	for _, want := range []int{110, 140, 170, 200} {
-		if n, err := s2.ExpandChest(ctx, acc.ID, 50, 30, 210); err != nil || n != want {
-			t.Fatalf("ExpandChest = %d, %v; want %d", n, err, want)
-		}
+	if n, err := s2.ExpandChest(ctx, acc.ID, 150, 30, 210); err != nil || n != 210 {
+		t.Fatalf("ExpandChest = %d, %v; want 210", n, err)
 	}
-	if _, err := s2.ExpandChest(ctx, acc.ID, 50, 30, 210); !errors.Is(err, ErrChestFull) {
-		t.Fatalf("ExpandChest from 200 = %v, want ErrChestFull", err)
+	if _, err := s2.ExpandChest(ctx, acc.ID, 150, 30, 210); !errors.Is(err, ErrChestFull) {
+		t.Fatalf("ExpandChest from 210 = %v, want ErrChestFull", err)
 	}
-	if n, _ := s2.ChestSize(ctx, acc.ID); n != 200 {
-		t.Fatalf("a refused expansion changed the size to %d, want 200", n)
+	if n, _ := s2.ChestSize(ctx, acc.ID); n != 210 {
+		t.Fatalf("a refused expansion changed the size to %d, want 210", n)
 	}
-	if _, err := s2.ExpandChest(ctx, acc.ID+1000, 50, 30, 210); !errors.Is(err, ErrNoSuchAccount) {
+	if _, err := s2.ExpandChest(ctx, acc.ID+1000, 150, 30, 210); !errors.Is(err, ErrNoSuchAccount) {
 		t.Fatalf("ExpandChest on a missing account = %v, want ErrNoSuchAccount", err)
 	}
 }
 
+// Sizes stored while the default was 50 keep the slots bought when it became
+// 150 (round 1238): opening the store adds 100, up to 210, and a second open
+// changes nothing. 0 is the default and stays.
+func TestSQLStoreChestSizesMoveToTheLargerDefault(t *testing.T) {
+	store := openTestSQLStore(t)
+	ctx := context.Background()
+	want := map[int64]int{}
+	for i, c := range []struct{ old, now int }{{0, 0}, {50, 150}, {80, 180}, {110, 210}, {140, 210}, {170, 170}, {200, 200}} {
+		acc, err := store.Register(ctx, fmt.Sprintf("chest%d", i), "hunter2")
+		if err != nil {
+			t.Fatalf("Register: %v", err)
+		}
+		if _, err := store.db.Exec(`UPDATE accounts SET chest_size = $1 WHERE id = $2`, c.old, acc.ID); err != nil {
+			t.Fatalf("seeding %d: %v", c.old, err)
+		}
+		want[acc.ID] = c.now
+	}
+	for open := 1; open <= 2; open++ {
+		s, err := OpenSQLStore(testDSN())
+		if err != nil {
+			t.Fatalf("open %d: %v", open, err)
+		}
+		for id, n := range want {
+			if got, err := s.ChestSize(ctx, id); err != nil || got != n {
+				t.Errorf("open %d, account %d: size %d, %v; want %d", open, id, got, err, n)
+			}
+		}
+		s.Close()
+	}
+}
+
 // Authenticate's Account carries the stored warehouse size, as MemStore's
-// does (round 501): 0 for a new account, 80 after one expansion. Before round
+// does (round 501): 0 for a new account, 180 after one expansion. Before round
 // 501 SQLStore never selected chest_size, so the field read 0 after the
 // expansion, contradicting its comment.
 func TestSQLStoreAuthenticateCarriesChestSize(t *testing.T) {
@@ -206,15 +236,15 @@ func TestSQLStoreAuthenticateCarriesChestSize(t *testing.T) {
 	if got.ChestSize != 0 {
 		t.Fatalf("Authenticate of a new account: ChestSize %d, want 0", got.ChestSize)
 	}
-	if _, err := store.ExpandChest(ctx, acc.ID, 50, 30, 210); err != nil {
+	if _, err := store.ExpandChest(ctx, acc.ID, 150, 30, 210); err != nil {
 		t.Fatalf("ExpandChest: %v", err)
 	}
 	got, err = store.Authenticate(ctx, "alice", "hunter2")
 	if err != nil {
 		t.Fatalf("Authenticate after an expansion: %v", err)
 	}
-	if got.ChestSize != 80 {
-		t.Fatalf("Authenticate after an expansion: ChestSize %d, want 80", got.ChestSize)
+	if got.ChestSize != 180 {
+		t.Fatalf("Authenticate after an expansion: ChestSize %d, want 180", got.ChestSize)
 	}
 }
 

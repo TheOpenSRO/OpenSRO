@@ -533,7 +533,7 @@ func TestControl923Items(t *testing.T) {
 func TestControl923Storage(t *testing.T) {
 	f := newFixture923(t, true)
 	code, m := f.get("/v1/accounts/alice/storage")
-	if code != 200 || m["gold"] != 500.0 || m["size"] != 50.0 || m["account"] != "alice" {
+	if code != 200 || m["gold"] != 500.0 || m["size"] != 150.0 || m["account"] != "alice" {
 		t.Fatalf("alice: %d %v", code, m)
 	}
 	if it := list(m, "items"); len(it) != 1 || it[0]["count"] != 3.0 || it[0]["code"] != "ITEM_TEST_POTION" {

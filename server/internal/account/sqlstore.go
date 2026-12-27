@@ -27,6 +27,18 @@ ALTER TABLE accounts ADD COLUMN IF NOT EXISTS storage_gold BIGINT NOT NULL DEFAU
 ALTER TABLE accounts ADD COLUMN IF NOT EXISTS chest_size INTEGER NOT NULL DEFAULT 0;
 `
 
+// chestSizeMigration carries the warehouse's expansions over to the larger
+// default (round 1238, OURS): the default went from 50 to 150
+// (storage.DefaultCapacity), and a stored size is the whole size, so an account
+// that had grown its 50 to 80 or 110 would have ended up below one that never
+// did. Each gets the same 100 on top, up to the 210 ceiling
+// (storage.MaxCapacity). No size this writes is below 150 and none is stored
+// there any more, so a second run finds nothing (idempotent). 0, "the default",
+// is left alone.
+const chestSizeMigration = `
+UPDATE accounts SET chest_size = LEAST(chest_size + 100, 210) WHERE chest_size BETWEEN 50 AND 149;
+`
+
 // punishmentSchema is the punishments table (round 788, punishment.go):
 // retail's `_Punishment` fields that something here reads. end_at NULL is an
 // infinite punishment.
@@ -103,7 +115,7 @@ func OpenSQLStore(dsn string) (*SQLStore, error) {
 // NewSQLStore is OpenSQLStore on a pool the caller owns and shares with the
 // other stores (round 743). Close does not close it.
 func NewSQLStore(db *sql.DB) (*SQLStore, error) {
-	if err := txn.Migrate(db, schema, punishmentSchema, blockedMigration, silkSchema); err != nil {
+	if err := txn.Migrate(db, schema, chestSizeMigration, punishmentSchema, blockedMigration, silkSchema); err != nil {
 		return nil, fmt.Errorf("account: creating schema: %w", err)
 	}
 	return &SQLStore{db: db}, nil
