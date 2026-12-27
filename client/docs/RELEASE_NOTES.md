@@ -1,5 +1,27 @@
 # Release notes
 
+## v0.1.859 (2026-12-27)
+
+Auto-equip keeps higher-degree gear
+
+- Auto-equip leaves higher-degree items equipped and fills the other slots as usual. This works for both button presses and teleport upgrades.
+- The Auto-equip button disappears once you have the last gear your server offers. Server owners need OpenFilter v0.3.1 for the button change.
+- A successful monster mask or mount summon ends the hide buff. If the game refuses the action, you stay hidden and keep the item. Thanks to Zeidev for #69.
+
+## v0.1.858 (2026-12-27)
+
+NPC shops, bot trading and movement fixes
+
+- Shops and storage now need an open NPC within reach, as in the original game. (Zeidev, #60)
+- The built-in bot opens the NPC's store before it buys or sells. Older versions of the bot cannot trade on an updated server, so please update.
+- Items, potions included, cannot be used while you have an NPC open. Close its window first. (Zeidev, #68)
+- Closing the quest reward window without taking the reward no longer keeps other NPCs from answering.
+- If an NPC is ever left open without a window, the game now closes it for you, so your next potion works.
+- Moving, equipping, buying, selling and storing items now stops your walk, as do quest and event items and opening an NPC. (Zeidev, #62, #63, #64, #65)
+- A dead character can no longer move, equip or trade items. (Zeidev, #66)
+- Opening an NPC ends the hide buff. (Zeidev, #67)
+- Server owners: publish this client to your players before you update the server. Older clients can lose the use of potions until they teleport.
+
 ## v0.1.857 (2026-12-27)
 
 Character inspections and avatar luck
@@ -172,18 +194,3 @@ Whisper with one click, and choose your system messages
 - New command: /join and a name asks a player near you to join your guild. Chat commands also work in your client's own language.
 - The filter button on the system message window works: tick the messages you want to see (acquisition, combat, status, party, game). Your choice is kept.
 - The system message window's two buttons have their tooltips.
-
-## v0.1.839 (2026-12-26)
-
-See what you can wear
-
-- Gear your character can't use now has the original's red mark in the bag: wrong level, mastery, race or sex, or armour that doesn't go with what you are wearing. It clears by itself once you can use the item.
-- Four plain chat lines within 4 seconds, or six within 10, now close the chat box for 10 seconds, as in the original. Party, guild and whisper lines don't count.
-
-## v0.1.838 (2026-12-26)
-
-Your quests on the screen
-
-- Tick a quest in the quest window (Q) and its objectives stay on the screen while you play. Up to three quests fit, and the small button beside a name folds it away.
-- Click a column in Party Matching or Guardian Matching to sort the list. Click again to turn the order around.
-- Point at a party in Party Matching to see how it shares experience and items.
