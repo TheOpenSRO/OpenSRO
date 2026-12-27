@@ -151,6 +151,14 @@ active pace differs from the last one passed on, including changes already
 reported in the server's speed and buff messages. The built-in bot gets the
 same update before its first step. The ARRIVAL layout is unchanged.
 
+The client also tells the bot where the character stands (round 1195), with
+the server's own stop message (0xB023: u32 character id, u16 region, three
+f32 region-local x, y, z, u16 wire angle), local to the bot as well. The
+server says nothing when a walk ends, and a walk can end early: at a wall, or
+as soon as a blow reaches. The message is sent once the character has rested
+150 ms after a walk the server announced, and whenever it rests more than 2
+units from the place last told.
+
 Two things a program should know about it:
 
 - **The height can be unsettled.** `y` is the client's own height for the character at that

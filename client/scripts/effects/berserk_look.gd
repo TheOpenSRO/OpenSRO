@@ -254,6 +254,10 @@ static func set_rows(rows: Array, blue: Array = [], link: Array = [], burst: Arr
 			scripts.append(str(r["script"]))
 	print("BERSERK look: %d row(s) of %s; scripts %s" % [_rows.size(), EFFECT_ID, ", ".join(scripts)])
 
+## The effect name a berserk body carries: its title level and its link pick it.
+static func mode_id(title_level: int, linked: bool) -> String:
+	return LINK_ID if linked else (BLUE_EFFECT_ID if title_level > 0 else EFFECT_ID)
+
 static func rows() -> Array:
 	return _rows
 

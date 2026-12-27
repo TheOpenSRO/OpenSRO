@@ -119,7 +119,7 @@ Hunt field monsters, party mobs and uniques.
 | Feature | Status | Notes |
 |---|---|---|
 | Field spawns from nests | ✅ Supported | Monsters and uniques appear at about 10,000 spawn points. |
-| Respawn timing | ✅ Supported | Each nest's own retail respawn window |
+| Respawn timing | ✅ Supported | Each nest's own retail respawn window. Monsters wander back into a place you keep hunting in. |
 | Monster models and animations | ✅ Supported | Monsters idle, walk, attack and die with their original animations. |
 | Wander, chase and leash | ✅ Supported | Monsters roam, chase you and return home if pulled too far. |
 | Aggro on sight | ✅ Supported | Aggressive monsters attack nearby players. Their detection range is approximate. |
@@ -349,7 +349,7 @@ Adjust lighting, animations and spell effects.
 | Trees, foliage and map objects | ✅ Supported | Animated scenery includes trees, foliage and buildings. |
 | Placed object effects | ✅ Supported | See fountain spray, waterfall mist and other effects across the world. |
 | Fade-in of characters | ✅ Supported | Players, monsters, pets and NPCs fade in over two seconds, and out when they leave your view. |
-| Berserk look | ✅ Supported | Your name and guild rise with your character during Berserk. |
+| Berserk look | ✅ Supported | Your character grows and its hair flares up in place of your helmet or hat. Your name and guild rise with it. |
 | Camera shake | ✅ Supported | Heavy skills can shake the camera on impact. |
 | Cloth and hair (Dynamic Animation) | ✅ Supported | Turn on animated hair, robes, wings, capes and flags in Video settings. |
 | Worn item effects | ✅ Supported | See glowing talismans, spinning ornaments and moving wings. |

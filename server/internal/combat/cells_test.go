@@ -1,6 +1,7 @@
 package combat
 
 import (
+	"math"
 	"sort"
 	"testing"
 )
@@ -56,7 +57,7 @@ func TestCellIndexFollowsSpawnStepAndKill(t *testing.T) {
 	h.SetMotion(a.ID, 1100, 0, 1000, 1)
 	h.SetMotion(b.ID, 1920*3+100, 0, 1000, 1)
 	// B's cell asleep: only A moves, over the line at x = 960 (cell 5 -> 6).
-	changes := h.StepCells(0.5, func(_ int64, cell Cell) bool { return cell.X < 10 }, nil)
+	changes := h.StepCells(0.5, awakeBelow10, nil)
 	if len(changes) != 1 || changes[0].ID != a.ID || changes[0].From != (Cell{"jangan", 5, 3}) || changes[0].To != (Cell{"jangan", 6, 3}) {
 		t.Fatalf("changes %+v, want A from (5,3) to (6,3)", changes)
 	}
@@ -81,5 +82,28 @@ func TestCellIndexFollowsSpawnStepAndKill(t *testing.T) {
 	}
 	if h.Count() != 2 {
 		t.Fatalf("Count %d, want 2", h.Count())
+	}
+}
+
+// awakeBelow10 steps the cells left of x 10 by one step's time.
+func awakeBelow10(_ int64, cell Cell) float64 {
+	if cell.X < 10 {
+		return 1
+	}
+	return 0
+}
+
+// A cell can be given several steps' time at once (round 1195), and still ends
+// at the leg's end.
+func TestStepCellsGivesACellMoreTime(t *testing.T) {
+	h := NewHub()
+	m := h.SpawnSpecies("jangan", Species{Name: "m"}, 0, 0, 0, 10, 1, 1, 0)
+	h.SetMotion(m.ID, 100, 0, 16, 1)
+	times := func(n float64) func(int64, Cell) float64 { return func(int64, Cell) float64 { return n } }
+	for _, step := range []struct{ times, x float64 }{{0, 0}, {1, 1.6}, {20, 33.6}, {60, 100}} {
+		h.StepCells(0.1, times(step.times), nil)
+		if at, _ := h.Get(m.ID); math.Abs(at.X-step.x) > 1e-6 {
+			t.Fatalf("after %v steps' time at x %v, want %v", step.times, at.X, step.x)
+		}
 	}
 }

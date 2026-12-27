@@ -3622,8 +3622,12 @@ crossing a line, a list -- produces its own messages after it, so the client end
 server is whatever order two goroutines' messages reach the socket.
 
 **The sleep** (`MonsterAIConfig.Sleep`, cmd/server's `-monster-sleep`, default on; OURS). A
-monster whose cell is outside every player's window is neither stepped nor run. Its brain is made
-the first time a player comes that near, and a brain whose cells are left behind keeps its state
+monster whose cell is more than `MonsterWanderRadius` = 4 cells from every player's is neither stepped nor run
+(round 1195; until then, one outside every player's window). Of the cells no player sees, one in twenty
+runs each pass: its monsters walk two seconds' way at once and think once. Without them a place hunted for long ran
+dry: a nest keeps a fixed number, 7 in 10 of its hatches land in the outer third of a circle of up to
+1,000 units (READ, `HatchOffset`), and those out of the hunter's sight stood asleep and kept the nest full. A brain is
+made the first time a player comes that near, and a brain whose cells are left behind keeps its state
 and its leg and resumes when a player returns. A monster in BATTLE or HOMING never sleeps
 (round 656's review): a chase or a run home is finished wherever it goes. With it off (the zero config: every test before
 this round), every monster runs every tick.

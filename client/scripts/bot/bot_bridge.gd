@@ -236,6 +236,9 @@ func poll(now: int) -> void:
 			var speed := host.speed_update(w)
 			if speed != null:
 				_queue(speed.opcode, speed.data)
+			var stand := host.stand_update(w, now)
+			if stand != null:
+				_queue(stand.opcode, stand.data)
 			while state == State.ATTACHED:
 				var p := _reader.poll(_peer)
 				if p == null:

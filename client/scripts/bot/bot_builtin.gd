@@ -345,6 +345,9 @@ func poll(now: int) -> void:
 	var speed := host.speed_update(w)
 	if speed != null:
 		_fed.append_array(speed.encode())
+	var stand := host.stand_update(w, now)
+	if stand != null:
+		_fed.append_array(stand.encode())
 	if not _fed.is_empty():
 		var f0 := Time.get_ticks_usec()
 		var fed_bytes := _fed.size()

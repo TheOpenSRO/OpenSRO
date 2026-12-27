@@ -117,6 +117,7 @@ class Row:
 ## Every Service-1 row in file order.
 var rows: Array[Row] = []
 var _spirits := {}      # active skill code -> all matching model rows
+var _modes := {}        # body mode effect (SYSTEM_CH_HWAN...) -> its first row
 var _items := {}        # TypeID word -> first ConditionID-1 row
 var _avatars := {}      # "word|param7" -> first ConditionID-2 row
 var _suits := {}        # Pram1 -> first ConditionID-5 row
@@ -189,6 +190,8 @@ func parse_into(data) -> void:
 					if not _spirits.has(skill):
 						_spirits[skill] = []
 					_spirits[skill].append(r)
+				elif skill.begins_with("SYSTEM_CH_HWAN") and not _modes.has(skill):
+					_modes[skill] = r
 			CONDITION_SUIT:
 				if not _suits.has(r.pram1):
 					_suits[r.pram1] = r
@@ -203,6 +206,13 @@ func has_spirit(skill: String) -> bool:
 
 func spirit_rows(skill: String) -> Array:
 	return _spirits.get(skill.to_upper(), [])
+
+## Round 1193: the row a berserk body wears (MEASURED: rows 301 to 303, one
+## per effect of BerserkLook): the hwan hair, a model a sex, in the hair's
+## slot at priority 30. Every helm (slot 0x0801, 250) and avatar hat holds
+## that slot at a higher number, so the walk hides them.
+func mode_row(effect: String) -> Row:
+	return _modes.get(effect.to_upper(), null)
 
 ## StrPram2 on the suit piece is the decoration key. Preserve its exact
 ## spelling, including AVATARL on the yellow Angel of Mercy.

@@ -740,6 +740,15 @@ func _resolve_wears(items: Array, woman: bool, warn: bool) -> Array:
 						"id": 0, "plus": 0, "code": "", "type_ids": PackedInt32Array(),
 						"models": PackedStringArray([path]), "nodes": []})
 			continue
+		# Round 1193: a berserk body's hwan hair.
+		if raw is Dictionary and raw.has("mode"):
+			var hwan := visual_change.mode_row(raw["mode"]) if visual_change != null else null
+			var hwan_path := "" if hwan == null else (hwan.bsr_woman if woman else hwan.bsr_man)
+			if hwan_path != "":
+				avatars.append({"slot": SLOT_AVATAR, "skill_row": hwan,
+					"id": 0, "plus": 0, "code": "", "type_ids": PackedInt32Array(),
+					"models": PackedStringArray([hwan_path]), "nodes": []})
+			continue
 		# Round 1042: an event team's battle suit over everything but the hands.
 		if raw is Dictionary and raw.has("team"):
 			var suit := visual_change.team_suit(int(raw["team"])) if visual_change != null else null

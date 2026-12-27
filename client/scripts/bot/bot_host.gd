@@ -28,6 +28,12 @@ const RATE_PER_SECOND := 50
 ## (session.ViewAgainInterval). Answered "too soon", the client asks once
 ## more this long after.
 const VIEW_RETRY_MS := 5500
+## Round 1195: the character has come to rest when it was in one place this
+## long with no walk to do (OURS).
+const STAND_MS := 150
+## Round 1195: as far as it may be from the place last told before it is told
+## again with no walk heard of, in world units (OURS).
+const STAND_OFF := 2.0
 const LABEL_LAYER := "BotAttachedLayer"
 const LABEL_NODE := "BotAttachedLabel"
 
@@ -63,6 +69,12 @@ var _view_retry_wanted := false
 var _view_retry_ms := 0
 var _view_retried := false
 var _last_gait_speed := 0.0
+## Round 1195 (stand_update): where the character was at the last look and
+## since when, the place last told, and whether a walk was heard of since.
+var _stand_at := Vector3.INF
+var _stand_since_ms := 0
+var _stand_told := Vector3.INF
+var _walk_heard := false
 
 ## The request table, and NetClient told of the two answers it has no other
 ## reader for.
@@ -138,6 +150,10 @@ func saw(p: Packet) -> void:
 		var change := CosNet.decode_speed(p.data)
 		if change.uid == (int(net.own_character_id) & 0xffffffff) and change.run > 0.0:
 			_last_gait_speed = change.run
+	elif p.opcode == DestMoveNet.OP_MOVEMENT_ECHO and p.data.size() >= 4:
+		if p.data.decode_u32(0) == (int(net.own_character_id) & 0xffffffff):
+			_walk_heard = true
+			_stand_since_ms = -1
 	elif p.opcode == SkillNet.OP_BUFF_START or p.opcode == SkillNet.OP_BUFF_END:
 		var buff = SkillNet.decode_buff_start(p.data) if p.opcode == SkillNet.OP_BUFF_START else SkillNet.decode_buff_end(p.data)
 		if buff != null and buff.owner_kind == SkillNet.OWNER_CHARACTER and buff.owner_id == int(net.own_character_id) and buff.run_speed > 0:
@@ -161,6 +177,9 @@ func reset() -> void:
 	_view_retry_wanted = false
 	_view_retry_ms = 0
 	_view_retried = false
+	_stand_at = Vector3.INF
+	_stand_told = Vector3.INF
+	_walk_heard = false
 
 # --- requests ---------------------------------------------------------------------
 
@@ -230,6 +249,8 @@ func arrival() -> PackedByteArray:
 		max_hp = int(w._last_enter_world_max_hp)
 	# A new arrival needs its own speed, even after a teleport at the same pace.
 	_last_gait_speed = 0.0
+	_stand_told = at
+	_walk_heard = false
 	# [0, 2 pi): a turn that is 2 pi as an f32 is 0.
 	var heading := RemoteFacing.heading_of_yaw(w.player.rotation.y, 0.0)
 	if heading >= 6.283185:
@@ -256,6 +277,42 @@ func speed_update(w) -> Packet:
 	data.encode_float(4, float(w._own_walk_speed()))
 	data.encode_float(8, speed)
 	return Packet.new(CosNet.OP_SPEED, data)
+
+## Round 1195: where the character stands, when it has come to rest. A bot
+## works out its place from each walk's end and the pace, and the server says
+## nothing when a walk ends. A walk that ends early (at a wall, at a click, at
+## the reach of a blow) left the bot thinking it was at the walk's end: inside
+## the rock, where no way starts, so that every monster was out of reach. This
+## 0xB023 is local to the bot, in the server's own form. It goes once for each
+## walk heard of, and again whenever the character rests somewhere else.
+func stand_update(w, now: int) -> Packet:
+	if w.player == null or int(net.own_character_id) < 0 or bool(w._has_move_target) or bool(w._move_heading_run):
+		_stand_at = Vector3.INF
+		return null
+	var at: Vector3 = w.player.position
+	if _stand_since_ms < 0 or not at.is_equal_approx(_stand_at):
+		_stand_at = at
+		_stand_since_ms = now
+		return null
+	if now - _stand_since_ms < STAND_MS:
+		return null
+	if not _walk_heard and (_stand_told == Vector3.INF or Vector2(at.x - _stand_told.x, at.z - _stand_told.z).length() <= STAND_OFF):
+		return null
+	var region := 0
+	var local := at
+	if int(net._spawn_dungeon) >= 0:
+		region = int(net._spawn_dungeon) | DestMoveNet.REGION_DUNGEON_BIT
+		local = DungeonWorld.to_dungeon(at)
+	elif net._spawn_frame.x >= 0:
+		var l := DestMoveNet.local_of_world(at.x, at.z, net._spawn_frame)
+		region = int(l["region"])
+		local = Vector3(float(l["lx"]), float(net.wire_y(at.y)), float(l["lz"]))
+	else:
+		return null
+	_stand_told = at
+	_walk_heard = false
+	return Packet.new(DestMoveNet.OP_MOVEMENT_STOP, DestMoveNet.encode_stop(int(net.own_character_id), region, local,
+		SkyRun.wire_angle(RemoteFacing.heading_of_yaw(w.player.rotation.y, 0.0))))
 
 # --- the label ------------------------------------------------------------------------
 

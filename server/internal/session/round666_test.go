@@ -37,6 +37,11 @@ func TestSleepingBrainsFallBackToTheAwake(t *testing.T) {
 	monsters := newAIHub(66)
 	sess := gateway.NewTestSession(66601)
 	hub.Enter(sess, 1, "p", 1, "jangan", world.Position{X: cellX(0)})
+	// Round 1195 keeps a wider ring awake; the ring's width is not what this
+	// test is about.
+	was := wanderRadius
+	wanderRadius = AOIRadius
+	t.Cleanup(func() { wanderRadius = was })
 	const n = 40
 	ids := make([]int64, n)
 	for k := 0; k < n; k++ {

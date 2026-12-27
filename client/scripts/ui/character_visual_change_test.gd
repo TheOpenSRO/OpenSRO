@@ -21,6 +21,8 @@ func _check(cond: bool, msg: String) -> void:
 		print("FAIL " + msg)
 		_failures += 1
 
+const BerserkLook := preload("res://scripts/effects/berserk_look.gd")
+
 ## TypeID words by the formula (READ s:0x48f610).
 static func w(t3: int, t4: int, cash: int = 0) -> int:
 	return CharacterVisualChange.type_word(PackedInt32Array([3, 1, t3, t4]), cash)
@@ -269,7 +271,51 @@ func _test_nasrun_run() -> void:
 		and CharacterVisualChange.run_effect(0, false) == "",
 		"the kept effect follows the run kind and gait: kind 2 has none while walking")
 
+## Round 1193: a berserk body wears the hwan hair of its sex, and a helm and an
+## avatar's hat under it are not drawn while it lasts.
+func _test_hwan() -> void:
+	var a := CharacterAppearance.new()
+	var helm := CharacterVisualChange.type_word(PackedInt32Array([3, 1, 1, 1]))
+	var hat := CharacterVisualChange.type_word(PackedInt32Array([3, 1, 13, 1]))
+	var lines := PackedStringArray([row(1, 1, helm, 0, 0x0801, 0, 0, 250), row(2, 2, hat, 1, 0x0801, 0, 1, 70)])
+	for effect in [BerserkLook.EFFECT_ID, BerserkLook.BLUE_EFFECT_ID, BerserkLook.LINK_ID]:
+		var cols := row(301, 3, 1, 0, 0x0800, 0, 0, 30, effect).split("\t")
+		cols[19] = "man_hwan.bsr"
+		cols[20] = "woman_hwan.bsr"
+		lines.append("\t".join(cols))
+	a.visual_change = CharacterVisualChange.from_text("\n".join(lines))
+	a._items[10] = {"models": PackedStringArray(["blade.bsr"]), "type_ids": PackedInt32Array([3, 1, 6, 3]), "code": "SWORD"}
+	a._items[11] = {"models": PackedStringArray(["helm.bsr"]), "type_ids": PackedInt32Array([3, 1, 1, 1]), "code": "HELM"}
+	a._items[12] = {"models": PackedStringArray(["hat.bsr"]), "type_ids": PackedInt32Array([3, 1, 13, 1]), "code": "HAT", "param7": 1}
+	var drawn := func(look: CharacterLook, woman: bool) -> Array:
+		var out: Array = []
+		for wear in a._resolve_wears(look.items(), woman, false)[0]:
+			out.append(String(wear["models"][0]).trim_prefix("wo").trim_prefix("man_"))
+		return out
+	for hatted in [false, true]:
+		var look := CharacterLook.new()
+		look.worn[6] = 10
+		look.worn[0] = 11
+		if hatted:
+			look.worn[CharacterLook.AVATAR_KEY_BASE] = 12
+		var before: Array = drawn.call(look, false)
+		var plain := look.kind("x")
+		_check(before.has("hat.bsr" if hatted else "helm.bsr"), "before: the %s (%s)" % ["hat" if hatted else "helm", before])
+		for mode in [[0, false], [3, false], [3, true]]:
+			look.mode = BerserkLook.mode_id(mode[0], mode[1])
+			for woman in [false, true]:
+				var now: Array = drawn.call(look, woman)
+				_check(now.size() == 2 and now.has("blade.bsr") and now.has("hwan.bsr"),
+					"%s: the hwan hair and the weapon alone (%s)" % [look.mode, now])
+				var piece: Dictionary = a._resolve_wears(look.items(), woman, false)[0][1]
+				_check(piece["models"][0] == ("woman_hwan.bsr" if woman else "man_hwan.bsr") and a.hair_block_for(piece) != null,
+					"the hair of its sex, and the body's own hair off")
+			_check(look.kind("x") != plain and look.copy().kind("x") == look.kind("x"), "a berserk look has its own templates")
+		look.mode = ""
+		_check(drawn.call(look, false) == before and look.kind("x") == plain, "the end puts back what was drawn")
+
 func _init() -> void:
+	_test_hwan()
 	_test_spirit()
 	_test_nasrun_run()
 	_test_team_suit()

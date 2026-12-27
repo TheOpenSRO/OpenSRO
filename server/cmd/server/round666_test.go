@@ -51,12 +51,12 @@ func TestStatusParamsWarning(t *testing.T) {
 	}
 }
 
-// Round 666 (LOW): -monster-sleep's help names the window the area of
-// interest serves since round 664 -- 3x3 blocks of 320 units -- not round
-// 656's 5x5 regions.
+// Round 666 (LOW): -monster-sleep's help names the square the monsters are
+// awake in -- 9x9 blocks of 320 units since round 1195 -- not round 656's
+// 5x5 regions.
 func TestMonsterSleepHelpNamesTheWindow(t *testing.T) {
 	u := monsterSleepUsage()
-	if strings.Contains(u, "5x5") || !strings.Contains(u, "3x3 blocks of 320 units") {
+	if strings.Contains(u, "5x5") || !strings.Contains(u, "9x9 blocks of 320 units") {
 		t.Fatalf("-monster-sleep's help: %q", u)
 	}
 }

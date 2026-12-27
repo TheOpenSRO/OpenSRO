@@ -1,12 +1,14 @@
 package session
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"log/slog"
 	"math"
 	"math/rand"
 	"runtime/debug"
+	"slices"
 	"sort"
 	"sync"
 	"sync/atomic"
@@ -139,15 +141,38 @@ type MonsterAIConfig struct {
 	TickStats bool
 	// Sleep lets the brains of monsters no player is near sleep (round 656,
 	// cmd/server's -monster-sleep, on by default there): a monster whose
-	// cell is outside every player's window -- the AOIRadius square of
-	// cells around the cell each player stands in -- is neither stepped nor
-	// updated, and picks up where it stopped when a player comes within that
-	// window. OURS: retail's rule for which objects it runs is unread; this
-	// one runs every monster any player could see and no other, so nothing a
-	// client draws behaves differently. Off (the zero value, every unit test
-	// that does not ask for it), every monster runs every tick, as before.
+	// cell is more than wanderRadius cells from every player is neither
+	// stepped nor updated, and picks up where it stopped when a player comes
+	// that near. OURS: retail's rule for which objects it runs is unread. Off
+	// (the zero value, every unit test that does not ask for it), every
+	// monster runs every tick, as before.
+	//
+	// Round 1195: until then only the monsters some player could see ran. A
+	// nest hatches over a circle of up to 1,000 units and holds a fixed
+	// number, so whoever hunted in one place killed what hatched near and
+	// left what hatched farther off: that stood asleep for good, the nest
+	// counted full, and the place stayed empty. Awake, the far ones wander,
+	// and come back.
 	Sleep bool
 }
+
+// MonsterWanderRadius is how many cells around a player's own the monsters
+// stay awake (OURS, round 1195): 4 cells are 1,280 units at least, the far
+// side of a 600-unit nest (99 in 100 monsters' are no wider) from its near
+// edge.
+const MonsterWanderRadius = 4
+
+// wanderRadius is MonsterWanderRadius; a test sets it.
+var wanderRadius = MonsterWanderRadius
+
+// farEvery is how many passes the cells no player sees take turns over (OURS,
+// round 1195): their monsters sleep, and wake for one pass in farEvery (2 s),
+// in which they walk that long and think once. Nobody sees the difference,
+// and it costs a twentieth.
+const farEvery = 20
+
+// farTurn is the pass, of every farEvery, that runs far cell c.
+func farTurn(c combat.Cell) uint64 { return uint64(c.X*3+c.Z) % farEvery }
 
 // monsterBattle is cmd/server's -monster-battle (OPENSRO_MONSTER_BATTLE),
 // OFF by default. An atomic because cmd/server sets it on the boot goroutine
@@ -330,12 +355,12 @@ type monsterAI struct {
 	workers atomic.Int64
 	// The tick's reusable buffers and per-pass indexes (round 656), so a pass
 	// over thousands of monsters allocates next to nothing: live is the pass's
-	// monsters in id order, awake the cells some player's window holds (with
-	// sleep on), players the living and dead players by the cell they stand
-	// in, crossed the cell lines this pass's step carried monsters over,
-	// cellBuf/candBuf/sessBuf scratch space.
+	// monsters in id order, awake the cells this pass runs (with sleep on)
+	// and how many passes' time each walks (awakeFor), players the living and
+	// dead players by the cell they stand in, crossed the cell lines this
+	// pass's step carried monsters over, cellBuf/candBuf/sessBuf scratch space.
 	live  []combat.Monster
-	awake map[combat.Cell]struct{}
+	awake map[combat.Cell]float64
 	// insistent is, with sleep on, the monsters in BATTLE or HOMING this
 	// pass: they run wherever they are (round 656's review).
 	insistent map[int64]struct{}
@@ -667,7 +692,7 @@ func newMonsterAI(hub *world.Hub, monsters *combat.Hub, logger *slog.Logger, cfg
 		posTrace:   cfg.PosTrace,
 		roamRadius: MonsterRoamRadius,
 		sleep:      cfg.Sleep,
-		awake:      map[combat.Cell]struct{}{},
+		awake:      map[combat.Cell]float64{},
 		insistent:  map[int64]struct{}{},
 		players:    map[combat.Cell][]world.Entity{},
 	}
@@ -811,9 +836,9 @@ func (a *monsterAI) tick(now time.Time) {
 	// moved between the two would have read the monster's new cell in its own
 	// difference and then found no crossing to answer for its old one, and
 	// the client would have missed an enter or a leave.
-	var awake func(int64, combat.Cell) bool
+	var awake func(int64, combat.Cell) float64
 	if a.sleep {
-		awake = a.isAwake
+		awake = a.awakeFor
 	}
 	var entered []viewEvents
 	if v := aoiFor(a.monsters); v != nil && a.push == nil {
@@ -857,7 +882,7 @@ func (a *monsterAI) tick(now time.Time) {
 		a.live = a.monsters.AppendAll(a.live[:0])
 	}
 	live := a.live
-	sort.Slice(live, func(i, j int) bool { return live[i].ID < live[j].ID })
+	slices.SortFunc(live, func(x, y combat.Monster) int { return cmp.Compare(x.ID, y.ID) })
 	for i := range live {
 		m := &live[i]
 		if b := a.brains[m.ID]; b != nil {
@@ -1044,8 +1069,9 @@ func (a *monsterAI) sweepAsleep() {
 }
 
 // indexPlayers files every player by the cell it stands in (players)
-// and, with sleep on, marks the cells within AOIRadius of each as awake. Once
-// a pass, under a.mu; the acquire scan reads players instead of copying the
+// and, with sleep on, marks the cells this pass runs as awake: those within
+// AOIRadius of each, and of those within wanderRadius the ones whose turn it
+// is. Once a pass, under a.mu; the acquire scan reads players instead of copying the
 // zone's entities for every monster that scans.
 func (a *monsterAI) indexPlayers() {
 	for c, list := range a.players {
@@ -1068,9 +1094,18 @@ func (a *monsterAI) indexPlayers() {
 		if !a.sleep {
 			continue
 		}
-		for x := c.X - AOIRadius; x <= c.X+AOIRadius; x++ {
-			for z := c.Z - AOIRadius; z <= c.Z+AOIRadius; z++ {
-				a.awake[combat.Cell{Zone: c.Zone, X: x, Z: z}] = struct{}{}
+		if len(a.players[c]) > 1 {
+			continue // the cells around this one are marked already
+		}
+		wide := max(wanderRadius, AOIRadius)
+		for x := c.X - wide; x <= c.X+wide; x++ {
+			for z := c.Z - wide; z <= c.Z+wide; z++ {
+				near := combat.Cell{Zone: c.Zone, X: x, Z: z}
+				if near.Near(c, AOIRadius) {
+					a.awake[near] = 1
+				} else if farTurn(near) == a.tickN%farEvery && a.awake[near] == 0 {
+					a.awake[near] = farEvery
+				}
 			}
 		}
 	}
@@ -1087,15 +1122,17 @@ func (a *monsterAI) hasBrain(id int64) bool {
 	return ok
 }
 
-// isAwake reports whether monster id, standing in cell c, runs this pass:
-// c is in some player's window, or the monster is in BATTLE or HOMING
-// (insistent).
-func (a *monsterAI) isAwake(id int64, c combat.Cell) bool {
-	if _, ok := a.awake[c]; ok {
-		return true
+// awakeFor is how many passes' time monster id, standing in cell c, walks this
+// pass, 0 when it sleeps: one in some player's window and wherever it is in
+// BATTLE or HOMING (insistent), farEvery in a far cell whose turn it is.
+func (a *monsterAI) awakeFor(id int64, c combat.Cell) float64 {
+	n := a.awake[c]
+	if n != 1 {
+		if _, ok := a.insistent[id]; ok {
+			return 1
+		}
 	}
-	_, ok := a.insistent[id]
-	return ok
+	return n
 }
 
 // sortedIDs is the keys of a blow set in ascending order.

@@ -185,6 +185,19 @@ static func decode_echo(data: PackedByteArray) -> Echo:
 			e.source_local = Vector3(float(data.decode_u16(at + 2)) / 10.0, data.decode_float(at + 4), float(data.decode_u16(at + 8)) / 10.0)
 	return e
 
+## A 0xB023 payload, as decode_stop reads it (what the client tells its own
+## bot, BotHost.stand_update).
+static func encode_stop(uid: int, region: int, local: Vector3, angle: int) -> PackedByteArray:
+	var out := PackedByteArray()
+	out.resize(20)
+	out.encode_u32(0, uid & 0xffffffff)
+	out.encode_u16(4, region & 0xffff)
+	out.encode_float(6, local.x)
+	out.encode_float(10, local.y)
+	out.encode_float(14, local.z)
+	out.encode_u16(18, angle & 0xffff)
+	return out
+
 ## Reads a 0xB023 payload.
 static func decode_stop(data: PackedByteArray) -> Stop:
 	var s := Stop.new()

@@ -799,18 +799,18 @@ func statusParamsWarning(inMemory bool, skills, withStatus int, err error, monst
 		"must be above 0", skills, who)
 }
 
-// monsterSleepUsage is -monster-sleep's help text. The window is the one the
-// area of interest serves (session.AOIRadius cells of combat.CellSpan units
-// each way: 3x3 blocks of 320 since round 664), named from those constants so
+// monsterSleepUsage is -monster-sleep's help text. The square is
+// session.MonsterWanderRadius cells of combat.CellSpan units each way (the
+// window the area of interest serves until round 1195), named from those constants so
 // the help cannot drift from them again (round 666: it still said "5x5
 // regions" two rounds after the window changed).
 func monsterSleepUsage() string {
-	side := 2*session.AOIRadius + 1
+	side := 2*session.MonsterWanderRadius + 1
 	return fmt.Sprintf("with -monster-ai, let the brains of monsters no player is near sleep (env OPENSRO_MONSTER_SLEEP): a "+
-		"monster whose %g-unit block is outside every player's area of interest -- the %dx%d blocks of %g units "+
-		"around the block a player stands in (retail's message blocks, 6x6 to a region) -- is neither moved nor run "+
-		"until a player comes that near, and its brain is dropped until then, keeping only what it must "+
-		"(round 656, round 666; OURS: retail's rule is unread). Default ON; off, every monster runs every tick as before.",
+		"monster whose %g-unit block is outside the %dx%d blocks of %g units around the block every player stands "+
+		"in (retail's message blocks, 6x6 to a region) is neither moved nor run until a player comes that near, "+
+		"and its brain is dropped until then, keeping only what it must. Of those blocks the ones no player sees "+
+		"run every two seconds (round 656, round 666, round 1195; OURS: retail's rule is unread). Default ON; off, every monster runs every tick as before.",
 		combat.CellSpan, side, side, combat.CellSpan)
 }
 

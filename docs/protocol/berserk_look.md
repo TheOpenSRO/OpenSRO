@@ -124,6 +124,22 @@ runs `FUN_009c7bc0` on the `+0x72c` record (t += rate x dt, clamped at 1;
 value = base + t x delta) and hands `+0x72c` to the render object's scale
 (vtable `+0x24`).
 
+## The hair (READ, round 1193)
+
+`charactervisualchange.txt` has one row per berserk state, 301 to 303: condition 3 (a body mode) with the mode's name
+`SYSTEM_CH_HWANMODE` (red), `SYSTEM_CH_HWAN2MODE` (blue) or `SYSTEM_CH_HWAN2LINKMODE` (combined). Each puts the same
+model on the head slot 0x0800, one for a man and one for a woman, for both races, at priority 30. A helmet's row (250)
+and a hat's (70 to 110) have a higher number, so while the state lasts both give way: neither is drawn.
+
+The model is a skinned hair of its own (`res\char\china\chinaman_hwan_hair.bsr`, `chinawoman_hwan_hair.bsr`) with
+its own looping clip, hung on `Bip01 Head`, and its own particles on two of its bones.
+
+- An older function that put the hair on by a fixed path (c:0xa5d460, its remover c:0xa5b9e0) has no caller left: the
+  table replaced it.
+- Twelve whole berserk bodies (`res\item\hwanlooks\`: panda, penguin and silver) lie in the archive with no row that
+  names them. They are not drawn.
+- OPEN: whether the character window's doll shows the hair. OpenSRO's does, since it wears what the character wears.
+
 ## The flash (READ, own player only)
 
 `0x8a827b..0x8a82be`, for the player's own id and a non-zero mode:

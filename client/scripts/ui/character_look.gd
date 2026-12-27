@@ -80,6 +80,7 @@ var race := -1
 var body := ""
 var scale := DEFAULT_SCALE
 var spirit_skill := "" # active buff, independent of the equipped Spirit item
+var mode := "" # berserk's effect name while it lasts (BerserkLook.mode_id): the hwan hair
 var team := NO_TEAM # an event match's side (0 red, 1 blue): its battle suit
 var worn: Dictionary = {}
 var pluses: Dictionary = {}
@@ -284,6 +285,7 @@ func copy() -> CharacterLook:
 	l.body = body
 	l.scale = scale
 	l.spirit_skill = spirit_skill
+	l.mode = mode
 	l.team = team
 	l.worn = worn.duplicate()
 	l.pluses = pluses.duplicate()
@@ -373,6 +375,8 @@ func items(drawable: Callable = Callable(), log_misses: bool = false) -> Array:
 		out.append(item)
 	if spirit_skill != "":
 		out.append({"spirit_skill": spirit_skill})
+	if mode != "":
+		out.append({"mode": mode})
 	if team != NO_TEAM:
 		out.append({"team": team})
 	return out
@@ -386,6 +390,8 @@ func kind(body_key: String) -> String:
 		k += "|fx" + str(own)
 	if spirit_skill != "":
 		k += "|spirit:" + spirit_skill
+	if mode != "":
+		k += "|mode:" + mode
 	if team != NO_TEAM:
 		k += "|team%d" % team
 	return k

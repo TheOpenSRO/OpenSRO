@@ -129,16 +129,20 @@ func (h *Hub) SetShape(id int64, shape uint8) (Monster, bool) {
 //
 // awake is asked with the monster's id as well as its cell (round 656's
 // review): the monster AI keeps a monster in BATTLE or HOMING running wherever
-// it is.
-func (h *Hub) StepCells(dt float64, awake func(id int64, c Cell) bool, dst []CellChange) []CellChange {
+// it is. It answers how many times dt the monster walks: 0 asleep, 1, or more
+// for one that is stepped only now and then (round 1195).
+func (h *Hub) StepCells(dt float64, awake func(id int64, c Cell) float64, dst []CellChange) []CellChange {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	for id, m := range h.moving {
-		if awake != nil && !awake(id, h.cellOf[id]) {
-			continue
+		step := dt
+		if awake != nil {
+			if step *= awake(id, h.cellOf[id]); step <= 0 {
+				continue
+			}
 		}
 		var arrived bool
-		m.X, m.Z, arrived = MoverStep(m.X, m.Z, m.DestX, m.DestZ, m.MoveSpeed, dt)
+		m.X, m.Z, arrived = MoverStep(m.X, m.Z, m.DestX, m.DestZ, m.MoveSpeed, step)
 		if arrived {
 			m.Moving = false
 			delete(h.moving, id)

@@ -7483,6 +7483,55 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1195 — a place hunted for long no longer runs dry, and the Macro Bot knows where it stands
+
+The user: "the mobs take a long time to respawn so after I clear out an area my bot stays inactive."
+
+### The place ran dry (server)
+
+- The respawn time was right (each nest's own, mostly 1 to 3 s), and the nests were full at all times.
+- Cause: a nest holds a fixed number and hatches over a circle of up to 1,000 units, 7 in 10 in its outer third
+  (READ, `nest.HatchOffset`). Whoever hunts in one place kills what hatched near; what hatched farther off lives. A
+  monster no player saw did not run at all (`-monster-sleep`, round 656, OURS; its note said nobody could tell),
+  so those never wandered back, the nest stayed full, and nothing hatched.
+- Now monsters run within 4 cells (1,280 units at least) of a player. The cells out of everyone's sight take turns:
+  each runs one pass in twenty (2 s) and walks that long at once (`farEvery`, `Hub.StepCells`).
+- MEASURED (`wander1195_test.go`, four nests, one hunter in a 400-unit circle, 12 minutes, 3 seeds): kills in the last
+  six minutes 0 before, 152 now, 172 with every monster on the map awake.
+- MEASURED in the game: the Macro Bot at a place that had run empty, 8.5 minutes: 89 kills, 18 s at most between two.
+- MEASURED cost (67,000 monsters, 1,000 players in 200 places): a pass 10 ms before, 23 ms now, of 100.
+- OPEN: which monsters retail runs is still unread.
+
+### The bot thought it was elsewhere (client)
+
+- The bot works out its place from each walk's end and the pace, and the server says nothing when a walk ends. After a
+  walk that a wall ended it believed it was at the walk's end. MEASURED: with the hunting centre inside a rock it
+  "stood" in the rock, where no way starts, so every monster was out of reach for 60 s, and then the next.
+- Now the client tells it where the character stands, once it has come to rest (`BotHost.stand_update`,
+  `docs/protocol/bot_bridge.md`). A bot without a client has the server's place and never had this.
+
+### Smaller stops
+
+- A focused chat line held back every walk, a bot's too (a leftover of walking by keys). It no longer does.
+- oBot: a monster or an item the character only stands before is left after 6 s instead of 20 s, and the way is looked for
+  again after 3 s. A unique that refuses the character by its build is left alone though it strikes.
+- Tests: `wander1195_test.go`, `cells_test.go` (`TestStepCellsGivesACellMoreTime`), `bot_builtin_test.gd`
+  (`_test_stand`), oBot's `hunt.rs` and `loot.rs`.
+
+## Round 1193 — the hair of Berserk
+
+The user: "while in berserk it hides the helmets of both the main gear and avatar and shows a unique berserk model with
+its own animations per character model."
+
+- Right. READ: `charactervisualchange.txt` has a row per berserk state that puts a flowing hair with its own clip and
+  particles on the head, one for a man and one for a woman, in place of the helmet and of an avatar's hat. Drawn now
+  for every character, and the helmet or hat is back when Berserk ends (`docs/protocol/berserk_look.md`, "The hair").
+- The size was right already: 1.1 for red, 1.2 for blue, over one second (READ; MEASURED in the client).
+- The hair's templates are made when the gauge fills, so the start of Berserk does not wait for them.
+- MEASURED in the client: red on a man with a helmet, blue on a woman with an avatar hat, the end of blue, and red on
+  another player with an avatar hat.
+- Tests: `character_visual_change_test.gd` (`_test_hwan`).
+
 ## Round 1192 — the character and item tables load at the login window
 
 - MEASURED (real sign-ins, Windows, vsync on as players have it, 3 runs each, 2 for one old case): from the

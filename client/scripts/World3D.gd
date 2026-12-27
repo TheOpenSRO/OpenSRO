@@ -1528,6 +1528,7 @@ func _other_look(character_id: int) -> CharacterLook:
 		look = CharacterLook.new()
 		look.spirit_skill = _active_spirit(character_id)
 		look.team = _suit_team(character_id)
+		look.mode = _hwan_mode(character_id)
 		_other_looks[character_id] = look
 	return look
 
@@ -1540,6 +1541,7 @@ func _visible_look(uid: int, base_look: CharacterLook) -> CharacterLook:
 		return base_look
 	var worn_look := CharacterLook.from_spawn(snap, _body_key_for(snap.ref_obj_id, snap.gender))
 	worn_look.team = base_look.team
+	worn_look.mode = base_look.mode
 	return worn_look
 
 ## The characters in a monster's shape (round 1152).
@@ -14840,6 +14842,7 @@ func _apply_player_equipment_visual(equipped: Dictionary) -> void:
 	var look := _player_look(equipped)
 	look.spirit_skill = _active_spirit(_own_id())
 	look.team = _suit_team(_own_id())
+	look.mode = _hwan_mode(_own_id())
 	equipped = look.worn
 	var gender := DEFAULT_GENDER
 	var ref_obj_id := 0
@@ -26929,8 +26932,8 @@ func _try_step_up(delta: float) -> void:
 ## Whether the keys are going into a text line rather than to the game: the
 ## chat's input, or any other focused LineEdit or TextEdit in the viewport
 ## (HudPanels.is_typing) -- the guild name prompt of round 521, the warehouse
-## gold dialog's amount. KeyInput runs no key while it holds, and
-## _physics_process stops a click walk.
+## gold dialog's amount. KeyInput runs no key while it holds; a walk goes on
+## (round 1195).
 func _is_typing() -> bool:
 	if _scene != null:
 		return true # a scene takes the keyboard from the world
@@ -27195,15 +27198,18 @@ func _physics_step(delta: float) -> void:
 	# (Input.get_axis on move_* actions) went with the retail key table,
 	# where S, A and W are the skill, action and pet-switch keys; retail's
 	# own arrow-key walk (KeyMap.NOT_BOUND) sends move packets this server
-	# does not have. The typing test below still stops a click walk, as it
-	# stopped the keys: a focused text line is the player typing (_is_typing;
-	# the guild name prompt of round 521).
-	var typing := _is_typing()
+	# does not have. A focused text line takes the keys only (KeyInput): a
+	# walk, and an attack's walk into reach, goes on while the player types
+	# (round 1195; the move gate 0x9eb140 and the walk sender 0x9ec240 test
+	# the character's states and no focus, READ). Until then a chat line left
+	# open stopped every walk, the Macro Bot's too. A scene still takes the
+	# world's walks with its keyboard.
+	var in_scene := _scene != null
 	# Dead (round 548): no click or QA walk moves the body and no attack
-	# walks into reach, as when typing -- the server neither stores nor relays
+	# walks into reach -- the server neither stores nor relays
 	# a dead player's OpMove (the dead state's server half; retail's
 	# `GetLifeState() != 1` guards). Gravity, streaming and the position send
-	# below still run, as they do while typing.
+	# below still run.
 	# Getting up or down (round 607): the server refuses a move in its 1.5 s
 	# transition, so none is made. Seated (round 808), nothing walks either:
 	# retail's move gate (0x9eb140, the sit bit in its 0x2476 mask) never lets
@@ -27222,7 +27228,7 @@ func _physics_step(delta: float) -> void:
 	# Rooted by the player's own wall (round 640, OURS -- _wall_root): a walk
 	# already under way when the wall went up stops, as the server drops its
 	# moves.
-	var locked := typing or _player_dead or _motion_locked() or seated_walk or (_has_move_target and _wall_root() != 0) \
+	var locked := in_scene or _player_dead or _motion_locked() or seated_walk or (_has_move_target and _wall_root() != 0) \
 		or _own_slide_active() or _scroll_hold()
 	if _ghost_walk_until_ms != 0:
 		_step_ghost_walk(Time.get_ticks_msec(), locked)
@@ -42340,6 +42346,7 @@ func _berserk_apply(object_id: int, value: int, instant: bool) -> void:
 	# a ghost is drawn: dressed now.
 	if not mine:
 		_dress_ghost_now(object_id)
+	_sync_hwan_hair(object_id)
 	if not mine and _other_build_args.has(object_id):
 		return
 	# BerserkLook tints the body's meshes: a far body comes back first
@@ -42368,6 +42375,42 @@ func _berserk_apply(object_id: int, value: int, instant: bool) -> void:
 			var snd_owner = _anim_sounds.owner_of(skel)
 			if snd_owner != null:
 				snd_owner.hwan = value == 1
+
+## Round 1193: the effect name of `uid`'s berserk, "" while there is none.
+func _hwan_mode(uid: int) -> String:
+	if uid <= 0 or int(NetClient.body_modes.get(uid, 0)) != 1:
+		return ""
+	return BerserkLook.mode_id(NetClient.titles.level_of(uid), NetClient.linked_berserk.has(uid))
+
+## Round 1193: `uid` is dressed anew when its berserk starts or ends: the hwan
+## hair on, helm and hat off, and back. Red, blue and linked wear one model,
+## so a change among them dresses nobody.
+func _sync_hwan_hair(uid: int) -> void:
+	var own := uid == _own_id()
+	var look: CharacterLook = _player_look_last if own else _other_looks.get(uid)
+	var mode := _hwan_mode(uid)
+	if look == null or (mode == "") == (look.mode == ""):
+		return
+	if own:
+		if _player_skeleton != null:
+			_apply_player_equipment_visual(_player_equipped_last)
+	else:
+		look.mode = mode
+		_redress_other(uid)
+
+## The count of a full gauge, from which a berserk can start.
+const HWAN_FULL := 5
+
+## Round 1193: with the gauge full, the hair's templates are made ahead by the
+## workers, so the start of the berserk does not wait for them.
+func _warm_hwan_hair(count: int) -> void:
+	if count < HWAN_FULL or _appearance == null or _player_look_last == null or _player_look_last.mode != "":
+		return
+	var look := _visible_look(_own_id(), _player_look_last).copy()
+	look.mode = BerserkLook.EFFECT_ID
+	var ref := _other_build_ref(look.body)
+	if ref >= 0:
+		_appearance.kind_ready_look(look.kind(look.body), look, ref, _item_drawable)
 
 ## Round 651: the body mode NetClient holds for `character_id` (the server's
 ## word since the last entry or zone change) goes on its freshly built body.
@@ -43177,6 +43220,8 @@ func _on_world_stats(stats: StatsNet.Stats) -> void:
 		if _qa_pmi_spec != "":
 			stats.has_hwan_count = false
 		_hud_player_info.set_stats(stats)
+		if stats.has_hwan_count:
+			_warm_hwan_hair(stats.hwan_count)
 		if _hud_player_info.is_stat_panel_open():
 			print("World3D: player stat panel: str %s int %s phy %s def %s mag %s def %s bal %s / %s hit %s parry %s (level %d)" % [
 				_hud_player_info.stat_value("GDR_PMI_TXT_STRDAT"), _hud_player_info.stat_value("GDR_PMI_TXT_INTDAT"),
@@ -43305,6 +43350,7 @@ var _orb_cos_of := {}
 ## gauge one by one as they land; anything else drops the violet orbs in
 ## flight and shows the count.
 func _on_hwan_count(count: int, source: int) -> void:
+	_warm_hwan_hair(count)
 	if _hud_player_info == null:
 		return
 	var body = _monster_bodies.get(source)

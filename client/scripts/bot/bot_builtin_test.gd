@@ -51,6 +51,7 @@ func _run() -> void:
 	_test_alerts()
 	_test_going()
 	_test_map_trip()
+	_test_stand()
 	await _test_window()
 	OBotLibrary.override = null
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PROFILE))
@@ -331,6 +332,55 @@ class FakeHunter:
 		return "going to the hunting area %s" % name
 	func areas() -> PackedStringArray:
 		return PackedStringArray(["Mangyangs\t6811\t1197\t40\t10\t20"])
+
+## Round 1195: a walk a wall ends is told to the bot, from where it ended.
+func _test_stand() -> void:
+	_setup()
+	_world.player.position = Vector3(10.0, 3.0, -20.0)
+	var bot := _on()
+	_b.poll(_now)
+	_b.poll(_now + 1000)
+	var stops := func() -> Array: return _frames(bot.fed).filter(func(f): return f[0] == DestMoveNet.OP_MOVEMENT_STOP)
+	_check(stops.call().is_empty(), "nothing is told of a character that stays where it arrived")
+	var echo := PackedByteArray()
+	echo.resize(16)
+	echo.encode_u32(0, 4243)
+	_b.tap(Packet.new(DestMoveNet.OP_MOVEMENT_ECHO, echo))
+	_b.poll(_now + 1010)
+	_b.poll(_now + 1300)
+	_check(stops.call().is_empty(), "nor when another character walks")
+	echo.encode_u32(0, 4242)
+	_world._has_move_target = true
+	_b.tap(Packet.new(DestMoveNet.OP_MOVEMENT_ECHO, echo))
+	_world.player.position = Vector3(1000.0, 3.0, -20.0)
+	_b.poll(_now + 1400)
+	_b.poll(_now + 1900)
+	_check(stops.call().is_empty(), "nor on the way")
+	_world._has_move_target = false
+	_b.poll(_now + 2000)
+	_b.poll(_now + 2100)
+	_check(stops.call().is_empty(), "nor before it has come to rest")
+	_b.poll(_now + 2150)
+	_b.poll(_now + 2900)
+	var got: Array = stops.call()
+	_check(got.size() == 1, "at rest it is told once (%d)" % got.size())
+	if not got.is_empty():
+		var s := DestMoveNet.decode_stop(got[0][1])
+		var at := DestMoveNet.world_of_local(s.region, s.local.x, s.local.z, _net._spawn_frame)
+		_check(s.error == "" and s.uid == 4242 and at.is_equal_approx(Vector2(1000.0, -20.0)) and s.local.y == 103.0,
+			"the place, over a region's edge, at the wire's height (%s)" % str(at))
+	# The server's word of a walk that the wall ended at once comes after it.
+	_b.tap(Packet.new(DestMoveNet.OP_MOVEMENT_ECHO, echo))
+	_b.poll(_now + 3000)
+	_b.poll(_now + 3100)
+	_check(stops.call().size() == 1, "a late echo waits for the rest again")
+	_b.poll(_now + 3150)
+	_check(stops.call().size() == 2, "and is answered with the same place")
+	_world.player.position = Vector3(1030.0, 3.0, -20.0)
+	_b.poll(_now + 3200)
+	_b.poll(_now + 3400)
+	_check(stops.call().size() == 3, "moved with no walk heard of, it is told too")
+	_teardown()
 
 func _test_map_trip() -> void:
 	_setup()
