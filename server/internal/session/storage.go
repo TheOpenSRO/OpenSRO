@@ -238,7 +238,7 @@ func handleStorageList(ctx context.Context, sess *gateway.Session, p *proto.Pack
 		return sess.Send(&proto.Packet{Opcode: OpStorageListResult, Data: (&InventoryListResult{Error: errStr}).Encode()})
 	}
 	haltForStorageOperation(hub, sess)
-	if !interactionInReach(hub, sess) {
+	if !interactionInReach(hub, sess, 3) {
 		return sess.Send(&proto.Packet{Opcode: OpStorageListResult, Data: (&InventoryListResult{Error: "out of interaction range"}).Encode()})
 	}
 	// 0x1c0b IM_BUSY while a trade holds the character (tradebusy.go).
@@ -287,7 +287,7 @@ func handleStorageMove(ctx context.Context, sess *gateway.Session, p *proto.Pack
 		return sess.Send(&proto.Packet{Opcode: resultOp, Data: (&StorageMoveResult{Reason: errStr}).Encode()})
 	}
 	haltForStorageOperation(hub, sess)
-	if !interactionInReach(hub, sess) {
+	if !interactionInReach(hub, sess, 3) {
 		return sess.Send(&proto.Packet{Opcode: resultOp, Data: (&StorageMoveResult{Reason: "out of interaction range"}).Encode()})
 	}
 	// 0x1c0b IM_BUSY while a trade holds the character (tradebusy.go).
@@ -334,7 +334,7 @@ func handleStorageGold(ctx context.Context, sess *gateway.Session, p *proto.Pack
 		return sess.Send(&proto.Packet{Opcode: OpStorageGoldResult, Data: (&StorageGoldResult{Reason: errStr}).Encode()})
 	}
 	haltForStorageOperation(hub, sess)
-	if !interactionInReach(hub, sess) {
+	if !interactionInReach(hub, sess, 3) {
 		return sess.Send(&proto.Packet{Opcode: OpStorageGoldResult, Data: (&StorageGoldResult{Reason: "out of interaction range"}).Encode()})
 	}
 	// 0x1c0b IM_BUSY while a trade holds the character (tradebusy.go). The

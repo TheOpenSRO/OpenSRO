@@ -305,7 +305,7 @@ func handleShopBuy(ctx context.Context, sess *gateway.Session, p *proto.Packet, 
 		return sess.Send(&proto.Packet{Opcode: OpShopBuyResult, Data: (&ShopBuyResult{Reason: errStr}).Encode()})
 	}
 	haltForStorageOperation(hub, sess)
-	if !interactionInReach(hub, sess) {
+	if !interactionInReach(hub, sess, 1) {
 		return sess.Send(&proto.Packet{Opcode: OpShopBuyResult, Data: (&ShopBuyResult{Reason: "out of interaction range"}).Encode()})
 	}
 	// 0x1c0b IM_BUSY while a trade holds the character (tradebusy.go).
@@ -384,7 +384,7 @@ func handleShopSell(ctx context.Context, sess *gateway.Session, p *proto.Packet,
 		return sess.Send(&proto.Packet{Opcode: OpShopSellResult, Data: (&ShopSellResult{Reason: errStr}).Encode()})
 	}
 	haltForStorageOperation(hub, sess)
-	if !interactionInReach(hub, sess) {
+	if !interactionInReach(hub, sess, 1) {
 		return sess.Send(&proto.Packet{Opcode: OpShopSellResult, Data: (&ShopSellResult{Reason: "out of interaction range"}).Encode()})
 	}
 	// 0x1c0b IM_BUSY while a trade holds the character (tradebusy.go).
@@ -421,9 +421,6 @@ func handleShopList(ctx context.Context, sess *gateway.Session, p *proto.Packet,
 	req, err := DecodeShopListRequest(p.Data)
 	if err != nil {
 		return sess.Send(&proto.Packet{Opcode: OpShopListResult, Data: (&ShopListResult{Error: "malformed request"}).Encode()})
-	}
-	if !interactionInReach(hub, sess) {
-		return sess.Send(&proto.Packet{Opcode: OpShopListResult, Data: (&ShopListResult{Error: "out of interaction range"}).Encode()})
 	}
 	ids := req.ItemIDs
 	if len(ids) > shopListMaxIDs {

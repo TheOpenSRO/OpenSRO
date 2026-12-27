@@ -66,6 +66,7 @@ type npcInteraction struct {
 	entity   uint32
 	selected bool   // +0x728
 	mode     byte   // INTERACTMODE: 0, 5 or 6
+	service  byte   // the id the interaction was opened with (1 shop, 3 storage, ...)
 	ids      []byte // the last select's set, +0x1c78
 }
 
@@ -107,25 +108,6 @@ func haltForStorageOperation(hub *world.Hub, sess *gateway.Session) {
 
 // NPCInteractionMode is the session's INTERACTMODE (tests, and the store and
 // warehouse handlers when they move to it).
-// interactionInReach reports whether the session's open NPC interaction is
-// still within the NPC's interaction range. A nil hub leaves the check to the
-// caller's fixture; production always passes the world hub.
-func interactionInReach(hub *world.Hub, sess *gateway.Session) bool {
-	if hub == nil {
-		return true
-	}
-	entity, mode := NPCInteractionMode(sess.ID())
-	if entity == 0 || mode != 6 {
-		return false
-	}
-	e, ok := hub.For(sess).EntityBySession(sess.ID())
-	if !ok {
-		return false
-	}
-	_, code := npcTarget(e, entity)
-	return code == 0
-}
-
 func NPCInteractionMode(id uint64) (entity uint32, mode byte) {
 	npcInteractions.mu.Lock()
 	defer npcInteractions.mu.Unlock()
@@ -133,6 +115,48 @@ func NPCInteractionMode(id uint64) (entity uint32, mode byte) {
 		return st.entity, st.mode
 	}
 	return 0, 0
+}
+
+// npcInteractionService is the id this session opened its NPC interaction with
+// (1 a shop, 3 a warehouse, ...).
+func npcInteractionService(id uint64) byte {
+	npcInteractions.mu.Lock()
+	defer npcInteractions.mu.Unlock()
+	if st, ok := npcInteractions.m[id]; ok {
+		return st.service
+	}
+	return 0
+}
+
+// storageInteractionRefusal is FindInteractionNPC's test for a shop or
+// warehouse request: an open interaction with npc (0 means the session's own),
+// within npcTarget's range, offering service. 0 means accepted. A nil hub
+// leaves the check to a test fixture; production always passes the world hub.
+func storageInteractionRefusal(hub *world.Hub, sess *gateway.Session, npc uint32, service byte) uint16 {
+	if hub == nil {
+		return 0
+	}
+	entity, mode := NPCInteractionMode(sess.ID())
+	if entity == 0 || mode != 6 || (npc != 0 && entity != npc) {
+		return 0x1c0d
+	}
+	e, ok := hub.For(sess).EntityBySession(sess.ID())
+	if !ok {
+		return 0x1c0d
+	}
+	if _, code := npcTarget(e, entity); code != 0 {
+		return code
+	}
+	if npcInteractionService(sess.ID()) != service {
+		return 3
+	}
+	return 0
+}
+
+// interactionInReach is storageInteractionRefusal as a bool, for the
+// OpenSRO-only shop and storage messages whose packets carry no NPC id.
+func interactionInReach(hub *world.Hub, sess *gateway.Session, service byte) bool {
+	return storageInteractionRefusal(hub, sess, 0, service) == 0
 }
 
 // NPCTalkHandler answers 0x7045, 0x7046 and 0x704B, and OpenSRO's own
@@ -346,6 +370,7 @@ func handleNPCOpen(sess *gateway.Session, data []byte, hub *world.Hub, trades *t
 	}
 	npcInteractions.mu.Lock()
 	st.entity = entity
+	st.service = id
 	switch id {
 	case npctalk.IDTalk:
 		// INTERACTMODE 5 (0x510584). With no talk menu the NPC gets
@@ -429,6 +454,7 @@ func endInteraction(sess *gateway.Session, hub *world.Hub) bool {
 			st.selected = false
 		}
 		st.mode = 0
+		st.service = 0
 	}
 	npcInteractions.mu.Unlock()
 	// The quest talk ends with the NPC talk (round 785 review), all but a
