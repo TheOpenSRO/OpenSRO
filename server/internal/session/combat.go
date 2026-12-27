@@ -149,13 +149,6 @@ func handleBerserk(ctx context.Context, sess *gateway.Session, p *proto.Packet, 
 	if errStr != "" {
 		return sess.Send(&proto.Packet{Opcode: OpBerserkResult, Data: (&BerserkResult{}).Encode()})
 	}
-	// GObjPC_HandleBerserkMsg_0a7: body mode 1 (berserk) refuses a second
-	// activation with 3 before the orbs are looked at.
-	if zerk.Active(characterID) {
-		return sess.Send(&proto.Packet{Opcode: OpBerserkResult, Data: (&BerserkResult{
-			Gauge: int32(zerk.Gauge(characterID)), Active: true, Code: 3,
-		}).Encode()})
-	}
 	// The berserk turn (round 632 review): the activation and its persisted
 	// spend run as one against a potion or fill of the same character.
 	release := zerk.Turn(characterID)
@@ -176,6 +169,13 @@ func handleBerserk(ctx context.Context, sess *gateway.Session, p *proto.Packet, 
 	if transformActive(characterID) || buffBooks.Sight(characterID).Hide != 0 {
 		return sess.Send(&proto.Packet{Opcode: OpBerserkResult, Data: (&BerserkResult{
 			Gauge: int32(zerk.Gauge(characterID)), Active: zerk.Active(characterID), Code: 5,
+		}).Encode()})
+	}
+	// GObjPC_HandleBerserkMsg_0a7: berserk already answers 3, after the
+	// protection and transform/hide refusals and before the orbs are counted.
+	if zerk.Active(characterID) {
+		return sess.Send(&proto.Packet{Opcode: OpBerserkResult, Data: (&BerserkResult{
+			Gauge: int32(zerk.Gauge(characterID)), Active: true, Code: 3,
 		}).Encode()})
 	}
 	// Round 940: a scoped rule refuses an activation the gauge would make

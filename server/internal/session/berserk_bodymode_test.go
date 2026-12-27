@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/berserk"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/buff"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
@@ -155,6 +156,27 @@ func TestBerserkActivationRefusedWhileBerserk(t *testing.T) {
 	}
 	if !f.nothing(t, f.connB, f.rB) {
 		t.Error("Bram heard something for a refused activation")
+	}
+}
+
+// A berserk character who is also transformed or hidden answers 5 (the
+// transform/hide refusal), not 3: the original tests them first.
+func TestBerserkActivationTransformedAnswersFive(t *testing.T) {
+	f, zerk := berserkFixture(t, time.Hour)
+	f.goBerserk(t)
+	if _, _, refused, _ := buffBooks.Start(f.aria, buffSpec(hiddenSkill(1), f.aria), time.Now()); refused != buff.NotRefused {
+		t.Fatalf("hide buff refused: %v", refused)
+	}
+	t.Cleanup(func() { buffBooks.EndAll(f.aria) })
+	zerk.SetCharges(f.aria, 5)
+	f.send(t, f.connA, OpBerserk, (&CharacterNameRequest{Name: "Aria"}).Encode())
+	p := f.read(t, f.connA, f.rA)
+	if p.Opcode != OpBerserkResult {
+		t.Fatalf("Aria got %#04x, want the berserk result", p.Opcode)
+	}
+	r, err := DecodeBerserkResult(p.Data)
+	if err != nil || r.Activated || r.Code != 5 {
+		t.Fatalf("berserk while hidden: %+v (err %v), want code 5", r, err)
 	}
 }
 
