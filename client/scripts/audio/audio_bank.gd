@@ -178,7 +178,10 @@ static func _set_loop(s: AudioStream) -> void:
 		var wav := s as AudioStreamWAV
 		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		wav.loop_begin = 0
-		wav.loop_end = wav_frames(wav)
+		# The last sample, not one past it (round 1194): the engine plays the
+		# sample at loop_end before it goes back (READ, AudioStreamPlaybackWAV::
+		# _mix_internal), and one past it lies outside the data.
+		wav.loop_end = maxi(wav_frames(wav) - 1, 0)
 	elif s is AudioStreamOggVorbis:
 		(s as AudioStreamOggVorbis).loop = true
 

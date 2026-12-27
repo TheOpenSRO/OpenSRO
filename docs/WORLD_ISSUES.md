@@ -7539,6 +7539,16 @@ The user: "the mobs take a long time to respawn so after I clear out an area my 
 - Tests: `wander1195_test.go`, `cells_test.go` (`TestStepCellsGivesACellMoreTime`), `bot_builtin_test.gd`
   (`_test_stand`), oBot's `hunt.rs` and `loot.rs`.
 
+## Round 1194 — a looped sound ends on its last sample
+
+- MEASURED with a memory-checked engine build: every login read just past the end of a looped sound's data.
+  READ in the engine: the mixer plays the sample at `loop_end` before it goes back, so the last frame is the
+  count less one. `AudioBank._set_loop` gave the count.
+- After it: about 80 checked runs (world starts with walking, and sign-ins through the character select) with no
+  finding.
+- OPEN: the rare heap-corruption crash of round 1192 is not explained by this; the fault here only read.
+- Test: `audio/audio_bank_test.gd`.
+
 ## Round 1193 — the hair of Berserk
 
 The user: "while in berserk it hides the helmets of both the main gear and avatar and shows a unique berserk model with

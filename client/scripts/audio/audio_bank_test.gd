@@ -112,7 +112,7 @@ func _initialize() -> void:
 	bank.inject_for_test("prim\\snd\\test\\loop.wav", base)
 	_check(bank.stream("PRIM/SND/TEST/LOOP.WAV") == base, "stream() serves the cached sound whatever the spelling")
 	var looped = bank.looping("prim\\snd\\test\\loop.wav")
-	_check(looped is AudioStreamWAV and looped != base and looped.loop_mode == AudioStreamWAV.LOOP_FORWARD and looped.loop_end == 3,
+	_check(looped is AudioStreamWAV and looped != base and looped.loop_mode == AudioStreamWAV.LOOP_FORWARD and looped.loop_end == 2,
 		"looping() is a separate looping copy spanning all 3 frames")
 	_check(base.loop_mode == AudioStreamWAV.LOOP_DISABLED, "the one-shot original is left not looping")
 	bank.clear()
@@ -122,7 +122,7 @@ func _initialize() -> void:
 	var bed_bytes := _wav(1, 1, 22050, 16, PackedByteArray([1, 0, 2, 0, 3, 0, 4, 0]))
 	bank.inject_bytes_for_test("prim\\snd\\env\\bed.wav", bed_bytes)
 	var bed = bank.looping("prim\\snd\\env\\bed.wav")
-	_check(bed is AudioStreamWAV and bed.loop_mode == AudioStreamWAV.LOOP_FORWARD and bed.loop_end == 4, "looping() decodes a bed straight to a looping stream")
+	_check(bed is AudioStreamWAV and bed.loop_mode == AudioStreamWAV.LOOP_FORWARD and bed.loop_end == 3, "looping() decodes a bed straight to a looping stream")
 	_check(not bank.is_cached("prim\\snd\\env\\bed.wav", false) and bank.is_cached("prim\\snd\\env\\bed.wav", true),
 		"and caches only the looping variant, no one-shot copy")
 	_check(bank.cache_summary() == "1 sounds, 0.0 MB", "the cache counts it once: %s" % bank.cache_summary())
