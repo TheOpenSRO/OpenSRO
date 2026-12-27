@@ -297,13 +297,16 @@ func useMonsterMask(ctx context.Context, sess *gateway.Session, fail func(string
 	}
 	started := startBuffWithLook(zoneOf(hub, characterID), row, characterID, characterID, useItemClock(), monsterShape(sp))
 	l.Unlock()
+	if started != startDone {
+		if backErr := inv.AddItemInstance(ctx, characterID, held.ItemID, 1, held.Instance()); backErr != nil {
+			slog.Warn("monster mask: the mask could not be returned", "character_id", characterID, "err", backErr)
+		}
+		slog.Warn("monster mask: shape not taken", "character_id", characterID, "monster", sp.CodeName)
+		return sendUseResult(sess, &UseItemResult{Error: "that cannot be used", Code: 5, Remaining: int32(have)})
+	}
 	// The hide buff ends after the capsule's skill starts (s:0x493d52).
 	breakHide(hub, characterID, 0xFF)
-	if started != startDone {
-		slog.Warn("monster mask: shape not taken", "character_id", characterID, "monster", sp.CodeName)
-	} else {
-		slog.Info("monster mask: shape taken", "character_id", characterID, "monster", sp.CodeName)
-	}
+	slog.Info("monster mask: shape taken", "character_id", characterID, "monster", sp.CodeName)
 	return sess.Send(&proto.Packet{Opcode: OpUseItemResult, Data: (&UseItemResult{Remaining: int32(have - 1)}).Encode()})
 }
 
