@@ -59,6 +59,7 @@ Thank you to everyone whose work is part of OpenSRO.
   - Refuse item use in a trade, a stall or the open market ([#70](https://github.com/TheOpenSRO/OpenSRO/pull/70))
   - Refuse item moves while a stall is open ([#71](https://github.com/TheOpenSRO/OpenSRO/pull/71))
   - Refuse using an item below its required level ([#72](https://github.com/TheOpenSRO/OpenSRO/pull/72))
+  - Refuse opening an NPC during an attack's windup ([#73](https://github.com/TheOpenSRO/OpenSRO/pull/73))
   - The cursor notices a window opening under a still mouse ([#15](https://github.com/TheOpenSRO/OpenSRO/pull/15))
   - The minimap's signs over its frame ([#14](https://github.com/TheOpenSRO/OpenSRO/pull/14))
   - The exchange trusts the union's allied guilds ([#16](https://github.com/TheOpenSRO/OpenSRO/pull/16))

@@ -7483,6 +7483,19 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1236 — Refuse opening an NPC during an attack's windup (pull request #73 from Zeidev)
+
+**What.** An NPC does not open during an attack's windup, or while a skill chain still has a blow
+to come: 0x7046 is answered with 0x1C0B (busy).
+
+**READ, the original's server.** `GObjPC_HandleShopMsg_046` (`s:0x510250`) asks slot `0x5a0` at
+`s:0x5102be`, after the interaction byte, and refuses with the same 0x1C0B. For a player that slot is
+`s:0x4ef880`: the casting slot, or a chain link in the front action. `attackHoldsMove` stands for it,
+as for a move (round 1020).
+
+A return scroll's cast was refused already, by the filter in front of every handler
+(`ScrollHoldGate`, round 862). The thief-den scrolls do not hold an NPC's open, as in the original.
+
 ## Round 1235 — Refuse using an item below its required level (pull request #72 from Zeidev)
 
 **What.** An item whose level requirement the character does not meet is refused with 0x186C when
@@ -37168,7 +37181,7 @@ NPC.
    (`NPCInteractionMode`). That is lane 728's messages.
 7. **The gates' sets are built client-side**, until gates are server objects.
 8. **Paths labelled in `session/npctalk.go`, not modelled:**
-   - the open's slot `0x5a0`;
+   - the open's slot `0x5a0` (done, round 1236);
    - the type filter `0x146`;
    - the job changers' `0x1C26`;
    - 0x23's own code;
