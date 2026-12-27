@@ -7483,6 +7483,18 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1230 — A bot's late NPC answers
+
+**What.** Two rare cases around round 1220's store for a bot. OURS: the original has no bot.
+
+- **oBot 0.2.13** (the pin). In town, an NPC that does not answer an open within 5 s is sent the end
+  before the bot goes on. The server takes the end after the open, so an open that comes late is
+  closed too. Before, the last NPC asked could stay open, and since round 1228 the bot could then
+  use no potion.
+- **`BotNpcTalk`.** A bot stopped with a request out and started at another NPC: the first NPC's late
+  reply was taken for the player's and could open a store window, and the answer to its end
+  cancelled the second talk. Each stopped talk is now kept until its end is answered.
+
 ## Round 1229 — An NPC left open no longer costs the player his items
 
 **What.** Since round 1228 the server refuses every item, potions too, while it has an NPC open for

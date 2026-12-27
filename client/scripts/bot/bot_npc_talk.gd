@@ -17,9 +17,11 @@ const STORAGE := 3
 var stage: int = Stage.NONE
 var entity := 0
 var service := 0
-## The request that was out when the bot was stopped (SELECTING or OPENING):
-## its reply is still the bot's, and opens nothing for the player.
-var _dropped: int = Stage.NONE
+## The bot's stopped talks whose end 0x704B is not answered yet, oldest first:
+## [the request that was out (SELECTING or OPENING, else NONE), its NPC, its
+## service]. That request's reply is still the bot's, and opens nothing for
+## the player. The bot may be at another NPC by then (round 1230).
+var _left: Array = []
 
 func active() -> bool:
 	return stage != Stage.NONE
@@ -34,10 +36,17 @@ func start(net: NpcTalkNet, npc: int, id: int) -> void:
 	service = id
 	net.select(npc)
 
+## A stopped talk's reply is in: `of` for that NPC or service (`at` 1 or 2).
+func _late(of: int, at: int, value: int) -> bool:
+	for talk in _left:
+		if talk[0] == of and (at == 0 or talk[at] == value):
+			talk[0] = Stage.NONE
+			return true
+	return false
+
 ## The select's reply. True when it is the bot's: the open goes out.
 func on_selected(net: NpcTalkNet, npc: int) -> bool:
-	if _dropped == Stage.SELECTING and npc == entity:
-		_dropped = Stage.NONE
+	if _late(Stage.SELECTING, 1, npc):
 		return true
 	if stage != Stage.SELECTING or npc != entity:
 		return false
@@ -47,8 +56,7 @@ func on_selected(net: NpcTalkNet, npc: int) -> bool:
 
 ## The open's reply. True when it is the bot's.
 func on_opened(id: int) -> bool:
-	if _dropped == Stage.OPENING and id == service:
-		_dropped = Stage.NONE
+	if _late(Stage.OPENING, 2, id):
 		return true
 	if stage != Stage.OPENING or id != service:
 		return false
@@ -57,22 +65,28 @@ func on_opened(id: int) -> bool:
 
 ## A refusal of the select (`of` SELECTING) or the open (OPENING).
 func on_refused(of: int) -> void:
-	if _dropped == of:
-		_dropped = Stage.NONE
-	elif stage == of:
+	if not _late(of, 0, 0) and stage == of:
 		stage = Stage.NONE
 
-## 0xB04B, or a zone change: whoever asked, nothing is open now.
+## 0xB04B. The answer to a stopped talk's end leaves the talk begun since;
+## any other means nothing is open now.
 func on_ended() -> void:
+	if _left.is_empty():
+		stage = Stage.NONE
+	else:
+		_left.pop_front()
+
+## A zone change: nothing is open and no reply is owed.
+func forget() -> void:
 	stage = Stage.NONE
-	_dropped = Stage.NONE
+	_left.clear()
 
 ## Ends the talk. While the open is in flight the end follows the open on
 ## the wire, which the server takes in that order.
 func stop(net: NpcTalkNet) -> void:
 	if stage == Stage.NONE:
 		return
-	_dropped = stage if in_flight() else Stage.NONE
+	_left.append([stage if in_flight() else Stage.NONE, entity, service])
 	stage = Stage.NONE
 	net.open_in_flight = false
 	net.send_end(entity)

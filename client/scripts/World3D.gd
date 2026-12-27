@@ -8783,7 +8783,7 @@ func _on_change_zone_result(result: WorldNet.ChangeZoneResult) -> void:
 	# character out of the world (ArrivalGuard).
 	_ready_report.arm("teleport" if teleport_arrival else "zone change")
 	# The server drops an open NPC at a zone change.
-	_bot_npc.on_ended()
+	_bot_npc.forget()
 	# Round 786 (READ, EfpEffect "shift_effects"): nothing is updated while
 	# the zone loads (CPSMission::vslot_012, 0x0084c300), and the change of
 	# frame moves every effect whole (CICPlayer slot 37, 0x009d5900 ->
