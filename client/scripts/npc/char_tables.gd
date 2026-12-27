@@ -120,10 +120,13 @@ static func preload_async(media: Pk2Reader) -> void:
 	var eb: Array = [null]
 	_boot_box = bb
 	_entry_box = eb
+	# High priority (round 1192): of the others the pool runs 0.3 x its threads
+	# at a time, one on a quad core, and the world scene's own load is one:
+	# these waited 11 s behind it (MEASURED, Intel HD 630).
 	_boot_task = WorkerThreadPool.add_task(func() -> void:
-		bb[0] = CharTables.read_boot(media), false, "characterdata boot")
+		bb[0] = CharTables.read_boot(media), true, "characterdata boot")
 	_entry_task = WorkerThreadPool.add_task(func() -> void:
-		eb[0] = CharTables.read_entry(media), false, "characterdata entry")
+		eb[0] = CharTables.read_entry(media), true, "characterdata entry")
 
 ## The boot tables of `media`: the preload's (waited for) or read now.
 static func boot(media: Pk2Reader) -> Boot:
@@ -190,7 +193,7 @@ static func _parts(media: Pk2Reader) -> Array:
 	var out: Array = []
 	for path in table_paths(media):
 		var e := ObjectLoader.find_file(media, path)
-		if e != null:
+		if e:
 			out.append(media.read_file(e))
 	return out
 

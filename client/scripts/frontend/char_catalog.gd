@@ -178,10 +178,10 @@ static func index_parts(media_pk2: Pk2Reader, index_name: String) -> Array[Packe
 ## The part names an index file lists, in order.
 static func index_part_names(media_pk2: Pk2Reader, index_name: String) -> PackedStringArray:
 	var names := PackedStringArray()
-	if media_pk2 == null:
+	if not media_pk2:
 		return names
 	var entry := ObjectLoader.find_file(media_pk2, TEXTDATA_DIR + index_name)
-	if entry == null:
+	if not entry:
 		return names
 	return parse_index(media_pk2.read_file(entry))
 

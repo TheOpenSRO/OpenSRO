@@ -243,7 +243,13 @@ func _finish_ready() -> void:
 	if OS.get_environment("OPENSRO_QA_RECONNECT_VIA_LOGIN") != "":
 		if _title != null:
 			_title.skip("OPENSRO_QA_RECONNECT_VIA_LOGIN")
-		_qa_sign_in()
+		# OPENSRO_QA_LOGIN_HOLD=<seconds> (round 1192, QA only): the sign-in
+		# waits that long, as for a player typing.
+		var hold := OS.get_environment("OPENSRO_QA_LOGIN_HOLD").to_float()
+		if hold > 0.0:
+			get_tree().create_timer(hold).timeout.connect(_qa_sign_in)
+		else:
+			_qa_sign_in()
 	# OPENSRO_QA_LEGACY_LOGIN=id:password (round 788, OURS, QA only): Connect
 	# to the server setting/config.yaml chose -- a legacy one -- with these;
 	# OPENSRO_QA_CAPTCHA answers its image code.
@@ -712,6 +718,12 @@ func _load_text_table() -> UiTextTable:
 func _on_title_login_shown() -> void:
 	print("LOGIN: usable at %d ms" % (Time.get_ticks_msec() - _started_ms))
 	_focus_first_empty()
+	# Round 1192 (OURS): the character and item tables start parsing on workers
+	# while the player types. The selection screen started them itself (round
+	# 746) and its first list then waited for them, black: 3.8 s on a quad core,
+	# 1.4 s on a handheld (MEASURED).
+	CharTables.preload_async(_media)
+	ItemTableReader.preload_async(_media)
 	# OPENSRO_QA_SERVER_LIST=<seconds> (round 848, QA only, OURS): that long
 	# after the login window is up, LIST is pressed (the server list's
 	# buttons in a render); needs setting/config.yaml's servers.

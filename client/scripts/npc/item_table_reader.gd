@@ -127,7 +127,7 @@ static func preload_async(media: Pk2Reader) -> void:
 	var box: Array = [{}]
 	_pending_box = box
 	_pending_task = WorkerThreadPool.add_task(func() -> void:
-		box[0] = ItemTableReader._read_all(media), false, "itemdata parts")
+		box[0] = ItemTableReader._read_all(media), true, "itemdata parts") # high priority: CharTables.preload_async says why
 
 static var _pending_task := -1
 static var _pending_key := ""

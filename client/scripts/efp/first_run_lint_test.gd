@@ -14,7 +14,11 @@ extends SceneTree
 
 const WHOLE := ["res://scripts/efp/efp_sim.gd"]
 const FUNCS := {"res://scripts/nav/nav_graph.gd": ["body_height_at", "_field_height_at", "_surface_near", "objects_at",
-	"cell_index_at", "surface_at", "_passage_at", "landing_height_at", "_dungeon_height_at", "_triangle_height"]}
+	"cell_index_at", "surface_at", "_passage_at", "landing_height_at", "_dungeon_height_at", "_triangle_height"],
+	# Round 1192: the login window starts the character and item tables on three threads at once.
+	"res://scripts/npc/char_tables.gd": ["_parts", "table_paths"],
+	"res://scripts/frontend/char_catalog.gd": ["index_part_names", "parse_index"],
+	"res://scripts/pk2/native_assets.gd": ["new_tables", "table_rows"]}
 
 var _failures := 0
 

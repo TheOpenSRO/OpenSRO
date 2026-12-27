@@ -1107,6 +1107,10 @@ The hooks, all QA only and all needing `--server`:
   code contains `<option>` (`AVATAR_INT`) and presses Confirm, at `<confirm tick>` when given so a
   frame shows the selection; `QA GRANT drawn` lines say what the rows draw.
 - `OPENSRO_QA_SHOTS_FROM=<tick>` holds `--shots` back until the server has dressed the player.
+- Loading times: leave `--disable-vsync` out of the job. Players have vsync on, and without it a quad core's login
+  window takes the processor from the background loads (round 1192).
+- `OPENSRO_QA_LOGIN_HOLD=<seconds>` with `--reconnect-via-login` keeps the login window up that long before the
+  scripted sign-in, as a player typing would (round 1192).
 - `OPENSRO_QA_SELECT_HOLD=<seconds>` with `--reconnect-via-login` keeps the select screen up that
   long (the character selected half way, the camera flying to it) before the scripted start, so the
   lobby record's avatars are on the movie frames (`QA SELECT HOLD` lines name the frames).

@@ -7483,6 +7483,30 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1192 — the character and item tables load at the login window
+
+- MEASURED (real sign-ins, Windows, vsync on as players have it, 3 runs each, 2 for one old case): from the
+  accepted sign-in to a usable character select, before / now. Login window up 6 s: three quad cores with an
+  HD 630 8.0 to 8.8 s / 3.1 to 3.2 s, an AMD handheld 2.5 / 2.2 s. Up 2 s: 11.5 to 12.5 / 6.3 to 6.9 s and
+  5.3 / 4.5 s. The selection screen's own part is 7.7 to 8.4 / 2.7 to 3.6 s and 2.1 to 3.6 / 1.9 to 2.2 s.
+- Cause: the selection screen started the characterdata and itemdata tables itself (round 746) and its first
+  list then waited for them, black: 3.8 to 4.2 s on the quad cores, 1.4 s on the handheld. Now 10 to 26 ms.
+- Now the login window starts them (`Login._on_title_login_shown`), on workers, while the player types.
+- That alone still waited 2.4 to 2.9 s on the quad cores. READ: the pool runs its low-priority tasks on 0.3 of
+  its threads, one on a quad core. MEASURED: the world scene's threaded load held that one, and the tables did
+  not start for 11 s. The three table tasks are high priority now. Any other low-priority task has the same limit.
+- The three now start together on a quad core too, so the lines they share hold no operator the engine looks up
+  on its first run (round 1096's rule; `efp/first_run_lint_test.gd` keeps it).
+- Not taken: a larger share for all low-priority tasks (`low_priority_thread_ratio` 0.75 gave the same times);
+  it would let more background work run beside the frames in the world.
+- MEASURED with vsync off, where a quad core's login window draws 370 frames a second: the world scene's load
+  had not finished after 28 s; with vsync on it takes 7 s. Players have vsync on, so nothing was changed for it.
+- `OPENSRO_QA_LOGIN_HOLD=<seconds>` (QA) keeps the login window up before the scripted sign-in.
+- OPEN: one of the old build's runs crashed while the selection screen loaded its cells (0xC0000374, heap
+  corruption, found on a worker thread running script). One run of round 1186's build crashed the same way
+  during a world entry: 2 of about 510 runs, both on the same quad core. The cause is not known.
+- Test: `frontend/charselect_test.gd` (`_tables_start_early`).
+
 ## Round 1191 — walking under a bridge instead of over it
 
 The user: "currently under the bridge on the side of the wall in Hotan east gate ... This problem has long-term, we

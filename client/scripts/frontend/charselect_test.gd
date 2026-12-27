@@ -301,6 +301,16 @@ func _tables_start_early() -> void:
 	var source := FileAccess.get_file_as_string("res://scripts/frontend/charselect_stage.gd")
 	for call_ in ["CharTables.preload_async(", "ItemTableReader.preload_async(", "SkillAudio.warm_async()", "SkillEffects.warm_async()"]:
 		_check(source.contains(call_), "the selection stage calls %s" % call_)
+	# Round 1192: the login window starts the two longest before it.
+	var login := FileAccess.get_file_as_string("res://scripts/Login.gd")
+	var shown := login.substr(login.find("func _on_title_login_shown()"))
+	shown = shown.left(shown.find("\nfunc "))
+	for call_ in ["CharTables.preload_async(_media)", "ItemTableReader.preload_async(_media)"]:
+		_check(shown.contains(call_), "the login window starts %s" % call_)
+	# High priority: a quad core runs one low-priority task at a time.
+	for task: Array in [["char_tables", "characterdata boot"], ["char_tables", "characterdata entry"], ["item_table_reader", "itemdata parts"]]:
+		_check(FileAccess.get_file_as_string("res://scripts/npc/%s.gd" % task[0]).contains(', true, "%s")' % task[1]),
+			"%s is a high-priority task" % task[1])
 	SkillAudio.warm_async()
 	SkillEffects.warm_async()
 	var tasks := [SkillAudio._warm_task, SkillEffects._warm_task]

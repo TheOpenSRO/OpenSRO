@@ -206,7 +206,7 @@ static func table_rows(method: String, args: Array) -> Dictionary:
 	var tables := new_tables()
 	# A library without `method` (API 5 refuses one older than round 677's
 	# char_decay_by_code, so this is a second guard): GDScript.
-	if tables == null or not tables.has_method(method):
+	if not tables or not tables.has_method(method):
 		return {}
 	var rows: Dictionary = tables.callv(method, args)
 	return {} if rows.has("fallback") else rows
