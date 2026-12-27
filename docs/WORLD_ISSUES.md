@@ -7483,6 +7483,22 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1206 — the sound buses are added under the audio lock
+
+- READ (Godot 4.8 `audio_server.cpp`): `add_bus` grows the engine's list of buses and its name map without the audio
+  lock, while the mixing thread walks both. The engine built with the thread checker reports it at every start.
+- `AudioOptions.ensure_buses` now holds `AudioServer.lock()` while it adds, names and routes a bus. MEASURED: with it
+  the checker reports nothing about the audio server; before, about a dozen reports a start.
+- It is NOT the rare heap-corruption crash (0xC0000374). MEASURED: six runs of 45 s on the engine with the memory
+  checker, about a million rounds each of adding and removing three buses, half of them without the lock: no memory
+  error in either half. The game adds its three once, at the start.
+- That crash stays OPEN. MEASURED with the thread checker: the title scene's 24 cells built headless and drawn, no
+  clash in the map jobs. The checker does not see inside the native library. The crash has been seen on Windows only.
+- MEASURED, not kept: starting the world's first map jobs before the interface is built. The loading screen lifted
+  after 3.97, 3.94 and 4.40 s instead of 4.00, 4.16 and 4.66 s on three HD 630 PCs, and 3.2 instead of 3.0 s on the
+  AMD handheld. The jobs are not what the loading screen waits for.
+- Tests: the audio suites; no test sees the lock itself.
+
 ## Round 1205 — A zone change, a death or a logout ends the open market (pull request #59 from Zeidev)
 
 **READ** (`FUN_004def00`, `s:0x4def7a..0x4def80`; the market's end, `s:0x51b5d0`; the client's zone reset,

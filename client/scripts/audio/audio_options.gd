@@ -111,14 +111,21 @@ func duplicate_options() -> AudioOptions:
 ## Creates the three buses under Master if they are not there yet.
 ## Idempotent. OURS: made at runtime rather than in a default_bus_layout.tres,
 ## so a checkout with no layout file still has them.
+##
+## The lock: the engine's add_bus grows its list of buses without taking the
+## audio lock, while the mixing thread walks that list (READ, Godot 4.8
+## audio_server.cpp; seen by its thread checker). The lock is recursive, so
+## the calls below that take it themselves are fine.
 static func ensure_buses() -> void:
 	for bus_name in [BUS_BGM, BUS_EFFECT, BUS_ENV]:
 		if AudioServer.get_bus_index(bus_name) >= 0:
 			continue
+		AudioServer.lock()
 		var idx := AudioServer.bus_count
 		AudioServer.add_bus(idx)
 		AudioServer.set_bus_name(idx, bus_name)
 		AudioServer.set_bus_send(idx, BUS_MASTER)
+		AudioServer.unlock()
 
 ## Sets each bus's volume to its slider's dB and mutes a muted row's bus.
 func apply_to_buses() -> void:
