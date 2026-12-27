@@ -222,6 +222,9 @@ class PlacedObject:
 	## The "event"/"EVENT" marker (see the class comment): the terrain and the
 	## other objects keep blocking a mover who stands on this object.
 	var terrain_collides: bool = false
+	## Per cell, 1 where a walker gets to from the ground (`_entered_cells`);
+	## empty when no outline edge lets one in.
+	var entered: PackedByteArray = PackedByteArray()
 	## A walk above an underpass. Only a body already up there takes it.
 	var over_passage := false
 	var bounds_min: Vector2 = Vector2.INF
@@ -404,7 +407,36 @@ static func place(
 		# "event" or "EVENT", nothing looser.
 		if name == "event" or name == "EVENT":
 			placed.terrain_collides = true
+	placed.entered = _entered_cells(placed)
 	return placed
+
+## The cells joined, over edges that stop nobody, to an outline edge a walker
+## on the ground steps onto the object by (round 1191; the server's
+## navmesh.enteredCells).
+static func _entered_cells(placed: PlacedObject) -> PackedByteArray:
+	var into := PackedByteArray()
+	var next := PackedInt32Array()
+	var flags := placed.edge_flags
+	var outline := placed.edge_outline
+	for e in range(flags.size()):
+		if outline[e] == 1 and (flags[e] & (EDGE_BLOCKS_FROM_OUTSIDE | EDGE_IGNORED_FROM_OUTSIDE)) == 0:
+			if into.is_empty():
+				into.resize(placed.cell_edges.size())
+			for c in [placed.edge_cell_from[e], placed.edge_cell_to[e]]:
+				if c >= 0 and into[c] == 0:
+					into[c] = 1
+					next.append(c)
+	while not next.is_empty():
+		var at := next[next.size() - 1]
+		next.resize(next.size() - 1)
+		for e in placed.cell_edges[at]:
+			if outline[e] == 1 or (flags[e] & (EDGE_BLOCKS_FROM_INSIDE | EDGE_BLOCKS_FROM_OUTSIDE)) != 0:
+				continue
+			for c in [placed.edge_cell_from[e], placed.edge_cell_to[e]]:
+				if c >= 0 and into[c] == 0:
+					into[c] = 1
+					next.append(c)
+	return into
 
 ## Appends an edge to a cell's slot list the way the loader does
 ## (`RTNavMeshObj::FUN_0045dcf0`: nothing for no cell, nothing past the
@@ -787,6 +819,13 @@ func _passage_at(x: float, z: float, y: float, ground: float) -> Surface:
 ## every way out blocked (0x02). OURS kept: a surface more than
 ## SURFACE_REACH_UP above `reference_y` is not stood on. A dungeon keeps the
 ## highest room surface in reach (its own resolve is not read).
+##
+## OURS, round 1191: where the terrain is nearest but a cell a walker enters
+## from the ground (`PlacedObject.entered`) lies within SURFACE_REACH_UP of it,
+## that cell is stood on. A bridge's end runs a little way under or over its road:
+## whoever walks there has crossed the deck's outline and is on the deck, but
+## one settled there by height was on the terrain, met no outline any more and
+## walked down the bank under the bridge (Hotan's east gate).
 ## A spawn or a drop has no step to climb. Keep any matched object or
 ## passage, but let bare terrain catch it even if its height was too low.
 func surface_at(x: float, z: float, reference_y: float, placement := false) -> Surface:
@@ -797,6 +836,10 @@ func surface_at(x: float, z: float, reference_y: float, placement := false) -> S
 	best.object_index = ON_TERRAIN
 	var found := false
 	var gap := absf(best.height - reference_y)
+	var ground := best.height
+	var lip := 0.0
+	var lip_step := SURFACE_REACH_UP
+	var lip_object := ON_TERRAIN
 	for oi in objects_at(x, z):
 		var placed: PlacedObject = objects[oi]
 		if x < placed.bounds_min.x or x > placed.bounds_max.x:
@@ -814,6 +857,11 @@ func surface_at(x: float, z: float, reference_y: float, placement := false) -> S
 				continue
 			if h > reference_y + SURFACE_REACH_UP:
 				continue
+			if not dungeon and absf(h - ground) <= lip_step \
+					and not placed.entered.is_empty() and placed.entered[int(i / 3.0) - 1] == 1:
+				lip = h
+				lip_step = absf(h - ground)
+				lip_object = oi
 			if dungeon:
 				if found and h <= best.height:
 					continue
@@ -828,6 +876,11 @@ func surface_at(x: float, z: float, reference_y: float, placement := false) -> S
 		var passage := _passage_at(x, z, reference_y, best.height)
 		if passage:
 			return passage
+	if not found and lip_object != ON_TERRAIN:
+		best.height = lip
+		best.is_terrain = false
+		best.object_index = lip_object
+		return best
 	if not placement and not found and not dungeon and best.height > reference_y + SURFACE_REACH_UP:
 		# Terrain itself is out of reach above; nothing sensible to stand on.
 		best.height = minf(best.height, reference_y)
@@ -858,6 +911,19 @@ func correction_surface(x: float, z: float, server_y: float, own: Vector3) -> Su
 		ref = own.y
 	ref = maxf(ref, NvmCollision.terrain_height(region, x, z))
 	return surface_at(x, z, ref)
+
+## Round 1191: how near a surface the server's height must be to be one the
+## server's own walk stands on, not a guess (OURS).
+const LEVEL_DISPUTE_FIT := 1.0
+
+## Whether the server has the player on an object's surface at (x, z) while the
+## player's own walk is on a level more than a step under it, which no walk of
+## its own can put right.
+func level_disputed(x: float, z: float, server_y: float, own: Vector3) -> bool:
+	if dungeon or is_nan(own.x) or server_y - own.y <= SURFACE_REACH_UP:
+		return false
+	var there := surface_at(x, z, server_y)
+	return not there.is_terrain and absf(there.height - server_y) <= LEVEL_DISPUTE_FIT
 
 ## Round 813: the normal of the ground a character stands on at region-local
 ## (x, y, z), the target of the original's slope tilt (world/slope_tilt.gd).

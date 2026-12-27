@@ -7483,6 +7483,32 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1191 — walking under a bridge instead of over it
+
+The user: "currently under the bridge on the side of the wall in Hotan east gate ... This problem has long-term, we
+should the ultimate underlying problem and fix it for good", and that it never happens to bots.
+
+- MEASURED, the player's ordinary walk east from Hotan's gate: the bridge's surface (10.8) begins 45 units before its
+  road (13.2) ends, a little under it. The step onto the bridge is taken; the client's lift out of the ground
+  (`_recover_if_below_terrain`) then puts the player on the road over it; the next step, more than 1 from where the
+  walk left them, settles on the terrain, meets no outline any more, and goes down the bank to a wall 300 below. The
+  server walks the same clicks on the bridge, so every later click is refused for its height, silently. A bot's
+  walk has no such lift.
+- **The lift** leaves a player alone whose walk is on an object.
+- **Settling by height** (client `NavGraph.surface_at`, server `Graph.SurfaceAt`; OURS): where the terrain is nearest
+  but a cell a walker enters from the ground lies within a step (12) of it, that cell is stood on. MEASURED over all
+  6,044 field regions, walks from outside reach 103,000 of the sampled points: all end on the object at 98.8 %,
+  some on the ground at 1.2 %. Before, settled on the terrain there, a walk on went under the object at more than 800 placements;
+  now 20 points at 5 placements (INFERRED: they leave by an open end first). A sealed footprint
+  (rocks, walls: 2 million points) is ground, as before (round 857).
+- **Recovery.** A standing player's click refused for its height is answered with a 0xB023, where the server has
+  them. The client keeps its own height at the first such word (round 822) and takes the server's at the second for
+  the same place.
+- Changed: `TestPassageDoesNotLiftOntoWallsOrHighBridges` had a road 3 under the ground, open at both ends, ignored;
+  a walk in by either end is on that road, so it is stood on now.
+- Tests: `navmesh/passage_test.go`, `session/bridge822_test.go`, `nav_graph_test.gd`, `world/bridge_end_walk_test.gd`
+  (three of its checks fail on the client before).
+
 ## Round 1190 — the skill tables load during character selection
 
 - MEASURED, a world entered directly on an Intel HD 630 PC: right after the loading screen came up, the first

@@ -39,8 +39,11 @@ type Placed struct {
 	EdgeCellTo     []int
 	CellEdges      [][]int
 	TerrainCollide bool
-	Min, Max       V2
-	grid           *cellGrid // a dungeon's room only (cellgrid.go)
+	// Entered marks the cells a walker reaches from the ground (enteredCells);
+	// nil when no outline edge lets one in.
+	Entered  []bool
+	Min, Max V2
+	grid     *cellGrid // a dungeon's room only (cellgrid.go)
 }
 
 // Place is NavGraph.place: the mesh turned by the placement's yaw the game's
@@ -105,7 +108,41 @@ func Place(c *CollisionMesh, index int, pos V3, yaw float64) *Placed {
 			p.TerrainCollide = true
 		}
 	}
+	p.Entered = enteredCells(p)
 	return p
+}
+
+// enteredCells marks the cells joined, over edges that stop nobody, to an
+// outline edge a walker on the ground steps onto the object by.
+func enteredCells(p *Placed) []bool {
+	var in []bool
+	var next []int
+	reach := func(c int) {
+		if c >= 0 && !in[c] {
+			in[c] = true
+			next = append(next, c)
+		}
+	}
+	for e, flags := range p.EdgeFlags {
+		if p.EdgeOutline[e] && flags&(EdgeBlocksFromOutside|EdgeIgnoredFromOut) == 0 {
+			if in == nil {
+				in = make([]bool, p.cellCount())
+			}
+			reach(p.EdgeCellFrom[e])
+			reach(p.EdgeCellTo[e])
+		}
+	}
+	for len(next) > 0 {
+		c := next[len(next)-1]
+		next = next[:len(next)-1]
+		for _, e := range p.CellEdges[c] {
+			if !p.EdgeOutline[e] && p.EdgeFlags[e]&(EdgeBlocksFromInside|EdgeBlocksFromOutside) == 0 {
+				reach(p.EdgeCellFrom[e])
+				reach(p.EdgeCellTo[e])
+			}
+		}
+	}
+	return in
 }
 
 func (p *Placed) slot(cell, edge int) {
@@ -224,10 +261,19 @@ type Surface struct {
 // tolerance) settled the next leg on it: every way out blocked (0x02).
 // OURS kept: a surface more than SurfaceReachUp above refY is not stood on
 // except on a low through passage beneath a wall (round 962, passageAt).
+//
+// OURS, round 1191: where the terrain is nearest but a cell a walker enters
+// from the ground (Placed.Entered) lies within SurfaceReachUp of it, that cell
+// is stood on. A bridge's end runs a little way under or over its road: whoever
+// walks there has crossed the deck's outline and is on the deck, but one
+// settled there by height was on the terrain, met no outline any more and
+// walked down the bank under the bridge.
 func (g *Graph) SurfaceAt(x, z, refY float64) Surface {
 	best := Surface{Height: g.Region.TerrainHeight(x, z), Object: OnTerrain}
 	gap := math.Abs(best.Height - refY)
 	found := false
+	ground := best.Height
+	lip, step := Surface{Object: OnTerrain}, SurfaceReachUp
 	for _, oi := range g.ObjectsAt(x, z) {
 		p := g.Objects[oi]
 		if x < p.Min.X || x > p.Max.X || z < p.Min.Y || z > p.Max.Y {
@@ -239,6 +285,10 @@ func (g *Graph) SurfaceAt(x, z, refY float64) Surface {
 			if math.IsNaN(h) || h > refY+SurfaceReachUp {
 				continue
 			}
+			if d := math.Abs(h - ground); d <= step && p.Entered != nil && p.Entered[c] {
+				step = d
+				lip = Surface{h, oi}
+			}
 			if d := math.Abs(h - refY); d < gap {
 				found, gap = true, d
 				best = Surface{h, oi}
@@ -249,6 +299,9 @@ func (g *Graph) SurfaceAt(x, z, refY float64) Surface {
 		if s, ok := g.passageAt(x, z, refY, best.Height); ok {
 			return s
 		}
+	}
+	if !found && lip.Object != OnTerrain {
+		return lip
 	}
 	if !found && best.Height > refY+SurfaceReachUp {
 		best.Height = math.Min(best.Height, refY)

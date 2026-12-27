@@ -14218,7 +14218,13 @@ const BURIED_PROBE_HEIGHT := REGION_SPAN
 ## below the surface. Terrain-only (see TERRAIN_ONLY_COLLISION_MASK) keeps real
 ## objects the player can legitimately stand under -- bridges, building
 ## interiors, arches -- from being mistaken for ground overhead.
+##
+## Round 1191: not a player whose walk is on an object. A bridge's end runs a
+## little under its road (Hotan's east gate, 2.4); lifted off it onto the road,
+## the next step settled on the terrain and went down the bank under the bridge.
 func _recover_if_below_terrain() -> void:
+	if _walk_is_on_an_object():
+		return
 	var feet := player.position
 	# Off the heightfield's grid lines (TerrainCollision.vertical_ray, round
 	# 572): straight down onto one of them the ray often finds nothing.
@@ -20690,6 +20696,15 @@ var _nav_blocked_last_frame := false
 ## footing is re-settled. A project choice: well above any float drift, well
 ## below any teleport.
 const NAV_FOOTING_RESETTLE_DISTANCE := 1.0
+## Round 1191: where the server last had the player on the level above its own
+## (NavGraph.level_disputed), and how near the next such word must be (OURS).
+var _level_dispute := Vector3.INF
+const LEVEL_DISPUTE_NEAR := 10.0
+
+## Whether the walk has the player, where it left them, on an object's surface.
+func _walk_is_on_an_object() -> bool:
+	return _nav_footing_graph != null and _nav_footing != NavGraph.ON_TERRAIN \
+		and player.global_position.distance_to(_nav_footing_pos) < 0.01
 
 ## "terrain", or the object's model name if the graph tagged one, else its
 ## index -- for the walk's trace lines and the QA position line.
@@ -30102,6 +30117,17 @@ func _ground_on_walk_surface(at: Vector3) -> Vector3:
 	var own := Vector3(NAN, NAN, NAN)
 	if _nav_footing_graph == graph and player.global_position.distance_to(_nav_footing_pos) <= NAV_FOOTING_RESETTLE_DISTANCE:
 		own = group.to_local(player.global_position)
+	# Round 1191: a server that says twice, for the same place, that the player
+	# is on the level above is believed (its height is walked since round 822;
+	# once can still be a guess).
+	if graph.level_disputed(local.x, local.z, local.y, own):
+		if _level_dispute.distance_to(at) <= LEVEL_DISPUTE_NEAR:
+			own = Vector3(NAN, NAN, NAN)
+			_level_dispute = Vector3.INF
+		else:
+			_level_dispute = at
+	else:
+		_level_dispute = Vector3.INF
 	var surface := graph.correction_surface(local.x, local.z, local.y, own)
 	_nav_footing = surface.object_index
 	_nav_footing_graph = graph

@@ -402,6 +402,12 @@ func moveByRequest(sess *gateway.Session, data []byte, hub *world.Hub, chars cha
 		// height the client gave (world.Entity.HeightAllows).
 		if !e.HeightAllows(x, y, z, claimHeight, claimSanity) {
 			moveRefused(who, "height", "x", e.Pos.X, "y", e.Pos.Y, "z", e.Pos.Z, "to_x", x, "to_y", y, "to_z", z)
+			// Round 1191 (OURS): a client that stands on another level than
+			// the server has it on clicks at heights that are all refused.
+			// Standing, it is told where the server has it.
+			if e.Move == nil && navWorld.Load() != nil {
+				return sess.Send(&proto.Packet{Opcode: OpMovementStop, Data: encodeMoveStop(e)})
+			}
 			return nil
 		}
 		order.Asked = order.Dest

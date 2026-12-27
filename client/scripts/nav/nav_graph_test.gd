@@ -240,6 +240,45 @@ func _correction_on_a_deck(region: NvmReader.ParsedRegion) -> void:
 	var low := g.correction_surface(300.0, 500.0, -50.0, Vector3(NAN, NAN, NAN))
 	_check(absf(low.height) < 0.01, "a server height under the terrain is measured from the terrain (y %.2f)" % low.height)
 
+## Round 1191: a deck at 0 from x 273 to 500 whose end lies under a road at 2;
+## the ground falls away beneath it past x 320 (Hotan's east gate). `ends`:
+## the flags of its two end edges.
+func _bank_bridge(ends: int, road := 2.0) -> NavGraph:
+	var region := _region(road)
+	for i in range(region.heights.size()):
+		if i % 97 > 16:
+			region.heights[i] = -200.0
+	var mesh := _quad([Vector3(0, 0, 0), Vector3(227, 0, 0), Vector3(227, 0, 100), Vector3(0, 0, 100)], [3, ends, 3, ends])
+	return NavGraph.build(region, _placed_list(NavGraph.place(mesh, 0, Vector3(273, 0, 200), 0.0)))
+
+func _a_bridge_end_under_its_road() -> void:
+	var g := _bank_bridge(0)
+	_check(NvmCollision.terrain_height(g.region, 300, 250) == 2.0 and NvmCollision.terrain_height(g.region, 400, 250) == -200.0,
+		"the road lies over the bridge's end and the bank under the bridge")
+	var good := true
+	for x in [275.0, 290.0, 310.0, 319.0]:
+		for y in [0.0, 2.0]:
+			var s := g.surface_at(x, 250, y)
+			var end := g.step_tracked(Vector3(x, s.height, 250), Vector2(450.0 - x, 0), s.object_index, false)
+			good = good and s.object_index == 0 and end.standing_on == 0 and end.position.y == 0.0 and not end.blocked
+	_check(good, "whoever stopped on the bridge's end walks on over it, not under it")
+	for road in [-0.5, -8.0]:
+		var over := _bank_bridge(0, road).surface_at(300, 250, road)
+		_check(over.object_index == 0 and over.height == 0.0, "so on an end a little over its road (%.1f under)" % -road)
+	var put := g.correction_surface(300, 250, 0.0, Vector3(299, 0, 250))
+	_check(put.object_index == 0 and put.height == 0.0, "a correction on the bridge's end leaves the player on the bridge (on %d)" % put.object_index)
+	_check(g.surface_at(400, 250, -200).is_terrain, "under the bridge, out of a step's reach, is the ground")
+	_check(g.surface_at(260, 250, 2).is_terrain, "before the bridge is the road")
+	var sealed := _bank_bridge(3).surface_at(300, 250, 2)
+	_check(sealed.is_terrain and sealed.height == 2.0, "a sealed footprint under the ground is still ground")
+	# The server's word against the player's own level.
+	var under := Vector3(400, -200, 250)
+	_check(g.level_disputed(400, 250, 0.0, under), "the server on the deck, the player under it: disputed")
+	_check(not g.level_disputed(400, 250, -100.0, under), "a height on no surface is a guess, not a dispute")
+	_check(not g.level_disputed(400, 250, -200.0, under), "both under the bridge: no dispute")
+	_check(not g.level_disputed(400, 250, -200.0, Vector3(400, 0, 250)), "the player above the server's point: no dispute")
+	_check(not g.level_disputed(400, 250, 0.0, Vector3(NAN, NAN, NAN)), "no position of its own: no dispute")
+
 ## Round 644 review: the inferred-cell walk's guards, each pinned by a case
 ## that fails without it (the FAIL lines are quoted in WORLD_ISSUES.md).
 func _inferred_cell_guards(region: NvmReader.ParsedRegion) -> void:
@@ -729,6 +768,7 @@ func _initialize() -> void:
 	_arch_crossing(region)
 	_bridge_over_its_own_pier(region)
 	_correction_on_a_deck(region)
+	_a_bridge_end_under_its_road()
 	_buried_footprint(region)
 	_inferred_cell_guards(region)
 	_walk_on_the_ice()

@@ -169,3 +169,21 @@ func TestRound822NoMeshKeepsTheStraightLine(t *testing.T) {
 		t.Fatalf("no mesh: the stop's height %.2f, want the run's 0", pos.Y)
 	}
 }
+
+// Round 1191: a standing player's click refused for its height is answered
+// with where the server has them, so a client on another level finds out; a
+// walking one's stays silent, as every refusal.
+func TestRound1191AHeightRefusalTellsAStandingPlayer(t *testing.T) {
+	SetNavmesh(bridgeWorld())
+	t.Cleanup(func() { SetNavmesh(nil) })
+	f := startDeadWorldFixture(t)
+	f.send(t, f.connA, proto.OpMovementRequest, clickTo(50, 20000, 0))
+	p, _ := readOp(t, f, f.connA, f.rA, OpMovementStop)
+	e, _ := f.hub.EntityByCharacterID(f.aria)
+	if _, pos, _ := stopWorld(t, spawnZone, p.Data); math.Hypot(pos.X-e.Pos.X, pos.Z-e.Pos.Z) > 0.5 || math.Abs(pos.Y-e.Pos.Y) > 0.5 {
+		t.Fatalf("told (%.2f, %.2f, %.2f), the server has (%.2f, %.2f, %.2f)", pos.X, pos.Y, pos.Z, e.Pos.X, e.Pos.Y, e.Pos.Z)
+	}
+	if e.Move != nil {
+		t.Fatalf("a refused click began a leg: %+v", e.Move)
+	}
+}
