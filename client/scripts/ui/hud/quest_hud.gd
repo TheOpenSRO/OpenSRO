@@ -48,6 +48,10 @@ const TITLE_EMBOLDEN := 0.6
 const INFO_LAYOUT := "resinfo\\ifquestinfo.txt"
 const INFO_SLOT_LAYOUT := "resinfo\\ifquestinfoslot.txt"
 const INFO_REGISTRY := {"name": "GDR_QUESTINFO"}
+## MEASURED in ifquestinfo.txt and ifquestinfoslot.txt. The slot background
+## is a single image, including the borders of both text fields.
+const INFO_VIEW := Rect2(9, 37, 298, 96)
+const INFO_CARD_WIDTH := 280.0
 const RESPONSE_KEY := "qresp:"
 
 const COLOUR_LOW := 0xffff4a4a
@@ -67,6 +71,10 @@ var reward_place: Callable
 signal message(text: String)
 
 var info: HudWindow = null
+var _info_full_width: float
+var _info_card: Control
+var _info_scroll: HudChat.ChatScroll
+var _info_quests: Array
 var guide: QuestInfoGuide = null
 ## The quest the detail / reward window shows.
 var detail_quest := 0
@@ -406,7 +414,8 @@ func _on_guide_clicked() -> void:
 	guide.visible = false
 
 func open_info(quests: Array) -> HudWindow:
-	if info == null or not is_instance_valid(info):
+	var first_open := info == null or not is_instance_valid(info)
+	if first_open:
 		info = HudWindow.new()
 		info.name = "Window_questinfo"
 		panels.add_child(info)
@@ -414,36 +423,75 @@ func open_info(quests: Array) -> HudWindow:
 			info.queue_free()
 			info = null
 			return null
+		_info_full_width = info.size.x
+		_build_info_card()
+	_info_quests = quests.duplicate()
+	_info_scroll.set_range(quests.size() - 1, 0)
+	_info_scroll.visible = quests.size() > 1
+	# OURS: keep the card at its native size. With no scroll bar, give the
+	# frame the same inset on both sides. Keep a dragged window in place.
+	var width := _info_full_width if _info_scroll.visible else INFO_CARD_WIDTH + 2.0 * INFO_VIEW.position.x
+	if info.size.x != width:
+		info.set_registry_size(Vector2(width, info.size.y))
+	if first_open:
 		info.centre()
-	var area := info.get_node_or_null("QuestInfoSlots") as Control
-	if area == null:
-		area = Control.new()
-		area.name = "QuestInfoSlots"
-		area.position = Vector2(9, 37)
-		area.size = Vector2(298, 96)
-		area.clip_contents = true
-		info.add_child(area)
-	for c in area.get_children():
-		c.queue_free()
-	var layout := builder.load_layout(INFO_SLOT_LAYOUT) if builder != null else null
-	var t := _tables()
-	var y := 0.0
-	for qv in quests:
-		var q := qv as QuestTables.Quest
-		var slot := builder.build_section(layout, "Create") if layout != null else Control.new()
-		if slot == null:
-			continue
-		slot.position = Vector2(0, y)
-		area.add_child(slot)
-		UiBuilder.settle_authored_rects(slot)
-		_slot_text(slot, "GDR_QUESTINFO_SLOT_TITLE", t.resolve(q.title, q.code))
-		_slot_text(slot, "GDR_QUESTINFO_SLOT_NPC", t.resolve(q.npc_line, ""))
-		_slot_text(slot, "GDR_QUESTINFO_SLOT_CONDITION", t.resolve(q.condition, ""))
-		y += 96.0
-	area.set_meta("slots", quests.size())
+	_show_info_card(0)
 	info.show()
 	info.move_to_front()
 	return info
+
+func _build_info_card() -> void:
+	# The placeholder still spans the full viewport after the frame shrinks.
+	var placeholder := info.node("GDR_QUESTINFO_SCROLLMGR") as Control
+	if placeholder != null:
+		placeholder.hide()
+	var area := Control.new()
+	area.name = "QuestInfoSlots"
+	area.position = INFO_VIEW.position
+	area.size = Vector2(INFO_CARD_WIDTH, INFO_VIEW.size.y)
+	area.clip_contents = true
+	info.add_child(area)
+	var layout := builder.load_layout(INFO_SLOT_LAYOUT)
+	_info_card = builder.build_section(layout, "Create") if layout != null else null
+	if _info_card != null:
+		area.add_child(_info_card)
+		UiBuilder.settle_authored_rects(_info_card)
+
+	# CIFScrollManager's vertical bar, one complete quest per step.
+	_info_scroll = HudChat.ChatScroll.new()
+	_info_scroll.name = "QuestInfoScroll"
+	_info_scroll.up_texture = builder.load_texture(HudChat.ARROW_UP_DDJ)
+	_info_scroll.down_texture = builder.load_texture(HudChat.ARROW_DOWN_DDJ)
+	_info_scroll.bar_texture = builder.load_texture(HudChat.SCROLL_BAR_DDJ)
+	_info_scroll.thumb_texture = builder.load_texture(HudChat.SCROLL_THUMB_DDJ)
+	_info_scroll.length = INFO_VIEW.size.y - 3.0 * HudChat.SCROLL_BUTTON.y
+	_info_scroll.position = Vector2(INFO_VIEW.end.x - HudChat.SCROLL_BUTTON.x, INFO_VIEW.position.y)
+	_info_scroll.size = Vector2(HudChat.SCROLL_BUTTON.x, INFO_VIEW.size.y)
+	info.add_child(_info_scroll)
+	_info_scroll.moved.connect(_show_info_card)
+	area.gui_input.connect(_on_info_input)
+
+func _on_info_input(event: InputEvent) -> void:
+	var mb := event as InputEventMouseButton
+	if mb == null or not mb.pressed or not _info_scroll.visible:
+		return
+	if mb.button_index == MOUSE_BUTTON_WHEEL_UP or mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+		var step := 1 if mb.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1
+		_info_scroll.set_range(_info_scroll.maximum, _info_scroll.pos + step)
+		_show_info_card(_info_scroll.pos)
+		info.accept_event()
+
+func _show_info_card(index: int) -> void:
+	if _info_card == null:
+		return
+	_info_card.visible = not _info_quests.is_empty()
+	if _info_quests.is_empty():
+		return
+	var q := _info_quests[index] as QuestTables.Quest
+	var t := _tables()
+	_slot_text(_info_card, "GDR_QUESTINFO_SLOT_TITLE", t.resolve(q.title, q.code))
+	_slot_text(_info_card, "GDR_QUESTINFO_SLOT_NPC", t.resolve(q.npc_line, ""))
+	_slot_text(_info_card, "GDR_QUESTINFO_SLOT_CONDITION", t.resolve(q.condition, ""))
 
 func _slot_text(slot: Control, control: String, text: String) -> void:
 	var n := slot.find_child(control, true, false) as Control

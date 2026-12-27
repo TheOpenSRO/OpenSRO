@@ -89,6 +89,44 @@ func _test_pages(t: QuestTables) -> void:
 	_check(QuestHud.line_colour(20, 5) == QuestHud.COLOUR_HIGH and QuestHud.line_colour(5, 5) == QuestHud.COLOUR_EVEN, "the level colours")
 	hud.free()
 
+static func _section(key: String, kind: String, rect: String, ddj := "") -> UiLayoutParser.LayoutDef:
+	return UiLayoutParser.parse('Interface Text\n\nSection = Create,"0,0,0,0","0"\n{\n\t%s:%s\n\t{\n\t\tDDJ=STRING,"%s"\n\t\tID=INTEGER,"1"\n\t\tRect=RECT,"%s"\n\t}\n}\n' % [key, kind, ddj, rect])
+
+func _test_info(t: QuestTables) -> void:
+	var b := UiBuilder.new(null)
+	var cache: Dictionary = b.get("_layout_cache")
+	cache[QuestHud.INFO_LAYOUT] = _section("GDR_QUESTINFO_SCROLLMGR", "CIFScrollManager", "9,37,298,96")
+	cache[QuestHud.INFO_SLOT_LAYOUT] = _section("GDR_QUESTINFO_SLOT_TITLE", "CIFStatic", "16,7,248,13")
+	b.set("_window_registry_loaded", true)
+	b.set("_window_registry", _section("GDR_QUESTINFO", "CIFQuestInfo", "0,0,315,142", "interface\\frame\\mframe_wnd_"))
+	var host := Control.new()
+	root.add_child(host)
+	var hud := QuestHud.new(host, b)
+	host.add_child(hud)
+	hud.tables = t
+	var w := hud.open_info([t.quest(3)])
+	var area := w.get_node("QuestInfoSlots") as Control
+	var bar := w.get_node("QuestInfoScroll") as HudChat.ChatScroll
+	var title := area.find_child("GDR_QUESTINFO_SLOT_TITLE", true, false) as Label
+	_check(area.size.x == 280 and area.position.x == w.size.x - area.get_rect().end.x and not bar.visible,
+		"the single quest has equal margins and no empty scroll strip")
+	var close := w.get_node("CloseButton") as Control
+	_check(close.position.x == w.size.x - HudWindow.MAINFRAME_CLOSE_INSET, "the close button follows the frame")
+	w.hide()
+	hud.open_info([t.quest(3), t.quest(5)])
+	_check(w.size.x == 315 and bar.visible and bar.position.x >= area.get_rect().end.x and bar.get_rect().end.x <= w.size.x,
+		"the scroll bar fits beside the card when multiple quests unlock")
+	var wheel := InputEventMouseButton.new()
+	wheel.pressed = true
+	wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
+	area.gui_input.emit(wheel)
+	area.gui_input.emit(wheel)
+	_check(bar.pos == 1 and title.text == t.title_of(5), "the wheel reaches the last quest and stops there")
+	hud.open_info([t.quest(3)])
+	_check(not bar.visible and bar.pos == 0 and title.text == t.title_of(3) and w.size.x == 298,
+		"reopening on one quest resets the card, bar and frame")
+	host.free()
+
 func _test_guide() -> void:
 	_check(MinimapButtons.slot_position(Vector2(1152, 648), 4) == Vector2(1089, 224), "the guide defaults to the second row on the right")
 	_check(MinimapButtons.slot_position(Vector2(1152, 648), 5) == Vector2(1046, 268), "the fifth alarm icon starts a row 44 lower")
@@ -234,6 +272,8 @@ func _initialize() -> void:
 	var t := _test_tables()
 	_test_pages(t)
 	_test_guide()
+	await process_frame
+	_test_info(t)
 	await _test_marks()
 	await _test_minimap()
 	if _failures == 0:
