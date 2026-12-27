@@ -16,6 +16,13 @@ the `OPENSRO_*` variables use the new one (`docs/WORLD_ISSUES.md`, round 704).
   of real data or recovered from the binary, either verify it or leave it out — and say which it
   is. Fabricated constants dressed as findings have cost this project more time than missing
   features.
+- **Verify behaviour from the full source flow, not a summary.** Before changing a game rule, read
+  the relevant `docs/protocol` spec (or the original source/decompilation where available) through
+  the whole call chain: every caller, return code, state transition and client/server counterpart.
+  Do not rely on a `TODO` line, code comment or short `OPEN` note alone — they go stale and omit
+  adjacent rules. The implementation and its tests must cover the whole flow, not just the first
+  branch. If the original source is provided, keep it outside the repository and never commit or
+  redistribute it.
 - **Never run Godot on the host machine.** Godot is only run on the dedicated render/RE box (`192.168.10.78`, see `docs/RENDER_BOX.md`), never locally on the developer's machine.
 - **Branch policy**: work on `dev`, never push to `main` directly. See `CONTRIBUTING.md`.
 - **An outside contribution carries the contributor's name.** When you work for somebody who is
