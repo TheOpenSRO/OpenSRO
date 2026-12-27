@@ -14,7 +14,7 @@
 repository = https://github.com/TheOpenSRO/oBot.git
 
 # The commit to build: all forty hexadecimal digits, never a branch or a tag.
-commit = 0bac18e44c7bd9f66734a6e11427268e406f630b
+commit = 960a3b42e7f1947f6a513a15750b352dcdfe6aa9
 
 # The library's interface number at that commit (`pub const API` in
 # crates/obot-godot/src/lib.rs). The client's own number is OBotLibrary.API

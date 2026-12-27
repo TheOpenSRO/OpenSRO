@@ -1,5 +1,15 @@
 # Release notes
 
+## v0.1.854 (2026-12-26)
+
+No more falling under bridges, and smoother loading
+
+- You no longer end up under a bridge when you walk onto it, as at Hotan's east gate. The same fault was in more than 800 bridges, ramps and platforms, and is fixed for all of them.
+- If the game and the server disagree about whether you are on a bridge or under it, your character is put back in the right place.
+- The loading screen moves sooner. The longest freeze while entering the world is much shorter.
+- Skill effects and sounds load while you choose a character, so entering the world does not wait for them.
+- Known problem: on some PCs the game still stutters for a second or two as the loading screen lifts. We are working on it.
+
 ## v0.1.853 (2026-12-26)
 
 Faster loading and a better Macro Bot
@@ -171,11 +181,3 @@ The world map shows a fortress's gates, towers and fences
 - A job suit or cape you take off now shows in your bag right away, and one you put on leaves it.
 - After you take a job suit off, your job suits show a ten-minute countdown, as in the original.
 - The structures need a server on this version. On an older server only the fences show.
-
-## v0.1.834 (2026-12-26)
-
-The Jupiter temple's supply soldier opens his shop
-
-- The supply soldier in the Jupiter temple's camp now sells potions, arrows and bolts for gold.
-- His shop needs a server on this version with its shop file installed.
-- The feature list was checked again. Instanced dungeons and their monsters, Alexandria, the Holy Water Temple and NPC conversations are now listed as supported.
