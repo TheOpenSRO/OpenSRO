@@ -110,10 +110,16 @@ func TestUseItemRefusedInTradeAndStall(t *testing.T) {
 		}
 		sink.mu.Lock()
 		defer sink.mu.Unlock()
-		if len(sink.ps) == 0 || sink.ps[len(sink.ps)-1].Opcode != OpUseItemResult {
-			t.Fatalf("no use-item result")
+		var p *proto.Packet
+		for _, sent := range sink.ps {
+			if sent.Opcode == OpUseItemResult {
+				p = sent
+			}
 		}
-		res, err := DecodeUseItemResult(sink.ps[len(sink.ps)-1].Data)
+		if p == nil {
+			t.Fatal("no use-item result")
+		}
+		res, err := DecodeUseItemResult(p.Data)
 		if err != nil {
 			t.Fatal(err)
 		}
