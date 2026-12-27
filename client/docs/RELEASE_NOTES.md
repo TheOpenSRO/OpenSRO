@@ -1,5 +1,58 @@
 # Release notes
 
+## v0.1.853 (2026-12-26)
+
+Faster loading and a better Macro Bot
+
+- Entering the world takes about half as long on PCs with Intel HD 630 graphics, and about a third less on an AMD handheld.
+- Fewer stutters while the world loads.
+- About 10 % faster frames on Intel HD 630 graphics, with the same picture.
+- The game no longer waits at the start for an update check that gets no answer. It gives up after 5 seconds.
+- Auto-Skills in the Macro Bot works again: your attack skills and buffs are cast.
+- The Macro Bot casts imbues in a fight and again when they end, one at a time.
+- Every character has its own Macro Bot setup. The first time you open the window, it asks whether to copy your old one.
+- The buttons under the minimap close up, with no empty places between them.
+- The fortress notice is checked for blocked words, as chat is.
+- Known problem: on an AMD handheld the game can freeze for about 1.5 seconds as the loading screen lifts. We are working on it.
+
+## v0.1.852 (2026-12-26)
+
+Auto-equip
+
+- On servers that turn it on, a new button beside the minimap gives you a full set of Seal of Star gear for your level: +5, all blue options and 80% stats. It matches the armor and weapon type you wear.
+- The set grows with you, piece by piece. Press the button again, or teleport, to get better pieces.
+- Your own gear goes to your bag, so leave room for it.
+- European characters also get a cleric rod in their bag. It is upgraded with the set.
+- Auto-equip gear sells for 1 gold and can't be dismantled.
+- Server owners turn this on in OpenFilter. It needs the server from this version.
+
+## v0.1.851 (2026-12-26)
+
+Blocked words in chat
+
+- Chat lines with a blocked word are no longer sent. A red line tells you, as in the original. This also covers global chat and the chat in a stall. The words come from your own game files.
+
+## v0.1.850 (2026-12-26)
+
+Fortress weapons show when you can't use them
+
+- Fortress axes and hammers now carry the red "can't use" mark when your guild position doesn't allow them. They need the commander, a deputy or an engineer, as in the original.
+
+## v0.1.849 (2026-12-26)
+
+Players who turn invisible vanish at once
+
+- A player who turns invisible or uses stealth now disappears immediately, as in the original. Before, they faded away over a second and a half. This part needs the new server.
+- The "nearest enemy" key no longer selects a hidden player you can only see through detection.
+
+## v0.1.848 (2026-12-26)
+
+The server limits chat flooding too
+
+- The server now stops chat flooding itself, as in the original: four normal chat lines within 4 seconds, or six within 10, shut chat for 10 seconds. Before, only the game client did this, so a changed client could spam everyone.
+- Party, guild, union and academy chat and whispers are not limited. Game masters are not limited either.
+- This change is on the server.
+
 ## v0.1.847 (2026-12-26)
 
 NPCs fade in and out, and sending a pet to attack reveals you
@@ -126,77 +179,3 @@ The Jupiter temple's supply soldier opens his shop
 - The supply soldier in the Jupiter temple's camp now sells potions, arrows and bolts for gold.
 - His shop needs a server on this version with its shop file installed.
 - The feature list was checked again. Instanced dungeons and their monsters, Alexandria, the Holy Water Temple and NPC conversations are now listed as supported.
-
-## v0.1.833 (2026-12-26)
-
-Trade goods have their own calculator window, and Sell All asks first
-
-- Drag a trade good onto your transport to open the trade calculator. It shows the cost and how many stars the load will have.
-- Pick a number of stars and it fills in the quantity for you.
-- Buying more than one stack works in one go, with a box to cancel it.
-- Right-click goods on your transport, or drag them onto the store, to sell them. The window shows what you paid, what you get and the profit.
-- Sell All asks before it sells, and can be cancelled while it runs.
-- The transport's total amount and the trade prices could be far too low. They now use the store's price.
-- The "Move all to inventory" button no longer covers the transport's total. On a pickup pet it now works.
-
-## v0.1.832 (2026-12-26)
-
-New characters get a guide, and the Help window lists the quests for your level
-
-- A new character is shown short pages about the game as they become useful: the welcome at the first login, the minimap at the first step, and how to fight outside the town.
-- More pages come with your first damage, skill points, item, level, shop, party and stall.
-- Each page opens by itself once. Read it again in the Help window (H) on the Guide tab.
-- Turn off "Open the guide" on the Setting tab of the options and an icon blinks under the minimap instead. Click it to read the page.
-- Characters made before this version count as having seen the guide, so nothing pops up for them.
-- The Help window's Quest tab lists quests by place, up to ten levels above yours. Yellow is your level, red is still too high and grey is finished.
-- Click a quest there to read its task, its reward and who gives it.
-- The Help tab now has the game's own chapters below ours.
-- The Help window can show pictures now.
-- Every row of the Setting tab can be changed.
-- The guide needs the server and the client on this version.
-
-## v0.1.831 (2026-12-26)
-
-The whole alchemy window works, and quests let you pick your reward
-
-- Split materials into elements. Put up to eight stacks in the first tab of the alchemy window (Y). It takes Void Rondo.
-- Break equipment you do not need into elements, alchemy stones and attribute stones. It takes Destroyer Rondo, and it asks first. The piece is gone for good.
-- Better gear gives more, and a higher plus adds to it. Sealed gear also gives an advanced elixir.
-- Make a stone from a tablet and the four elements it names. This cannot fail.
-- The window shows what each step needs and how much you have.
-- Some quests offer several weapons and let you pick one. The reward window now lets you choose and asks before you take it.
-- These quests used to hand over every weapon on the list. They now give the one you pick.
-- The quest reward window has its own look, with the EXP, gold and items laid out.
-- The alchemy tabs and picking a reward need the server and the client on this version. An older client cannot claim a quest that asks you to pick.
-
-## v0.1.830 (2026-12-26)
-
-Rogues can turn into monsters
-
-- Mask of the Monster works. Kill a monster, use the skill beside its body and you get a mask of it.
-- Use the mask to become that monster for 15 minutes, with its body, speed and attack. Other players see you as the monster too.
-- The mask has to match: the skill's level limits which monsters it takes, and you cannot turn into one above your own level.
-- A mask's tooltip names the monster it holds. Getting on a mount ends the shape.
-- Hunting Point marks your target with a red arrow on the minimap and the world map, however far they run within the skill's range. Hiding ends it.
-- When a Rogue uses Scorn on you, you see a red mark over them and a line with their name.
-- Mask of the Monster and Hunting Point need a server on this version too.
-
-## v0.1.829 (2026-12-26)
-
-Your hotbar follows your character, and long reuse times stay on it
-
-- Your hotbar is saved on the server and follows your character to another PC. This needs a server on this version.
-- Skills and items with a reuse time of five minutes or more show the time left again after you log back in. This needs a server on this version.
-- Fireworks, the guild recall scroll and other special items show their reuse time in the bag and on the hotbar.
-- Hover over an NPC's icon on a town's map or a dungeon floor to see who stands there.
-- Click a socket stone's skill to pick it up and put it on a hotbar.
-- For servers: long reuse times survive a restart, a skill of five minutes or more holds its whole group as in the original game, and the GM commands /kill and /damage work on monsters inside dungeons.
-
-## v0.1.828 (2026-12-26)
-
-Devil's and Angel's Spirit skills on every hotbar
-
-- The two black boxes behind the Spirit's skills on the inventory's avatar page are gone.
-- Hover over a Spirit's skill to see what it does: its duration, bonuses and reuse time.
-- A Spirit's skills can be put on any hotbar and used from there. Click the icon, then the slot.
-- Taking the Spirit off removes its skills from the hotbars, as in the original game.
