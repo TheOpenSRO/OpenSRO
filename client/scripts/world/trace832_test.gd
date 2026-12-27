@@ -65,6 +65,16 @@ func _queue_order() -> void:
 	w._on_action_result(ActionNet.RESULT_STARTED, 2, 0)
 	_check(w._trace.is_empty() and w._trace_pending == 42,
 		"a depth-2 trace waits behind the attack")
+	w._on_action_result(ActionNet.RESULT_ENDED, 0, 0)
+	_check(w._trace.is_empty() and w._trace_pending == -1,
+		"the queue emptied {2, 0} clears the waiting trace")
+	w._trace_sent = 42
+	w._on_action_result(ActionNet.RESULT_STARTED, 2, 0)
+	w._reset_walk_for_entry()
+	_check(w._trace.is_empty() and w._trace_pending == -1,
+		"a world entry clears the waiting trace")
+	w._trace_sent = 42
+	w._on_action_result(ActionNet.RESULT_STARTED, 2, 0)
 	w._on_action_result(ActionNet.RESULT_ENDED, 1, 0)
 	_check(not w._trace.is_empty() and int(w._trace.get("target", -1)) == 42 and w._trace_pending == -1,
 		"the attack's {2, 1} starts the queued trace")

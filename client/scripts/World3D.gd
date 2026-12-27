@@ -40100,6 +40100,7 @@ func _reset_walk_for_entry() -> void:
 	_action_depth = 0
 	_trace = {}
 	_trace_sent = -1
+	_trace_pending = -1
 	_trace_run_due = false
 	var was_walking := _walk_mode
 	_walk_mode = false
@@ -40307,8 +40308,9 @@ func _on_action_result(result: int, depth: int, code: int) -> void:
 					_trace_pending = -1
 			_trace_sent = -1
 		ActionNet.RESULT_ENDED:
-			if _trace_pending >= 0 and depth <= 1:
-				_start_trace(_trace_pending)
+			if _trace_pending >= 0:
+				if depth == 1:
+					_start_trace(_trace_pending)
 				_trace_pending = -1
 			elif not _trace.is_empty():
 				_end_trace("the server ended it", true)

@@ -184,6 +184,8 @@ func (b *traceBook) running(characterID int64) (int64, bool) {
 // dropTraceFor is Push's drop of a front trace for a new action: silent.
 func dropTraceFor(characterID int64) {
 	traces.take(characterID)
+	keepUp.clearAfter(characterID)
+	pvpKeepUp.clearAfter(characterID)
 }
 
 // start puts a trace run at the front of the character's action queue.
@@ -311,7 +313,7 @@ func ActionHandler(hub *world.Hub) gateway.Handler {
 				traces.start(hub, sess, e.CharacterID, target)
 			}
 		}
-		if keepUp.afterRun(e.CharacterID, startAfter) || pvpKeepUp.afterRun(e.CharacterID, startAfter) {
+		if keepUp.afterRun(e.CharacterID, sess, startAfter) || pvpKeepUp.afterRun(e.CharacterID, sess, startAfter) {
 			sendActionResult(sess, ActionResultStarted, 2, 0)
 			return nil
 		}
