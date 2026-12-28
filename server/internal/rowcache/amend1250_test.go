@@ -3,6 +3,7 @@ package rowcache
 import (
 	"context"
 	"testing"
+	"time"
 )
 
 // Round 1250: a write that knows what it changed keeps the value, and drops
@@ -30,6 +31,10 @@ func TestAmendKeepsTheValueOnlyAlone(t *testing.T) {
 	want("after it", 6, true)
 	c.Amend(ctx, 1)(nil)
 	want("a write that failed", 0, false)
+	put(5)
+	want("a read right after it, which may have missed it", 0, false)
+	now := time.Now().Add(unsure + time.Second)
+	c.now = func() time.Time { return now }
 
 	put(5)
 	a, b := c.Amend(ctx, 1), c.Amend(ctx, 1)

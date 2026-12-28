@@ -1002,9 +1002,7 @@ func (a *monsterAI) tick(now time.Time) {
 			v.deliverViewEvents(ev)
 		}
 	}
-	for _, p := range pending {
-		a.sessBuf = a.emit(p, a.sessBuf)
-	}
+	a.emitAll(pending)
 	// Round 661: the minions this pass's summons spawned (summon.go).
 	a.announceMinions(minions)
 	// 6. The swings, after the pushes (round 547): a stop this pass queued --
@@ -2735,6 +2733,53 @@ func (a *monsterAI) emit(p monsterPush, buf []*gateway.Session) []*gateway.Sessi
 		return buf
 	}
 	return a.deliver(p, buf)
+}
+
+// emitAll sends a pass's pushes in their order. With the area of interest
+// serving, each session gets all of its own in one batch (round 1262, OURS):
+// a hunter has a dozen monsters in its window, and each leg was a write.
+// Nothing is held back for it; the pass is over.
+func (a *monsterAI) emitAll(pushes []monsterPush) {
+	v := aoiFor(a.monsters)
+	if a.push != nil || v == nil || len(pushes) < 2 {
+		for _, p := range pushes {
+			a.sessBuf = a.emit(p, a.sessBuf)
+		}
+		return
+	}
+	var order []*gateway.Session
+	owed := map[*gateway.Session][]int32{} // indexes of pushes
+	for i, p := range pushes {
+		a.sessBuf = unionSessions(v.appendWatchers(a.sessBuf[:0], p.cell), p.also)
+		for _, sess := range a.sessBuf {
+			had := owed[sess]
+			if had == nil {
+				order = append(order, sess)
+			}
+			owed[sess] = append(had, int32(i))
+		}
+	}
+	var out []*proto.Packet
+	for _, sess := range order {
+		out = a.sendOwed(v, sess, pushes, owed[sess], out[:0])
+	}
+}
+
+// sendOwed sends sess those of pushes it is owed, each checked as sendIfShown
+// does, under one hold of its wire lock. out is scratch space.
+func (a *monsterAI) sendOwed(v *monsterAOI, sess *gateway.Session, pushes []monsterPush, owed []int32, out []*proto.Packet) []*proto.Packet {
+	l := a.wireLock(sess)
+	l.Lock()
+	defer l.Unlock()
+	for _, i := range owed {
+		if p := pushes[i]; (p.id == 0 || v.mayShowLeg(sess.ID(), p.id)) && a.canShowStrike(sess, p) {
+			out = append(out, p.packet)
+		}
+	}
+	if len(out) > 0 {
+		_ = sess.SendBatch(out...)
+	}
+	return out
 }
 
 // deliver is the production push (round 656): every session whose area of

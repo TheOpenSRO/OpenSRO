@@ -7505,6 +7505,38 @@ broken heart or tower does.
 **Tests.** A player, a monster and the heart across a gate that is shut, open and broken; the gate itself can
 be struck in each state; one on the wall is not stopped; a barricade stops no blow. Round 1069's test had
 expected an open and a broken gate to let blows through.
+## Round 1262 — Fewer waits and fewer reads on a crowded server
+
+MEASURED with 7,000 players hunting beside 3,000 on one machine: it was not short of processor when it fell
+behind. Hundreds to thousands of sessions stood in line for one lock after another, and then asked the
+database all at once. All of this is OURS; no rule of the game changed.
+
+**Locks.** Who stands where is published beside the world's lock (`world/publish.go`): a lookup takes no lock,
+and a move lists its watchers after letting go. Somebody crossing between two blocks is counted, so a list
+read meanwhile is read again (`Hub.watchers`). In a benchmark of 7,000 characters with one move in ten calls a
+call took 1.2 microseconds, 3.9 before. A blow no longer waits for the monster pass (`struckMu`). The dice
+need no lock. The streaks of luck are kept by actor, so a monster's death no longer walks everybody's. Item
+serials are fetched 8,192 at a time, ahead of need and never under the lock. Buffs, abnormal states and
+arrivals are read shared.
+
+**Reads.** MEASURED at 3,000 players: three of five statements were reads, most of rows the server had just
+written. A shot, a turn on the spot and gold picked up dropped the kept row, and the next step read all of it.
+They change it now. In a transaction it changes when all of it stands (`txn.AfterOutcome`); after a rollback, an
+undone part or an unclear commit it is dropped and not kept again for 10 seconds. Kept characters, worn sets,
+skills and guilds are read again after 5 minutes, 30 seconds before. The bag's highest slot is asked for only
+when a slot lies past the bag's size.
+
+**Writes to players.** A kill's stacks, a pass of the ground sweep and a pass of the monsters each go to a
+player as one batch. Nothing waits for it.
+
+**Unchanged.** Items, gold, trades and their ledger are saved as before, each in its own transaction.
+
+**OPEN.** One pass over all abnormal states still holds their lock. What this gives with 10,000 players is not
+measured yet.
+
+**Tests.** Published places against the lock's own over 6,000 random steps, somebody crossing while others
+look, a blow during a monster pass, serials with a slow database, kept rows after commits, rollbacks and unclear
+ends, batches against one by one.
 
 ## Round 1261 — Server list labels fit and Crowded is red
 

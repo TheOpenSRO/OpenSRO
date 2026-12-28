@@ -7,6 +7,11 @@
 // one process, never as a front or a world of a cluster. What a write
 // outside the server changes is seen after Age, or at the character's next
 // entry (Forget).
+//
+// Not covered: a Writing outside a transaction whose connection breaks under
+// its statement while its context lives. Writing does not hear of the error,
+// so a read right after it may keep the row without a write the database
+// still finishes, until Age or the next entry.
 package rowcache
 
 import (
@@ -21,6 +26,12 @@ import (
 // minutes, not half a one. Every player's five values were read again each
 // time, a sixth of all the database did at 3,000 players.
 const Age = 5 * time.Minute
+
+// unsure is how long nothing is kept of a row after a write that may or may
+// not have happened: one that answered an error, a transaction that did not
+// clearly commit. The database may still finish it, after a read that saw the
+// row without it (round 1262).
+const unsure = 10 * time.Second
 
 // Cache holds one value per character. The nil Cache keeps nothing.
 type Cache[T any] struct {
@@ -40,6 +51,7 @@ type row[T any] struct {
 	// until it ends.
 	gen    uint64
 	writes int
+	hold   time.Time // nothing is kept before it (unsure)
 }
 
 // Ticket is a read that missed: Put takes its answer only if nothing changed
@@ -73,7 +85,7 @@ func (c *Cache[T]) Get(ctx context.Context, id int64) (val T, t *Ticket[T], ok b
 	if r.valid && now.Sub(r.at) < Age {
 		return c.clone(r.val), nil, true
 	}
-	if r.writes > 0 {
+	if r.writes > 0 || now.Before(r.hold) {
 		return val, nil, false
 	}
 	return val, &Ticket[T]{id: id, row: r, gen: r.gen}, false
@@ -115,16 +127,19 @@ func (c *Cache[T]) Writing(ctx context.Context, id int64) (done func()) {
 	r.gen++
 	r.writes++
 	c.mu.Unlock()
-	end := func() {
+	end := func(stands bool) {
 		c.mu.Lock()
+		defer c.mu.Unlock()
 		r.gen++
 		r.writes--
-		c.mu.Unlock()
+		if !stands {
+			r.hold = c.now().Add(unsure)
+		}
 	}
-	if txn.AfterEnd(ctx, end) {
+	if txn.AfterOutcome(ctx, end) {
 		return func() {}
 	}
-	return end
+	return func() { end(ctx.Err() == nil) }
 }
 
 // Amend is Writing for a write that knows what it changes: the function it
@@ -150,6 +165,7 @@ func (c *Cache[T]) Amend(ctx context.Context, id int64) (done func(change func(T
 	gen := r.gen
 	c.mu.Unlock()
 	end := func(change func(T) T) {
+		failed := change == nil
 		if valid = valid && change != nil; valid {
 			val = change(val)
 		}
@@ -157,6 +173,9 @@ func (c *Cache[T]) Amend(ctx context.Context, id int64) (done func(change func(T
 		defer c.mu.Unlock()
 		if valid && r.gen == gen && r.writes == 1 {
 			r.val, r.valid = val, true // as old as it was: Age counts from the read
+		}
+		if failed {
+			r.hold = c.now().Add(unsure)
 		}
 		r.gen++
 		r.writes--
@@ -195,7 +214,7 @@ func (c *Cache[T]) sweep(now time.Time) {
 	}
 	c.swept = now
 	for id, r := range c.rows {
-		if r.writes == 0 && now.Sub(r.at) >= Age {
+		if r.writes == 0 && now.Sub(r.at) >= Age && !now.Before(r.hold) {
 			delete(c.rows, id)
 		}
 	}

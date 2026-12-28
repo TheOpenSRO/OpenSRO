@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.865**, updated 2026-12-28.
+Client **v0.1.866**, updated 2026-12-28.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 

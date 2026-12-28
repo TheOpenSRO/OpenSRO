@@ -1,5 +1,24 @@
 # Release notes
 
+## v0.1.865 (2026-12-28)
+
+The server list shows full status labels and marks Crowded in red
+
+- Crowded and Populated now fit in the server list. Crowded appears in red, and FULL still tells you when a server has reached capacity.
+- Frostbite now cuts a player's running speed in half. Slow reduces it by a quarter. If both apply, Frostbite takes priority.
+- GMs can use `/unlock` to lift a PIN lockout without changing the PIN, or `/unpin` to remove the PIN.
+- The server builds on Windows again and reports CPU usage there.
+- Thanks to Zeidev for the speed, PIN and Windows fixes in #82, #80 and #81.
+
+## v0.1.864 (2026-12-28)
+
+Potions and health keep up when thousands are fighting
+
+- With more than 6,000 players fighting, potions, health regeneration and buffs could come many seconds late. The server now asks its database for far less, so they arrive on time.
+- After a level up or a full heal, your health is no longer one point above its maximum in some cases.
+- If the server itself crashes, health and skill cooldowns can go back by up to two seconds. Items, gold and experience are saved at once, as before.
+- Only the server changed. Your v0.1.862 or v0.1.863 game works with it as it is.
+
 ## v0.1.863 (2026-12-28)
 
 Thousands of players can log in without stalling the server
@@ -188,19 +207,3 @@ Rules of the closed worlds
 - Uniques inside the Forgotten World, the Jupiter temple and the fortress dungeon are no longer announced to the whole server. The original keeps them quiet.
 - Uniques in the other closed worlds, such as the Pharaoh tomb, are now announced when they appear.
 - These changes are on the server.
-
-## v0.1.845 (2026-12-26)
-
-Who is inside the Job Temple
-
-- The two desert gates to the Job Temple now show how the players inside are split between merchants and hunters and thieves, once 30 or more are in. A side that is too strong is turned away, so you can see it before you try.
-- The gate to Seth's room shows how many players are inside and how many it holds.
-- Both need a server of this version or newer.
-
-## v0.1.844 (2026-12-26)
-
-Simpler shapes for distant characters, as in the original
-
-- Monsters, people and pets far from the camera are now drawn with the simpler shapes from the game files. This is what the original does, and it means less work for the graphics card in busy places.
-- Your own character and unique monsters always keep their full shape.
-- Moving cloth on others now stops at the distance the original uses, which depends on the size of the body.

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"testing"
+	"time"
 
 	_ "github.com/jackc/pgx/v5/stdlib"
 
@@ -58,5 +59,35 @@ func TestAmendInATransaction(t *testing.T) {
 		if v, _, ok := c.Get(ctx, 1); ok != tc.kept || ok && v != 6 {
 			t.Errorf("%s: %d %v afterwards, want kept %v", tc.name, v, ok, tc.kept)
 		}
+		// After one that did not clearly stand, a read is not kept either.
+		if _, ticket, ok := c.Get(ctx, 1); !ok && (ticket == nil) != (tc.name != "two writes") {
+			t.Errorf("%s: a ticket %v right afterwards", tc.name, ticket != nil)
+		}
+	}
+}
+
+// A plain write whose context ended may have happened or not, and a sweep
+// does not make that forgotten.
+func TestNothingIsKeptAfterAnUnsureWrite(t *testing.T) {
+	c := New(func(v int) int { return v })
+	now := time.Now()
+	c.now = func() time.Time { return now }
+	c.Get(context.Background(), 1)
+	now = now.Add(2 * Age)
+	ctx, cancel := context.WithCancel(context.Background())
+	done := c.Writing(ctx, 1)
+	cancel()
+	done()
+	c.Get(context.Background(), 2) // sweeps
+	if _, ticket, _ := c.Get(context.Background(), 1); ticket != nil {
+		t.Error("kept right after a write nobody knows the end of")
+	}
+	now = now.Add(unsure)
+	if _, ticket, _ := c.Get(context.Background(), 1); ticket == nil {
+		t.Error("still not kept long after it")
+	}
+	c.Writing(context.Background(), 1)()
+	if _, ticket, _ := c.Get(context.Background(), 1); ticket == nil {
+		t.Error("not kept after a write that went well")
 	}
 }
