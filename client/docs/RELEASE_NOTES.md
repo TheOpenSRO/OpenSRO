@@ -1,5 +1,16 @@
 # Release notes
 
+## v0.1.867 (2026-12-28)
+
+The server keeps up better still when thousands are fighting
+
+- A blow or a spell that changes nothing about a buff or an abnormal state no longer holds up the others. That is nearly every one.
+- When many players start to walk or strike at the same moment, the server handles them together. Nobody waits longer for it.
+- Players logging in no longer slow down the monsters' moves for everybody else.
+- The server remembers what is in your bag and which costume you wear, and saves skill experience in one step, not five. Items, gold and experience are still saved at once.
+- For server owners: a bag or a costume changed directly in the database is noticed when the character logs in again, or after up to 5 minutes.
+- Only the server changed. Your v0.1.866 game works with it as it is.
+
 ## v0.1.866 (2026-12-28)
 
 The server keeps up better when thousands are fighting
@@ -203,10 +214,3 @@ The server limits chat flooding too
 - The server now stops chat flooding itself, as in the original: four normal chat lines within 4 seconds, or six within 10, shut chat for 10 seconds. Before, only the game client did this, so a changed client could spam everyone.
 - Party, guild, union and academy chat and whispers are not limited. Game masters are not limited either.
 - This change is on the server.
-
-## v0.1.847 (2026-12-26)
-
-NPCs fade in and out, and sending a pet to attack reveals you
-
-- NPCs now fade into view over two seconds and fade out when you walk away, as in the original. Before, they popped in and out.
-- Sending your pet to attack now ends your invisibility, stealth or transformation, as using a skill does. This change is on the server.
