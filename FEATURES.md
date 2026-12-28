@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.860**, updated 2026-12-27.
+Client **v0.1.861**, updated 2026-12-28.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -105,7 +105,7 @@ Talk to merchants, store your gear and pick up quests.
 | NPC talk window | ✅ Supported | Talk to NPCs to see their services. |
 | NPC shops | ✅ Supported | Browse 30 items per page, buy back items or Ctrl+click to sell quickly. Stay near the NPC while you trade. |
 | Storage (warehouse) | ✅ Supported | Store items and gold for other characters on your account. It has five pages, or seven with two expansion items. |
-| Repair NPCs | ✅ Supported | Repair one item or check the total cost before repairing everything. |
+| Repair NPCs | ✅ Supported | Open a smith's or armour seller's shop to repair one item, or check the total cost before repairing everything. |
 | Quests | ✅ Supported | Play 671 quests, including party, timed and job quests. Scroll through new quests at level-up and pick a reward when offered a choice. The other 25 quests are unavailable. |
 | Guild manager NPC | ✅ Supported | Manage members, storage and guild upgrades, and claim war rewards. |
 | Test Items NPC | ✅ Supported | On enabled servers, get free +12 full-blue gear, stones and elixirs in Jangan. |
@@ -419,7 +419,7 @@ Run a server and manage players, rewards and rules.
 | GM commands | ✅ Supported | Teleport, give items, level, spawn, notices and more |
 | GM kick and ban commands | ✅ Supported | Kick a player or block and unblock accounts. |
 | Original client in the world | ❌ Not yet | Original clients can reach character selection only. |
-| Crowd performance | 🔧 In progress | Large-crowd performance is still being tested. |
+| Crowd performance | 🔧 In progress | The server needs less than half the processor time it did for 1,000 hunting players. Larger crowds are still being tested. |
 
 ## Plugins & customization
 

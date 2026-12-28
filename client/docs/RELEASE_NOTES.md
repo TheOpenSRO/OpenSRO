@@ -1,5 +1,20 @@
 # Release notes
 
+## v0.1.860 (2026-12-27)
+
+Five storage pages
+
+- Every account now has five storage pages (150 slots). The storage expansion item still adds a page twice, and accounts that already used one keep the extra page.
+- Guild storage has five pages at guild level 5.
+- The game says when your storage is full. Before, the item just stayed in your bag.
+- Storage slots you cannot use are shown as locked, as in the inventory.
+- The built-in bot finds the shops again after it uses a return scroll in town (oBot 0.2.14).
+- Items cannot be used during a trade, at a stall or in the open market. Thanks to Zeidev for #70.
+- Items cannot be moved, equipped, bought, sold or stored while your own stall is open. Thanks to Zeidev for #71.
+- An item above your level is refused with a message, and you keep it. Thanks to Zeidev for #72.
+- An NPC does not open in the middle of an attack. Thanks to Zeidev for #73.
+- Using berserk while it is already active is refused with the original's answer. Thanks to Zeidev for #74.
+
 ## v0.1.859 (2026-12-27)
 
 Auto-equip keeps higher-degree gear
@@ -183,14 +198,3 @@ See what people say over their heads
 - The small health bars over heads (Game options) no longer run through a stall's name or a chat line.
 - The help pages no longer say that union and academy chat do not exist.
 - Chat from a player in a job suit shows the job alias instead of the name of the character (on a server of this version).
-
-## v0.1.840 (2026-12-26)
-
-Whisper with one click, and choose your system messages
-
-- Click a line in the chat to whisper to the player who wrote it.
-- The chat's whisper button opens the list of everyone you have whispered with. Click a name to write to them.
-- The button left of the chat line opens the command list: friend, guild, block and whisper. With a player selected, their name is filled in.
-- New command: /join and a name asks a player near you to join your guild. Chat commands also work in your client's own language.
-- The filter button on the system message window works: tick the messages you want to see (acquisition, combat, status, party, game). Your choice is kept.
-- The system message window's two buttons have their tooltips.
