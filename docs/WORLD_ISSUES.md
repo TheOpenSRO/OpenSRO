@@ -7483,6 +7483,14 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1264 — Items of the to-do list that are built are ticked (pull request #84 from Zeidev)
+
+**What.** `docs/TODO.md` only. Items that were built since are ticked, each with the place in the code: the
+guild stores' guild-point price, the trade calculator's OK and Sell All, the avatars' parameters, the landing
+height of another player, the arrow keys, the trace behind a running attack, the buffs' other parameters and
+the imbues' damage. The item on how a state looks keeps what is still missing. Each was looked up in the code
+before the merge.
+
 ## Round 1263 — A fortress gate stops blows in any state (pull request #83 from Zeidev)
 
 **What.** A fortress gate now stops blows across its line whether it is shut, open or broken. Before, an open

@@ -69,6 +69,7 @@ Thank you to everyone whose work is part of OpenSRO.
   - GMs can clear a player's PIN or its lock ([#80](https://github.com/TheOpenSRO/OpenSRO/pull/80))
   - Frostbite and slow slow a player down ([#82](https://github.com/TheOpenSRO/OpenSRO/pull/82))
   - A fortress gate stops blows in any state ([#83](https://github.com/TheOpenSRO/OpenSRO/pull/83))
+  - Items of the to-do list that are built are ticked ([#84](https://github.com/TheOpenSRO/OpenSRO/pull/84))
   - The cursor notices a window opening under a still mouse ([#15](https://github.com/TheOpenSRO/OpenSRO/pull/15))
   - The minimap's signs over its frame ([#14](https://github.com/TheOpenSRO/OpenSRO/pull/14))
   - The exchange trusts the union's allied guilds ([#16](https://github.com/TheOpenSRO/OpenSRO/pull/16))

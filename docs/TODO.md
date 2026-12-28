@@ -118,8 +118,9 @@ and the safe trade (802), the NPC thieves and hunters (804). Left: the OPEN item
       in), the original's own-plate refresh after a mid-game wear or alias change.
 - [ ] **Specialty trade OPEN items:** the bargain goods' schedule (`-special-goods` stands in), timed
       job 7 (0x18d1), the 0x42404 mode, `FUN_0061aa40`'s rule list, a party's share of a sale, the
-      CIFSpecialtyDeal calculator's OK and the Sell All packets, the stock's write-back, the goods of a
-      transport released with its dead rider, the safe-trade record a join creates (AQ 6).
+      stock's write-back, the goods of a transport released with its dead rider, the safe-trade
+      record a join creates (AQ 6). The CIFSpecialtyDeal calculator's OK and the Sell All packets
+      are built (round 1159: `SpecialtyDealBox`, `SpecialtyFlow.sell_all`).
 
 ## Night lights (round 806; docs/protocol/night_lights.md)
 
@@ -173,8 +174,9 @@ Find all the effects this applies to and what exact times they trigger."
 - [ ] **What ends a trace that OpenSRO has no system for** (READ, docs/protocol/trace.md): knockdown
       and knockback on players, `stns` / `pao` / `hide`, arena and flag worlds, the PK
       relation list, and the walker's refusal under a `stns` stun.
-- [ ] **A running auto-attack and a new trace**: retail queues the trace behind the attack's execute
-      or keep-up phase (depth 2) and the keep-up ends itself; OpenSRO ends the attack at once.
+- [x] **A running auto-attack and a new trace**: built -- `ActionHandler` queues the trace behind
+      `keepUp.afterRun` at depth 2, answers {2, 1} when the keep-up ends and starts then
+      (`session/trace.go`, `trace832_test.gd`).
 - [x] **The arrow keys' cancel** (`0x78f7c0`): built (`World3D._arrow_cancel_action`) with the
       original's 2,000 ms guard (READ c:0x78f809).
 - [ ] OPEN: Esc and the target menu; the fresh-install value of option +0x1a; whether the menu's
@@ -235,9 +237,10 @@ Find all the effects this applies to and what exact times they trigger."
         archive's skill, which the server refuses). Making them act as their mall twins is OURS.
   - [x] **The re-check's other triggers**: round 882's `gearreqs.go` re-check runs after every
         equipment move, durability change and avatar move, over the whole requirement list.
-- [ ] **Params with no reader**: an avatar's `hpna`/`mpna` (52/53), `mdia` (188),
-      `umdu` (259) and a player's damage-taken multipliers 174..177 (`dara`) are carried in the
-      totals and change nothing; `brna`'s leaf (param 10, gated on `+0x190`) is not followed.
+- [x] **Params with no reader**: built since -- `hpna`/`mpna` scale the Str/Int chain
+      (`character.chainPct`, round 838), `umdu` reaches the rare blow (`combat/rarity.go`), `mdia`
+      the defence skip (`combat/chancememory.go`), `dara` the damage-taken slot
+      (`session/buffstats.go`), and `brna` is `bri`'s leaf (`session/avatarstats.go`).
 - [ ] **Which use awakens a devil's spirit in retail** (vslot 325's caller), the `0x3078` after a
       Nasrun extension (three fields), and when `UIIT_MSG_NASRUN_WEAR_EXTENSION_ITEM_NOT_USE` fires.
       OURS meanwhile: using it from the bag; the extension's target in the use's option byte.
@@ -535,7 +538,11 @@ In order. Each is checked off here when it ships in a release, with its round in
       `SR_GameServer.exe` (`guild.md`, "What a level-up spends (round 528)"); the master's guild NPC
       line 0x17 (`UIIT_MSG_GUILD_LEVEL_UP`) still shows the placeholder; and other members learn
       the new level only on their next guild reply.
-- [ ] **The guild stores' guild-point price (filed by round 530, a record round).** The engine
+- [x] **The guild stores' guild-point price (filed by round 530, a record round).** Built in round
+      844 lane G: `session/guildgoods.go` refuses 0x18c4 / 0x18c5 after the gold test and spends the
+      GP through `SpendPoints`, with the GP history; the prices come from the mall catalogue
+      (`mall/guildgoods.go`).
+      The engine
       refuses guild-store goods at payment, not at the store: every good the five
       `STORE_*_GUILD` stores sell has a PaymentDevice 8 row in `refpricepolicyofitem`, which the
       server loads as payment flag 8 with its amount at `+0x20` (`ReferenceData::FUN_006a99c0` ->
@@ -2344,11 +2351,10 @@ whose flip conditions these items feed).
       asked for the decision to be accepted, not just recorded; no note of rounds 571-573 records
       that. Samarkand's 108/105 and 108/106 (1052.1 and 1108.7) are the only regions the flag
       newly takes out of the envelope.
-- [ ] **Another player who warps to a far town is drawn at the server's y 0** (round 571's review,
-      read). `World3D._spawn_or_update_other` places the body at the snapshot's height with no
-      snap to the ground, 104.07 above Donwhang's drawn landing and 86.23 to 246.32 below the
-      others' under the one frame, until the mover's own client lifts or drops it and sends an
-      `OpMove`. Snapping another player's body the way a monster's is snapped would close it.
+- [x] **Another player who warps to a far town is drawn at the server's y 0** (round 571's review,
+      read). Built since: `World3D._spawn_or_update_other` files every arrival in
+      `_other_heights_pending` and `_step_other_legs` settles its landing on the walkable graph
+      (rounds 749, 757), not at the snapshot's y.
 
 ### Monster scale: the area of interest (round 656) — **built: cell index, AOI, paged list, sleep, one respawn scheduler, send deadline; these are left**
 
@@ -2536,12 +2542,10 @@ Left:
 - [ ] **Burn deals 0 a tick.** Its damage is `table[value2]` from the server binary's 0xc63c94 word
       table, which is not copied into the repository (docs/LEGAL.md). `statuseffect.SetBurnTable`
       takes it; nothing loads it yet (an operator-supplied file, read from their own binary).
-- [ ] **The client draws a state only as a target-window icon.** READ but not built: the per-bit
-      body effect (`0x9cd5e0` -> `0xa950a0("PARAM_<label>")` -> `0xa54020`), the colour lerps
-      (`vtable +0x48`, 1000 ms; the colours are the floats at `0xde2488..0xde24c4`), freeze's pose
-      (`+0xbd`, animation state 9) and the animation-speed change for frostbite and slow (`+0xc0`).
-      Nor does the player's own buff bar show its abnormal states (`UI_STATE::0x7836d0`), nor the
-      tooltip's description line.
+- [ ] **The client's abnormal-state look** is built since (`StateLook`, rounds 785/855/856): the
+      per-bit PARAM effect, the colour pulse, freeze's pose and the clip speed. Still missing: the
+      player's own buff bar's abnormal states (`UI_STATE::0x7836d0`) and the tooltip's description
+      line.
 - [x] **A character resists nothing.** Params 27..32 / 145..150 (item magic options, buffs) are not
       published; `statuseffect.Target` takes them. Built: `session/resist.go`
       (`statusTargetOf`, `buffResists`, option tags and passive lists), tested in `resist881_test.go`.
@@ -2710,8 +2714,8 @@ Read in `docs/protocol/opcodes/movement.md`, "The heading move". The code is `Sk
       pick-up-start paths were not read for a mover stop): a self or ground cast, an attack sent
       with no walk (the `no_walk`, no-BCRadius and wall-root paths), a friendly skill on a
       monster, an in-reach pick-up, and an NPC talk.
-- [ ] **The arrow keys** send the same heading form, with commands 1, 0x10 and 0x20 (READ). They are
-      not bound (the key table's `NOT_BOUND`, round 608).
+- [x] **The arrow keys** send the same heading form, with commands 1, 0x10 and 0x20 (READ). Bound
+      since round 808 (`KeyMap` NOTE at the arrows, `KeyInput` ARROW_KEYS, `World3D._on_arrow_key`).
 - [ ] **`0x70c5`** is sent in place of `0x7021` when `FUN_00b94b90(0xef1b44)` is false (probably a
       ride or transport). Not built.
 - [ ] **The physics fallback** (no `.nvm`) ends any order on `is_on_wall` (OURS).
@@ -3281,12 +3285,11 @@ The server starts an action-kind-3 cast as a record in the caster's book, ends i
 on cancel, and moves the caster for a Ghost Walk; the wire and every rule's source are in
 `docs/protocol/skill_buffs.md`. opensro-01 needs the skills CSV re-exported and re-imported
 (`deploy/README.md`, "ROUND 616"). Left open, each with what is already read:
-- [ ] **The other publishing params.** Only `hste`/`hst3` (run speed) reach anything. `defr`,
-      `defp`, `apau`/`apru`, `hpi`/`mpi`, `irgc`, `er`/`terd`/`thrd` are read in `0x594ac0` (the
-      protocol doc lists their param/slot writes) but damage, defence and HP/MP are computed
-      without ParamKeeper slots, so each needs its own hook into `combat`/`stats.go`.
-- [ ] **The imbues' `att`** on the caster's later blows (Ice River Force & co.): the buff starts,
-      the extra damage is not dealt.
+- [x] **The other publishing params.** Built since: `buff.StatContributions` (`buff/stats.go`,
+      round 785) writes `defr`, `defp`, `apau`/`apru`, `hpi`/`mpi`, `irgc`, `er`/`terd`/`thrd` into
+      ParamKeeper slots and the combat/stats readers take them.
+- [x] **The imbues' `att`** on the caster's later blows: built in `session/skillimbue.go`
+      (skill_attack.md "The imbue").
 - [x] **Toggles -- round 640.** `onff`'s MP drain (onff[1] every onff[0] ms, strictly after), its
       end when the MP is short, and the recast that switches a toggle off (Tick_UseSkill's phase 0),
       for all 116 `onff` rows (the walls and the Bard songs and dances). Left open: the `BDMD`
