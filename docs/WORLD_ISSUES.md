@@ -7483,6 +7483,19 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1256 — The server builds on Windows and reports its load (pull request #81 from Zeidev)
+
+**What.** OURS. `go build ./...` failed on Windows, because `internal/cluster` read its CPU time with a Unix
+call. The reading is now in `cpu_unix.go`, unchanged, and `cpu_windows.go`, which uses the process's kernel
+and user times. A Windows host therefore reports a real load, which breaks ties when a player is given a host.
+
+**Changed at the merge.** The Windows side uses Go's own `syscall` package, so no dependency is added, and it
+adds up the 100 ns steps itself. The helper it used before converts a date: it takes 369 years off each
+value, and the result was right only because that cancels out between two readings.
+
+**Tests.** `go build ./...` and `go vet ./internal/cluster` for Windows, and the cluster's own tests on Linux.
+OPEN: the load itself has not been read here on a Windows machine.
+
 ## Round 1258 — Health and cooldowns are written behind
 
 The next login wave on the test server, with round 1257 in: the monster step stayed at 0.1 s up to 7,020
