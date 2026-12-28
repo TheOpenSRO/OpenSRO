@@ -1,5 +1,16 @@
 # Release notes
 
+## v0.1.862 (2026-12-28)
+
+Windows stay on top of the pet icons
+
+- Skills, inventory and the other windows now stay over the pet icons at the bottom right and the pet portrait beside the minimap. Before, opening the pet window once put them on top of everything.
+- Windows also stay over the target window and the area name banner.
+- The Ping / FPS box is no longer hidden behind the pet icons and portrait. It stays under the windows.
+- A window you open while the world map is up now comes out in front of the map.
+- An item dropped on the pet window goes to the pet, also where the pet window covers your inventory.
+- Only the client changed. Servers on v0.1.861 can stay as they are.
+
 ## v0.1.861 (2026-12-28)
 
 Repairs at the smith and a faster server
@@ -194,13 +205,3 @@ Bars for repair kits and quest items, premium scrolls by chat
 - The bar of a quest item has a button that calls the use off. The item is still used up.
 - While such a bar runs, or while you build in a fortress, you stand still: no walking, attacks, skills or actions. Potions still work.
 - Type /Return, /Reverse Return or /Resurrection in chat to use that scroll of the premium you have running.
-
-## v0.1.842 (2026-12-26)
-
-Pet tricks, more chat commands and a corrected help page
-
-- The Charming action in the Action window works: your current pet does a trick (on a server of this version).
-- Type /party, /trade, /kick, /leave, /stall or /r in chat. /party and /trade take the name of a player near you.
-- Pets listen in chat too: /attack, /follow, /charm, /board, /dismount, /unsummon, /offensive and /defensive.
-- The original's own command words and those of your client's language work as well.
-- The help page (H) now has the right keys, a part about pets and a list of the chat commands.

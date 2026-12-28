@@ -7483,6 +7483,29 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1257 — A wave of logins no longer stalls the server
+
+With 3,000 bots hunting on the test server, 7,000 more logged in at 20 to 40 a second. At about 6,000 the
+monster step took 25 seconds, purchases stopped and characters died; it cleared about two minutes after the
+newcomers had left (MEASURED).
+
+**Cause.** `world.Hub` kept its last 64 arrivals for the interest index (`ZoneCandidates`). When more came
+between two passes of `monster_aoi`, every monster and ground item message copied every player of the zone,
+and the open world is one zone. The copies delayed the pass, so the next one was later still.
+
+**Now.** All OURS, with the same messages to the same players.
+- The hub keeps 4,096 arrivals. A lookup reads only those since the index.
+- A view's move changes the watcher lists of its own window (`fileLocked`, `unfileLocked`). Every list request
+  used to file every player anew under the lock the monster messages need.
+- The ground items are kept by message block (`grounditem.Hub.InCells`). Each view move, and each list
+  request, used to look through everything that lay in the world.
+- "aoi: view moved" is a debug line now; it was written once for every block a player walked into.
+
+**Tests.** `TestZoneCandidatesThroughAWaveOfArrivals`, `TestAOIWatchersKeptViewByView` and
+`TestInCellsIsTheWholeGroundsAnswer` hold the new indexes to what a full look gives.
+
+**OPEN.** What made the first pass late was not measured. 10,000 hunting players are still to be tried.
+
 ## Round 1255 — The windows stay over the pets' icons
 
 The user: the skill and inventory windows go under the pet icons at the bottom right and the pet portrait
