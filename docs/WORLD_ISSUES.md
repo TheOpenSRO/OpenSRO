@@ -7496,6 +7496,12 @@ MEASURED, 1,000 characters in 20 guilds signed up for one war, on a private serv
 minutes into it: before, the monsters' pass took 525 ms and the pass of what players see of them 281 ms;
 after, 1.5 and 8 ms. The two wars were not alike: before, all 1,000 were on the ground, after, about 160
 with the others asking at the gates.
+A third war with the fortress's limit raised on that server, all 1,000 on the ground
+again: 1.2 and 11 ms, 1.8 cores in all, and 15,700 blows landed in the first 2.5 minutes where the first had
+about 8,000.
+
+MEASURED, the same server with 10,000 characters spread over 6,000 units round Jangan, 1,000 of them walking,
+none fighting: 1.8 cores, 2.5 GB, nobody dropped; the healing pass 59 ms, the monsters' 13 ms.
 
 That is the second finding: the gate counts who is inside and lets one in some time later, and while the
 count took seconds hundreds passed it at once, far over what the fortress holds. With the quick count the
