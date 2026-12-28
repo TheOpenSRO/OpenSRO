@@ -393,12 +393,15 @@ func (s *SQLStore) DeductStorageGold(ctx context.Context, characterID int64, amo
 // racing blows made the transition (Store's contract, round 550); a row the
 // UPDATE skipped is then told apart from a missing one.
 func (s *SQLStore) ApplyDamage(ctx context.Context, characterID int64, amount int) (int, bool, error) {
-	defer s.rows.Writing(ctx, characterID)()
+	var change func(Character) Character // of the kept row (round 1254)
+	done := s.rows.Amend(ctx, characterID)
+	defer func() { done(change) }()
 	var hp int
 	err := txn.Conn(ctx, s.db).QueryRowContext(ctx,
 		`UPDATE characters SET hp = GREATEST(hp - $1, 0) WHERE id = $2 AND hp > 0 RETURNING hp`,
 		amount, characterID).Scan(&hp)
 	if err == nil {
+		change = withHP(hp)
 		return hp, hp == 0, nil
 	}
 	if err != sql.ErrNoRows {
@@ -419,7 +422,9 @@ func (s *SQLStore) ApplyDamage(ctx context.Context, characterID int64, amount in
 
 // Heal implements Store.
 func (s *SQLStore) Heal(ctx context.Context, characterID int64, amount, maxHP int) (int, error) {
-	defer s.rows.Writing(ctx, characterID)()
+	var change func(Character) Character // of the kept row (round 1254)
+	done := s.rows.Amend(ctx, characterID)
+	defer func() { done(change) }()
 	// Zero is also used to clamp HP when the active maximum falls.
 	amount = max(0, amount)
 	var hp int
@@ -432,6 +437,7 @@ func (s *SQLStore) Heal(ctx context.Context, characterID int64, amount, maxHP in
 	if err != nil {
 		return 0, fmt.Errorf("character: healing: %w", err)
 	}
+	change = withHP(hp)
 	return hp, nil
 }
 
@@ -582,4 +588,9 @@ func isUniqueConstraintErr(err error) bool {
 func strChainSQL(strArg, factorArg string) string {
 	return `(CASE WHEN ` + factorArg + `::float8 = 100 THEN ROUND((str + ` + strArg + `) * $1 * POWER($2, level - 1)) ELSE FLOOR((str + ` +
 		strArg + `) * $1 * ` + factorArg + `::float8 / 100 * POWER($2, level - 1)) END)`
+}
+
+// withHP is a kept row's change by a write that answered its new HP.
+func withHP(hp int) func(Character) Character {
+	return func(c Character) Character { c.HP = hp; return c }
 }

@@ -7483,6 +7483,16 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1254 — A blow and a heal leave the kept character row in place
+
+**What.** OURS. Each tick of healing and each blow taken wrote the new HP and dropped the character's kept
+row (round 1245), so the very next question about that character read all of it from the database again. The
+write answers the new HP, and the kept row takes it (`rowcache.Amend`, round 1250). A blow on a body that
+has no HP left, a failed write and one beside another write drop the row as before.
+
+**Tests.** The kept row equals the table's after a blow, a heal, a heal past the maximum, the last blow and a
+blow on a body, and after 320 blows and heals from eight hands at once.
+
 ## Round 1253 — The bot tells the server that it is there
 
 **What.** oBot's pin moves to 0.2.16. A bot that plays without a game client sends the client's heartbeat
