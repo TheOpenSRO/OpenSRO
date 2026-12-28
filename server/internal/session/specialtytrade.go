@@ -901,16 +901,22 @@ func handleSellFromCOS(ctx context.Context, sess *gateway.Session, data []byte, 
 		return fail(ItemErrDB)
 	}
 	payFortress(ctx, fortress, levy)
-	// OffsetGold(gold, 0x14 or 0x24, 1, 0): 0x304E unshown. A party's share
-	// (FUN_005bd180 / FUN_005bd510) is OPEN; the seller keeps it all (OURS).
+	// OffsetGold(gold, 0x14 or 0x24, 1, 0): 0x304E unshown. A party takes
+	// its share of a specialty sale (FUN_005bd180 / FUN_005bd510, round
+	// 1267; see tradePartyShare): the gold is already the seller's here, so
+	// the helper moves the difference to the other members.
+	shareProfit := profit
+	if isSpecialtyItem(it) && profit > 0 {
+		shareProfit = tradePartyShare(ctx, e.CharacterID, state, scale, gold, profit)
+	}
 	tellGold(ctx, d.Chars, d.Hub, e.CharacterID, false)
 	if changed {
 		if q, ok := rt.d.Board.Quote(int64(pl.npc.RefID), it.ID); ok {
 			broadcastPrices(ctx, int64(pl.npc.RefID), []specialty.UnitPrice{{Item: it.ID, Price: q.Price}})
 		}
 	}
-	if isSpecialtyItem(it) && profit > 0 {
-		saleRewards(ctx, e.CharacterID, state, scale, gold, profit)
+	if isSpecialtyItem(it) && shareProfit > 0 {
+		saleRewards(ctx, e.CharacterID, state, scale, gold, shareProfit)
 	}
 	out := []byte{itemOpOK, ItemMoveSellFromCOS}
 	out = binary.LittleEndian.AppendUint32(out, o.uid)
@@ -925,6 +931,102 @@ func handleSellFromCOS(ctx context.Context, sess *gateway.Session, data []byte, 
 	}
 	refreshTradeScale(ctx, e.CharacterID)
 	return nil
+}
+
+// tradePartyShare is CParty::ShareTradeProfit / ShareTradeExp
+// (s:0x5bd180, s:0x5bd510) for a specialty sale in a party. Members are the
+// party's, in the seller's world, alive, within 1,000 and in the same job
+// state. Trader: profit x (1 + 0.05 x (traders-1)); the seller takes
+// 4/(hunters+4) of it (the rest of the gold move is this helper's delta),
+// each hunter takes profit x hunters/(hunters+4) x 1.05 / hunters and its
+// job exp is CalcValueByKind (SaleExp) x (1 + 0.05 x (hunters-1)) /
+// (hunters+4). Thief: gold x (1 + 0.05 x (thieves-1)) / thieves each, the
+// same rate on the job exp. Returns the profit the seller's own rewards
+// use (the trader's boosted profit, the thief's unchanged one).
+func tradePartyShare(ctx context.Context, sellerID int64, state, scale byte, gold, profit int64) int64 {
+	d := jobDepsNow()
+	if d.parties == nil || d.hub == nil || d.chars == nil {
+		return profit
+	}
+	pt, ok := d.parties.Get(sellerID)
+	if !ok || pt == nil {
+		return profit
+	}
+	se, ok := d.hub.EntityByCharacterID(sellerID)
+	if !ok {
+		return profit
+	}
+	members := func(job byte) []int64 {
+		out := []int64{}
+		for _, m := range pt.Members {
+			if m.CharacterID != sellerID && jobStateNow(ctx, m.CharacterID) != job {
+				continue
+			}
+			e, ok := d.hub.EntityByCharacterID(m.CharacterID)
+			if !ok || e.Life != world.LifeAlive {
+				continue
+			}
+			dx, dy, dz := e.Pos.X-se.Pos.X, e.Pos.Y-se.Pos.Y, e.Pos.Z-se.Pos.Z
+			if dx*dx+dy*dy+dz*dz > 1000*1000 {
+				continue
+			}
+			out = append(out, m.CharacterID)
+		}
+		return out
+	}
+	pay := func(id, amount int64) {
+		if amount == 0 || id == sellerID {
+			return
+		}
+		if amount > 0 {
+			_ = d.chars.AddGold(ctx, id, amount)
+		} else {
+			_ = d.chars.DeductGold(ctx, id, -amount)
+		}
+	}
+	switch jobs.Kind(state) {
+	case jobs.KindTrader:
+		traders := members(byte(jobs.KindTrader))
+		rate := 1 + 0.05*float64(len(traders)-1)
+		profit2 := int64(float64(profit) * rate)
+		hunters := members(byte(jobs.KindHunter))
+		nTrader := int64(4.0 / float64(len(hunters)+4) * float64(profit2))
+		pay(sellerID, nTrader-profit)
+		if len(hunters) > 0 {
+			h := len(hunters)
+			nHunter := int64(float64(profit2) * (float64(h) / float64(h+4)) * 1.05 / float64(h))
+			expRate := (1 + 0.05*float64(h-1)) / float64(h+4)
+			for _, id := range hunters {
+				pay(id, nHunter)
+				if exp := int64(float64(jobs.SaleExp(profit2, byte(jobs.KindHunter), scale)) * expRate); exp > 0 {
+					gainJobExp(ctx, id, exp)
+				}
+			}
+		}
+		return profit2
+	case jobs.KindThief:
+		thieves := members(byte(jobs.KindThief))
+		n := len(thieves)
+		if n == 0 {
+			return profit
+		}
+		rate := 1 + 0.05*float64(n-1)
+		share := int64(float64(gold) * rate / float64(n))
+		pay(sellerID, share-gold)
+		expShare := int64(float64(jobs.SaleExp(profit, state, scale)) * rate / float64(n))
+		pay(sellerID, 0)
+		if expShare > 0 {
+			gainJobExp(ctx, sellerID, expShare-jobs.SaleExp(profit, state, scale))
+		}
+		for _, id := range thieves {
+			pay(id, share)
+			if expShare > 0 {
+				gainJobExp(ctx, id, expShare)
+			}
+		}
+		return profit
+	}
+	return profit
 }
 
 // saleRewards are FUN_006194e0's rewards for a good sold at a profit
