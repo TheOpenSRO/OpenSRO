@@ -38,3 +38,12 @@ func (h *Hub) Still(id int64, now time.Time) bool {
 	s, ok := h.still[id]
 	return ok && now.Before(s.until)
 }
+
+// AddStill puts every held monster's id in set.
+func (h *Hub) AddStill(set map[int64]struct{}) {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	for id := range h.still {
+		set[id] = struct{}{}
+	}
+}

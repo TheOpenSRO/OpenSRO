@@ -184,20 +184,6 @@ func (h *Hub) InWindow(dst []Monster, centre Cell, radius int) []Monster {
 	return dst
 }
 
-// InCells returns a copy of every live monster filed under one of cells,
-// appended to dst, in the order cells names them. A cell named twice is read
-// twice.
-func (h *Hub) InCells(dst []Monster, cells []Cell) []Monster {
-	h.mu.RLock()
-	defer h.mu.RUnlock()
-	for _, c := range cells {
-		for _, m := range h.cells[c] {
-			dst = append(dst, *m)
-		}
-	}
-	return dst
-}
-
 // IDsInCells returns the ids of every live monster filed under one of cells,
 // appended to dst.
 func (h *Hub) IDsInCells(dst []int64, cells []Cell) []int64 {
@@ -220,4 +206,53 @@ func (h *Hub) AppendAll(dst []Monster) []Monster {
 		dst = append(dst, *m)
 	}
 	return dst
+}
+
+// Ref is a live monster as RefsInCells found it, to be read with Read: a pass
+// over thousands of them copies each once, where it keeps it, and may do so
+// from several goroutines (round 1246).
+type Ref struct {
+	ID int64
+	m  *Monster
+}
+
+// RefsInCells appends every monster filed under one of cells to dst.
+func (h *Hub) RefsInCells(dst []Ref, cells []Cell) []Ref {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	for _, c := range cells {
+		for id, m := range h.cells[c] {
+			dst = append(dst, Ref{id, m})
+		}
+	}
+	return dst
+}
+
+// AllRefs appends every live monster to dst.
+func (h *Hub) AllRefs(dst []Ref) []Ref {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	for id, m := range h.byID {
+		dst = append(dst, Ref{id, m})
+	}
+	return dst
+}
+
+// RefOf is live monster id's Ref and the cell it is filed under.
+func (h *Hub) RefOf(id int64) (Ref, Cell, bool) {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	m, ok := h.byID[id]
+	return Ref{id, m}, h.cellOf[id], ok
+}
+
+// Read shows do each monster of refs as it is now, under the hub's read lock:
+// do copies what it wants, keeps no pointer and calls nothing of the hub. One
+// that died since is shown as it was when it died.
+func (h *Hub) Read(refs []Ref, do func(i int, m *Monster)) {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	for i := range refs {
+		do(i, refs[i].m)
+	}
 }

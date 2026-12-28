@@ -114,6 +114,9 @@ type MonsterAIConfig struct {
 	// position after the step: "aipos <id> <x> <z> <moving>"
 	// (OPENSRO_AI_POS_TRACE). Off by default.
 	PosTrace bool
+	// Lanes is how many goroutines a pass over many monsters may use (round
+	// 1246, ailanes.go); below 2 it is one, as before.
+	Lanes int
 	// What a monster's own swing reads and writes (monsterStrike's strikeDeps):
 	// the target's character row, the gear it wears and wears down, the item
 	// table that gear resolves against, and the mana pool a death refills.
@@ -354,14 +357,14 @@ type monsterAI struct {
 	// tick stats and read by the tests.
 	workers atomic.Int64
 	// The tick's reusable buffers and per-pass indexes (round 656), so a pass
-	// over thousands of monsters allocates next to nothing: live is the pass's
-	// monsters (order: by id), awake the cells this pass runs (with sleep on)
+	// over thousands of monsters allocates next to nothing: order is the
+	// pass's monsters, missed those of them without a brain, awake the cells this pass runs (with sleep on)
 	// and how many passes' time each walks (awakeFor), players the living and
 	// dead players by the cell they stand in, crossed the cell lines this
 	// pass's step carried monsters over, cellBuf/candBuf/sessBuf scratch space.
-	live  []combat.Monster
-	order []liveRef // live's order by monster id
-	awake map[combat.Cell]float64
+	order  []combat.Ref
+	missed []int64
+	awake  map[combat.Cell]float64
 	// insistent is, with sleep on, the monsters in BATTLE or HOMING this
 	// pass: they run wherever they are (round 656's review).
 	insistent map[int64]struct{}
@@ -409,6 +412,22 @@ type monsterAI struct {
 	// townPlacedSince, for the pass's periodic INFO line (safezone.go).
 	townPlaced      int
 	townPlacedSince time.Time
+
+	// Round 1246 (ailanes.go): maxLanes is how many goroutines a pass may
+	// use, lanes those made so far. On a lane laneOf is the AI it works for
+	// and killsRead the kills its brains took note of.
+	maxLanes  int
+	lanes     []*monsterAI
+	laneOf    *monsterAI
+	killsRead []int64
+	// marked is the monsters with a state, a leg started under one, or a
+	// script's hold as the pass began: only they are asked about (round 1246).
+	// nil before the first pass, when every monster is.
+	marked map[int64]struct{}
+	// targets is, on a lane, the pass's players by id (targetEntity).
+	targets map[int64]*world.Entity
+	// testPending, when set, is shown each pass's pushes before they go out.
+	testPending func([]monsterPush)
 }
 
 // struckEvent is the blows on one monster the tick has not seen yet.
@@ -425,6 +444,9 @@ type struckEvent struct {
 // brain is one monster's AI.
 type brain struct {
 	id int64
+	// on is whose queues and dice its states use: the AI, or during a fanned
+	// out update the lane that runs it (ailanes.go).
+	on *monsterAI
 	// seenTick is the last pass that ran this brain (round 656): a brain the
 	// pass did not see is dead, or with sleep on asleep.
 	seenTick uint64
@@ -610,12 +632,6 @@ type monsterPush struct {
 	also []*gateway.Session
 }
 
-// liveRef is one monster of a pass's live list: its id and its place there.
-type liveRef struct {
-	id int64
-	at int32
-}
-
 // tickPushHook, when set, runs in the pass between its unlock and its pushes:
 // a test's window into the gap a view can move in (round 674's review). nil
 // in production.
@@ -699,6 +715,7 @@ func newMonsterAI(hub *world.Hub, monsters *combat.Hub, logger *slog.Logger, cfg
 		posTrace:   cfg.PosTrace,
 		roamRadius: MonsterRoamRadius,
 		sleep:      cfg.Sleep,
+		maxLanes:   cfg.Lanes,
 		awake:      map[combat.Cell]float64{},
 		insistent:  map[int64]struct{}{},
 		players:    map[combat.Cell][]world.Entity{},
@@ -808,8 +825,8 @@ func monsterAITick(now time.Time) {
 // runs only the monsters in cells some player's window holds; the step
 // reports the cell lines it carried monsters over, and the area of
 // interest turns those into enter and leave messages (aoi.go crossings),
-// sent before the pass's pushes. The monsters are read into a buffer the
-// runtime keeps (live), not a fresh copy of the whole hub each tick.
+// sent before the pass's pushes. Each monster is copied once a tick, into
+// its brain (refresh).
 func (a *monsterAI) tick(now time.Time) {
 	a.mu.Lock()
 	dt := 0.0
@@ -822,6 +839,7 @@ func (a *monsterAI) tick(now time.Time) {
 	a.battle = monsterBattle.Load()
 	a.aggro = monsterAggro.Load()
 	a.indexPlayers()
+	a.markMonsters()
 
 	// Round 656's review: a monster in BATTLE or HOMING never sleeps, wherever
 	// it is -- a chase or a run home is finished, not frozen part-way.
@@ -877,47 +895,35 @@ func (a *monsterAI) tick(now time.Time) {
 		for c := range a.awake {
 			a.cellBuf = append(a.cellBuf, c)
 		}
-		a.live = a.monsters.InCells(a.live[:0], a.cellBuf)
+		a.order = a.monsters.RefsInCells(a.order[:0], a.cellBuf)
 		for id := range a.insistent {
-			if m, ok := a.monsters.Get(id); ok {
-				if _, inAwakeCell := a.awake[combat.CellOf(m.Zone, m.X, m.Z)]; !inAwakeCell {
-					a.live = append(a.live, m)
+			if ref, cell, ok := a.monsters.RefOf(id); ok {
+				if _, inAwakeCell := a.awake[cell]; !inAwakeCell {
+					a.order = append(a.order, ref)
 				}
 			}
 		}
 	} else {
-		a.live = a.monsters.AppendAll(a.live[:0])
+		a.order = a.monsters.AllRefs(a.order[:0])
 	}
-	live := a.live
-	// Round 1245: the order is sorted, not the monsters: a monster is a large
-	// value, and moving them took a third of a full field's pass.
-	a.order = a.order[:0]
-	for i := range live {
-		a.order = append(a.order, liveRef{id: live[i].ID, at: int32(i)})
+	// By id, for one goroutine's dice to fall the same way every time. On
+	// lanes they do not, and the sort is spared (round 1246).
+	if !a.fans(len(a.order)) {
+		slices.SortFunc(a.order, func(x, y combat.Ref) int { return cmp.Compare(x.ID, y.ID) })
 	}
-	slices.SortFunc(a.order, func(x, y liveRef) int { return cmp.Compare(x.id, y.id) })
 	order := a.order
-	for _, ref := range order {
-		m := &live[ref.at]
-		if b := a.brains[m.ID]; b != nil {
-			// Round 813: where the step started it (b.m is still the last
-			// pass's snapshot: its leg start, or where a stop left it).
-			b.stepFromX, b.stepFromZ, b.stepMoving, b.stepTick = b.m.X, b.m.Z, b.m.Moving, a.tickN
-			// Round 853 (QA): where the step put a monster that moved, each
-			// pass (OPENSRO_AI_POS_TRACE), against which a client's drawn body
-			// is measured.
-			if a.posTrace && a.logger != nil && (b.m.Moving || m.Moving) {
-				a.logger.Info(fmt.Sprintf("aipos %d %.3f %.3f %t", m.ID, m.X, m.Z, m.Moving))
-			}
-			b.m = *m
-			b.seenTick = a.tickN
+	a.missed = a.missed[:0]
+	a.fan(len(order), func(l *monsterAI, lo, hi int) { l.refresh(order[lo:hi]) })
+	for _, id := range a.missed {
+		m, ok := a.monsters.Get(id)
+		if !ok {
 			continue
 		}
 		// Round 666: a monster waking from sleep gets its brain back as it
 		// fell asleep (wake), not a new one out of SPAWN.
 		if mem, ok := a.asleep[m.ID]; ok {
 			delete(a.asleep, m.ID)
-			b := a.wake(*m, mem)
+			b := a.wake(m, mem)
 			b.seenTick = a.tickN
 			a.brains[m.ID] = b
 			continue
@@ -926,10 +932,10 @@ func (a *monsterAI) tick(now time.Time) {
 		// GM-spawned there -- is removed before it gets a brain: its first
 		// placement is a region change too (CGObj::EnterWorld -> MoveTo ->
 		// SetCurRegion, READ).
-		if a.removeIfInTown(*m, true) {
+		if a.removeIfInTown(m, true) {
 			continue
 		}
-		b := a.newBrain(*m)
+		b := a.newBrain(m)
 		b.seenTick = a.tickN
 		a.brains[m.ID] = b
 		a.dispatch(b, ai.MsgSpawned)
@@ -965,11 +971,7 @@ func (a *monsterAI) tick(now time.Time) {
 	}
 
 	// 4. Each brain once.
-	for _, ref := range order {
-		if b := a.brains[ref.id]; b != nil && b.seenTick == a.tickN {
-			a.update(b)
-		}
-	}
+	a.fan(len(order), func(l *monsterAI, lo, hi int) { l.updateAll(order[lo:hi]) })
 
 	a.logTownPlaced()
 	pending, handoffs, minions := a.pending, a.handoffs, a.minions
@@ -977,6 +979,9 @@ func (a *monsterAI) tick(now time.Time) {
 	a.mu.Unlock()
 	if tickPushHook != nil {
 		tickPushHook()
+	}
+	if a.testPending != nil {
+		a.testPending(pending)
 	}
 
 	// 5. The pushes, after the pass: first what each player is owed for the
@@ -1096,7 +1101,13 @@ func (a *monsterAI) indexPlayers() {
 	if a.world == nil {
 		return
 	}
-	for _, e := range a.world.AllEntities() {
+	if a.targets == nil {
+		a.targets = map[int64]*world.Entity{}
+	}
+	clear(a.targets)
+	all := a.world.AllEntities()
+	for i, e := range all {
+		a.targets[e.CharacterID] = &all[i]
 		if e.Held {
 			// Out of the world (round 786): no target, and no window kept
 			// awake on its account.
@@ -1755,8 +1766,7 @@ func (a *monsterAI) acquire(b *brain) bool {
 func (a *monsterAI) battleTick(b *brain) {
 	// Round 804 (mobcos.go): a COS target from the COS world.
 	e, ok := a.targetEntity(b.target)
-	_, killed := a.kills[b.id]
-	delete(a.kills, b.id)
+	killed := a.takeKill(b.id)
 	// Round 786 (arrival.go): an untouchable target -- held out of the world
 	// or in body mode 2 -- fails AITactics_IsValidTarget (0x540e2f, READ) and
 	// takes the same 0x23 exit.
@@ -2333,7 +2343,7 @@ func (a *monsterAI) newBrain(m combat.Monster) *brain {
 // buildBrain is newBrain, with Init's two rolls only when roll is set (wake
 // passes false for a brain whose rolls were drawn before it slept).
 func (a *monsterAI) buildBrain(m combat.Monster, roll bool) *brain {
-	b := &brain{id: m.ID, m: m, heading: m.Heading}
+	b := &brain{id: m.ID, on: a, m: m, heading: m.Heading}
 	// The tactics (round 660): the monster's own row when it hatched with
 	// one (EXTERNAL values, READ columns), else the OURS stand-ins.
 	sight, mode, pct, flags := ai.TacticsDetectionDistance, ai.TacticsAggressionMode, ai.TacticsAggressionPct, ai.TacticsFlags
@@ -2359,12 +2369,12 @@ func (a *monsterAI) buildBrain(m combat.Monster, roll bool) *brain {
 		b.scanPeriodMs = ai.ScanPeriodMs(a.rng, flags)
 	}
 	var states [ai.StateCount]ai.Enterer
-	states[ai.StateIdle] = &brainState{a: a, b: b, state: ai.StateIdle, enter: func() { a.enterIdle(b) }}
-	states[ai.StateWander] = &brainState{a: a, b: b, state: ai.StateWander, enter: func() { a.enterWander(b) },
+	states[ai.StateIdle] = &brainState{b: b, state: ai.StateIdle, enter: func() { b.on.enterIdle(b) }}
+	states[ai.StateWander] = &brainState{b: b, state: ai.StateWander, enter: func() { b.on.enterWander(b) },
 		refuses: func() bool { return !(b.m.RunSpeed > 0) }}
-	states[ai.StateBattle] = &brainState{a: a, b: b, state: ai.StateBattle, enter: func() { a.enterBattle(b) },
-		leave: func() { a.leaveBattle(b) }}
-	states[ai.StateHoming] = &brainState{a: a, b: b, state: ai.StateHoming, enter: func() { a.enterHoming(b) }}
+	states[ai.StateBattle] = &brainState{b: b, state: ai.StateBattle, enter: func() { b.on.enterBattle(b) },
+		leave: func() { b.on.leaveBattle(b) }}
+	states[ai.StateHoming] = &brainState{b: b, state: ai.StateHoming, enter: func() { b.on.enterHoming(b) }}
 	b.machine = ai.NewMachine(states)
 	return b
 }
@@ -2459,7 +2469,6 @@ func (a *monsterAI) wake(m combat.Monster, mem brainMemory) *brain {
 
 // brainState adapts one of a brain's states to ai.Enterer.
 type brainState struct {
-	a     *monsterAI
 	b     *brain
 	state ai.State
 	enter func()
@@ -2477,8 +2486,8 @@ func (s *brainState) OnEnter(from ai.State) bool {
 	if s.refuses != nil && s.refuses() {
 		return false
 	}
-	s.a.tracef("ai: monster %d %s->%s", s.b.id, from, s.state)
-	s.b.enteredAt, s.b.dwellMs = s.a.now, 0
+	s.b.on.tracef("ai: monster %d %s->%s", s.b.id, from, s.state)
+	s.b.enteredAt, s.b.dwellMs = s.b.on.now, 0
 	s.enter()
 	return true
 }
@@ -2635,9 +2644,11 @@ func (a *monsterAI) startLeg(b *brain, destX, destZ float64, mode uint8, what st
 		speed = b.m.RunSpeed
 	}
 	// Its states slow the leg, or forbid it (round 659, status.go).
-	speed, may := statusSpeed(b.id, speed)
-	if !may {
-		return
+	if a.isMarked(b.id) {
+		var may bool
+		if speed, may = statusSpeed(b.id, speed); !may {
+			return
+		}
 	}
 	// Round 812: the leg ends where the navigation mesh stops it (READ: the
 	// server steps its mover on its own navmesh and stops it at a blocking

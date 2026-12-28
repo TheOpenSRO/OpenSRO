@@ -88,6 +88,12 @@ func (a *monsterAI) targetEntity(id int64) (world.Entity, bool) {
 	if a.world == nil {
 		return world.Entity{}, false
 	}
+	if a.laneOf != nil {
+		if e := a.targets[id]; e != nil {
+			return *e, true
+		}
+		return world.Entity{}, false
+	}
 	return a.world.EntityByCharacterID(id)
 }
 

@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime"
 	"runtime/debug"
 	"strconv"
 	"strings"
@@ -2820,6 +2821,7 @@ func main() {
 			Parties: parties,
 			// The sleep (round 656, -monster-sleep).
 			Sleep: *monsterSleep,
+			Lanes: monsterLanes(),
 			// The tick's cost, once a minute (round 660).
 			TickStats: os.Getenv("OPENSRO_AI_TICK_STATS") != "",
 		})
@@ -3548,4 +3550,13 @@ func autoPotionStoreOf(chars character.Store) character.AutoPotionStore {
 		return s
 	}
 	return nil
+}
+
+// monsterLanes is how many cores a monster AI pass may use (round 1246):
+// OPENSRO_AI_LANES, or else half the process's, at most 8.
+func monsterLanes() int {
+	if n, err := strconv.Atoi(os.Getenv("OPENSRO_AI_LANES")); err == nil && n > 0 {
+		return n
+	}
+	return min(8, max(1, runtime.GOMAXPROCS(0)/2))
 }

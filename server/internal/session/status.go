@@ -1439,6 +1439,9 @@ func RunStatusEffects(ctx context.Context, logger *slog.Logger, deps RegenDeps, 
 // longer matches its states has the leg restarted from where it stands at
 // the right speed, which puts a new OpMonsterMoved on the wire.
 func (a *monsterAI) heldByStatus(b *brain) bool {
+	if !a.isMarked(b.id) {
+		return false
+	}
 	move, act, pct := statusFX.monsterState(b.id)
 	if a.monsters.Still(b.id, a.now) { // a script holds it (combat/still.go)
 		move, act = false, false

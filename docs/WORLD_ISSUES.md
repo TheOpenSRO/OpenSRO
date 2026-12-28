@@ -7483,6 +7483,29 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1246 — The monster pass uses several cores
+
+**What.** OURS. One goroutine ran the whole monster pass. With a few hundred monsters awake it now hands
+out the two steps that concern one monster at a time, the snapshot into its brain and its brain's
+update, to lanes (`ailanes.go`): half the process's cores, at most 8, or `OPENSRO_AI_LANES`. Each lane has
+its own queues and dice; the queues are joined in the order the monsters were handed out, so one
+monster's messages keep their order. Moving, hatching a brain, blows and sending stay on the pass's
+goroutine. A pass over few monsters, and every pass with one lane, runs as before.
+
+- A pass copies each monster once, on its lane, where it copied it twice on the one goroutine.
+- Which monsters have a state or are held by a script is read once a pass. Every monster asked for
+  itself, under two shared locks. A state that lands during a pass is seen by the next one, as it was
+  for a monster whose turn had passed. On a lane a target stands where it stood when the pass began.
+
+MEASURED as in round 1245, 1,000 bots: the pass took 90.6 ms on v0.1.860, 40.5 ms after round 1245 and
+19.9 ms now; the server 2.19, 1.13 and 0.99 cores.
+
+**Tests.** With the race detector: a field of 1,920 monsters and 96 players over 150 passes, on one lane
+and on eight. No monster is left out, none keeps a lane's queues, brains and hub agree on every place,
+and moves and fights are as many within a tenth. `fan` hands out every index once and joins in order.
+
+**OPEN.** Not yet measured with more than 1,000 bots.
+
 ## Round 1245 — Half the server time for the same thousand players
 
 **What.** OURS, no change in behaviour. A server with 1,000 players who hunt, on the full map with about

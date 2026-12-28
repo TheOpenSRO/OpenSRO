@@ -5,6 +5,7 @@ import (
 	"math/rand"
 	"os"
 	"runtime/pprof"
+	"strconv"
 	"testing"
 	"time"
 
@@ -63,7 +64,7 @@ func benchAIScale(b *testing.B, nPlayers int) {
 		sess := gateway.NewRemoteSession(uint64(i+1), dropSink1245{}, nil)
 		hub.Enter(sess, int64(i+1), fmt.Sprintf("p%d", i), 1, zone, world.Position{X: near(gx[g]), Z: near(gz[g])})
 	}
-	a := newMonsterAI(hub, monsters, nil, MonsterAIConfig{}, rand.New(rand.NewSource(1245)), nil)
+	a := newMonsterAI(hub, monsters, nil, MonsterAIConfig{Lanes: benchLanes1245()}, rand.New(rand.NewSource(1245)), nil)
 	monsterAIRuntime.Store(a)
 	defer monsterAIRuntime.Store(nil)
 	perTick := benchSetup656(b, a, hub, monsters)
@@ -106,4 +107,10 @@ func benchAIScale(b *testing.B, nPlayers int) {
 	a.mu.Lock()
 	b.ReportMetric(float64(len(a.brains)), "brains")
 	a.mu.Unlock()
+}
+
+// benchLanes1245 is the pass's lanes, OPENSRO_AI_LANES or one.
+func benchLanes1245() int {
+	n, _ := strconv.Atoi(os.Getenv("OPENSRO_AI_LANES"))
+	return max(1, n)
 }
