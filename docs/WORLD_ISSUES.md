@@ -7483,6 +7483,16 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1253 — The bot tells the server that it is there
+
+**What.** oBot's pin moves to 0.2.16. A bot that plays without a game client sends the client's heartbeat
+every 10 seconds; one that stood still sent nothing, and a proxy that closes silent connections (OpenFilter,
+after 15 minutes) closed it. A bot that plays through a client changes nothing: the heartbeat is the
+client's own.
+
+**Tests.** oBot's own, on its six targets. MEASURED behind the proxy with its limit at 60 seconds: 32 closed
+connections without the heartbeat, none with it; at the usual 15 minutes the same.
+
 ## Round 1252 — A fortress war no longer holds up every monster
 
 **What.** OURS. A character going in through a fortress's gate had everybody on its ground sided with the
