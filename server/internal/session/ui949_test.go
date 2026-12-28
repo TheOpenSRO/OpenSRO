@@ -12,6 +12,7 @@ import (
 	"context"
 	"encoding/binary"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -309,8 +310,9 @@ func TestUI949RateLimit(t *testing.T) {
 	d, wire := uiDoc949(t, form949)
 	ui.Window("Aria", "w1", d, wire)
 	w.a.next(uihook.OpWindow)
-	now := time.Unix(1_900_000_000, 0)
-	uiNow = func() time.Time { return now }
+	var now atomic.Int64 // read by the presses still on their way
+	now.Store(1_900_000_000)
+	uiNow = func() time.Time { return time.Unix(now.Load(), 0) }
 
 	place := uiPlace949()
 	press := uihook.EncodeReport(uihook.Report{Kind: uihook.ReportAction, Window: "w1", Button: "ok"})
@@ -323,7 +325,7 @@ func TestUI949RateLimit(t *testing.T) {
 		t.Fatalf("%d presses passed, want %d", len(got), uihook.ReportsPerSecond)
 	}
 	// A second later the next passes, carrying the three held back.
-	now = now.Add(time.Second)
+	now.Add(1)
 	w.a.send(uihook.OpReport, press)
 	waitEvents949(t, place, events.KindUIAction, uihook.ReportsPerSecond+1)
 	got := uiEvents949(place, events.KindUIAction)

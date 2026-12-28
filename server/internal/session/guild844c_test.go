@@ -3,6 +3,7 @@ package session
 import (
 	"context"
 	"encoding/binary"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -127,13 +128,14 @@ func TestGuild844VoteTimesOut(t *testing.T) {
 	voteTickEvery = 20 * time.Millisecond
 	t.Cleanup(func() { voteTickEvery = old; guildVotes.now = time.Now; guildVoteDisbanded(gg.ID) })
 	start := time.Now()
-	guildVotes.now = func() time.Time { return start }
+	var later atomic.Int64 // the vote's clock reads it meanwhile
+	guildVotes.now = func() time.Time { return start.Add(time.Duration(later.Load())) }
 	g.send(t, g.connA, OpVoteStart, u32le(g.npc))
 	if r := nextOp(t, g.connA, g.rA, OpVoteStartResult).Data; r[0] != 1 {
 		t.Fatalf("45 days exactly starts % x", r)
 	}
 	nextOp(t, g.connA, g.rA, OpVoteUpdate) // kind 1
-	guildVotes.now = func() time.Time { return start.Add(guild.VoteDuration + time.Second) }
+	later.Store(int64(guild.VoteDuration + time.Second))
 	k3 := nextOp(t, g.connA, g.rA, OpVoteUpdate).Data
 	for k3[0] == VoteKindTime {
 		k3 = nextOp(t, g.connA, g.rA, OpVoteUpdate).Data

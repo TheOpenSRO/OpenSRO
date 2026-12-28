@@ -96,6 +96,7 @@ type logoutJob struct {
 	mode        byte
 	left        int
 	stop        chan struct{}
+	tick, grace time.Duration
 }
 
 var logouts = struct {
@@ -189,7 +190,8 @@ func handleLogoutRequest(sess *gateway.Session, hub *world.Hub, data []byte) {
 		seconds = s.LogoutTradeSeconds
 	}
 	// FUN_0050ef70: the mover halts and an exchange is cancelled.
-	j := &logoutJob{sess: sess, characterID: me.CharacterID, mode: mode, left: seconds, stop: make(chan struct{})}
+	j := &logoutJob{sess: sess, characterID: me.CharacterID, mode: mode, left: seconds, stop: make(chan struct{}),
+		tick: logoutTick, grace: logoutCloseGrace}
 	logouts.mu.Lock()
 	if _, counting := logouts.m[sess.ID()]; counting {
 		// MEASURED: a second request while the count runs has no answer and
@@ -212,7 +214,7 @@ func handleLogoutRequest(sess *gateway.Session, hub *world.Hub, data []byte) {
 
 // run is PeriodicUpdate's count: one off each tick, 0x300A below 1.
 func (j *logoutJob) run() {
-	t := time.NewTicker(logoutTick)
+	t := time.NewTicker(j.tick)
 	defer t.Stop()
 	for {
 		select {
@@ -235,7 +237,7 @@ func (j *logoutJob) run() {
 			sendTo(j.sess, OpLogoutDone, nil)
 			slog.Info("logout: done", "character_id", j.characterID, "mode", j.mode)
 			sess := j.sess
-			time.AfterFunc(logoutCloseGrace, func() { _ = sess.Close() })
+			time.AfterFunc(j.grace, func() { _ = sess.Close() })
 			return
 		}
 	}

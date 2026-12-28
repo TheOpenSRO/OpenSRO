@@ -7483,6 +7483,24 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1271 — A fortress holds no more than it should at a rush
+
+**What.** OURS. An entrance counted who was on the fortress's ground and moved the player there as a second step, so
+everybody who asked in between passed on the same count. Now a place is held from the count until the player is on the
+ground, or is not let in after all (`comeIn`, `fortressentry.go`). Each counts those who asked before them and are still
+on the way, and then the ground; whoever left the first list by then is on the ground, so nobody is missed. Two who
+want the last place at the same moment can both be refused; asking again lets one in. What a side may hold is as before.
+
+MEASURED in the test, 40 asking at once for 4 places: 40 inside before, 4 now, in 20 runs of 20.
+
+**Which packets cost a write of their own.** `gateway_solo_writes_total{opcode}` counts the writes that carry one
+packet. MEASURED with 2,500 bots on a private server: 75% of the writes carry one, and no packet stands out (a monster's
+move 19%, its blow 9%, a player's move 8%, then a long tail). Joining them would mean waiting, so nothing was changed.
+
+**Tests.** `fortressroom1271_test.go`, `solo1271_test.go`. The tests of the logout, the guild vote, the mall and the
+hook windows changed a clock or a store that a goroutine was reading: the logout's and the vote's clocks now get their
+step when they start, the others read an atomic clock or get a copy.
+
 ## Round 1269 — Passes over the crowd look only at what is due
 
 MEASURED at 7,500 and 9,960 players (v0.1.869): no line at a lock is left, the processor is full. Sending is 20% of the

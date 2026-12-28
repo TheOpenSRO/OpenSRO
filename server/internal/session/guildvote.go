@@ -208,6 +208,7 @@ func (d guildOpsDeps) voteStart(ctx context.Context, sess *gateway.Session, e wo
 	guildVotes.nextID++
 	guildVotes.byID[v.id] = v
 	guildVotes.mu.Unlock()
+	tick := voteTickEvery
 	sendGuild(sess, OpVoteStartResult, guild.EncodeOK())
 	b := []byte{VoteKindStarted}
 	b = binary.LittleEndian.AppendUint32(b, v.id)
@@ -215,7 +216,7 @@ func (d guildOpsDeps) voteStart(ctx context.Context, sess *gateway.Session, e wo
 	b = binary.LittleEndian.AppendUint32(b, uint32(guild.VoteDuration/time.Millisecond))
 	d.toMembers(g, OpVoteUpdate, b, 0)
 	slog.Info("guild master-release vote started", "guild_id", g.ID, "vote", v.id, "list", len(v.list), "by", e.CharacterID)
-	go d.voteClock(v)
+	go d.voteClock(v, tick)
 	return nil
 }
 
@@ -224,8 +225,8 @@ var voteTickEvery = guild.VoteTick
 
 // voteClock is the ShardManager's 10 s check: after the first 60 s the time
 // left (kind 5) on each check; at 10 minutes kind 3 {id, 2} (broken).
-func (d guildOpsDeps) voteClock(v *guildVote) {
-	t := time.NewTicker(voteTickEvery)
+func (d guildOpsDeps) voteClock(v *guildVote, tick time.Duration) {
+	t := time.NewTicker(tick)
 	defer t.Stop()
 	for {
 		select {

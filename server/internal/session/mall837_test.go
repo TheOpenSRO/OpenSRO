@@ -78,7 +78,9 @@ func setupMall(t *testing.T) *mallFixture {
 		}
 	})
 	t.Cleanup(func() { mallRT.Store(nil) })
-	mallRT.Load().Silk = f.accounts
+	d := *mallRT.Load() // a copy: a session may be reading the one in use
+	d.Silk = f.accounts
+	mallRT.Store(&d)
 	return &mallFixture{tradeTestFixture: f, store: store}
 }
 
