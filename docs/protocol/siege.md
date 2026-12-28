@@ -918,9 +918,10 @@ READ (`s:0x528d70`, `s:0x58e52b`): a target with the way to it blocked is refuse
 do not count in it. An edge with flag 0x80 blocks it when both ends stand on the
 ground (`s:0x98d880`), unless the mesh's header has bit 3 (`s:0x9b51a4`). MEASURED: the
 gates' models have the flag, the barricades' have the bit, the others have neither. So a
-gate stops blows and a barricade does not. OURS: an open gate lets them through
-(OPEN: the flag does not change with the gate's state). A client's claimed position on
-the far side of what stops a walker is refused too (OURS, `session/navmesh.go`).
+gate stops blows and a barricade does not. The flag is static: a gate stands between
+the two sides whether it is open or shut (`session/fortressgates.go`, `gateBetween`). A
+client's claimed position on the far side of what stops a walker is refused too (OURS,
+`session/navmesh.go`).
 
 ### Target windows
 

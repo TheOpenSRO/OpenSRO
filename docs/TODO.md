@@ -23,7 +23,8 @@ rounds 1055-1075). Its OPEN points are kept in that document; the ones worth pic
 - [ ] Whether a monster drops the blacksmiths' hammers (no known table names one).
 - [ ] Gate collision: who stands more than 100 above the foot (on the wall) is not stopped (OURS).
       Pets, mounts and monsters stop at shut gates (`cosLeg`/`doorStop`, and `monsterAI.startLeg`);
-      an open gate still lets blows through (OPEN: the flag does not change with the gate's state).
+      blows are blocked by a gate's line in any state (`gateBetween`, round 1262: the static mesh
+      flag, as `siege.md` "Blows through a gate" reads).
 - [x] Round 1074's rain around the character and the Christmas snow, and the skill cooldown
       group (PR #10), have no open items.
 
