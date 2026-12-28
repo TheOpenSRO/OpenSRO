@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gameworld"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/guild"
@@ -106,6 +107,13 @@ func TestFortressBattle1058(t *testing.T) {
 	endFortressBattles(ctx)
 	if fort, _ = store.Get(ctx, 1); fort.GuildID != g.ID || fort.TempGuildID != 0 {
 		t.Errorf("after the war %+v", fort)
+	}
+	// The reset structures' upgrade time starts again at the war's end (the
+	// shard's _SiegeFortressFinished resets MakeDate to now).
+	for _, s := range f.structs {
+		if s.fortress == 1 && (s.made.IsZero() || fortressNow().Sub(s.made) > time.Minute) {
+			t.Errorf("after the lost war %s's upgrade time is not restarted: made %v", s.codeName, s.made)
+		}
 	}
 	refused(z.aria, gate, "CAN_ONLYPERIODFORT")
 }

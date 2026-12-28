@@ -7483,6 +7483,20 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1266 — A fortress's upgrade times start again when its owner changes (pull request #85 from Zeidev)
+
+**What.** When a war gives a fortress a new owner, the upgrade time of its structures starts again at the war's
+end. Before, it was cleared, so the new owner could upgrade at once. An owner that keeps the fortress keeps
+the times as they were.
+
+**Source.** READ in a private server's copy of the shard DB, so not certain to be the original's own text:
+`_SiegeFortressFinished` resets the structures only when the war's holder is set and is not the owner, also for
+a fortress that had none, and `_SiegeFortressResetStructUpgradeLevel_NoTx` sets MakeDate to now for the
+hearts, towers, gates and defensive positions. READ in the game server: MakeDate is written only where a
+structure's record is set up from the data it is given (`s:0x624fbe`, `s:0x62586a`).
+
+**Tests.** The war of round 1058's test now also checks the times after the owner changed.
+
 ## Round 1265 — The locks that were left
 
 MEASURED with v0.1.866: healthy to about 6,800 players, 7,234 at most. The lines at the locks were a tenth of

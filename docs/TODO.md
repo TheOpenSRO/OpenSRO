@@ -19,7 +19,8 @@ rounds 1055-1075). Its OPEN points are kept in that document; the ones worth pic
       `FortressUi._sweep_return` draw the delay frame over the action button (siege.md "Returning").
 - [x] The structure table's reader (`c:0x5339f0`): `StructureWear` reads both name-led and
       `#TARGET` / `#BSR` / `#EFFECT` / `#SOUND` rows (`structure_wear1075_test`).
-- [ ] When the original's upgrade time starts again after a lost war (OURS: not).
+- [x] When the original's upgrade time starts again after a lost war: when the owner changes
+      (round 1266; READ in a private server's copy of the shard DB, siege.md).
 - [ ] Whether a monster drops the blacksmiths' hammers (no known table names one).
 - [ ] Gate collision: who stands more than 100 above the foot (on the wall) is not stopped (OURS).
       Pets, mounts and monsters stop at shut gates (`cosLeg`/`doorStop`, and `monsterAI.startLeg`);
