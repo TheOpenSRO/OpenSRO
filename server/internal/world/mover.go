@@ -418,9 +418,11 @@ func (h *Hub) refileLocked(e *Entity, now time.Time, r *MoveResult) {
 	old := e.Cell
 	cell := CellOf(e.Zone, e.Pos)
 	if cell != old {
-		h.uncellLocked(e)
-		e.Cell = cell
-		h.cellLocked(e)
+		h.crossLocked(func() {
+			h.uncellLocked(e)
+			e.Cell = cell
+			h.cellLocked(e)
+		})
 		// A held character (Entity.Held) is in no window: its move gains
 		// and loses nobody.
 		if !e.Held {
@@ -653,9 +655,11 @@ func (h *Hub) AdvanceMovers(speedOf func(characterID int64) float64) Pass {
 		fresh := e.Move != leg
 		if cell := CellOf(e.Zone, e.Pos); cell != e.Cell {
 			old := e.Cell
-			h.uncellLocked(e)
-			e.Cell = cell
-			h.cellLocked(e)
+			h.crossLocked(func() {
+				h.uncellLocked(e)
+				e.Cell = cell
+				h.cellLocked(e)
+			})
 			fresh = true
 			if !e.Held {
 				crossed = append(crossed, crossing{e, old, cell})

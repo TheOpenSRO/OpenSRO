@@ -180,8 +180,8 @@ func (a *monsterAI) markMonsters() {
 	}
 	clear(a.marked)
 	a.monsters.AddStill(a.marked)
-	statusFX.mu.Lock()
-	defer statusFX.mu.Unlock()
+	statusFX.mu.RLock()
+	defer statusFX.mu.RUnlock()
 	for id := range statusFX.mobs {
 		a.marked[id] = struct{}{}
 	}

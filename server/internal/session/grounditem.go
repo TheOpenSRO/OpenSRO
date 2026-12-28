@@ -377,7 +377,7 @@ func dropKillLoot(ground *grounditem.Hub, hub *world.Hub, monster combat.Monster
 			it = ground.Drop(monster.Zone, itemID, qty, isGold, float32(x), float32(y), float32(z), killerID)
 		}
 		// The corpse and the stack, so a QA run's server.log measures the ring.
-		slog.Info("ground drop", "ground_item", it.ID, "monster", monster.ID, "corpse_x", monster.X, "corpse_z", monster.Z,
+		slog.Debug("ground drop", "ground_item", it.ID, "monster", monster.ID, "corpse_x", monster.X, "corpse_z", monster.Z,
 			"x", it.X, "z", it.Z, "from_corpse", math.Hypot(x-monster.X, z-monster.Z))
 		out = append(out, it)
 	}
@@ -393,14 +393,16 @@ func dropKillLoot(ground *grounditem.Hub, hub *world.Hub, monster combat.Monster
 	}
 	if hub != nil {
 		now := time.Now()
+		news := newGroundStep(hub)
 		for _, it := range out {
 			snap := snapshotOf(it, now)
 			// Round 893: the corpse it came from, so a client shows it as
 			// the killing blow lands there rather than as this packet comes
 			// in (GroundItemSnapshot.DropperID).
 			snap.DropperID = monster.ID
-			broadcastGroundSpawn(hub, monster.Zone, snap)
+			news.spawn(monster.Zone, snap)
 		}
+		news.send() // the kill's stacks together (round 1262)
 	}
 	return out
 }
@@ -839,15 +841,9 @@ func (s GroundItemSnapshot) forViewer(viewer int64) GroundItemSnapshot {
 // appeared (round 1008, groundaoi.go; the whole zone before), each with the
 // owner it may be shown.
 func broadcastGroundSpawn(hub *world.Hub, zone string, s GroundItemSnapshot) {
-	pkt := &proto.Packet{Opcode: OpGroundItemSpawned, Data: s.EncodeSpawned()}
-	to, v, cell := groundWatchers(hub, zone, float64(s.X), float64(s.Z))
-	for _, e := range to {
-		p := pkt
-		if masked := s.forViewer(e.CharacterID); masked.OwnerID != s.OwnerID {
-			p = &proto.Packet{Opcode: OpGroundItemSpawned, Data: masked.EncodeSpawned()}
-		}
-		sendGroundNews(hub, v, cell, e.Session, p, s.ID)
-	}
+	news := newGroundStep(hub)
+	news.spawn(zone, s)
+	news.send()
 }
 
 // broadcastPickUpMotion sends 0x3036 for the picker to the players whose
@@ -858,7 +854,7 @@ func broadcastGroundSpawn(hub *world.Hub, zone string, s GroundItemSnapshot) {
 func broadcastPickUpMotion(hub *world.Hub, zone string, pickerID int64, px, pz float64, it grounditem.Item) {
 	m := &PickUpMotion{ObjectID: uint32(pickerID), Angle: PickUpMotionAngle(px, pz, float64(it.X), float64(it.Z))}
 	pkt := &proto.Packet{Opcode: OpPickUpMotion, Data: m.Encode()}
-	slog.Info("pick-up motion", "character_id", pickerID, "ground_item", it.ID, "angle", m.Angle)
+	slog.Debug("pick-up motion", "character_id", pickerID, "ground_item", it.ID, "angle", m.Angle)
 	owner := pickerID
 	if isCOSUID(pickerID) {
 		o := cosWorld.get(uint32(pickerID))
@@ -976,20 +972,14 @@ func RunGroundItemSweep(ctx context.Context, ground *grounditem.Hub, hub *world.
 }
 
 func sweepGround(ground *grounditem.Hub, hub *world.Hub) {
+	news := newGroundStep(hub)
 	for _, it := range ground.ReleaseOwnerships() {
-		pkt := &proto.Packet{Opcode: OpGroundItemOwnerReleased, Data: (&GroundItemOwnerReleased{ID: it.ID}).Encode()}
-		to, v, cell := groundWatchers(hub, it.Zone, float64(it.X), float64(it.Z))
-		for _, e := range to {
-			sendGroundNews(hub, v, cell, e.Session, pkt, it.ID)
-		}
+		news.tell(it, &proto.Packet{Opcode: OpGroundItemOwnerReleased, Data: (&GroundItemOwnerReleased{ID: it.ID}).Encode()})
 	}
 	for _, it := range ground.Expire() {
-		pkt := &proto.Packet{Opcode: OpGroundItemRemoved, Data: (&GroundItemRemoved{ID: it.ID, Reason: GroundItemRemovedExpired}).Encode()}
-		to, v, cell := groundWatchers(hub, it.Zone, float64(it.X), float64(it.Z))
-		for _, e := range to {
-			sendGroundNews(hub, v, cell, e.Session, pkt, it.ID)
-		}
+		news.tell(it, &proto.Packet{Opcode: OpGroundItemRemoved, Data: (&GroundItemRemoved{ID: it.ID, Reason: GroundItemRemovedExpired}).Encode()})
 	}
+	news.send()
 }
 
 // sharesByCharacter is a copy of shares in ascending character id, the order

@@ -184,7 +184,9 @@ type serialFetch struct {
 
 const (
 	// serialBlock is how many serials one round trip reserves.
-	serialBlock = 1024
+	// Ten thousand hunters take some hundreds a second, and a database that
+	// is late can be so for seconds.
+	serialBlock = 8192
 	// serialLow is how many are left when the next block is asked for.
 	serialLow = serialBlock / 2
 	// serialPatience bounds one fetch, which no caller's context ends.

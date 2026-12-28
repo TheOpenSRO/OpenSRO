@@ -435,15 +435,16 @@ func (h *Hub) changeZone(sess *gateway.Session, newZone string, pos Position, he
 	// before, its re-insertion took the character back from the live
 	// session.
 	live, stale := h.byChar[old.CharacterID], h.byChar[old.CharacterID] != e
-	h.removeLocked(sess.ID())
-	remainingOld = h.viewOthersLocked(&old)
-
 	// The life state, the level and the heading travel with the character: a zone change
 	// is refused while dead (session.handleChangeZone), but the return to the
 	// return point moves a dead character before it revives it (round 665,
 	// session.ReviveHandler), and a state is never reset by a move.
 	next := &Entity{Session: sess, CharacterID: old.CharacterID, Name: old.Name, Zone: newZone, Pos: pos, Life: old.Life, DiedAt: old.DiedAt, Level: old.Level, Arrival: nextArrival(), Heading: old.Heading, Trusted: pos, allowAt: h.clock(), allowSpeed: old.allowSpeed, Held: held}
-	h.insertLocked(next)
+	h.crossLocked(func() {
+		h.removeLocked(sess.ID())
+		remainingOld = h.viewOthersLocked(&old)
+		h.insertLocked(next)
+	})
 	if stale {
 		if live != nil {
 			h.byChar[old.CharacterID] = live
@@ -730,7 +731,6 @@ func (h *Hub) insertLocked(e *Entity) {
 	h.byChar[e.CharacterID] = e
 	h.byName[e.Name] = e
 	h.cellLocked(e)
-	presence.Store(e.CharacterID, h)
 	h.pub.newest.Store(e.Arrival)
 }
 

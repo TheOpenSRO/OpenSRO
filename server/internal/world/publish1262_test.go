@@ -247,3 +247,48 @@ func TestEveryWriterPublishes(t *testing.T) {
 		t.Fatalf("only %d writers found", n)
 	}
 }
+
+// Somebody crossing to and fro between two blocks of a window is among its
+// watchers at every moment.
+func TestACrosserIsNeverMissed(t *testing.T) {
+	h := NewHub()
+	a, b := gateway.NewTestSession(1), gateway.NewTestSession(2)
+	h.Enter(a, 1, "a", 1, "z", Position{X: 500, Z: 500})
+	h.Enter(b, 2, "b", 1, "z", Position{X: 500, Z: 500})
+	ea, _ := h.EntityBySession(1)
+	step := 0.0 // to a point of the next block, still in a's window
+	for d := 10.0; step == 0; d += 10 {
+		if c := CellOf("z", Position{X: 500 + d, Z: 500}); c != ea.Cell {
+			if !InView(ea.Cell, c) {
+				t.Fatal("the next block is out of view")
+			}
+			step = d
+		}
+	}
+	stop := make(chan struct{})
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for i := 0; ; i++ {
+			select {
+			case <-stop:
+				return
+			default:
+			}
+			p := Position{X: 500 + step*float64(i%2), Z: 500}
+			if i%7 == 0 {
+				h.ChangeZone(b, "z", p)
+			} else {
+				h.Relocate(b, p, MoveWalk, 0)
+			}
+		}
+	}()
+	for i := range 60000 {
+		if len(h.watchers(ea.Cell, 1)) != 1 {
+			t.Errorf("look %d: b was in no block", i)
+			break
+		}
+	}
+	close(stop)
+	<-done
+}

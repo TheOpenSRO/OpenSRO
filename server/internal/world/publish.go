@@ -25,6 +25,9 @@ type published struct {
 	chars    sync.Map // character id -> *atomic.Pointer[Entity]
 	sessions sync.Map // session id -> *atomic.Pointer[Entity]
 	cells    sync.Map // combat.Cell -> []Watcher, everyone in the block
+	// crossing is odd while somebody is between two blocks: out of the one
+	// and not yet in the other (watchers).
+	crossing atomic.Uint64
 	// newest is the hub's latest arrival (Entity.Arrival).
 	newest atomic.Uint64
 	// clock is the hub's when it is not time.Now.
@@ -88,6 +91,7 @@ func (h *Hub) syncLocked(sessionID uint64, characterIDs ...int64) {
 		if e := h.byChar[id]; e != nil {
 			publishLocked(e)
 			h.pub.chars.Store(id, e.slot)
+			presence.Store(id, h) // whoever Locate sends here finds them
 		} else {
 			h.pub.chars.Delete(id)
 		}
@@ -108,7 +112,33 @@ func (p *published) fileLocked(c combat.Cell, in map[uint64]*Entity) {
 	p.cells.Store(c, who)
 }
 
-// watchers is everyone in the ViewRadius window of c but self.
+// watchers is everyone in the ViewRadius window of c but self. The blocks are
+// read one by one, so somebody crossing from one to the other meanwhile could
+// be missed in both, and would never hear of this move: a reading that
+// overlaps a crossing is taken again, at last under the lock.
+func (h *Hub) watchers(c combat.Cell, self uint64) []Watcher {
+	for range 4 {
+		before := h.pub.crossing.Load()
+		if before%2 != 0 {
+			continue
+		}
+		if out := h.pub.watchers(c, self); h.pub.crossing.Load() == before {
+			return out
+		}
+	}
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	return h.pub.watchers(c, self)
+}
+
+// crossLocked runs f, which takes somebody out of one block and files them in
+// another, as one step for watchers. Caller must hold h.mu for writing.
+func (h *Hub) crossLocked(f func()) {
+	h.pub.crossing.Add(1)
+	defer h.pub.crossing.Add(1)
+	f()
+}
+
 func (p *published) watchers(c combat.Cell, self uint64) []Watcher {
 	var blocks [(2*ViewRadius + 1) * (2*ViewRadius + 1)][]Watcher
 	n, total := 0, 0
@@ -139,6 +169,6 @@ func (p *published) watchers(c combat.Cell, self uint64) []Watcher {
 func (h *Hub) unlockAndWatch(r *MoveResult) {
 	h.mu.Unlock()
 	if r.refiled {
-		r.Watchers = h.pub.watchers(r.Entity.Cell, r.Entity.Session.ID())
+		r.Watchers = h.watchers(r.Entity.Cell, r.Entity.Session.ID())
 	}
 }

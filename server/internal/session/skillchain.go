@@ -101,8 +101,13 @@ var chainGen struct {
 
 func nextChain(casterID int64) uint64 {
 	gen := chainGen.seq.Add(1)
-	chainGen.m.Store(casterID, gen)
-	return gen
+	for {
+		cur, had := chainGen.m.LoadOrStore(casterID, gen)
+		// Two at once for one caster: the newer number stays.
+		if !had || cur.(uint64) > gen || chainGen.m.CompareAndSwap(casterID, cur, gen) {
+			return gen
+		}
+	}
 }
 
 // cancelChain ends the caster's chain, if one plays, and frees its entry.

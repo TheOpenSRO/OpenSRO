@@ -737,14 +737,14 @@ func monsterDefence(m combat.Monster) monsterDefender {
 	stats := monsterBooks.ParamTotals(m.ID)
 	d := monsterDefender{base: m.Defenses, stats: stats,
 		parry: stats[buff.ParamParry].Apply(combat.MonsterParryRate(m)), taken: 1}
-	statusFX.mu.Lock()
+	statusFX.mu.RLock()
 	if h := statusFX.mobs[m.ID]; h != nil {
 		d.bleed = h.DefenceCut()
 		d.decay, d.weakness = h.CurseCut(false), h.CurseCut(true)
 		d.parry = h.ParryRate(d.parry)
 		d.taken = h.TakenFactor()
 	}
-	statusFX.mu.Unlock()
+	statusFX.mu.RUnlock()
 	return d
 }
 

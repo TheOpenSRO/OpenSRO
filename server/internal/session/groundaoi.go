@@ -185,9 +185,22 @@ func groundWatchers(hub *world.Hub, zone string, x, z float64) (to []world.Entit
 }
 
 // sendGroundNews sends p, a message about a ground item in cell, to sess
-// under its ground wire lock. Recheck a spawn under that lock so a
-// delayed spawn cannot undo a removal. Only spawns and removals need id.
+// under its ground wire lock. Only spawns and removals need id.
 func sendGroundNews(hub *world.Hub, v *monsterAOI, cell combat.Cell, sess *gateway.Session, p *proto.Packet, id int64) {
+	sendGroundBatch(hub, v, sess, []groundMsg{{cell, p, id}})
+}
+
+// groundMsg is one message about the ground item id lying in cell.
+type groundMsg struct {
+	cell combat.Cell
+	p    *proto.Packet
+	id   int64
+}
+
+// sendGroundBatch sends sess what msgs tell it, in their order and as one
+// batch, under its ground wire lock. A spawn is checked again under that
+// lock, so a delayed spawn cannot undo a removal.
+func sendGroundBatch(hub *world.Hub, v *monsterAOI, sess *gateway.Session, msgs []groundMsg) {
 	if sess == nil {
 		return
 	}
@@ -197,26 +210,104 @@ func sendGroundNews(hub *world.Hub, v *monsterAOI, cell combat.Cell, sess *gatew
 	if !wire.forWorld(sess, hub) {
 		return
 	}
-	switch p.Opcode {
-	case OpGroundItemSpawned:
-		if v != nil {
-			if vc, ok := v.viewCell(sess.ID()); ok && !vc.Near(cell, AOIRadius) {
-				return
+	out := make([]*proto.Packet, 0, len(msgs))
+	for _, m := range msgs {
+		switch m.p.Opcode {
+		case OpGroundItemSpawned:
+			if v != nil {
+				if vc, ok := v.viewCell(sess.ID()); ok && !vc.Near(m.cell, AOIRadius) {
+					continue
+				}
 			}
-		}
-		if ground := groundOfWorld(hub); ground != nil {
-			if _, ok := ground.Get(id); !ok {
-				return
+			if ground := groundOfWorld(hub); ground != nil {
+				if _, ok := ground.Get(m.id); !ok {
+					continue
+				}
 			}
+			if _, shown := wire.visible[m.id]; shown {
+				continue
+			}
+			wire.visible[m.id] = m.cell
+		case OpGroundItemRemoved:
+			delete(wire.visible, m.id)
 		}
-		if _, shown := wire.visible[id]; shown {
-			return
-		}
-		wire.visible[id] = cell
-	case OpGroundItemRemoved:
-		delete(wire.visible, id)
+		out = append(out, m.p)
 	}
-	_ = sess.Send(p)
+	if len(out) > 0 {
+		_ = sess.SendBatch(out...)
+	}
+}
+
+// groundStep gathers what one step of the server -- a kill's stacks, a pass
+// of the sweep -- tells each player about items on the ground, and sends each
+// of them all of it at once (round 1262, OURS). Nothing waits for it: a
+// session's news leaves when the step is done. Before, every stack of a kill
+// was a write to every player near, and a lookup of who they are.
+type groundStep struct {
+	hub   *world.Hub
+	near  map[combat.Cell]groundNear
+	order []*gateway.Session
+	msgs  map[*gateway.Session][]groundMsg
+	v     *monsterAOI
+}
+
+type groundNear struct {
+	to   []world.Entity
+	cell combat.Cell
+}
+
+func newGroundStep(hub *world.Hub) *groundStep {
+	return &groundStep{hub: hub, near: map[combat.Cell]groundNear{}, msgs: map[*gateway.Session][]groundMsg{}}
+}
+
+// watchers is groundWatchers, asked once a block.
+func (g *groundStep) watchers(zone string, x, z float64) groundNear {
+	c := combat.CellOf(zone, x, z)
+	n, ok := g.near[c]
+	if !ok {
+		n.to, g.v, n.cell = groundWatchers(g.hub, zone, x, z)
+		g.near[c] = n
+	}
+	return n
+}
+
+func (g *groundStep) add(sess *gateway.Session, m groundMsg) {
+	if sess == nil {
+		return
+	}
+	if g.msgs[sess] == nil {
+		g.order = append(g.order, sess)
+	}
+	g.msgs[sess] = append(g.msgs[sess], m)
+}
+
+// spawn tells of an item that appeared, to each with the owner it may be
+// shown.
+func (g *groundStep) spawn(zone string, s GroundItemSnapshot) {
+	pkt := &proto.Packet{Opcode: OpGroundItemSpawned, Data: s.EncodeSpawned()}
+	n := g.watchers(zone, float64(s.X), float64(s.Z))
+	for _, e := range n.to {
+		p := pkt
+		if masked := s.forViewer(e.CharacterID); masked.OwnerID != s.OwnerID {
+			p = &proto.Packet{Opcode: OpGroundItemSpawned, Data: masked.EncodeSpawned()}
+		}
+		g.add(e.Session, groundMsg{n.cell, p, s.ID})
+	}
+}
+
+// tell sends p about an item to whoever has it in view.
+func (g *groundStep) tell(it grounditem.Item, p *proto.Packet) {
+	n := g.watchers(it.Zone, float64(it.X), float64(it.Z))
+	for _, e := range n.to {
+		g.add(e.Session, groundMsg{n.cell, p, it.ID})
+	}
+}
+
+func (g *groundStep) send() {
+	for _, sess := range g.order {
+		sendGroundBatch(g.hub, g.v, sess, g.msgs[sess])
+	}
+	g.order, g.msgs = nil, map[*gateway.Session][]groundMsg{}
 }
 
 // groundItemsNear is what lies in the window centred on cell, in id order.

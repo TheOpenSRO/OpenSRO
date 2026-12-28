@@ -1362,11 +1362,11 @@ func broadcastStatus(hub *world.Hub, zone string, msg *ObjectStatus) {
 	}
 	// Round 847: when a character's mask went out (the lingering-state QA
 	// lines it up against the clients' receipt).
-	statusFX.mu.Lock()
+	statusFX.mu.RLock()
 	l := statusFX.logger
-	statusFX.mu.Unlock()
+	statusFX.mu.RUnlock()
 	if l != nil && msg.OwnerKind == OwnerCharacter {
-		l.Info("status sent", "character_id", msg.OwnerID, "mask", fmt.Sprintf("%#x", msg.Mask))
+		l.Debug("status sent", "character_id", msg.OwnerID, "mask", fmt.Sprintf("%#x", msg.Mask))
 	}
 	if msg.OwnerKind == OwnerCharacter {
 		sendAboutOwner(zoneOf(hub, msg.OwnerID), msg.OwnerID, OpObjectStatus, msg.Encode())
@@ -1384,12 +1384,12 @@ func broadcastStatus(hub *world.Hub, zone string, msg *ObjectStatus) {
 // a client that spawns it is sent after the spawn (round 737's review, F7),
 // or nil when it has none.
 func characterStatusFrame(id int64) *gateway.Frame {
-	statusFX.mu.Lock()
+	statusFX.mu.RLock()
 	var msg *ObjectStatus
 	if h := statusFX.pcs[id]; h != nil && !h.Empty() {
 		msg = characterStatus(id, h)
 	}
-	statusFX.mu.Unlock()
+	statusFX.mu.RUnlock()
 	if msg == nil {
 		return nil
 	}
@@ -1404,12 +1404,12 @@ func characterStatusFrame(id int64) *gateway.Frame {
 // and its leg (round 662's review: a builder, not a Send, so the caller
 // queues the sequence as one SendBatch).
 func monsterStatusPacket(id int64) *proto.Packet {
-	statusFX.mu.Lock()
+	statusFX.mu.RLock()
 	var msg *ObjectStatus
 	if h := statusFX.mobs[id]; h != nil && !h.Empty() {
 		msg = &ObjectStatus{OwnerKind: OwnerMonster, OwnerID: id, Mask: h.Mask(), Levels: h.Levels()}
 	}
-	statusFX.mu.Unlock()
+	statusFX.mu.RUnlock()
 	if msg == nil {
 		return nil
 	}
@@ -1433,7 +1433,7 @@ func statusPacketsOfList(hub *world.Hub, listed []combat.Monster, zone string) [
 	if hub == nil {
 		return out
 	}
-	statusFX.mu.Lock()
+	statusFX.mu.RLock()
 	ids := make([]int64, 0, len(statusFX.pcs))
 	msgs := make(map[int64]*ObjectStatus, len(statusFX.pcs))
 	for id, h := range statusFX.pcs {
@@ -1442,7 +1442,7 @@ func statusPacketsOfList(hub *world.Hub, listed []combat.Monster, zone string) [
 			msgs[id] = characterStatus(id, h)
 		}
 	}
-	statusFX.mu.Unlock()
+	statusFX.mu.RUnlock()
 	for _, id := range ids {
 		if e, ok := hub.EntityByCharacterID(id); ok && e.Zone == zone {
 			out = append(out, &proto.Packet{Opcode: OpObjectStatus, Data: msgs[id].Encode()})
@@ -1520,13 +1520,16 @@ func (s *statusRuntime) legPercent(id int64) int {
 // startLeg), and says whether it may start one at all.
 func statusSpeed(id int64, speed float64) (float64, bool) {
 	move, _, pct := statusFX.monsterState(id)
-	statusFX.mu.Lock()
-	if pct == 100 {
-		delete(statusFX.legPct, id)
-	} else {
-		statusFX.legPct[id] = pct
+	// Nearly every leg is at full speed with nothing noted: no lock then.
+	if pct != statusFX.legPercent(id) {
+		statusFX.mu.Lock()
+		if pct == 100 {
+			delete(statusFX.legPct, id)
+		} else {
+			statusFX.legPct[id] = pct
+		}
+		statusFX.mu.Unlock()
 	}
-	statusFX.mu.Unlock()
 	return speed * float64(pct) / 100, move
 }
 
