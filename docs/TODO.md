@@ -2541,12 +2541,10 @@ Left:
 - [ ] **Burn deals 0 a tick.** Its damage is `table[value2]` from the server binary's 0xc63c94 word
       table, which is not copied into the repository (docs/LEGAL.md). `statuseffect.SetBurnTable`
       takes it; nothing loads it yet (an operator-supplied file, read from their own binary).
-- [ ] **The client draws a state only as a target-window icon.** READ but not built: the per-bit
-      body effect (`0x9cd5e0` -> `0xa950a0("PARAM_<label>")` -> `0xa54020`), the colour lerps
-      (`vtable +0x48`, 1000 ms; the colours are the floats at `0xde2488..0xde24c4`), freeze's pose
-      (`+0xbd`, animation state 9) and the animation-speed change for frostbite and slow (`+0xc0`).
-      Nor does the player's own buff bar show its abnormal states (`UI_STATE::0x7836d0`), nor the
-      tooltip's description line.
+- [ ] **The client's abnormal-state look** is built since (`StateLook`, rounds 785/855/856): the
+      per-bit PARAM effect, the colour pulse, freeze's pose and the clip speed. Still missing: the
+      player's own buff bar's abnormal states (`UI_STATE::0x7836d0`) and the tooltip's description
+      line.
 - [x] **A character resists nothing.** Params 27..32 / 145..150 (item magic options, buffs) are not
       published; `statuseffect.Target` takes them. Built: `session/resist.go`
       (`statusTargetOf`, `buffResists`, option tags and passive lists), tested in `resist881_test.go`.
