@@ -284,7 +284,6 @@ func _wire_fields() -> void:
 	for field in [username_edit, password_edit, server_address_edit]:
 		field.text_submitted.connect(func(_t): _on_login_pressed())
 	if _selected == null:
-		server_address_edit.tooltip_text = server_address_edit.text
 		server_address_edit.text_changed.connect(func(t: String) -> void: server_address_edit.tooltip_text = t)
 	_set_tab_order()
 
@@ -633,6 +632,9 @@ func _on_language_chosen(code: String) -> void:
 	_set_busy(true)
 	while CharTables.loading() or ItemTableReader.loading():
 		await get_tree().process_frame
+		# The connection was lost meanwhile: its box is up, the language stays.
+		if not is_inside_tree() or is_instance_valid(_netoff):
+			return
 	_set_busy(false)
 	print("LOGIN: the old language's readers done after %d ms" % (Time.get_ticks_msec() - started))
 	CharTables.clear_shared()
@@ -651,7 +653,7 @@ func _on_language_chosen(code: String) -> void:
 	username_edit.text = typed[0]
 	password_edit.text = typed[1]
 	if _selected == null:
-		server_address_edit.text = typed[2]
+		show_server_field(server_address_edit, null, typed[2])
 	_show_selected_server()
 	_wire_fields()
 	_layout_login_window()

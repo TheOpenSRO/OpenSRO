@@ -1052,9 +1052,9 @@ fn placeholders(text: &str) -> impl Iterator<Item = u8> + '_ {
             if b.get(i) == Some(&b'l') {
                 i += 1;
             }
-            if let Some(&c) = b.get(i).filter(|c| b"diuscfxX".contains(c)) {
+            if let Some(&c) = b.get(i).filter(|c| b"duscfxX".contains(c)) {
                 i += 1;
-                return Some(if c == b'i' || c == b'u' { b'd' } else { c });
+                return Some(if c == b'u' { b'd' } else { c });
             }
         }
         None
@@ -1576,7 +1576,7 @@ mod tests {
         assert_eq!(ui_text_rows(&data, 8).unwrap().values, ["Save"; 4]);
         let sig = |t| String::from_utf8(placeholders(t).collect()).unwrap();
         assert_eq!(sig("%d of %02d, 5% off, 100%% %s%lu %"), "ddsd");
-        assert_eq!(sig("%%d % d %S"), "");
+        assert_eq!(sig("%%d % d %S 50%iger"), "");
     }
 
     #[test]

@@ -320,8 +320,8 @@ static func _has_latin_letter(field: String) -> bool:
 ##
 ## Another language's column (round 1272, GameLanguage) counts only in a row
 ## that has the languages' columns, and whatever its letters are; else the
-## English rule above. A text whose placeholders are not the English one's (68
-## of some 170,000, MEASURED) is passed over too: the callers fill the English
+## English rule above. A text whose placeholders are not the English one's (some
+## 60 of 170,000, MEASURED) is passed over too: the callers fill the English
 ## text's.
 static func _pick_language_column(cols: PackedStringArray, preferred: int) -> String:
 	if preferred != COL_ENGLISH:
@@ -337,7 +337,8 @@ static func _pick_language_column(cols: PackedStringArray, preferred: int) -> St
 	return _scan_left_to_right(cols, FIRST_LANGUAGE_COL)
 
 ## A text's printf placeholders in order, a letter each ("%d of %02d" is "dd"):
-## `%`, digits and `.+-`, one `l`, then one of d i u s c f x X. "%%" is none.
+## `%`, digits and `.+-`, one `l`, then one of d u s c f x X. "%%" is none, and
+## neither is %i: no English text has it, and German writes "50%iger".
 static func _placeholders(text: String) -> String:
 	var out := ""
 	var i := text.find("%")
@@ -350,8 +351,8 @@ static func _placeholders(text: String) -> String:
 			i += 1
 		if i < text.length() and text[i] == "l":
 			i += 1
-		if i < text.length() and "diuscfxX".contains(text[i]):
-			out += "d" if "iu".contains(text[i]) else text[i]
+		if i < text.length() and "duscfxX".contains(text[i]):
+			out += "d" if text[i] == "u" else text[i]
 			i += 1
 		i = text.find("%", i)
 	return out

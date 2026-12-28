@@ -58,7 +58,7 @@ func _initialize() -> void:
 		"another archive offers English alone")
 	_check(GameLanguage.known("xx") == "en" and GameLanguage.known("de") == "de", "an unknown code is English")
 
-	_check(UiTextTable._placeholders("%d of %02d, 5% off, 100%% %s%lu %") == "ddsd" and UiTextTable._placeholders("%%d % d %S") == "", "placeholders are read")
+	_check(UiTextTable._placeholders("%d of %02d, 5% off, 100%% %s%lu %") == "ddsd" and UiTextTable._placeholders("%%d % d %S 50%iger") == "", "placeholders are read")
 
 	# Both readers agree (the native one when it is there).
 	GameLanguage.set_for_test("de")
