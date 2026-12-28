@@ -148,7 +148,7 @@ func (h *Hub) Claim(sess *gateway.Session, pos Position, kind MoveKind, heading 
 		return o.Claim(sess, pos, kind, heading, b)
 	}
 	h.mu.Lock()
-	defer h.mu.Unlock()
+	defer h.unlockAndWatch(&r)
 	now := h.clock()
 	e, exists := h.bySession[sess.ID()]
 	if !exists {
@@ -203,5 +203,6 @@ func (h *Hub) Claim(sess *gateway.Session, pos Position, kind MoveKind, heading 
 	e.Trusted = trusted
 	e.noteClientY(pos.X, pos.Y, pos.Z)
 	r.Entity = *e
+	publishLocked(e)
 	return r, true, true
 }

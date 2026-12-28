@@ -31,8 +31,8 @@ func (b *Books) SeedTokens(base uint32) {
 
 // Snapshot is ownerID's book now.
 func (b *Books) Snapshot(ownerID int64) BookState {
-	b.mu.Lock()
-	defer b.mu.Unlock()
+	b.mu.RLock()
+	defer b.mu.RUnlock()
 	var s BookState
 	if bk := b.books[ownerID]; bk != nil {
 		s.Records = append([]Record(nil), bk.records...)

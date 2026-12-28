@@ -15,8 +15,8 @@ import (
 // Treat the remaining motion lock like the monster's: don't let a repeated
 // command start a new action during it, including the thaw. Root only stops movement.
 func (s *statusRuntime) characterCanAct(id int64) bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	s.mu.RLock()
+	defer s.mu.RUnlock()
 	h := s.pcs[id]
 	return h == nil || h.CanActAt(s.ms(time.Now()))
 }
@@ -27,8 +27,8 @@ func (s *statusRuntime) extraReuse(id int64, row *refdata.Skill) time.Duration {
 	if row == nil || row.ReuseDelayMs <= 0 || row.Activity != 2 || row.ActionDurationMs <= 0 {
 		return 0
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	s.mu.RLock()
+	defer s.mu.RUnlock()
 	h := s.pcs[id]
 	if h == nil {
 		return 0

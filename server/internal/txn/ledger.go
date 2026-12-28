@@ -162,17 +162,34 @@ func LockOwner(ctx context.Context, q Querier, class string, owner int64) error 
 
 // Serials hands out item serials from item_serial_seq, a block at a time so
 // a drop does not pay a round trip. Without a database it counts in memory.
+//
+// Round 1262: the next block is fetched while the last one still lasts, and
+// never under mu. A fetch used to hold it, so with the database late every
+// drop in the world waited behind one query.
 type Serials struct {
 	DB *sql.DB
 
 	mu   sync.Mutex
 	buf  []int64
+	next *serialFetch // the block on its way, nil without one
 	mem  atomic.Int64
 	once sync.Once
 }
 
-// serialBlock is how many serials one round trip reserves.
-const serialBlock = 256
+// serialFetch is one block on its way. err is set before done closes.
+type serialFetch struct {
+	done chan struct{}
+	err  error
+}
+
+const (
+	// serialBlock is how many serials one round trip reserves.
+	serialBlock = 1024
+	// serialLow is how many are left when the next block is asked for.
+	serialLow = serialBlock / 2
+	// serialPatience bounds one fetch, which no caller's context ends.
+	serialPatience = 10 * time.Second
+)
 
 // Next answers a serial no other item row or ground item has had.
 func (s *Serials) Next(ctx context.Context) (int64, error) {
@@ -185,31 +202,65 @@ func (s *Serials) Next(ctx context.Context) (int64, error) {
 		s.once.Do(func() { s.mem.Store(1 << 52) })
 		return s.mem.Add(1), nil
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if len(s.buf) == 0 {
-		rows, err := s.DB.QueryContext(ctx, `SELECT nextval('item_serial_seq') FROM generate_series(1, $1)`, serialBlock)
-		if err != nil {
-			return 0, fmt.Errorf("txn: reserving serials: %w", err)
+	for {
+		s.mu.Lock()
+		if len(s.buf) <= serialLow && s.next == nil {
+			s.next = &serialFetch{done: make(chan struct{})}
+			go s.fetch(s.next)
 		}
-		defer rows.Close()
-		for rows.Next() {
-			var v int64
-			if err := rows.Scan(&v); err != nil {
-				return 0, fmt.Errorf("txn: reading serials: %w", err)
+		if len(s.buf) > 0 {
+			v := s.buf[0]
+			s.buf = s.buf[1:]
+			s.mu.Unlock()
+			return v, nil
+		}
+		f := s.next
+		s.mu.Unlock()
+		select {
+		case <-f.done:
+			if f.err != nil {
+				return 0, f.err
 			}
-			s.buf = append(s.buf, v)
-		}
-		if err := rows.Err(); err != nil {
-			return 0, err
-		}
-		if len(s.buf) == 0 {
-			return 0, errors.New("txn: the sequence gave no serials")
+		case <-ctx.Done():
+			return 0, fmt.Errorf("txn: reserving serials: %w", ctx.Err())
 		}
 	}
-	v := s.buf[0]
-	s.buf = s.buf[1:]
-	return v, nil
+}
+
+// fetch reserves one block and files it.
+func (s *Serials) fetch(f *serialFetch) {
+	ctx, cancel := context.WithTimeout(context.Background(), serialPatience)
+	defer cancel()
+	block, err := s.reserve(ctx)
+	s.mu.Lock()
+	s.buf = append(s.buf, block...)
+	s.next = nil
+	s.mu.Unlock()
+	f.err = err
+	close(f.done)
+}
+
+func (s *Serials) reserve(ctx context.Context) ([]int64, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT nextval('item_serial_seq') FROM generate_series(1, $1)`, serialBlock)
+	if err != nil {
+		return nil, fmt.Errorf("txn: reserving serials: %w", err)
+	}
+	defer rows.Close()
+	block := make([]int64, 0, serialBlock)
+	for rows.Next() {
+		var v int64
+		if err := rows.Scan(&v); err != nil {
+			return nil, fmt.Errorf("txn: reading serials: %w", err)
+		}
+		block = append(block, v)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("txn: reading serials: %w", err)
+	}
+	if len(block) == 0 {
+		return nil, errors.New("txn: the sequence gave no serials")
+	}
+	return block, nil
 }
 
 // MaxConnsEnv names the process's Postgres connection budget.

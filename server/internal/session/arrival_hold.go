@@ -261,16 +261,16 @@ func endProtectionGen(hub *world.Hub, characterID int64, gen uint64, why string)
 
 // arrivalHeld reports whether characterID is held out of the world.
 func arrivalHeld(characterID int64) bool {
-	arrivals.Lock()
-	defer arrivals.Unlock()
+	arrivals.RLock()
+	defer arrivals.RUnlock()
 	e := arrivals.byChar[characterID]
 	return e != nil && e.held
 }
 
 // protectedNow reports whether characterID's protection is running.
 func protectedNow(characterID int64, now time.Time) bool {
-	arrivals.Lock()
-	defer arrivals.Unlock()
+	arrivals.RLock()
+	defer arrivals.RUnlock()
 	e := arrivals.byChar[characterID]
 	return e != nil && !e.held && !e.until.IsZero() && now.Before(e.until)
 }

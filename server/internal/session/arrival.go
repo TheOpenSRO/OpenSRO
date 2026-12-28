@@ -119,8 +119,8 @@ type arrivalEntry struct {
 }
 
 var arrivals = struct {
-	sync.Mutex
-	byChar map[int64]*arrivalEntry
+	sync.RWMutex // read at every blow, written at an arrival (round 1262)
+	byChar       map[int64]*arrivalEntry
 }{byChar: map[int64]*arrivalEntry{}}
 
 // arrivalLog is where the hold and the protection report (cmd/server's
@@ -160,12 +160,12 @@ func untouchableSet(into map[int64]struct{}, now time.Time) map[int64]struct{} {
 		into = map[int64]struct{}{}
 	}
 	clear(into)
-	arrivals.Lock()
+	arrivals.RLock()
 	for id, e := range arrivals.byChar {
 		if e.held || (!e.until.IsZero() && now.Before(e.until)) {
 			into[id] = struct{}{}
 		}
 	}
-	arrivals.Unlock()
+	arrivals.RUnlock()
 	return into
 }

@@ -136,8 +136,8 @@ func useCurePill(ctx context.Context, sess *gateway.Session, fail func(string) e
 
 // characterMask is a character's abnormal-state mask now (0 with no states).
 func (s *statusRuntime) characterMask(id int64) uint32 {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	s.mu.RLock()
+	defer s.mu.RUnlock()
 	if h := s.pcs[id]; h != nil {
 		return h.Mask()
 	}

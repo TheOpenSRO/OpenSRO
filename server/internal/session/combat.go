@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"math/rand"
+	randv2 "math/rand/v2"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -48,14 +49,40 @@ const (
 	OpBerserkResult     uint16 = 0x0069 // server -> client, the gauge/active after the request
 )
 
-// damageRoll is the randomness behind a blow's damage range. Its own source
-// rather than the global one, so a test can seed it and get a fixed blow, and
-// so nothing else in the server perturbs the sequence. Guarded because
-// rand.Rand is not safe for concurrent use and attacks arrive per session.
+// damageRoll is the randomness behind a blow's damage range. Its own variable
+// rather than the global functions, so a test can seed it and get a fixed
+// blow. The game's own source (sharedDice) needs no lock; a test's seeded one
+// does, and damageRollMu is one only there (round 1262: with one lock for the
+// world's dice, hundreds of blows at a time waited for each other).
 var (
-	damageRollMu sync.Mutex
-	damageRollNG = rand.New(rand.NewSource(time.Now().UnixNano()))
+	damageRollMu diceLock
+	damageRollNG = rand.New(sharedDice{})
+	// seededDice is set once, before any test of this package runs.
+	seededDice bool
 )
+
+// diceLock is a mutex while seededDice, and nothing otherwise.
+type diceLock struct{ mu sync.Mutex }
+
+func (d *diceLock) Lock() {
+	if seededDice {
+		d.mu.Lock()
+	}
+}
+
+func (d *diceLock) Unlock() {
+	if seededDice {
+		d.mu.Unlock()
+	}
+}
+
+// sharedDice is the runtime's own generator, kept per thread and safe for
+// concurrent use. rand.Rand's rolls (all but Read) keep nothing beside it.
+type sharedDice struct{}
+
+func (sharedDice) Uint64() uint64 { return randv2.Uint64() }
+func (sharedDice) Int63() int64   { return int64(randv2.Uint64() >> 1) }
+func (sharedDice) Seed(int64)     {}
 
 // rollDamage is combat.RollDamage under the lock.
 func rollDamage(min, max int) int {

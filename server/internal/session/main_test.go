@@ -33,6 +33,7 @@ import (
 // Round 786: likewise the arrival guard, off for the suite and on for
 // arrival786_test.go's tests (guardOn).
 func TestMain(m *testing.M) {
+	seededDice = true
 	damageRollNG = nil
 	trustPositions.Store(true)
 	// Round 786: the arrival guard (arrival.go) holds every arrival until

@@ -362,6 +362,7 @@ func (h *Hub) SetClock(f func() time.Time) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.clock = f
+	h.pub.clock.Store(&f)
 }
 
 // outLocked is e as the hub hands it out at now: its position the leg gives,
@@ -427,12 +428,7 @@ func (h *Hub) refileLocked(e *Entity, now time.Time, r *MoveResult) {
 			h.crossingLocked(e, old, cell, now, r)
 		}
 	}
-	r.Watchers = make([]Watcher, 0, h.windowCountLocked(cell))
-	h.forWindowLocked(cell, func(o *Entity) {
-		if o != e {
-			r.Watchers = append(r.Watchers, Watcher{Session: o.Session, CharacterID: o.CharacterID})
-		}
-	})
+	r.refiled = true
 }
 
 // crossingLocked fills r's Gained and Lost for e's move from block old to
@@ -456,18 +452,17 @@ func (h *Hub) crossingLocked(e *Entity, old, cell combat.Cell, now time.Time, r 
 // stands at that start (Pos) with the new leg (Move); its Watchers are the
 // other players in view there, who are sent the 0xB021; a start in another
 // block than the one the character was filed under carries the crossing.
-func (h *Hub) StartMove(sess *gateway.Session, o MoveOrder) (MoveResult, MoveStatus) {
+func (h *Hub) StartMove(sess *gateway.Session, o MoveOrder) (r MoveResult, status MoveStatus) {
 	if to := h.routed(sess); to != nil {
 		return to.StartMove(sess, o)
 	}
 	h.mu.Lock()
-	defer h.mu.Unlock()
+	defer h.unlockAndWatch(&r)
 	now := h.clock()
 	e, ok := h.bySession[sess.ID()]
 	if !ok {
 		return MoveResult{}, MoveNotInWorld
 	}
-	var r MoveResult
 	if cur := e.Move; cur != nil {
 		_, arrived := cur.At(now)
 		// Round 878: the original's mover keeps the destination it was given
@@ -524,6 +519,7 @@ func (h *Hub) StartMove(sess *gateway.Session, o MoveOrder) (MoveResult, MoveSta
 	h.moving[sess.ID()] = e
 	h.refileLocked(e, now, &r)
 	r.Entity = *e
+	publishLocked(e)
 	metrics.MoveLeg(o.Heading)
 	return r, MoveAccepted
 }
@@ -538,7 +534,7 @@ func (h *Hub) StopAt(sess *gateway.Session, pos Position, kind MoveKind, heading
 		return o.StopAt(sess, pos, kind, heading, admit)
 	}
 	h.mu.Lock()
-	defer h.mu.Unlock()
+	defer h.unlockAndWatch(&r)
 	now := h.clock()
 	e, exists := h.bySession[sess.ID()]
 	if !exists {
@@ -552,6 +548,7 @@ func (h *Hub) StopAt(sess *gateway.Session, pos Position, kind MoveKind, heading
 	e.Trusted = pos
 	e.clientYKnown = false // the server's placement: its height is a guess
 	r.Entity.Trusted = pos
+	publishLocked(e)
 	return r, true, true
 }
 
@@ -651,14 +648,21 @@ func (h *Hub) AdvanceMovers(speedOf func(characterID int64) float64) Pass {
 				metrics.MoveLegEnd("run_limit")
 			}
 		}
+		// On its way in the same block an entity needs no fresh copy: the
+		// leg gives the position (publish.go).
+		fresh := e.Move != leg
 		if cell := CellOf(e.Zone, e.Pos); cell != e.Cell {
 			old := e.Cell
 			h.uncellLocked(e)
 			e.Cell = cell
 			h.cellLocked(e)
+			fresh = true
 			if !e.Held {
 				crossed = append(crossed, crossing{e, old, cell})
 			}
+		}
+		if fresh {
+			publishLocked(e)
 		}
 	}
 	h.passHold.Store(int64(time.Since(held)))
@@ -732,7 +736,7 @@ func (h *Hub) Halt(sess *gateway.Session) (r MoveResult, moved, ok bool) {
 	}
 	leg, y, walked := h.walkedNow(sess)
 	h.mu.Lock()
-	defer h.mu.Unlock()
+	defer h.unlockAndWatch(&r)
 	now := h.clock()
 	e, exists := h.bySession[sess.ID()]
 	if !exists {
@@ -747,6 +751,7 @@ func (h *Hub) Halt(sess *gateway.Session) (r MoveResult, moved, ok bool) {
 	}
 	h.refileLocked(e, now, &r)
 	r.Entity = *e
+	publishLocked(e)
 	return r, moved, true
 }
 
@@ -808,6 +813,7 @@ func (h *Hub) Turn(sess *gateway.Session, heading float64, wire uint16) (e Entit
 		ent.Move = &n
 		ent.allowLeg, ent.allowSpeed = 0, n.Speed
 	}
+	publishLocked(ent)
 	return outLocked(ent, now), true
 }
 
@@ -819,7 +825,7 @@ func (h *Hub) Correct(sess *gateway.Session) (r MoveResult, ok bool) {
 		return o.Correct(sess)
 	}
 	h.mu.Lock()
-	defer h.mu.Unlock()
+	defer h.unlockAndWatch(&r)
 	now := h.clock()
 	e, exists := h.bySession[sess.ID()]
 	if !exists {
@@ -830,6 +836,7 @@ func (h *Hub) Correct(sess *gateway.Session) (r MoveResult, ok bool) {
 	e.Pos = e.Trusted
 	h.refileLocked(e, now, &r)
 	r.Entity = *e
+	publishLocked(e)
 	return r, true
 }
 
@@ -933,6 +940,7 @@ func (h *Hub) walkRuns(only func(e *Entity) bool) {
 					n.clearY = end.Y
 				}
 				e.Move = &n
+				publishLocked(e)
 			}
 			h.mu.Unlock()
 		}

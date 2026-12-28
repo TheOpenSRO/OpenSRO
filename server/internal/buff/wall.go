@@ -124,8 +124,8 @@ func (b *Books) HoldsWall(ownerID int64) bool {
 
 // WallRecord returns ownerID's wall record (book+0x1dc), if one holds.
 func (b *Books) WallRecord(ownerID int64) (Record, bool) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
+	b.mu.RLock()
+	defer b.mu.RUnlock()
 	bk := b.books[ownerID]
 	if bk == nil || bk.wallHolder == 0 {
 		return Record{}, false
@@ -182,8 +182,8 @@ func (r Record) DrainDue(now time.Time) bool {
 
 // DueToggles returns the owners with a drain due at now or a broken wall.
 func (b *Books) DueToggles(now time.Time) []int64 {
-	b.mu.Lock()
-	defer b.mu.Unlock()
+	b.mu.RLock()
+	defer b.mu.RUnlock()
 	var out []int64
 	for owner, bk := range b.books {
 		for _, r := range bk.records {
@@ -199,8 +199,8 @@ func (b *Books) DueToggles(now time.Time) []int64 {
 // DueDrains returns ownerID's records whose drain is due at now, in book
 // order.
 func (b *Books) DueDrains(ownerID int64, now time.Time) []Record {
-	b.mu.Lock()
-	defer b.mu.Unlock()
+	b.mu.RLock()
+	defer b.mu.RUnlock()
 	bk := b.books[ownerID]
 	if bk == nil {
 		return nil

@@ -22,6 +22,7 @@ package session
 import (
 	"context"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
@@ -93,32 +94,23 @@ func chainTiming(rows []*refdata.Skill) (posts []int, handOff int) {
 // both the active chain and the follow-up waiting behind it (castqueue.go).
 // Generations come from one process-wide sequence, so a caster's entry can
 // be deleted (cancelChain) without a later chain reusing an old number.
-var chainGen = struct {
-	sync.Mutex
-	seq uint64
-	m   map[int64]uint64
-}{m: map[int64]uint64{}}
+var chainGen struct {
+	seq atomic.Uint64
+	m   sync.Map // caster id -> generation
+}
 
 func nextChain(casterID int64) uint64 {
-	chainGen.Lock()
-	defer chainGen.Unlock()
-	chainGen.seq++
-	chainGen.m[casterID] = chainGen.seq
-	return chainGen.seq
+	gen := chainGen.seq.Add(1)
+	chainGen.m.Store(casterID, gen)
+	return gen
 }
 
 // cancelChain ends the caster's chain, if one plays, and frees its entry.
-func cancelChain(casterID int64) {
-	chainGen.Lock()
-	delete(chainGen.m, casterID)
-	chainGen.Unlock()
-}
+func cancelChain(casterID int64) { chainGen.m.Delete(casterID) }
 
 func chainCurrent(casterID int64, gen uint64) bool {
-	chainGen.Lock()
-	defer chainGen.Unlock()
-	g, ok := chainGen.m[casterID]
-	return ok && g == gen
+	g, ok := chainGen.m.Load(casterID)
+	return ok && g.(uint64) == gen
 }
 
 // forgetCharacterSkillState frees what the skill and quest runtimes keep per

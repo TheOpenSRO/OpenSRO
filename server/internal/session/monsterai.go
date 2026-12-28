@@ -307,6 +307,10 @@ type monsterAI struct {
 	// FIRST attacker). It is drained every tick and so holds at most one
 	// entry per live monster, of at most maxBlowsPerTick records.
 	struck map[int64]struckEvent
+	// struckMu guards struck alone (round 1262): with the pass's own lock on
+	// it every blow in the world waited for the pass under way, a quarter of
+	// a second at 7,000 players. Taken after mu where both are.
+	struckMu sync.Mutex
 
 	// kills holds, by monster id, the targets a strike worker killed since the
 	// last tick (runStrike writes it, the BATTLE tick drains it): the kill
@@ -784,15 +788,18 @@ func noteBlow(monsters *combat.Hub, monsterID, by int64, rec blowRecord) {
 	if rec.attacker == by && rec.hate > 0 && !rec.dotTick {
 		transfer = transferHate(a.world, &rec)
 	}
-	a.mu.Lock()
-	defer a.mu.Unlock()
 	moving := false
 	if !monsterBattle.Load() {
+		// The blow's stop and its record land in the same pass (mu).
+		a.mu.Lock()
+		defer a.mu.Unlock()
 		if m, ok := monsters.Get(monsterID); ok && m.Moving {
 			monsters.StopMotion(monsterID)
 			moving = true
 		}
 	}
+	a.struckMu.Lock()
+	defer a.struckMu.Unlock()
 	ev := a.struck[monsterID]
 	if len(ev.blows) < maxBlowsPerTick {
 		if len(ev.blows)+1 == maxBlowsPerTick {
@@ -963,8 +970,10 @@ func (a *monsterAI) tick(now time.Time) {
 	a.sweepAsleep()
 
 	// 3. The blows.
+	a.struckMu.Lock()
 	struck := a.struck
 	a.struck = map[int64]struckEvent{}
+	a.struckMu.Unlock()
 	for _, id := range sortedIDs(struck) {
 		a.wakeStruck(id)
 		a.onStruck(id, struck[id])

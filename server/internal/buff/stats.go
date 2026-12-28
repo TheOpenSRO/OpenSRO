@@ -435,8 +435,8 @@ func (b *Books) refreshStatsLocked(ownerID int64, bk *book) {
 // The caller holds the recipient's buff lock. Do not let recasting a capped
 // blessing count its own prior grant toward the next ceiling.
 func (b *Books) StatsBeforeStart(ownerID int64, spec Spec) map[int]Totals {
-	b.mu.Lock()
-	defer b.mu.Unlock()
+	b.mu.RLock()
+	defer b.mu.RUnlock()
 	bk := b.books[ownerID]
 	if gateApplies(spec) && bk != nil {
 		if ends, _ := overlapLocked(bk, ownerID, spec); len(ends) != 0 {

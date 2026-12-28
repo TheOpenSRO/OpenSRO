@@ -466,9 +466,7 @@ func TestReview785LogoutFreesTheCharactersState(t *testing.T) {
 	if rowOf(false, id, r785Dot) != nil {
 		t.Error("the character's rows outlived its logout")
 	}
-	chainGen.Lock()
-	_, chain := chainGen.m[id]
-	chainGen.Unlock()
+	_, chain := chainGen.m.Load(id)
 	if chain {
 		t.Error("the chain entry outlived the logout")
 	}

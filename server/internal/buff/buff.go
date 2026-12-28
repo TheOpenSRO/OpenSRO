@@ -446,7 +446,9 @@ func (bk *book) endLocked(r Record) {
 
 // Books holds every character's book.
 type Books struct {
-	mu    sync.Mutex
+	// mu: what only reads takes it shared (round 1262), so that readers never
+	// queue behind each other.
+	mu    sync.RWMutex
 	next  atomic.Uint32
 	books map[int64]*book
 	// base is the owners' base run speed (param 24's base), for the speed
@@ -558,8 +560,8 @@ func (b *Books) SetGMSpeedFactor(ownerID int64, f float64) Speed {
 
 // GMSpeedFactor is ownerID's /speed multiplier and whether one is set.
 func (b *Books) GMSpeedFactor(ownerID int64) (float64, bool) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
+	b.mu.RLock()
+	defer b.mu.RUnlock()
 	f, ok := b.gmSpeed[ownerID]
 	return f, ok
 }
@@ -842,8 +844,8 @@ func gateApplies(spec Spec) bool {
 // spent (the gate precedes EngageSkill): whether a cast of spec on owner
 // would be refused. Start applies the same rule.
 func (b *Books) CheckOverlap(ownerID int64, spec Spec) Refusal {
-	b.mu.Lock()
-	defer b.mu.Unlock()
+	b.mu.RLock()
+	defer b.mu.RUnlock()
 	return b.gateLocked(ownerID, spec)
 }
 
@@ -875,8 +877,8 @@ func (b *Books) gateLocked(ownerID int64, spec Spec) Refusal {
 // tests each target with FUN_0059d870 instead). On the caster's own book the
 // records the gate ends are gone by then (INFERRED order, as in Start).
 func (b *Books) CheckEngage(casterID, ownerID int64, spec Spec) Refusal {
-	b.mu.Lock()
-	defer b.mu.Unlock()
+	b.mu.RLock()
+	defer b.mu.RUnlock()
 	if spec.Efr3 || (spec.Efr1 && spec.Activity != 1) {
 		return NotRefused
 	}
@@ -1123,8 +1125,8 @@ func (b *Books) EndCategory(ownerID int64, mask uint8, rowOverlap uint32, hasRow
 // ForcedTarget is the character allowed by an active Scorn. An expired
 // record cannot deny actions while waiting for the next removal pass.
 func (b *Books) ForcedTarget(id int64, now time.Time) int64 {
-	b.mu.Lock()
-	defer b.mu.Unlock()
+	b.mu.RLock()
+	defer b.mu.RUnlock()
 	if bk := b.books[id]; bk != nil {
 		for _, r := range bk.records {
 			if r.Scorn && !r.Expired(now) {
@@ -1145,8 +1147,8 @@ func (b *Books) DueOwners(now time.Time) []int64 {
 // The caller checks the world outside the book lock and ends by token.
 func (b *Books) DueAndLinks(now time.Time) ([]int64, []Record) {
 	var links []Record
-	b.mu.Lock()
-	defer b.mu.Unlock()
+	b.mu.RLock()
+	defer b.mu.RUnlock()
 	var out []int64
 	for owner, bk := range b.books {
 		due := false
@@ -1302,8 +1304,8 @@ func (b *Books) EndAllBut(ownerID int64, keep func(Record) bool) ([]Record, Spee
 
 // Active returns ownerID's records, oldest first.
 func (b *Books) Active(ownerID int64) []Record {
-	b.mu.Lock()
-	defer b.mu.Unlock()
+	b.mu.RLock()
+	defer b.mu.RUnlock()
 	bk := b.books[ownerID]
 	if bk == nil {
 		return nil
@@ -1317,8 +1319,8 @@ func (b *Books) Active(ownerID int64) []Record {
 // 24, rounded to the nearest unit for the wire (OURS: the engine keeps a
 // float).
 func (b *Books) RunSpeed(ownerID int64) uint32 {
-	b.mu.Lock()
-	defer b.mu.Unlock()
+	b.mu.RLock()
+	defer b.mu.RUnlock()
 	return b.speedLocked(ownerID, b.books[ownerID])
 }
 
@@ -1354,8 +1356,8 @@ const (
 // Responses copies only matching records, keeping ordinary swings allocation
 // free when no response is active. No character store access under the lock.
 func (b *Books) Responses(ownerID int64, mask ResponseMask, now time.Time) []Record {
-	b.mu.Lock()
-	defer b.mu.Unlock()
+	b.mu.RLock()
+	defer b.mu.RUnlock()
 	var out []Record
 	if bk := b.books[ownerID]; bk != nil {
 		for _, r := range bk.records {

@@ -95,15 +95,21 @@ func (h *Hub) Transfer(sess *gateway.Session, to *Hub, zone string, pos Position
 	old = outLocked(e, h.clock())
 	old.Move = nil
 	h.removeLocked(sess.ID())
+	h.syncLocked(sess.ID(), old.CharacterID)
 	remainingOld = h.viewOthersLocked(&old)
 	h.mu.Unlock()
 
 	to.mu.Lock()
+	var was int64
+	if o := to.bySession[sess.ID()]; o != nil {
+		was = o.CharacterID
+	}
 	to.removeLocked(sess.ID())
 	next := &Entity{Session: sess, CharacterID: old.CharacterID, Name: old.Name, Zone: zone, Pos: pos, Life: old.Life,
 		DiedAt: old.DiedAt, Level: old.Level, Arrival: nextArrival(), Heading: old.Heading, Trusted: pos,
 		allowAt: to.clock(), allowSpeed: old.allowSpeed, Held: held}
 	to.insertLocked(next)
+	to.syncLocked(sess.ID(), was, next.CharacterID)
 	othersNew = to.viewOthersLocked(next)
 	to.mu.Unlock()
 	sess.SetPlace(to)

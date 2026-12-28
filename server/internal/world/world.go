@@ -133,6 +133,8 @@ type Entity struct {
 	clientYX     float64
 	clientYZ     float64
 	clientYKnown bool
+	// slot is where the hub publishes the entity (publish.go).
+	slot *atomic.Pointer[Entity]
 }
 
 // ViewRadius is how many message blocks around its own a player sees other
@@ -179,6 +181,7 @@ type Hub struct {
 	// periodic pass's work list (round 749).
 	moving map[uint64]*Entity
 	clock  func() time.Time
+	pub    published
 	// A periodic interest index must include sessions admitted since its
 	// snapshot. Keep the latest arrivals here. A burst larger than the
 	// history uses ordinary zone lookups until the index catches up, and
@@ -230,10 +233,15 @@ func (h *Hub) enter(sess *gateway.Session, characterID int64, name string, level
 	h.mu.Lock()
 	defer h.mu.Unlock()
 
+	var was int64
+	if o := h.bySession[sess.ID()]; o != nil {
+		was = o.CharacterID
+	}
 	h.removeLocked(sess.ID())
 
 	e := &Entity{Session: sess, CharacterID: characterID, Name: name, Zone: zone, Pos: pos, Life: LifeAlive, Level: level, Arrival: nextArrival(), Trusted: pos, allowAt: h.clock(), Held: held}
 	h.insertLocked(e)
+	h.syncLocked(sess.ID(), was, characterID)
 	sess.SetPlace(h)
 	return h.viewOthersLocked(e)
 }
@@ -256,6 +264,7 @@ func (h *Hub) Release(sess *gateway.Session) (released Entity, others []Entity, 
 	e.Held = false
 	e.Cell = CellOf(e.Zone, e.Pos)
 	h.cellLocked(e)
+	publishLocked(e)
 	return outLocked(e, h.clock()), h.viewOthersLocked(e), true
 }
 
@@ -283,6 +292,7 @@ func (h *Hub) Leave(sess *gateway.Session) (left Entity, remaining []Watcher, ok
 	left = outLocked(e, h.clock())
 	left.Move = nil
 	h.removeLocked(sess.ID())
+	h.syncLocked(sess.ID(), left.CharacterID)
 	return left, h.watchersLocked(&left), true
 }
 
@@ -355,6 +365,8 @@ type MoveResult struct {
 	// the leg ("wall", "run_limit") and the leg it ended.
 	EndedBy  string
 	EndedLeg Mover
+	// refiled is set where Watchers is still to be filled (withWatchers).
+	refiled bool
 }
 
 // ClaimVerdict is one claim's judgement (round 878): the rule that decided
@@ -443,6 +455,7 @@ func (h *Hub) changeZone(sess *gateway.Session, newZone string, pos Position, he
 			}
 		}
 	}
+	h.syncLocked(sess.ID(), old.CharacterID)
 	othersNew = h.viewOthersLocked(next)
 
 	return old, remainingOld, othersNew, true
@@ -473,6 +486,7 @@ func (h *Hub) SetLifeState(characterID int64, from, to LifeState, at time.Time) 
 	} else {
 		e.DiedAt = time.Time{}
 	}
+	publishLocked(e)
 	return true
 }
 
@@ -491,6 +505,7 @@ func (h *Hub) SetLevel(characterID int64, level int) bool {
 	}
 	changed := e.Level != level
 	e.Level = level
+	publishLocked(e)
 	h.mu.Unlock()
 	// Round 865: a level change in the game refreshes an academy member
 	// (session.academyLevelChanged), outside the hub's lock.
@@ -528,6 +543,7 @@ func (h *Hub) SetHeading(sess *gateway.Session, heading float64) bool {
 		return false
 	}
 	e.Heading = heading
+	publishLocked(e)
 	return true
 }
 
@@ -629,6 +645,9 @@ type arrival struct {
 // whole zone is a safe superset. Both paths include held players and use
 // current leg positions, just like EntitiesInZone.
 func (h *Hub) ZoneCandidates(zone string, sessionIDs []uint64, through uint64) []Entity {
+	if h.pub.newest.Load() <= through {
+		return h.pub.candidates(zone, sessionIDs, through)
+	}
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 	if h.recent[h.nextRecent].seq > through {
@@ -671,28 +690,14 @@ func (h *Hub) Count() int {
 // if it's in the world. Used by systems (e.g. chat) that need to know a
 // session's current character/zone without themselves tracking it.
 func (h *Hub) EntityBySession(sessionID uint64) (Entity, bool) {
-	h.mu.RLock()
-	defer h.mu.RUnlock()
-
-	e, ok := h.bySession[sessionID]
-	if !ok {
-		return Entity{}, false
-	}
-	return outLocked(e, h.clock()), true
+	return h.pub.read(&h.pub.sessions, sessionID)
 }
 
 // EntityByCharacterID returns the entity for characterID, if they're
 // currently in the world (in any zone). Used for online-status checks
 // (e.g. friend lists) that only have a character ID on hand, not a name.
 func (h *Hub) EntityByCharacterID(characterID int64) (Entity, bool) {
-	h.mu.RLock()
-	defer h.mu.RUnlock()
-
-	e, ok := h.byChar[characterID]
-	if !ok {
-		return Entity{}, false
-	}
-	return outLocked(e, h.clock()), true
+	return h.pub.read(&h.pub.chars, characterID)
 }
 
 // FindByName returns the entity for the character named name, if they're
@@ -726,6 +731,7 @@ func (h *Hub) insertLocked(e *Entity) {
 	h.byName[e.Name] = e
 	h.cellLocked(e)
 	presence.Store(e.CharacterID, h)
+	h.pub.newest.Store(e.Arrival)
 }
 
 // removeLocked removes a session's entity from every index. Caller must
@@ -763,14 +769,19 @@ func (h *Hub) cellLocked(e *Entity) {
 		h.byCell[e.Cell] = m
 	}
 	m[e.Session.ID()] = e
+	h.pub.fileLocked(e.Cell, m)
 }
 
 func (h *Hub) uncellLocked(e *Entity) {
 	if m := h.byCell[e.Cell]; m != nil {
+		if _, in := m[e.Session.ID()]; !in {
+			return // held: in no block
+		}
 		delete(m, e.Session.ID())
 		if len(m) == 0 {
 			delete(h.byCell, e.Cell)
 		}
+		h.pub.fileLocked(e.Cell, m)
 	}
 }
 

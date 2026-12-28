@@ -65,21 +65,43 @@ const (
 // own streak on each target. READ (round 659).
 func ChanceStatus(kind int) ChanceKind { return ChanceKind(0x40 + kind&0x3f) }
 
-type chanceKey struct {
-	actor int64
-	kind  ChanceKind
+// chanceShards spreads the actors over locks of their own (round 1262): one
+// lock and one map for the world made every roll wait for every other, and for
+// Forget, which walked every actor's streaks at each monster's death.
+const chanceShards = 64
+
+type chanceShard struct {
+	mu  sync.Mutex
+	acc map[int64]map[ChanceKind]int
 }
 
 // ChanceTracker holds the engine's per-actor, per-kind chance accumulators.
 // The zero value is not usable; call NewChanceTracker. Safe for concurrent use.
 type ChanceTracker struct {
-	mu  sync.Mutex
-	acc map[chanceKey]int
+	shards [chanceShards]chanceShard
 }
 
 // NewChanceTracker returns an empty tracker.
 func NewChanceTracker() *ChanceTracker {
-	return &ChanceTracker{acc: make(map[chanceKey]int)}
+	t := &ChanceTracker{}
+	for i := range t.shards {
+		t.shards[i].acc = map[int64]map[ChanceKind]int{}
+	}
+	return t
+}
+
+func (t *ChanceTracker) shard(actorID int64) *chanceShard {
+	return &t.shards[uint64(actorID)%chanceShards]
+}
+
+// putLocked files an actor's accumulator for a kind.
+func (s *chanceShard) putLocked(actorID int64, kind ChanceKind, v int) {
+	kinds := s.acc[actorID]
+	if kinds == nil {
+		kinds = map[ChanceKind]int{}
+		s.acc[actorID] = kinds
+	}
+	kinds[kind] = v
 }
 
 // Forget drops every accumulator belonging to an actor. Call it when the actor
@@ -89,13 +111,10 @@ func (t *ChanceTracker) Forget(actorID int64) {
 	if t == nil {
 		return
 	}
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	for k := range t.acc {
-		if k.actor == actorID {
-			delete(t.acc, k)
-		}
-	}
+	s := t.shard(actorID)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.acc, actorID)
 }
 
 // Accumulated reports an actor's current accumulator for a kind, and whether it
@@ -104,9 +123,10 @@ func (t *ChanceTracker) Accumulated(actorID int64, kind ChanceKind) (int, bool) 
 	if t == nil {
 		return 0, false
 	}
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	v, ok := t.acc[chanceKey{actor: actorID, kind: kind}]
+	s := t.shard(actorID)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	v, ok := s.acc[actorID][kind]
 	return v, ok
 }
 
@@ -130,11 +150,11 @@ func RollChanceTracked(chance int, r *rand.Rand, t *ChanceTracker, actorID int64
 		return true
 	}
 
-	t.mu.Lock()
-	defer t.mu.Unlock()
+	s := t.shard(actorID)
+	s.mu.Lock()
+	defer s.mu.Unlock()
 
-	key := chanceKey{actor: actorID, kind: kind}
-	acc, seen := t.acc[key]
+	acc, seen := s.acc[actorID][kind]
 	if !seen {
 		// The engine's first roll compares the raw chance; the seeds it
 		// then stores are this same rule applied once.
@@ -146,7 +166,7 @@ func RollChanceTracked(chance int, r *rand.Rand, t *ChanceTracker, actorID int64
 	if success {
 		acc -= 100
 	}
-	t.acc[key] = acc
+	s.putLocked(actorID, kind, acc)
 	return success
 }
 
@@ -205,14 +225,14 @@ func RollChanceClamped(chance int, r *rand.Rand, t *ChanceTracker, actorID int64
 	if t == nil || r == nil {
 		return false
 	}
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	key := chanceKey{actor: actorID, kind: kind}
-	acc := t.acc[key] // unseen: the clamped chance, 0
+	s := t.shard(actorID)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	acc := s.acc[actorID][kind] // unseen: the clamped chance, 0
 	success := acc >= r.Intn(ChanceRollSides)
 	if success {
 		acc -= 100
 	}
-	t.acc[key] = acc
+	s.putLocked(actorID, kind, acc)
 	return success
 }

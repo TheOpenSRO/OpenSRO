@@ -141,7 +141,7 @@ const StatusTick = 100 * time.Millisecond
 
 // statusRuntime is every object's states.
 type statusRuntime struct {
-	mu   sync.Mutex
+	mu   sync.RWMutex // what only reads takes it shared (round 1262)
 	mobs map[int64]*statuseffect.Holder
 	pcs  map[int64]*statuseffect.Holder
 	// A monster's death clears chanceMemory under its numeric ID. Keep
@@ -535,8 +535,8 @@ func statusSpeedLock(ownerID int64) *sync.Mutex {
 // characterCanMove reports whether characterID's states let it walk (round
 // 749's review, F4: Holder.CanMove, the 0x7021 handler's 0xc1 | 0x4000 gate).
 func (s *statusRuntime) characterCanMove(characterID int64) bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	s.mu.RLock()
+	defer s.mu.RUnlock()
 	h := s.pcs[characterID]
 	return h == nil || h.CanMove()
 }
@@ -556,8 +556,8 @@ func (s *statusRuntime) monsterState(id int64) (move, act bool, speed int) {
 	if _, knocked := knockOf(id, time.Now()); knocked {
 		return false, false, 100
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	s.mu.RLock()
+	defer s.mu.RUnlock()
 	h := s.mobs[id]
 	if h == nil {
 		return true, true, 100
@@ -582,22 +582,22 @@ func (s *statusRuntime) playerRange(id int64, reach float64) float64 {
 	if reach == 0 {
 		return 0
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	s.mu.RLock()
+	defer s.mu.RUnlock()
 	return reach * float64(100-myopiaPercent(s.pcs[id])) / 100
 }
 
 func (s *statusRuntime) monsterRange(id int64, reach float64) float64 {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	s.mu.RLock()
+	defer s.mu.RUnlock()
 	return reach * float64(100-myopiaPercent(s.mobs[id])) / 100
 }
 
 // monsterMask is monsterID's abnormal-state mask (round 785: 'atca' tests
 // it, target+0xd34, READ).
 func (s *statusRuntime) monsterMask(id int64) uint32 {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	s.mu.RLock()
+	defer s.mu.RUnlock()
 	if h := s.mobs[id]; h != nil {
 		return h.Mask()
 	}
@@ -612,8 +612,8 @@ func (s *statusRuntime) monsterMask(id int64) uint32 {
 // memory filed, and a hold still wakes it). The monster AI calls it under its
 // lock.
 func (s *statusRuntime) addHeld(insistent map[int64]struct{}, hasBrain func(id int64) bool) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	s.mu.RLock()
+	defer s.mu.RUnlock()
 	nowMs := s.ms(time.Now())
 	for id, h := range s.mobs {
 		if hasBrain(id) && (!h.CanMove() || !h.CanActAt(nowMs)) {
@@ -641,13 +641,13 @@ func (s *statusRuntime) addHeld(insistent map[int64]struct{}, hasBrain func(id i
 // engine works it once, when the state lands, and keeps it until the state
 // ends. The two agree unless the defence changes while the state runs.
 func (s *statusRuntime) cursedDefenceExact(characterID int64, def float64, magical bool) float64 {
-	s.mu.Lock()
+	s.mu.RLock()
 	h := s.pcs[characterID]
 	bleed, curse := 0, 0
 	if h != nil {
 		bleed, curse = h.DefenceCut(), h.CurseCut(magical)
 	}
-	s.mu.Unlock()
+	s.mu.RUnlock()
 	return defenceAfterCurses(def, bleed, curse)
 }
 
@@ -672,8 +672,8 @@ var statusResistTrace = os.Getenv("OPENSRO_STATUS_RESIST_TRACE") != ""
 
 // statsDeps is the stores a stats push reads.
 func (s *statusRuntime) statsDeps() RegenDeps {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	s.mu.RLock()
+	defer s.mu.RUnlock()
 	return s.stats
 }
 
@@ -700,8 +700,8 @@ func (s *statusRuntime) fileDrain(c *character.Character, slot int) {
 
 // holderRead runs f on characterID's holder under the lock, when it has one.
 func (s *statusRuntime) holderRead(characterID int64, f func(h *statuseffect.Holder)) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	s.mu.RLock()
+	defer s.mu.RUnlock()
 	if h := s.pcs[characterID]; h != nil {
 		f(h)
 	}
@@ -725,8 +725,8 @@ func (s *statusRuntime) hitRatePercent(characterID int64) int {
 // monsterHitRatePercent is hitRatePercent for monster id (round 894,
 // monsterAttackRate): its darkness's -value[3] on its attack rate.
 func (s *statusRuntime) monsterHitRatePercent(id int64) int {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	s.mu.RLock()
+	defer s.mu.RUnlock()
 	if h := s.mobs[id]; h != nil {
 		return h.HitRatePercent()
 	}
@@ -783,8 +783,8 @@ func (s *statusRuntime) parryAfterShock(id int64, rate float64) float64 {
 // monsterDealtFactor is the physical and magical multiplier of the
 // attacking monster, including Powerless (params 178/179).
 func (s *statusRuntime) monsterDealtFactor(id int64) float64 {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	s.mu.RLock()
+	defer s.mu.RUnlock()
 	// Round 1033: the damage percent on its own book (Roc's frenzy writes the
 	// four damage params alike, so one stands for them).
 	f := 1 + monsterBooks.ParamTotals(id)[buff.ParamDamagePhysA].Flat/100
@@ -1508,8 +1508,8 @@ func (a *monsterAI) heldByStatus(b *brain) bool {
 // legPercent is the speed percent monster id's current leg was started at
 // (statusSpeed), 100 when no state touched it.
 func (s *statusRuntime) legPercent(id int64) int {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	s.mu.RLock()
+	defer s.mu.RUnlock()
 	if p, ok := s.legPct[id]; ok {
 		return p
 	}
