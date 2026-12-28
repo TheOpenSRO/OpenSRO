@@ -19,7 +19,11 @@ import (
 func TestKeptListsNeverGoStale(t *testing.T) {
 	limits := stubMaxStacks{100: 50, 101: 1}
 	s := openTestSQLStore(t, limits)
-	plain := *s // the same table, nothing kept
+	plain, err := NewSQLStoreOwned(s.db, limits, s.table, s.owner) // the same table, nothing kept
+	if err != nil {
+		t.Fatal(err)
+	}
+	plain.durabilities = s.durabilities
 	s.CacheRows()
 	ctx := context.Background()
 	rng := rand.New(rand.NewSource(1265))
