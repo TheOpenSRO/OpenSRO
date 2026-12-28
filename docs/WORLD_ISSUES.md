@@ -7483,6 +7483,26 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1272 — The game in German, Spanish and Turkish, chosen at login
+
+**What.** The archive's text tables carry several languages in each row. MEASURED on the tables the client reads: rows
+of 16 fields, Korean at 2, English at 8, Turkish 12, Spanish 13, Arabic 14, German 15; of the interface rows that have
+English, 94% have Turkish and 88% Spanish and German, of quest, item and monster rows 94 to 99%. `GameLanguage` holds
+the choice (ClientSettings `[ui] language`), `UiTextTable` reads that column, and a text the language lacks is the
+English one. The native reader does the same (API 7). Rows of another width have no such columns and read as before.
+
+**The login screen.** OURS: a globe beside the login window with the language in use under it, drawn by a shader. The
+archive's own button for it (`outer\\sf_language_button.ddj`) is a flat plate with a Korean placeholder on it. The
+window is the archive's (`outer\\sf_language_select_frame.ddj`), with its own title text; READ: no layout places it, so
+the rows in it are OURS. A choice applies at once: the login controls are built again with what was typed kept, and the
+shared tables are read again. An archive with English alone shows no globe.
+
+**OPEN.** OpenSRO's own texts (status lines, the settings it added, the guide) and what the server sends as text stay
+English. Lettering painted into art stays as it is. Korean needs a font with its letters and Arabic right-to-left
+lines, so neither is offered. Long words can be tight in windows laid out for English.
+
+**Tests.** `game_language_test.gd`, `login_screen_test.gd` (a wide caption), `tables.rs` (the native twin).
+
 ## Round 1271 — A fortress holds no more than it should at a rush
 
 **What.** OURS. An entrance counted who was on the fortress's ground and moved the player there as a second step, so

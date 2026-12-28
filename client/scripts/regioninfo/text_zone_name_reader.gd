@@ -58,7 +58,7 @@ static func parse(data: PackedByteArray) -> Dictionary:
 		var id_text := cols[COL_REGION_ID].strip_edges()
 		if id_text == "":
 			continue
-		var name := UiTextTable._pick_language_column(cols, UiTextTable.COL_ENGLISH)
+		var name := UiTextTable._pick_language_column(cols, GameLanguage.column())
 		if name == "":
 			continue
 		# Round 774: a key that is not a number is a dungeon's room or floor

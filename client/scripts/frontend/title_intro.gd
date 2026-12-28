@@ -380,6 +380,10 @@ func hold_backdrop(why: String) -> void:
 func _alpha(n: CanvasItem) -> int:
 	return int(roundf(n.modulate.a * 255.0)) if n != null else 0
 
+## The login screen built its controls again, and they show (round 1272).
+func set_login_nodes(nodes: Array) -> void:
+	_login_nodes = nodes
+
 func _hide_login_node(n: Control) -> void:
 	n.modulate.a = 0.0
 	n.visible = false

@@ -1018,6 +1018,9 @@ pub fn items(data: &[u8]) -> Result<Items, Fallback> {
 const UI_COL_SERVICE: usize = 0;
 const UI_COL_TOKEN: usize = 1;
 const UI_FIRST_LANGUAGE_COL: usize = 3;
+const UI_COL_ENGLISH: usize = 8;
+/// GameLanguage.ROW_WIDTH.
+const UI_LANGUAGES_ROW_WIDTH: usize = 16;
 
 /// `_is_usable(field) and _has_latin_letter(field)`.
 fn usable_latin(field: &str) -> bool {
@@ -1030,7 +1033,16 @@ fn scan_left_to_right<'a>(cols: &[&'a str], lowest: usize) -> &'a str {
 }
 
 /// `_pick_language_column`.
-fn pick_language_column<'a>(cols: &[&'a str], preferred: usize) -> &'a str {
+fn pick_language_column<'a>(cols: &[&'a str], mut preferred: usize) -> &'a str {
+    if preferred != UI_COL_ENGLISH {
+        if cols.len() == UI_LANGUAGES_ROW_WIDTH && preferred < cols.len() {
+            let t = strip(cols[preferred]);
+            if !t.is_empty() && t != "0" {
+                return t;
+            }
+        }
+        preferred = UI_COL_ENGLISH;
+    }
     if preferred < cols.len() && usable_latin(cols[preferred]) {
         return strip(cols[preferred]);
     }
@@ -1071,7 +1083,7 @@ pub fn ui_text_rows(data: &[u8], lang_col: i64) -> Result<StrStrings, Fallback> 
         }
         let mut val = pick_language_column(&cols, lang);
         if val.is_empty() {
-            val = cols.get(lang).map_or("", |c| strip(c));
+            val = cols.get(UI_COL_ENGLISH).map_or("", |c| strip(c));
         }
         out.keys.push(token.to_owned());
         out.values.push(val.to_owned());
@@ -1522,6 +1534,17 @@ mod tests {
             assert_eq!(rows.values, vec!["Phy. atk", "Second", "0", "Left", ""]);
         }
         assert!(ui_text_rows(&data, -1).is_err());
+        // Another language: its own text, whatever its letters; else the English one, and always
+        // in a row without the languages' columns.
+        let row = |key: &str, last: &str, width: usize| {
+            let mut c = vec!["0"; width];
+            (c[0], c[1], c[8], c[width - 1]) = ("1", key, "Save", last);
+            c.join("\t")
+        };
+        let text = [row("A", "Speichern", 16), row("B", "0", 16), row("C", "저장", 16), row("D", "Speichern", 19)].join("\r\n");
+        let data: Vec<u8> = text.encode_utf16().flat_map(u16::to_le_bytes).collect();
+        assert_eq!(ui_text_rows(&data, 15).unwrap().values, ["Speichern", "Save", "저장", "Save"]);
+        assert_eq!(ui_text_rows(&data, 8).unwrap().values, ["Save"; 4]);
     }
 
     #[test]

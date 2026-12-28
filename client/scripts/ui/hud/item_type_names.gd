@@ -87,11 +87,11 @@ func parse_set_names(data: PackedByteArray, extra_keys: Array = []) -> void:
 		if r.size() > 2 and wanted.has(r[1]):
 			if int(wanted[r[1]]) < 0:
 				if not equip_texts.has(r[1]):
-					var et := UiTextTable._pick_language_column(r, UiTextTable.COL_ENGLISH)
+					var et := UiTextTable._pick_language_column(r, GameLanguage.column())
 					if et != "":
 						equip_texts[r[1]] = et
 				continue
-			var text := UiTextTable._pick_language_column(r, UiTextTable.COL_ENGLISH)
+			var text := UiTextTable._pick_language_column(r, GameLanguage.column())
 			if text != "":
 				for id in set_keys:
 					if set_keys[id] == r[1] and not set_names.has(id):

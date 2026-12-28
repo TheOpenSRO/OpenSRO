@@ -1,0 +1,96 @@
+extends SceneTree
+
+## Round 1272: the language the game's texts are read in (GameLanguage,
+## UiTextTable) and the login screen's choice of it. The rows are synthetic,
+## in the 16-field shape the archive's tables have.
+
+var _failures := 0
+
+func _check(cond: bool, msg: String) -> void:
+	if cond:
+		print("ok  " + msg)
+	else:
+		print("FAIL " + msg)
+		_failures += 1
+
+## A row with `words` by language column.
+static func row(key: String, words: Dictionary, width: int = 16) -> String:
+	var cols := PackedStringArray()
+	for i in width:
+		cols.append("0")
+	cols[0] = "1"
+	cols[1] = key
+	for c in words:
+		cols[c] = words[c]
+	return "\t".join(cols)
+
+static func table(rows: Array) -> PackedByteArray:
+	return ("\r\n".join(PackedStringArray(rows)) + "\r\n").to_utf16_buffer()
+
+func _initialize() -> void:
+	var full := {2: "저장", 8: "Save", 12: "Kaydet", 13: "Guardar", 15: "Speichern"}
+	var data := table([
+		row("K_ALL", full),
+		row("K_PART", {2: "부분", 8: "Only English"}),
+		row("K_BLANK", {8: "Blank there", 12: "  ", 15: ""}),
+		row("K_OLD", {8: "Old row", 15: "Other"}, 19),
+		row("K_HWAN", {8: "Hwan mode", 15: "Hwan Modus"}),
+		row(GameLanguage.TITLE_KEY, {2: "언어 선택", 8: "Select Language", 12: "Dil seçimi", 13: "Seleccionar idioma", 15: "Sprache wählen"})])
+	var want := {
+		"en": ["Save", "Select Language"], "de": ["Speichern", "Sprache wählen"],
+		"es": ["Guardar", "Seleccionar idioma"], "tr": ["Kaydet", "Dil seçimi"]}
+	for c in want:
+		GameLanguage.set_for_test(c)
+		var t := UiTextTable.parse(data)
+		_check(t.get_text("K_ALL") == want[c][0], "%s: its own word (%s)" % [c, t.get_text("K_ALL")])
+		_check(t.get_text(GameLanguage.TITLE_KEY) == want[c][1], "%s: the window's title" % c)
+		_check(t.get_text("K_PART") == "Only English" and t.get_text("K_BLANK") == "Blank there",
+			"%s: a text it lacks is the English one" % c)
+		_check(t.get_text("K_OLD") == "Old row", "%s: a row without the languages reads as before" % c)
+		_check(t.get_text("K_HWAN").begins_with("Berserk"), "%s: Berserk (%s)" % [c, t.get_text("K_HWAN")])
+	_check(GameLanguage.offered(data) == PackedStringArray(["en", "de", "es", "tr"]), "all four are offered: %s" % [GameLanguage.offered(data)])
+	_check(GameLanguage.offered(table([row(GameLanguage.TITLE_KEY, {8: "Select Language", 15: "Sprache wählen"})])) == PackedStringArray(["en", "de"]),
+		"a language without texts is not offered")
+	_check(GameLanguage.offered(table([row(GameLanguage.TITLE_KEY, {8: "Select Language", 15: "Sprache wählen"}, 19)])) == PackedStringArray(["en"])
+		and GameLanguage.offered(table([row("K_ALL", full)])) == PackedStringArray(["en"]) and GameLanguage.offered(PackedByteArray()) == PackedStringArray(["en"]),
+		"another archive offers English alone")
+	_check(GameLanguage.known("xx") == "en" and GameLanguage.known("de") == "de", "an unknown code is English")
+
+	# Both readers agree (the native one when it is there).
+	GameLanguage.set_for_test("de")
+	var native := NativeAssets.table_rows("ui_text_rows", [data, GameLanguage.column()])
+	if native.is_empty():
+		print("no native reader here")
+	else:
+		var values: PackedStringArray = native["values"]
+		_check(values[0] == "Speichern" and values[1] == "Only English" and values[2] == "Blank there" and values[3] == "Old row",
+			"the native reader reads the same: %s" % [values])
+
+	# The window: a click on a language takes it, and closes.
+	var w := LanguageWindow.new()
+	root.add_child(w)
+	var got: Array = []
+	w.chosen.connect(func(c: String) -> void: got.append(c))
+	w.closed.connect(func() -> void: got.append("closed"))
+	w.open(null, null, UiTextTable.parse(data), PackedStringArray(["en", "de", "es", "tr"]), "de", Vector2(400, 300))
+	_check(w.rows.size() == 4 and w.rows[1].in_use and not w.rows[0].in_use, "four rows, the one in use marked")
+	_check((w.window.get_node("Title") as Label).text == "Sprache wählen", "its title in the language in use")
+	var last := w.rows[3]
+	_check(last.position.y + last.size.y <= LanguageWindow.FIELD.end.y, "the rows stay in the field")
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	last._gui_input(click)
+	last._gui_input(click)
+	_check(got == ["closed", "tr"], "a click takes the language once: %s" % [got])
+	var b := LanguageButton.new()
+	root.add_child(b)
+	b.show_language("tr")
+	_check(b.caption.text == "Türkçe", "the button names the language in use")
+	b.queue_free()
+	GameLanguage.set_for_test("es")
+	GameLanguage.keep_to(PackedStringArray(["en", "de"]))
+	_check(GameLanguage.code() == "en", "a saved language the archive lacks falls back to English")
+	GameLanguage.set_for_test("en")
+	print("game_language_test: %d failures" % _failures if _failures > 0 else "game_language_test: PASS")
+	quit(1 if _failures > 0 else 0)

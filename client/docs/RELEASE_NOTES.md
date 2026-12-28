@@ -1,5 +1,14 @@
 # Release notes
 
+## v0.1.870 (2026-12-28)
+
+Less work for a crowded server
+
+- Items on the ground cost a crowded server much less. Picking up and dropping no longer wait while it looks through everything lying around.
+- Checking buffs, dimension gates and refused moves is cheaper with many players online.
+- For server owners: new counters show how many messages go out in one write, and why players are told about items on the ground. deploy/observability/README.md lists them.
+- Only the server changed; your game works with it as it is.
+
 ## v0.1.869 (2026-12-28)
 
 A shorter way between the server and its proxy
@@ -211,9 +220,3 @@ Auto-equip
 Blocked words in chat
 
 - Chat lines with a blocked word are no longer sent. A red line tells you, as in the original. This also covers global chat and the chat in a stall. The words come from your own game files.
-
-## v0.1.850 (2026-12-26)
-
-Fortress weapons show when you can't use them
-
-- Fortress axes and hammers now carry the red "can't use" mark when your guild position doesn't allow them. They need the commander, a deputy or an engineer, as in the original.

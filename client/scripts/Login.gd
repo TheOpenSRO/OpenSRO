@@ -57,6 +57,9 @@ var register_button: BaseButton
 var status_label: Label
 ## OURS (round 848): the Register button's caption.
 const REGISTER_TEXT := "Register"
+## The archive's own word for it in the other languages (round 1272): its
+## English there is "Registration", so English keeps ours.
+const REGISTER_KEY := "UIIT_STT_ARENA_NPC_JOIN_WINDOW"
 
 var _pending_action := "" # "login" or "register", sent once connected
 
@@ -111,6 +114,10 @@ var _selected: ClientConfig.ServerEntry = null
 var _address_override := ""
 var _list_button: BaseButton = null
 var _server_list: ServerListWindow = null
+## Round 1272: the language button, its window, and what this archive offers.
+var _language_button: LanguageButton = null
+var _language_window: LanguageWindow = null
+var _languages := PackedStringArray()
 ## What the open server list hid (_set_login_visible).
 var _hidden_for_list: Array = []
 
@@ -230,10 +237,7 @@ func _finish_ready() -> void:
 	var remembered_username := ClientSettings.username()
 	if remembered_username != "":
 		username_edit.text = remembered_username
-	# Enter submits from any field.
-	for field in [username_edit, password_edit, server_address_edit]:
-		field.text_submitted.connect(func(_t): _on_login_pressed())
-	_set_tab_order()
+	_wire_fields()
 	# OPENSRO_QA_RECONNECT_VIA_LOGIN (round 558): a scripted reconnect that
 	# takes the tester's route lands here from World3D._on_disconnected.
 	# Sign back in with the QA account through the same Connect path a click
@@ -276,6 +280,19 @@ func _finish_ready() -> void:
 				px[i] = 1 if ((i % 200) / 8) % 2 == 0 else 0
 			print("QA CAPTCHA: shown at frame %d" % Engine.get_frames_drawn())
 			_show_captcha(RetailCaptcha.encode(200, 64, px)))
+
+func _wire_fields() -> void:
+	# Enter submits from any field.
+	for field in [username_edit, password_edit, server_address_edit]:
+		field.text_submitted.connect(func(_t): _on_login_pressed())
+	_set_tab_order()
+
+## What the title shows and hides with the login window.
+func _login_nodes() -> Array:
+	var out: Array = [_frame.logo, _login_window, login_button, _exit_button, register_button]
+	if _language_button != null:
+		out.append(_language_button)
+	return out
 
 func _remembered_address() -> String:
 	var remembered := ClientSettings.server_address()
@@ -396,7 +413,7 @@ func _on_server_list_closed() -> void:
 func _set_login_visible(on: bool) -> void:
 	if not on:
 		_hidden_for_list.clear()
-		for n in [_login_window, login_button, _exit_button, register_button, _frame.logo if _frame != null else null]:
+		for n in [_login_window, login_button, _exit_button, register_button, _language_button, _frame.logo if _frame != null else null]:
 			if n != null and (n as CanvasItem).visible:
 				(n as CanvasItem).visible = false
 				_hidden_for_list.append(n)
@@ -459,7 +476,7 @@ func _on_theme_answer(server_theme: FrontEndTheme, why: String) -> void:
 	# intro node holds no Control.
 	move_child(_title, 0)
 	_title.login_shown.connect(_on_title_login_shown)
-	_title.start(_media, _theme, custom_dir, _frame, _still, [_frame.logo, _login_window, login_button, _exit_button, register_button])
+	_title.start(_media, _theme, custom_dir, _frame, _still, _login_nodes())
 	print("LOGIN: screen built at %d ms" % (Time.get_ticks_msec() - _started_ms))
 	_finish_ready()
 	if _skip_pending:
@@ -481,7 +498,17 @@ func _build_title_ui(custom_dir: String) -> void:
 	_frame.name = "FrontEndFrame"
 	add_child(_frame)
 	_frame.build(_media, _theme, custom_dir, "Ver %s" % UpdateChecker.CLIENT_VERSION.trim_prefix("v"), _layout)
+	_build_login_controls()
+	if _languages.size() > 1:
+		_language_button = LanguageButton.new()
+		_language_button.show_language(GameLanguage.code())
+		_language_button.pressed.connect(_open_language_window)
+		add_child(_language_button)
+	_frame.resized.connect(_layout_login_window)
+	_layout_login_window()
 
+## The login window, its buttons and the message line, in the language in use.
+func _build_login_controls() -> void:
 	_login_window = Control.new()
 	_login_window.name = "LoginWindow"
 	_login_window.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -529,8 +556,11 @@ func _build_title_ui(custom_dir: String) -> void:
 	# its font and colour) with the caption "Register" -- centred under
 	# Connect and Exit (_layout_login_window), where it was a flat Godot
 	# Button in a gold of our own.
-	register_button = _art_button(_frame.def(FrontEndFrame.ID_OK), "", REGISTER_TEXT)
+	register_button = _art_button(_frame.def(FrontEndFrame.ID_OK),
+		"" if GameLanguage.code() == GameLanguage.ENGLISH else REGISTER_KEY, REGISTER_TEXT)
 	register_button.name = "RegisterButton"
+	for b in [login_button, _exit_button, register_button]:
+		_fit_caption(b)
 	register_button.pressed.connect(_on_register_pressed)
 	add_child(register_button)
 
@@ -556,8 +586,76 @@ func _build_title_ui(custom_dir: String) -> void:
 	status_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(status_label)
 	_show_cursor_hint()
-	_frame.resized.connect(_layout_login_window)
+
+## OURS (round 1272): a caption wider than its button's face ("Registrieren")
+## is drawn smaller, down to 11.
+static func _fit_caption(b: BaseButton) -> void:
+	for n in b.find_children("*", "Label", true, false):
+		var l := n as Label
+		var font := l.get_theme_font("font")
+		var px := l.get_theme_font_size("font_size")
+		var fits := px
+		while fits > 11 and font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fits).x > b.size.x - 16.0:
+			fits -= 1
+		if fits != px:
+			l.add_theme_font_size_override("font_size", fits)
+
+func _open_language_window() -> void:
+	if _busy or _language_window != null:
+		return
+	_language_window = LanguageWindow.new()
+	add_child(_language_window)
+	_language_window.chosen.connect(_on_language_chosen)
+	_language_window.closed.connect(_on_language_window_closed)
+	_language_window.open(_media, _ui_builder(), _text, _languages, GameLanguage.code(),
+		_login_window.position + _login_window.size * 0.5)
+	# Its art is see-through: the login makes way, as for the server list.
+	if _title != null:
+		_title.logo_held = true
+	_set_login_visible(false)
+
+func _on_language_window_closed() -> void:
+	_language_window = null
+	_set_login_visible(true)
+	if _title != null:
+		_title.release_logo()
+	_focus_first_empty.call_deferred()
+
+## The screen's own words in the new language, with what was typed kept. The
+## screens after it read their texts when they open.
+func _on_language_chosen(code: String) -> void:
+	if code == GameLanguage.code():
+		return
+	var started := Time.get_ticks_msec()
+	# What was read in the old language goes, once the readers still at work on
+	# it are done.
+	CharTables.clear_shared()
+	ItemTableReader.clear_shared()
+	QuestTables.set_shared(null)
+	NetClient.lobby_text = null
+	GameLanguage.choose(code)
+	_text = _load_text_table()
+	_builder_cache = null
+	var typed := [username_edit.text, password_edit.text, server_address_edit.text]
+	for n in [_login_window, login_button, _exit_button, register_button, status_label]:
+		remove_child(n)
+		n.queue_free()
+	_list_button = null
+	_build_login_controls()
+	username_edit.text = typed[0]
+	password_edit.text = typed[1]
+	if _selected == null:
+		server_address_edit.text = typed[2]
+	_show_selected_server()
+	_wire_fields()
 	_layout_login_window()
+	_language_button.show_language(code)
+	if _title != null:
+		_title.set_login_nodes(_login_nodes())
+	CharTables.preload_async(_media)
+	ItemTableReader.preload_async(_media)
+	print("LOGIN: in the new language after %d ms" % (Time.get_ticks_msec() - started))
+	_focus_first_empty.call_deferred()
 
 ## READ, FUN_00866760: around the screen's middle column cx = width >> 1 and
 ## the line midway between the bands (FrontEndFrame.centre_line), the login
@@ -584,6 +682,10 @@ func _layout_login_window() -> void:
 	# 6 below it.
 	var below := login_button.position.y + login_button.size.y
 	register_button.position = Vector2(c.x - floorf(register_button.size.x * 0.5), below + 6)
+	if _language_button != null:
+		# OURS: beside the login window, midway down it.
+		_language_button.position = _login_window.position + Vector2(_login_window.size.x + 10,
+			floorf((_login_window.size.y - LanguageButton.SIZE.y) * 0.5))
 	var mr := _frame.message_rect()
 	status_label.position = mr.position
 	status_label.size = mr.size
@@ -711,7 +813,10 @@ func _load_text_table() -> UiTextTable:
 	if entry == null:
 		return null
 	var sw := Time.get_ticks_msec()
-	var table := UiTextTable.parse(_media.read_file(entry))
+	var data := _media.read_file(entry)
+	_languages = GameLanguage.offered(data)
+	GameLanguage.keep_to(_languages)
+	var table := UiTextTable.parse(data)
 	print("LOGIN: text table read in %d ms" % (Time.get_ticks_msec() - sw))
 	return table
 

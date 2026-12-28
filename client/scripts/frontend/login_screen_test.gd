@@ -132,6 +132,20 @@ func _fields() -> void:
 		return
 	var methods := login.get_script_method_list().map(func(m: Dictionary) -> String: return m["name"])
 	_check(methods.has("style_login_edit") and methods.has("show_server_field"), "Login.gd has style_login_edit and show_server_field")
+	# Round 1272: a caption wider than its button is drawn smaller, others stay.
+	for word in ["Exit", "Registrieren"]:
+		var b := TextureButton.new()
+		b.size = Vector2(91, 41)
+		var l := Label.new()
+		l.text = word
+		l.add_theme_font_size_override("font_size", 16)
+		b.add_child(l)
+		root.add_child(b)
+		login.call("_fit_caption", b)
+		var px := l.get_theme_font_size("font_size")
+		var wide := l.get_theme_font("font").get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+		_check(wide <= 75.0 and (px == 16) == (word == "Exit"), "%s fits its button at %d px (%d wide)" % [word, px, wide])
+		b.queue_free()
 	if not (methods.has("style_login_edit") and methods.has("show_server_field")):
 		return
 	var pw := LineEdit.new()

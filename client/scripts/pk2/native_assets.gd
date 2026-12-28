@@ -28,7 +28,7 @@ class_name NativeAssets
 ## DdjReader calls it only where has_method finds it (its review, L6), so an
 ## older library keeps every other reader.
 ## 6: round 789, SrNativePk3 (the .pk3 asset pack reader, Pk3Reader).
-const NATIVE_API := 6
+const NATIVE_API := 7
 
 ## The native pk2 archive class (native/src/gd.rs).
 const PK2_CLASS := "SrNativePk2"

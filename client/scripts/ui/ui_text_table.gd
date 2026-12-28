@@ -53,16 +53,19 @@ const FIRST_LANGUAGE_COL := 3
 
 var _strings: Dictionary = {}
 
-static func parse(data: PackedByteArray, lang_col: int = COL_ENGLISH, keep_first: bool = true) -> UiTextTable:
+## `lang_col` below 0 reads the language in use (GameLanguage).
+static func parse(data: PackedByteArray, lang_col: int = -1, keep_first: bool = true) -> UiTextTable:
+	if lang_col < 0:
+		lang_col = GameLanguage.column()
 	var _pp := ParseProfile.t0()
 	var _out: UiTextTable = _pp_parse(data, lang_col, keep_first)
-	if lang_col == COL_ENGLISH:
-		# Text only. Keep the archive keys and names such as Hwang intact.
-		var term := RegEx.create_from_string(r"(?i)\bhwan\b")
-		for key in _out._strings:
-			var value: String = _out._strings[key]
-			if value.findn("hwan") >= 0:
-				_out._strings[key] = term.sub(value, "Berserk", true)
+	# Text only. Keep the archive keys and names such as Hwang intact. In every
+	# language: a text one lacks is the English one.
+	var term := RegEx.create_from_string(r"(?i)\bhwan\b")
+	for key in _out._strings:
+		var value: String = _out._strings[key]
+		if value.findn("hwan") >= 0:
+			_out._strings[key] = term.sub(value, "Berserk", true)
 	ParseProfile.add("text.ui_table", _pp)
 	return _out
 
@@ -121,7 +124,7 @@ static func _pp_parse(data: PackedByteArray, lang_col: int = COL_ENGLISH, keep_f
 			# which retail never shows (rounds 633-635 integration review:
 			# SN_ITEM_ETC_E060823_SATGAT_INT3_M's first row is all "0", and
 			# the client names the hat "0").
-			val = cols[lang_col].strip_edges() if lang_col < cols.size() else ""
+			val = cols[COL_ENGLISH].strip_edges() if COL_ENGLISH < cols.size() else ""
 
 		tokens.append(token)
 		values.append(val)
@@ -314,7 +317,15 @@ static func _has_latin_letter(field: String) -> bool:
 ## FIRST_LANGUAGE_COL up. Left to right, because the other Latin-script
 ## languages an archive may carry (Vietnamese, Spanish, Turkish, German)
 ## sit to the *right* of the English column in every real file checked.
+##
+## Another language's column (round 1272, GameLanguage) counts only in a row
+## that has the languages' columns, and whatever its letters are; else the
+## English rule above.
 static func _pick_language_column(cols: PackedStringArray, preferred: int) -> String:
+	if preferred != COL_ENGLISH:
+		if cols.size() == GameLanguage.ROW_WIDTH and preferred < cols.size() and _is_usable(cols[preferred]):
+			return cols[preferred].strip_edges()
+		preferred = COL_ENGLISH
 	if preferred < cols.size() and _is_usable(cols[preferred]) and _has_latin_letter(cols[preferred]):
 		return cols[preferred].strip_edges()
 	var after := _scan_left_to_right(cols, preferred + 1)

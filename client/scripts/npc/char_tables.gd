@@ -103,7 +103,7 @@ static var last_entry_wait_usec := 0
 ## Round 789: Pk2Reader.cache_key -- the file, plus the AssetArchives set's
 ## generation when packs overlay it, so a reload with new packs parses again.
 static func _key_of(media: Pk2Reader) -> String:
-	return media.cache_key()
+	return media.cache_key() + "|" + GameLanguage.code()
 
 ## Starts both tasks for `media` unless its tables are shared or under way.
 static func preload_async(media: Pk2Reader) -> void:
