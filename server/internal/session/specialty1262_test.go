@@ -37,4 +37,18 @@ func TestSpecialTradeTimedJob1262(t *testing.T) {
 	if specialTradeTimedJobActive(ctx, store, 8, now) {
 		t.Error("another character's job: active")
 	}
+	// The purchase mark (job 0), then its exchange for the ten-minute job
+	// (job 1) when the store is opened again.
+	markSpecialTradeBought(ctx, store, 9, now)
+	if ok0, _ := hasSpecialTradeJob(ctx, store, 9, 0, now); !ok0 {
+		t.Fatal("the purchase mark was not written")
+	}
+	startSpecialTradeJob(ctx, nil, store, 9, now)
+	if ok0, _ := hasSpecialTradeJob(ctx, store, 9, 0, now); ok0 {
+		t.Error("the purchase mark survived the opening")
+	}
+	jobs, _ := store.List(ctx, 9)
+	if len(jobs) != 1 || jobs[0].Ref != 1 || !jobs[0].End.Equal(now.Add(10*time.Minute)) {
+		t.Errorf("after the opening: %+v", jobs)
+	}
 }

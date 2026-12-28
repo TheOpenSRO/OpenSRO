@@ -119,8 +119,7 @@ and the safe trade (802), the NPC thieves and hunters (804). Left: the OPEN item
 - [ ] **Specialty trade OPEN items:** the bargain goods' schedule (`-special-goods` stands in), the
       0x42404 mode, `FUN_0061aa40`'s rule list, a party's share of a sale, the stock's write-back,
       the goods of a transport released with its dead rider, the safe-trade record a join creates
-      (AQ 6). Timed job 7 (0x18d1) is built (round 1262: the specialty buy refuses a bargain good
-      while category 7 job 1 runs, `session/specialtytrade.go`). The CIFSpecialtyDeal calculator's
+      (AQ 6). Timed job 7 (0x18d1, 7/0 purchase mark and 7/1 ban + 0x320C) is built (the conversation-end trigger remains OPEN). The CIFSpecialtyDeal calculator's
       OK and the Sell All packets are built (round 1159: `SpecialtyDealBox`,
       `SpecialtyFlow.sell_all`).
 
