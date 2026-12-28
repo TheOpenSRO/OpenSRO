@@ -1,5 +1,6 @@
 # Never commit original game data
 *.pk2
+*.pk3
 *.gr2
 *.ddj
 *.bms
