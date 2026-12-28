@@ -249,21 +249,28 @@ func Resolve(conn net.Conn, trusted Trusted, timeout time.Duration) (addr net.Ad
 	if !trusted.Contains(peer) {
 		return peer, false, nil
 	}
+	addr, err = Require(conn, timeout)
+	return addr, err == nil, err
+}
+
+// Require is Resolve for a connection that must open with a header whoever
+// its peer is: one of the proxy's own socket (round 1268).
+func Require(conn net.Conn, timeout time.Duration) (net.Addr, error) {
 	if timeout <= 0 {
 		timeout = DefaultTimeout
 	}
 	if err := conn.SetReadDeadline(time.Now().Add(timeout)); err != nil {
-		return nil, false, err
+		return nil, err
 	}
 	h, err := Read(conn)
 	if err != nil {
-		return nil, false, err
+		return nil, err
 	}
 	if err := conn.SetReadDeadline(time.Time{}); err != nil {
-		return nil, false, err
+		return nil, err
 	}
 	if h.Command == CmdLocal {
-		return peer, true, nil
+		return conn.RemoteAddr(), nil
 	}
-	return net.TCPAddrFromAddrPort(h.Source), true, nil
+	return net.TCPAddrFromAddrPort(h.Source), nil
 }

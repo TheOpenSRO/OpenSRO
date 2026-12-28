@@ -978,6 +978,12 @@ type Server struct {
 	// when a session ends without one), not at accept.
 	Quiet func(opcode uint16) bool
 
+	// ProxySocket, when not empty, is a Unix socket the server listens on
+	// beside Addr, for a proxy on the same machine (round 1268, OURS). Every
+	// connection on it must open with a PROXY protocol v2 header. Local TCP
+	// passes the whole network code of the system for every small message.
+	ProxySocket string
+
 	// TrustedProxies, when not empty, names the proxies in front of this
 	// listener (round 901, OURS: OpenFilter with `proxy_header = true`). A
 	// connection whose peer is in it MUST open with a PROXY protocol v2
@@ -1035,6 +1041,26 @@ func (s *Server) ListenAndServe(ctx context.Context) error {
 		logger.Info("gateway listening", attrs...)
 	}
 
+	if s.ProxySocket != "" {
+		sock, err := listenProxySocket(s.ProxySocket)
+		if err != nil {
+			return err
+		}
+		defer sock.Close()
+		logger.Info("gateway listening for the proxy", "socket", s.ProxySocket)
+		ctx, stop := context.WithCancel(ctx)
+		defer stop()
+		go func() {
+			if err := s.accept(ctx, sock, logger); err != nil {
+				logger.Error("the proxy's socket", "err", err)
+			}
+		}()
+	}
+	return s.accept(ctx, ln, logger)
+}
+
+// accept serves ln's connections until ctx is canceled.
+func (s *Server) accept(ctx context.Context, ln net.Listener, logger *slog.Logger) error {
 	go func() {
 		<-ctx.Done()
 		ln.Close()
@@ -1119,7 +1145,20 @@ func (s *Server) serveConn(ctx context.Context, conn net.Conn, logger *slog.Logg
 	// included) and before the session exists, so a refused one leaves no
 	// session behind and every line the session logs names the client.
 	var client net.Addr
-	if len(s.TrustedProxies) > 0 {
+	if sock, ok := conn.(*net.UnixConn); ok {
+		// Round 1268: the proxy's own socket. Its peer has no address, so
+		// the header is all that names the player.
+		_ = sock.SetWriteBuffer(proxySocketBuffer)
+		_ = sock.SetReadBuffer(proxySocketBuffer)
+		addr, err := proxyproto.Require(conn, ProxyHeaderTimeout)
+		if err != nil {
+			metrics.Disconnect(metrics.DisconnectProxyHeader)
+			logger.Warn("PROXY header refused, closing the connection", "socket", s.ProxySocket, "err", err)
+			conn.Close()
+			return
+		}
+		client = addr
+	} else if len(s.TrustedProxies) > 0 {
 		addr, proxied, err := proxyproto.Resolve(conn, s.TrustedProxies, ProxyHeaderTimeout)
 		if err != nil {
 			metrics.Disconnect(metrics.DisconnectProxyHeader)

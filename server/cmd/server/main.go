@@ -933,6 +933,11 @@ func main() {
 			"one without it is refused. Turn it on together with the proxy's header (OpenFilter: proxy_header = true). "+
 			"Empty (the default): off, no connection is read for a header. Applies to -addr, the retail listeners "+
 			"and -role front. See deploy/README.md, \"Behind a proxy\".")
+	proxySocket := flag.String("proxy-socket", os.Getenv("OPENSRO_PROXY_SOCKET"),
+		"path of a Unix socket to listen on beside -addr, for a proxy on the same machine (env OPENSRO_PROXY_SOCKET; "+
+			"round 1268, OURS). Only the server's own user can connect, and every connection MUST open with a PROXY "+
+			"protocol v2 header (OpenFilter: upstream = \"unix:PATH\", proxy_header = true). Empty (the default): off. "+
+			"Not with -role front.")
 	postgresWait := flag.Duration("postgres-wait", 60*time.Second,
 		"how long to wait at startup for PostgreSQL to accept connections, retrying every second "+
 			"(0: one try, as before). At a host's boot Docker starts the server and postgres "+
@@ -1416,6 +1421,10 @@ func main() {
 	if len(trustedProxies) > 0 {
 		logger.Info("the player listeners read a PROXY protocol v2 header from these proxies (-proxy-trusted); "+
 			"a connection from them without one is refused", "proxy_trusted", trustedProxies.String())
+	}
+	if *proxySocket != "" && *clusterOpts.role == "front" {
+		logger.Error("-proxy-socket is not for -role front")
+		os.Exit(2)
 	}
 	if *clusterOpts.role == "front" {
 		// A front loads no game: it relays the clients (cluster.go).
@@ -3413,6 +3422,7 @@ func main() {
 		Logger:         logger,
 		TLSConfig:      tlsConfig,
 		TrustedProxies: trustedProxies,
+		ProxySocket:    *proxySocket,
 		Handle: func(ctx context.Context, sess *gateway.Session, p *proto.Packet) error {
 			// DEBUG since round 858: every packet at INFO made the prod log
 			// 847 MB; the per-opcode counts are opensro_gateway_packets_total.

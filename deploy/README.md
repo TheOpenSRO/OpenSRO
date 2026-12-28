@@ -1916,6 +1916,22 @@ bytes `0D 0A`) and never reads the client's own, so either half alone shuts ever
 In one short window:
 
 ```sh
+
+**On the same machine: a Unix socket (round 1268).** Local TCP passes the system's whole network code for every
+small message, and on macOS it gave out at about 200,000 messages a second. A Unix socket does not. Start the server
+with `-proxy-socket /path/to/game.sock` (it still listens on `-addr` too) and set in OpenFilter 0.3.4 or later:
+
+```toml
+[[listener]]
+name = "game"
+bind = "[::]:15779"
+upstream = "unix:/path/to/game.sock"
+proxy_header = true
+```
+
+Both must run as the same user. The path must be absolute and at most 103 bytes long. For PostgreSQL's own socket give its
+folder as the host: `postgres://user:password@/opensro?host=/tmp` (Homebrew), `host=/var/run/postgresql` (Debian).
+
 # 1. stop the filter (players cannot connect for the next minute)
 # 2. restart the server with the flag, e.g. -addr=127.0.0.1:15778 -proxy-trusted=127.0.0.1/32
 # 3. in openfilter.toml, on the listener in front of the server:  proxy_header = true

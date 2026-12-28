@@ -7483,6 +7483,27 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1268 — The proxy and the server talk through a Unix socket
+
+MEASURED with v0.1.867: 7,558 players at most, but every pass still slowed down from about 6,800 on, as with v0.1.866,
+though the lines at the locks were gone. The server used 3.3 of 10 cores, the proxy 1.3 to 1.6, the database next to
+nothing, and over half of what was busy was the system itself. Proxy, server and database all talked over 127.0.0.1.
+
+MEASURED on another Mac (14 cores, 3,000 connections, messages of 110 bytes): local TCP was fine at 100,000 messages a
+second, half of them came 67 ms late at 200,000, and at 300,000 only 215,000 arrived. A Unix socket carried 300,000
+with 99 of 100 in under a millisecond. INFERRED: the system carries all local TCP on one thread. The server sent
+170,000 messages a second when it slowed down.
+
+**What is new (OURS).** `-proxy-socket` / `OPENSRO_PROXY_SOCKET`: a Unix socket beside `-addr`
+(`gateway/proxysocket.go`), for the server's own user only (0600). Every connection on it must open with a PROXY v2
+header (`proxyproto.Require`). A dead server's socket is replaced; a file, or a socket somebody answers on, is not
+touched. Each connection holds 256 KB in each direction, for macOS gives 8. OpenFilter 0.3.4 connects to it.
+
+**OPEN.** What it gives on the full server is not measured yet.
+
+**Tests.** `proxysocket1268_test.go`: the header's address, answers of 1.2 MB, no header, the mode, the four states of
+the path.
+
 ## Round 1267 — Ten minutes without bargain goods after a trader bought some (pull request #86 from Zeidev)
 
 **What.** Whoever has bought a bargain good (TypeID4 2) of the specialty trade may go on buying them while the

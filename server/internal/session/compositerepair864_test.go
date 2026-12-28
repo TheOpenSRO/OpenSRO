@@ -27,7 +27,7 @@ func TestDroppedPremiumFillsAreRestored(t *testing.T) {
 	keeper.SetItems(items)
 	saved := useItemClock
 	t.Cleanup(func() { useItemClock = saved })
-	// Pain's rows (prod, 2026-11-06): the use at 2026-10-28 07:05:59, 28 days.
+	// A use at 2026-10-28 07:05:59, 28 days.
 	use := time.Date(2026, 10, 28, 7, 5, 59, 178000000, time.UTC)
 	end := use.Add(2419200 * time.Second)
 	now := time.Date(2026, 11, 6, 1, 38, 0, 0, time.UTC)
