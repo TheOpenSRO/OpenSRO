@@ -484,6 +484,9 @@ const RELAY_META := "opensro_label_relay"
 ## Other labels that carry an authored rect (a window's caption strip) keep
 ## their rect as before -- their draw was not read.
 const STATIC_TEXT_META := "opensro_static_text"
+## Marks a CIFStatic's own text, which is cut when it is too long (LabelPeek); a
+## CIFButton's is not.
+const CUT_META := "opensro_cut"
 ## A text label's ClientRect (left, top, right, bottom insets, as the layout
 ## writes them), and an art static's def.
 const CLIENT_RECT_META := "opensro_client_rect"
@@ -504,6 +507,8 @@ static func text_rect(rect: Rect2, client: Rect2i) -> Rect2:
 		rect.size.x - client.position.x - client.size.x, rect.size.y - client.position.y - client.size.y)
 static func place_label(label: Label, authored: Rect2) -> void:
 	var rect := text_rect(authored, label.get_meta(CLIENT_RECT_META, Rect2i()))
+	if label.has_meta(CUT_META):
+		LabelPeek.cut(label, rect.size.x)
 	var need := label.get_combined_minimum_size()
 	var pos := rect.position
 	var size := rect.size
@@ -727,6 +732,7 @@ func _build_static(def: UiLayoutParser.ControlDef) -> Control:
 		rect.set_meta(STATIC_DEF_META, def)
 		if def.text != "":
 			var label := _make_text_label(def)
+			label.set_meta(CUT_META, true)
 			label.name = "Text"
 			label.text = _resolve_text(def.text)
 			rect.add_child(label)
@@ -738,6 +744,7 @@ func _build_static(def: UiLayoutParser.ControlDef) -> Control:
 	# data field in a window, GDR_PMI_TXT_ID and the HP/MP readouts
 	# included, was built as something that can never show text.
 	var label := _make_text_label(def)
+	label.set_meta(CUT_META, true)
 	label.text = _resolve_text(def.text)
 	return label
 
@@ -772,6 +779,7 @@ func set_static_text(node: Control, text: String) -> Label:
 		if def == null:
 			return null
 		label = _make_text_label(def)
+		label.set_meta(CUT_META, true)
 		label.name = "Text"
 		node.add_child(label)
 		_lay_caption(node, label)

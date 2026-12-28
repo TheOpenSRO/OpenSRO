@@ -7483,6 +7483,19 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1273 — Long words in short labels
+
+**What.** German, Spanish and Turkish words ran into what stands beside them ("Fähigkeitspunkt" over its number in the
+skill window). READ in the current client: a CIFStatic's text wider than the control is cut and ends in "..."; the
+constructor turns that on, and a CIFButton's turns it off. Under the mouse the whole text shows from the control's left
+on black, and goes when the mouse leaves. `LabelPeek` does this for the texts UiBuilder lays out for a CIFStatic.
+
+**OURS.** English stays as it was measured; a text without a letter (a number) is never cut,
+nor one up to 8 px too long; the dots are the font's own
+ellipsis. **OPEN.** The client turns the cutting off for some labels in code; which ones was not read.
+
+**Tests.** `label_peek_test.gd`, the mouse included.
+
 ## Round 1272 — The game in German, Spanish and Turkish, chosen at login
 
 **What.** The archive's text tables carry several languages in each row. MEASURED on the tables the client reads: rows
@@ -7500,7 +7513,7 @@ shared tables are read again. An archive with English alone shows no globe.
 
 **OPEN.** OpenSRO's own texts (status lines, the settings it added, the guide) and what the server sends as text stay
 English. Lettering painted into art stays as it is. Korean needs a font with its letters and Arabic right-to-left
-lines, so neither is offered. Long words can be tight in windows laid out for English.
+lines, so neither is offered. Long words: round 1273.
 
 **Tests.** `game_language_test.gd`, `login_screen_test.gd` (a wide caption), `tables.rs` (the native twin).
 
