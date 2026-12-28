@@ -2349,11 +2349,10 @@ whose flip conditions these items feed).
       asked for the decision to be accepted, not just recorded; no note of rounds 571-573 records
       that. Samarkand's 108/105 and 108/106 (1052.1 and 1108.7) are the only regions the flag
       newly takes out of the envelope.
-- [ ] **Another player who warps to a far town is drawn at the server's y 0** (round 571's review,
-      read). `World3D._spawn_or_update_other` places the body at the snapshot's height with no
-      snap to the ground, 104.07 above Donwhang's drawn landing and 86.23 to 246.32 below the
-      others' under the one frame, until the mover's own client lifts or drops it and sends an
-      `OpMove`. Snapping another player's body the way a monster's is snapped would close it.
+- [x] **Another player who warps to a far town is drawn at the server's y 0** (round 571's review,
+      read). Built since: `World3D._spawn_or_update_other` files every arrival in
+      `_other_heights_pending` and `_step_other_legs` settles its landing on the walkable graph
+      (rounds 749, 757), not at the snapshot's y.
 
 ### Monster scale: the area of interest (round 656) — **built: cell index, AOI, paged list, sleep, one respawn scheduler, send deadline; these are left**
 
@@ -2715,8 +2714,8 @@ Read in `docs/protocol/opcodes/movement.md`, "The heading move". The code is `Sk
       pick-up-start paths were not read for a mover stop): a self or ground cast, an attack sent
       with no walk (the `no_walk`, no-BCRadius and wall-root paths), a friendly skill on a
       monster, an in-reach pick-up, and an NPC talk.
-- [ ] **The arrow keys** send the same heading form, with commands 1, 0x10 and 0x20 (READ). They are
-      not bound (the key table's `NOT_BOUND`, round 608).
+- [x] **The arrow keys** send the same heading form, with commands 1, 0x10 and 0x20 (READ). Bound
+      since round 808 (`KeyMap` NOTE at the arrows, `KeyInput` ARROW_KEYS, `World3D._on_arrow_key`).
 - [ ] **`0x70c5`** is sent in place of `0x7021` when `FUN_00b94b90(0xef1b44)` is false (probably a
       ride or transport). Not built.
 - [ ] **The physics fallback** (no `.nvm`) ends any order on `is_on_wall` (OURS).
