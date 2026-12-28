@@ -185,9 +185,11 @@ func (b *Books) DueToggles(now time.Time) []int64 {
 	b.mu.RLock()
 	defer b.mu.RUnlock()
 	var out []int64
+	cutoff := now.Add(-BrokenGrace)
 	for owner, bk := range b.books {
-		for _, r := range bk.records {
-			if r.DrainDue(now) || r.brokenBy(now.Add(-BrokenGrace)) {
+		for i := range bk.records {
+			r := &bk.records[i] // a Record is large: looked at, not copied
+			if r.HasOnff && r.DrainDue(now) || r.HasWall && r.brokenBy(cutoff) {
 				out = append(out, owner)
 				break
 			}

@@ -33,6 +33,8 @@ type moveLogEntry struct {
 var (
 	moveLogMu   sync.Mutex
 	moveLogSeen = map[moveLogKey]*moveLogEntry{}
+	// moveLogSwept is when old entries were last thrown out.
+	moveLogSwept time.Time
 	// moveLogNow is the limiter's clock (tests).
 	moveLogNow = time.Now
 )
@@ -55,8 +57,10 @@ func moveLog(msg string, characterID int64, rule string, args ...any) {
 	}
 	moveLogSeen[k] = &moveLogEntry{at: now}
 	// The map holds one entry per character and rule seen; a sweep keeps it
-	// to the recent ones.
-	if len(moveLogSeen) > 4096 {
+	// to the recent ones. A crowd holds more than 4,096 recent ones: not at
+	// every line (round 1269).
+	if swept := now.Sub(moveLogSwept); len(moveLogSeen) > 4096 && (swept < 0 || swept >= 10*time.Second) {
+		moveLogSwept = now
 		for key, v := range moveLogSeen {
 			if now.Sub(v.at) > time.Minute {
 				delete(moveLogSeen, key)

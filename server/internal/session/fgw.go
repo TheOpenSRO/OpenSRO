@@ -35,6 +35,7 @@ package session
 // Entering is the portal teleport 0x705A {gate, 3, 0} (gameworlds_run.go).
 
 import (
+	"cmp"
 	"context"
 	"encoding/binary"
 	"errors"
@@ -42,7 +43,6 @@ import (
 	"math"
 	"math/rand"
 	"slices"
-	"sort"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -332,15 +332,6 @@ func (g *fgwGate) record() gameworld.StructureRecord {
 	return r
 }
 
-// gateInView reports whether e's window holds the gate (the NPCs' window:
-// AOIRadius cells of the player's cell, npcworld.go).
-func gateInView(g *fgwGate, e world.Entity) bool {
-	if e.Zone != g.zone {
-		return false
-	}
-	return combat.CellOf(e.Zone, e.Pos.X, e.Pos.Z).Near(combat.CellOf(g.zone, g.pos.X, g.pos.Z), AOIRadius)
-}
-
 // reconcileGates sends each player of hub the spawns (0x3015) of the gates
 // come into its window and the despawns (0x3016) of those gone out of it,
 // and forgets the sessions no longer there. It rides the open world's area
@@ -356,24 +347,35 @@ func reconcileGates(hub *world.Hub, ents []world.Entity) {
 	}
 	var todo []send
 	gates.mu.Lock()
-	for _, e := range ents {
+	// The gates and doors are the same for every player (round 1269).
+	type standing struct {
+		uid  uint32
+		g    *fgwGate
+		cell combat.Cell
+	}
+	var here []standing
+	for uid, g := range gates.byUID {
+		if g.hub == hub {
+			here = append(here, standing{uid, g, combat.CellOf(g.zone, g.pos.X, g.pos.Z)})
+		}
+	}
+	slices.SortFunc(here, func(a, b standing) int { return cmp.Compare(a.uid, b.uid) })
+	doorCells := make([]combat.Cell, len(doors))
+	for i, d := range doors {
+		doorCells[i] = combat.CellOf(d.zone, d.pos.X, d.pos.Z)
+	}
+	for i := range ents {
+		e := &ents[i]
 		if e.Session == nil {
 			continue
 		}
+		at := combat.CellOf(e.Zone, e.Pos.X, e.Pos.Z)
 		id := e.Session.ID()
 		have := gates.sent[id]
 		var pkts []*proto.Packet
-		uids := make([]uint32, 0, len(gates.byUID))
-		for uid := range gates.byUID {
-			uids = append(uids, uid)
-		}
-		sort.Slice(uids, func(i, j int) bool { return uids[i] < uids[j] })
-		for _, uid := range uids {
-			g := gates.byUID[uid]
-			if g.hub != hub {
-				continue
-			}
-			in := gateInView(g, e)
+		for _, st := range here {
+			uid, g := st.uid, st.g
+			in := e.Zone == g.zone && at.Near(st.cell, AOIRadius)
 			switch {
 			case in && !have[uid]:
 				if have == nil {
@@ -388,8 +390,8 @@ func reconcileGates(hub *world.Hub, ents []world.Entity) {
 			}
 		}
 		// Round 870: the layer's trigger doors, the same window (doors.go).
-		for _, d := range doors {
-			in := e.Zone == d.zone && combat.CellOf(e.Zone, e.Pos.X, e.Pos.Z).Near(combat.CellOf(d.zone, d.pos.X, d.pos.Z), d.reach())
+		for i, d := range doors {
+			in := e.Zone == d.zone && at.Near(doorCells[i], d.reach())
 			switch {
 			case in && !have[d.uid]:
 				if have == nil {

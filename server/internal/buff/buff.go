@@ -1162,13 +1162,15 @@ func (b *Books) DueAndLinks(now time.Time) ([]int64, []Record) {
 	b.mu.RLock()
 	defer b.mu.RUnlock()
 	var out []int64
+	nowMs := now.UnixMilli()
 	for owner, bk := range b.books {
 		due := false
-		for _, r := range bk.records {
-			if r.Expired(now) {
+		for i := range bk.records {
+			r := &bk.records[i] // a Record is large: looked at, not copied
+			if r.Dura > 0 && nowMs-r.Start.UnixMilli() >= r.Dura.Milliseconds() && r.Expired(now) {
 				due = true
 			} else if r.RogueRange > 0 && r.LinkSource {
-				links = append(links, r)
+				links = append(links, *r)
 			}
 		}
 		if due {

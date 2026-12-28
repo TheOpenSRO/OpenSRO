@@ -44,6 +44,7 @@
 package grounditem
 
 import (
+	"cmp"
 	"math"
 	"slices"
 	"strings"
@@ -193,6 +194,13 @@ type Hub struct {
 	// item never moves, and items and byCell change together (Drop,
 	// takeLocked).
 	byCell map[combat.Cell]map[int64]*Item
+	// owned and expiring are when items become everyone's and when they go,
+	// the soonest first, so that a pass looks at what is due and not at the
+	// whole ground (round 1269). One picked or released sooner stays in them
+	// until its time and is passed over then.
+	owned, expiring dueQueue
+	// start is what their times count from: the first drop's.
+	start time.Time
 	// now is swappable for tests.
 	now func() time.Time
 	// rules answers what a drop of an item needs from its reference row; nil
@@ -366,6 +374,13 @@ func (h *Hub) Drop(zone string, itemID int64, quantity int32, gold bool, x, y, z
 		h.byCell[cell] = make(map[int64]*Item)
 	}
 	h.byCell[cell][it.ID] = it
+	if h.start.IsZero() {
+		h.start = now
+	}
+	if it.OwnerID != 0 && !it.Bound {
+		h.owned.push(due{it.DroppedAt.Add(OwnershipWindow).Sub(h.start), it.ID})
+	}
+	h.expiring.push(due{it.ExpiresAt.Sub(h.start), it.ID})
 	metrics.ItemDropped(gold)
 	return *it
 }
@@ -554,11 +569,8 @@ func (h *Hub) ReleaseOwnerships() []Item {
 	defer h.mu.Unlock()
 	now := h.now()
 	var out []Item
-	for _, it := range h.items {
-		if it.Bound || !now.Before(it.ExpiresAt) {
-			continue
-		}
-		if it.OwnerID != 0 && !now.Before(it.DroppedAt.Add(OwnershipWindow)) {
+	for id, ok := h.owned.pop(now.Sub(h.start)); ok; id, ok = h.owned.pop(now.Sub(h.start)) {
+		if it := h.items[id]; it != nil && it.OwnerID != 0 && now.Before(it.ExpiresAt) {
 			it.OwnerID = 0
 			out = append(out, *it)
 		}
@@ -573,8 +585,8 @@ func (h *Hub) Expire() []Item {
 	defer h.mu.Unlock()
 	now := h.now()
 	var out []Item
-	for _, it := range h.items {
-		if !now.Before(it.ExpiresAt) {
+	for id, ok := h.expiring.pop(now.Sub(h.start)); ok; id, ok = h.expiring.pop(now.Sub(h.start)) {
+		if it := h.items[id]; it != nil {
 			out = append(out, *it)
 			h.takeLocked(it)
 		}
@@ -587,9 +599,5 @@ func (h *Hub) Expire() []Item {
 }
 
 func sortByID(items []Item) {
-	for i := 1; i < len(items); i++ {
-		for j := i; j > 0 && items[j-1].ID > items[j].ID; j-- {
-			items[j-1], items[j] = items[j], items[j-1]
-		}
-	}
+	slices.SortFunc(items, func(a, b Item) int { return cmp.Compare(a.ID, b.ID) })
 }
