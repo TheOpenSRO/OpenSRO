@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.861**, updated 2026-12-28.
+Client **v0.1.862**, updated 2026-12-28.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -327,7 +327,7 @@ Scale the HUD for high-DPI displays, customize hotbars and track quests, buffs a
 | Option window: Key Map | ✅ Supported | Select an action and press a new key to rebind it. |
 | Option window: Setting (Game) tab | ✅ Supported | Hide names, refuse whispers and requests, show state bars and more. |
 | Collection book | ✅ Supported | Collect the Forgotten World’s 32 talismans, read their stories and finish their quests. |
-| Option window: Extra Settings | ✅ Supported | Toggle the ping and FPS display, trade portraits and exchange log. |
+| Option window: Extra Settings | ✅ Supported | Toggle the ping and FPS display, trade portraits and exchange log. The display stays over the pet icons. |
 | Keybinds | ✅ Supported | Customize 33 shortcuts and the stall network key. Settings stay on your PC. |
 | Escape menu and Help window | ✅ Supported | Open settings, browse help and the quests for your level, return to login or exit the game. |
 | New player's guide | ✅ Supported | Short pages on the first login, step, fight, level and more. Read them again in the Help window. |
