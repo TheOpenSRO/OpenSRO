@@ -100,6 +100,10 @@ type fortressField struct {
 	keptAt    time.Time
 	// clearances are the times people are sent off a ground (fortressentry.go).
 	clearances []clearance
+	// coming are those an entrance let in who are not on the ground yet, by
+	// the order they asked in (fortressentry.go).
+	coming   map[uint64]comer
+	lastCome uint64
 }
 
 var fortressStanding atomic.Pointer[fortressField]

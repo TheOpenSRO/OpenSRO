@@ -7822,8 +7822,8 @@ none fighting: 1.8 cores, 2.5 GB, nobody dropped; the healing pass 59 ms, the mo
 
 That is the second finding: the gate counts who is inside and lets one in some time later, and while the
 count took seconds hundreds passed it at once, far over what the fortress holds. With the quick count the
-limit holds. OPEN: the count and the entry are still two steps, so a few who go in at the same moment can
-exceed it.
+limit holds. The count and the entry were still two steps, so a few who went in at the same moment could
+exceed it: closed in round 1271, a place is held from the count to the arrival.
 
 **Tests.** After every write of a membership or a union the kept answers are the tables' own, at a read that
 misses and at one that does not; a caller's change to a union stays its own. Every method that writes one

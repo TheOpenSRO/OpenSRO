@@ -103,14 +103,19 @@ func TestFortressGround1058(t *testing.T) {
 	}
 	inner, _ := network.PointByID(1)
 	outer, _ := network.PointByID(4)
-	enter := func(e world.Entity) uint16 { return enterFortress(ctx, inner, e) }
+	enterAt := func(p teleport.Point, e world.Entity) uint16 {
+		code, done := enterFortress(ctx, p, e)
+		done()
+		return code
+	}
+	enter := func(e world.Entity) uint16 { return enterAt(inner, e) }
 	if got := enter(bram); got != siege.ErrEntryNoPart {
 		t.Errorf("an outsider at the entrance: %#x", got)
 	}
 	if got := enter(aria); got != 0 {
 		t.Errorf("an attacker at the entrance: %#x", got)
 	}
-	if fortressOfPoint(outer) != 0 || enterFortress(ctx, outer, bram) != 0 {
+	if fortressOfPoint(outer) != 0 || enterAt(outer, bram) != 0 {
 		t.Error("the way out is asked for")
 	}
 	f := fortressStanding.Load()

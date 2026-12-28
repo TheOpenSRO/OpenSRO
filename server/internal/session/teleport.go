@@ -301,7 +301,9 @@ func (t *teleporter) use(ctx context.Context, sess *gateway.Session, p *proto.Pa
 	toFortress := fortressOfPoint(dest) != 0
 	if toFortress {
 		shared, party = nil, nil
-		if code := enterFortress(ctx, dest, current); code != 0 {
+		code, done := enterFortress(ctx, dest, current)
+		defer done()
+		if code != 0 {
 			return refuse(code, teleportRefusalReason(code), "gate", gateCode, "dest", dest.Code)
 		}
 	}

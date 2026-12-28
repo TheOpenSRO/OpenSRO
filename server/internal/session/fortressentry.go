@@ -28,28 +28,66 @@ func fortressOfPoint(p teleport.Point) int64 {
 	return 0
 }
 
+// comer is somebody on the way in, whose place on the ground is held.
+type comer struct{ fortress, character, guild int64 }
+
+// comeIn holds a place for c until done, and says who asked before and is
+// still on the way. Whoever is gone from that list by then has arrived, so a
+// count of the ground made after it misses nobody (round 1271).
+func (f *fortressField) comeIn(c comer) (before []comer, done func()) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, o := range f.coming {
+		if o.fortress == c.fortress && o.character != c.character {
+			before = append(before, o)
+		}
+	}
+	if f.coming == nil {
+		f.coming = map[uint64]comer{}
+	}
+	f.lastCome++
+	n := f.lastCome
+	f.coming[n] = c
+	return before, func() {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		delete(f.coming, n)
+	}
+}
+
 // enterFortress is why e may not go to a fortress's point, 0 when it may. Only
 // the entrances ask, and only during its war (READ s:0x4f2fb0, s:0x61d3d0).
-func enterFortress(ctx context.Context, dest teleport.Point, e world.Entity) uint16 {
+// Its place is held until done, which the caller calls once e has moved, or
+// will not.
+func enterFortress(ctx context.Context, dest teleport.Point, e world.Entity) (code uint16, done func()) {
+	done = func() {}
 	id, f := fortressOfPoint(dest), fortressStanding.Load()
 	if id == 0 || !strings.Contains(dest.Code, fortressGate) {
-		return 0
+		return 0, done
 	}
 	if inJobMode(ctx, e.CharacterID) {
-		return siege.ErrEntryJobSuit
+		return siege.ErrEntryJobSuit, done
 	}
-	side, fighting := f.sideIn(ctx, id, e.CharacterID)
+	guildID := guildIDOfCharacter(ctx, e.CharacterID)
+	side, fighting := f.sideOfGuild(id, guildID)
 	if !fighting {
-		return 0
+		return 0, done
 	}
 	var defenders, attackers int
 	sides := map[int64]siege.Side{} // by guild
 	if side != siege.Outsider {
+		var before []comer
+		before, done = f.comeIn(comer{id, e.CharacterID, guildID})
+		guilds := map[int64]int64{} // by character, whoever has or will have a place
+		for _, o := range before {
+			guilds[o.character] = o.guild
+		}
 		for _, o := range f.hub.AllEntities() {
-			if o.Session == nil || o.CharacterID == e.CharacterID || f.fortressAt(o.Zone, o.Pos) != id {
-				continue
+			if o.Session != nil && o.CharacterID != e.CharacterID && f.fortressAt(o.Zone, o.Pos) == id {
+				guilds[o.CharacterID] = guildIDOfCharacter(ctx, o.CharacterID)
 			}
-			g := guildIDOfCharacter(ctx, o.CharacterID)
+		}
+		for _, g := range guilds {
 			s, known := sides[g]
 			if !known {
 				s, _ = f.sideOfGuild(id, g)
@@ -63,14 +101,15 @@ func enterFortress(ctx context.Context, dest teleport.Point, e world.Entity) uin
 			}
 		}
 	}
-	guildID := guildIDOfCharacter(ctx, e.CharacterID)
 	f.mu.Lock()
-	defer f.mu.Unlock()
-	b := f.battles[id]
-	if b == nil {
-		return 0
+	if b := f.battles[id]; b != nil {
+		code = b.Enter(guildID, defenders, attackers, f.worlds[id].MaxUsers, time.Now())
 	}
-	return b.Enter(guildID, defenders, attackers, f.worlds[id].MaxUsers, time.Now())
+	f.mu.Unlock()
+	if code != 0 {
+		done()
+	}
+	return code, done
 }
 
 // outside is one of the entrances in the open world that lead to a fortress
