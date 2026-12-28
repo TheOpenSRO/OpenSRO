@@ -7483,6 +7483,21 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1247 — Healing, potions and player records, several characters at a time
+
+**What.** OURS. Three passes went through the characters one after another and spent most of the time
+waiting for the database or walking a leg on the ground mesh: regeneration (every 100 ms), the potion
+queues (every second) and, in the mover's pass, the records of the players a crossing brings into view.
+Each now works on up to eight characters at once (`eachOf`). One character still has one turn a pass, under
+the same locks as before. Records are joined in the old order and sent by the one goroutine.
+
+MEASURED, 2,500 bots on a private server (12-core laptop, 20 s each), before and after: potion pass
+327 ms and 102 ms, regeneration pass 43.4 ms and 12.2 ms. With round 1246 the monster pass takes 29 to
+33 ms there and the whole server 2.2 cores.
+
+**Tests.** `eachOf` runs every item once, at most eight at a time, and a slow item holds up no other. The
+regeneration, potion, view and spawn tests pass with the race detector.
+
 ## Round 1246 — The monster pass uses several cores
 
 **What.** OURS. One goroutine ran the whole monster pass. With a few hundred monsters awake it now hands
@@ -7503,8 +7518,6 @@ MEASURED as in round 1245, 1,000 bots: the pass took 90.6 ms on v0.1.860, 40.5 m
 **Tests.** With the race detector: a field of 1,920 monsters and 96 players over 150 passes, on one lane
 and on eight. No monster is left out, none keeps a lane's queues, brains and hub agree on every place,
 and moves and fights are as many within a tenth. `fan` hands out every index once and joins in order.
-
-**OPEN.** Not yet measured with more than 1,000 bots.
 
 ## Round 1245 — Half the server time for the same thousand players
 

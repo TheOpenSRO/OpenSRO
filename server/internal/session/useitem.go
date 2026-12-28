@@ -948,10 +948,11 @@ func RunPotionQueue(ctx context.Context, hub *world.Hub, chars character.Store, 
 // A character no longer in the world has its queue dropped: the engine's
 // lives on the PC object (pc+0x1d58), which leaves with the character.
 //
-// The pass steps the characters one after another, and RunPotionQueue calls
-// it synchronously, so a slow store call in one character's step, or a drink
-// of that character's holding its turn across a slow Heal, delays the later
-// steps of the same pass and the whole next pass, its listing included; that
+// The pass steps a few characters at a time (eachOf, round 1247; until then
+// one after another), and RunPotionQueue calls it synchronously, so a slow
+// store call in one character's step, or a drink of that character's holding
+// its turn across a slow Heal, delays the whole next pass, its listing
+// included; that
 // character's own drink, arriving meanwhile, waits for the step. What no
 // longer waits is every other character's drink, and a listing taken while a
 // drink is inside a store call: neither takes a lock held across one (round
@@ -961,11 +962,11 @@ func potionQueueTick(ctx context.Context, hub *world.Hub, chars character.Store,
 	if hub == nil || chars == nil || q == nil {
 		return
 	}
-	for _, id := range q.characters() {
+	eachOf(q.characters(), func(id int64) {
 		e, online := hub.EntityByCharacterID(id)
 		if !online {
 			q.drop(id)
-			continue
+			return
 		}
 		// A dead character's lists died with it (round 549): the kill emptied
 		// them (markDead, as GObjPC::FUN_004e67b0 does), and ApplyHPMPDelta
@@ -974,23 +975,23 @@ func potionQueueTick(ctx context.Context, hub *world.Hub, chars character.Store,
 		// kill (drop's disclosed window); it goes the same way.
 		if e.Life == world.LifeDead {
 			q.drop(id)
-			continue
+			return
 		}
 		c, changed, err := q.step(ctx, chars, deps.Mana, id)
 		if err != nil {
 			if logger != nil {
 				logger.Warn("potion queue: step failed", "character_id", id, "err", err)
 			}
-			continue
+			return
 		}
 		if !changed || e.Session == nil {
-			continue
+			return
 		}
 		// The stats reply is what the HUD already listens to (regen.go).
 		if result, err := buildCharacterStats(ctx, c, c.ID, deps.Equipment, deps.Items, deps.Skills, deps.Mana); err == nil {
 			_ = e.Session.Send(&proto.Packet{Opcode: OpCharacterStatsResult, Data: result.Encode()})
 		}
-	}
+	})
 }
 
 // UseItemHandler consumes one item from a bag slot and applies what it

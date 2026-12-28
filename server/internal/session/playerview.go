@@ -345,13 +345,25 @@ func spawnPlayersTo(d viewDeps, viewer world.Entity, others []world.Entity) {
 	}
 	v.mu.Unlock()
 	now := time.Now()
-	var built []playerSpawn
-	for _, o := range want {
+	// Round 1247: the records a few at a time, kept in want's order.
+	spawns := make([]*playerSpawn, len(want))
+	places := make([]int, len(want))
+	for i := range places {
+		places[i] = i
+	}
+	eachOf(places, func(i int) {
+		o := want[i]
 		if !buffBooks.CanSee(viewer.CharacterID, o.CharacterID) || !d.hub.Sees(viewer.Session.ID(), o.Session.ID()) {
-			continue
+			return
 		}
 		if s, ok := buildPlayerSpawn(d, o, now); ok {
-			built = append(built, s)
+			spawns[i] = &s
+		}
+	})
+	var built []playerSpawn
+	for _, s := range spawns {
+		if s != nil {
+			built = append(built, *s)
 		}
 	}
 	if len(built) == 0 {
