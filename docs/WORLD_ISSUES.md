@@ -7521,8 +7521,8 @@ arrivals are read shared.
 
 **Reads.** MEASURED at 3,000 players: three of five statements were reads, most of rows the server had just
 written. A shot, a turn on the spot and gold picked up dropped the kept row, and the next step read all of it.
-They change it now. In a transaction it changes when all of it stands (`txn.AfterOutcome`); after a rollback, an
-undone part or an unclear commit it is dropped and not kept again for 10 seconds. Kept characters, worn sets,
+They change it now. In a transaction it changes when all of it stands (`txn.AfterOutcome`); after a rollback or
+an undone part it is dropped, and after a commit that answered an error it is also not kept again for 10 seconds. Kept characters, worn sets,
 skills and guilds are read again after 5 minutes, 30 seconds before. The bag's highest slot is asked for only
 when a slot lies past the bag's size.
 

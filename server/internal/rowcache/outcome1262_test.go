@@ -59,9 +59,32 @@ func TestAmendInATransaction(t *testing.T) {
 		if v, _, ok := c.Get(ctx, 1); ok != tc.kept || ok && v != 6 {
 			t.Errorf("%s: %d %v afterwards, want kept %v", tc.name, v, ok, tc.kept)
 		}
-		// After one that did not clearly stand, a read is not kept either.
-		if _, ticket, ok := c.Get(ctx, 1); !ok && (ticket == nil) != (tc.name != "two writes") {
-			t.Errorf("%s: a ticket %v right afterwards", tc.name, ticket != nil)
+		// What was undone is certainly undone: the next read is kept.
+		if _, ticket, ok := c.Get(ctx, 1); !ok && ticket == nil {
+			t.Errorf("%s: nothing is kept right afterwards", tc.name)
+		}
+	}
+
+	// A commit that answers an error may have happened: nothing is kept for a
+	// while, neither the value nor a read's.
+	c := New(func(v int) int { return v })
+	_, ticket, _ := c.Get(ctx, 1)
+	c.Put(ticket, 5)
+	dying, cancel := context.WithCancel(ctx)
+	defer cancel()
+	tx, err := txn.Begin(dying, db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Amend(tx.Ctx, 1)(add)
+	c.Writing(tx.Ctx, 2)()
+	cancel()
+	if err := tx.Commit(); err == nil {
+		t.Fatal("precondition: the commit answers an error")
+	}
+	for id := int64(1); id <= 2; id++ {
+		if _, ticket, ok := c.Get(ctx, id); ok || ticket != nil {
+			t.Errorf("row %d is kept right after a commit nobody knows the end of", id)
 		}
 	}
 }

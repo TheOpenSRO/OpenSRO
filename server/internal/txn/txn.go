@@ -53,15 +53,13 @@ type sqlState struct {
 	next atomic.Int64 // savepoint names
 
 	mu    sync.Mutex
-	after []func(stands bool) // AfterEnd's and AfterOutcome's
+	after []func(Outcome) // AfterOutcome's
 	// undone: a savepoint was rolled back, so not all that was written stands.
 	undone atomic.Bool
 }
 
-// ended runs what AfterEnd and AfterOutcome registered. committed is false
-// after a rollback and after a commit that answered an error, which may or
-// may not have happened.
-func (st *sqlState) ended(committed bool) {
+// ended runs what AfterOutcome registered.
+func (st *sqlState) ended(o Outcome) {
 	if st == nil {
 		return
 	}
@@ -69,23 +67,32 @@ func (st *sqlState) ended(committed bool) {
 	after := st.after
 	st.after = nil
 	st.mu.Unlock()
-	stands := committed && !st.undone.Load()
+	if o == Stands && st.undone.Load() {
+		o = Undone
+	}
 	for _, f := range after {
-		f(stands)
+		f(o)
 	}
 }
 
-// AfterEnd has f run once the SQL transaction ctx carries has ended, by
-// commit or by rollback: the outermost one, when they are nested. False,
-// and f is not kept, when ctx carries none.
-func AfterEnd(ctx context.Context, f func()) bool {
-	return AfterOutcome(ctx, func(bool) { f() })
-}
+// Outcome is how a SQL transaction ended.
+type Outcome int
 
-// AfterOutcome is AfterEnd for an f that asks whether everything written in
-// the transaction stands: true only after a commit without an error, with no
-// savepoint rolled back on the way.
-func AfterOutcome(ctx context.Context, f func(stands bool)) bool {
+const (
+	// Undone: all or part of what was written is certainly gone, by a
+	// rollback or by a savepoint's.
+	Undone Outcome = iota
+	// Stands: everything written is there.
+	Stands
+	// Unsure: the commit answered an error. The database may have made it, or
+	// may still.
+	Unsure
+)
+
+// AfterOutcome has f run once the SQL transaction ctx carries has ended: the
+// outermost one, when they are nested. False, and f is not kept, when ctx
+// carries none.
+func AfterOutcome(ctx context.Context, f func(Outcome)) bool {
 	st := sqlFrom(ctx)
 	if st == nil {
 		return false
@@ -166,7 +173,11 @@ func (t *Tx) Commit() error {
 	t.end = true
 	if t.sp == "" {
 		err := t.tx.Commit()
-		sqlFrom(t.Ctx).ended(err == nil)
+		o := Stands
+		if err != nil {
+			o = Unsure
+		}
+		sqlFrom(t.Ctx).ended(o)
 		return err
 	}
 	_, err := t.tx.ExecContext(t.Ctx, "RELEASE SAVEPOINT "+t.sp)
@@ -181,7 +192,7 @@ func (t *Tx) Rollback() error {
 	}
 	t.end = true
 	if t.sp == "" {
-		defer sqlFrom(t.Ctx).ended(false)
+		defer sqlFrom(t.Ctx).ended(Undone) // no commit was asked for
 		return t.tx.Rollback()
 	}
 	sqlFrom(t.Ctx).undone.Store(true)

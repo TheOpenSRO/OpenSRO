@@ -28,8 +28,8 @@ import (
 const Age = 5 * time.Minute
 
 // unsure is how long nothing is kept of a row after a write that may or may
-// not have happened: one that answered an error, a transaction that did not
-// clearly commit. The database may still finish it, after a read that saw the
+// not have happened: one that answered an error, a transaction whose commit
+// did. The database may still finish it, after a read that saw the
 // row without it (round 1262).
 const unsure = 10 * time.Second
 
@@ -127,16 +127,16 @@ func (c *Cache[T]) Writing(ctx context.Context, id int64) (done func()) {
 	r.gen++
 	r.writes++
 	c.mu.Unlock()
-	end := func(stands bool) {
+	end := func(sure bool) {
 		c.mu.Lock()
 		defer c.mu.Unlock()
 		r.gen++
 		r.writes--
-		if !stands {
+		if !sure {
 			r.hold = c.now().Add(unsure)
 		}
 	}
-	if txn.AfterOutcome(ctx, end) {
+	if txn.AfterOutcome(ctx, func(o txn.Outcome) { end(o != txn.Unsure) }) {
 		return func() {}
 	}
 	return func() { end(ctx.Err() == nil) }
@@ -164,8 +164,7 @@ func (c *Cache[T]) Amend(ctx context.Context, id int64) (done func(change func(T
 	r.writes++
 	gen := r.gen
 	c.mu.Unlock()
-	end := func(change func(T) T) {
-		failed := change == nil
+	end := func(change func(T) T, sure bool) {
 		if valid = valid && change != nil; valid {
 			val = change(val)
 		}
@@ -174,22 +173,22 @@ func (c *Cache[T]) Amend(ctx context.Context, id int64) (done func(change func(T
 		if valid && r.gen == gen && r.writes == 1 {
 			r.val, r.valid = val, true // as old as it was: Age counts from the read
 		}
-		if failed {
+		if !sure {
 			r.hold = c.now().Add(unsure)
 		}
 		r.gen++
 		r.writes--
 	}
 	var made func(T) T // the writer's, on its own goroutine as its transaction is
-	if txn.AfterOutcome(ctx, func(stands bool) {
-		if !stands {
+	if txn.AfterOutcome(ctx, func(o txn.Outcome) {
+		if o != txn.Stands {
 			made = nil
 		}
-		end(made)
+		end(made, o != txn.Unsure)
 	}) {
 		return func(change func(T) T) { made = change }
 	}
-	return end
+	return func(change func(T) T) { end(change, change != nil) }
 }
 
 // Forget drops id's value, so the next read asks the database.
