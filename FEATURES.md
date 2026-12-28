@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.864**, updated 2026-12-28.
+Client **v0.1.865**, updated 2026-12-28.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -48,7 +48,7 @@ Create a character and pick a server.
 |---|---|---|
 | Login server | ✅ Supported | Sign in through OpenSRO or a server running OpenFilter. |
 | Login messages | ✅ Supported | See why login failed, how many attempts remain, or when a ban ends. |
-| Server list | ✅ Supported | Check server status and player counts before joining. |
+| Server list | ✅ Supported | See how busy each server is before joining. Crowded and FULL appear in red. |
 | Account registration | ✅ Supported | Create an account from the login screen. |
 | 3D title screen and intro | ✅ Supported | Fly over the world at startup. Servers can choose the intro, logo and music. |
 | Character select | ✅ Supported | Choose from up to four characters on a 3D stage. |
@@ -145,7 +145,7 @@ Fight monsters, challenge other players and unleash Berserk.
 | Auto-attack | ✅ Supported | Click once to keep attacking. Weapon mastery increases damage on some weapons. |
 | Skill attacks | ✅ Supported | Queue your next attack or click the ground to move when the current skill ends. |
 | Self and party buffs | ✅ Supported | Track party buffs and debuffs beside your portrait. Share Bard music with nearby allies. |
-| Status effects | ✅ Supported | Freeze, poison, stun or curse enemies. Warlocks can also plant delayed bombs. |
+| Status effects | ✅ Supported | Freeze, poison, stun or curse enemies. Frostbite and Slow reduce running speed. Warlocks can plant delayed bombs. |
 | Imbues and passives | ✅ Supported | Add elemental damage to weapon hits. Lightning can jump to a second enemy. |
 | Passive skills | ✅ Supported | Boost range, damage, recovery and defenses as you learn new ranks. |
 | Heals | ✅ Supported | Heal allies, restore mana or recover HP from enemies with Warlock Life Drain. |
@@ -416,7 +416,7 @@ Run a server and manage players, rewards and rules.
 | Control API reads | ✅ Supported | Look up guilds, storage and character details, including appearance and equipment stats for offline players. |
 | Control API admin changes | ✅ Supported | Adjust a character’s level, experience, skill points and gold. |
 | Scoped rules | ✅ Supported | Restrict skills, items, trades or PvP in specific areas. |
-| GM commands | ✅ Supported | Teleport, give items, level, spawn, notices and more |
+| GM commands | ✅ Supported | Teleport, give items, spawn monsters, send notices and remove PINs or lift PIN lockouts. |
 | GM kick and ban commands | ✅ Supported | Kick a player or block and unblock accounts. |
 | Original client in the world | ❌ Not yet | Original clients can reach character selection only. |
 | Crowd performance | 🔧 In progress | The server needs less than half the processor time it did for 1,000 hunting players. Larger crowds are still being tested. |
