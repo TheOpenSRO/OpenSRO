@@ -20,14 +20,19 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/leveldata"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/npcspawn"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/npctalk"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/specialty"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/species"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/timedjob"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/trade"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
 
-const fxGood = 2147 // ITEM_ETC_TRADE_CH_01
+const (
+	fxGood    = 2147 // ITEM_ETC_TRADE_CH_01
+	fxBargain = 9147 // a bargain good (TypeID4 2)
+)
 
 // The specialty trade over a real socket (round 801): a trader's buy into
 // the transport and its refusals, the quotation list on the 0xc open, the
@@ -39,6 +44,8 @@ func TestRound801SpecialtyTrade(t *testing.T) {
 	items := refdata.NewMemStore()
 	if err := items.ImportItems(ctx, []refdata.Item{
 		{ID: fxGood, CodeName: "ITEM_ETC_TRADE_CH_01", MaxStack: 5000, TypeID1: 3, TypeID2: 3, TypeID3: 8, TypeID4: 1,
+			Price: 4000, SellPrice: 4000, CanSell: true, CanPick: true},
+		{ID: fxBargain, CodeName: "ITEM_ETC_TRADE_CH_BARGAIN", MaxStack: 5000, TypeID1: 3, TypeID2: 3, TypeID3: 8, TypeID4: 2,
 			Price: 4000, SellPrice: 4000, CanSell: true, CanPick: true},
 	}); err != nil {
 		t.Fatal(err)
@@ -321,6 +328,73 @@ func TestRound801SpecialtyTrade(t *testing.T) {
 	}
 	sell(seller.UID, 0, 10)
 	expectFail(tradeErrStolen, "stolen goods at a specialty NPC")
+
+	// The bargain goods' ten minutes (timed job 7): whoever bought one may go
+	// on while the store is open. Closing it with goods aboard starts the time
+	// (0x320C {7, 600}); after closing it without any, opening it again does.
+	// Then a buy is refused.
+	timed := timedjob.NewMemStore()
+	SetSpecialtyDeps(SpecialtyDeps{
+		Board: specialty.NewBoard(rows, func(int64) int64 { return 4000 }),
+		Shops: specialty.Shops{"NPC_CH_SPECIAL": {{NPC: "NPC_CH_SPECIAL", Item: fxBargain, Specialty: true}},
+			"NPC_WC_SPECIAL": {{NPC: "NPC_WC_SPECIAL", Slot: 0, Item: 2151, Specialty: true}}},
+		Items: items, Chars: chars, SpecialGoods: true, Timed: timed,
+	})
+	empty := func() {
+		t.Helper()
+		if err := bags.RemoveItem(ctx, id, 0, 10); err != nil {
+			t.Fatal(err)
+		}
+	}
+	open := func() {
+		t.Helper()
+		c.send(npctalk.OpSelect, npctalk.EncodeEntity(seller.UID))
+		c.next(npctalk.OpSelectResult)
+		c.send(npctalk.OpOpen, append(npctalk.EncodeEntity(seller.UID), 0x0c))
+		if got := c.next(npctalk.OpOpenResult).Data; !bytes.Equal(got, []byte{1, 0x0c, 1}) {
+			t.Fatalf("0xB046 with bargain goods on sale: % x", got)
+		}
+	}
+	end := func() {
+		t.Helper()
+		c.send(npctalk.OpEnd, npctalk.EncodeEntity(seller.UID))
+		c.next(npctalk.OpEndResult)
+	}
+	end()
+	started := binary.LittleEndian.AppendUint32([]byte{7}, 600)
+	for _, again := range []bool{false, true} {
+		if !again {
+			empty()
+		}
+		open()
+		buy(0, 0, 10)
+		if got := c.next(OpItemMoveResult).Data; got[0] != 1 {
+			t.Fatalf("a bargain good: % x", got)
+		}
+		// Not refused for the time: the one slot is taken.
+		buy(0, 0, 10)
+		expectFail(ItemErrBagFull, "a second one while the store is open")
+		if again {
+			empty()
+			end()
+			if l, _ := timed.List(ctx, cid); len(l) != 1 || l[0].Ref != 0 {
+				t.Fatalf("closed without goods, the jobs: %+v", l)
+			}
+			open()
+		} else {
+			end()
+			empty()
+		}
+		if got := c.next(proto.OpTimedJobPush).Data; !bytes.Equal(got, started) {
+			t.Fatalf("0x320C (opened again: %v): % x, want % x", again, got, started)
+		}
+		buy(0, 0, 10)
+		expectFail(tradeErrTimedJob, "a bargain good within the ten minutes")
+		if l, _ := timed.List(ctx, cid); len(l) != 1 || l[0].Ref != 1 {
+			t.Fatalf("the jobs (opened again: %v): %+v", again, l)
+		}
+		_ = timed.Delete(ctx, cid, 7, "", 1)
+	}
 }
 
 // Who may pick a good off the ground (FUN_00525dc0's routing).

@@ -469,6 +469,9 @@ func endInteraction(sess *gateway.Session, hub *world.Hub) bool {
 	// Round 804 (caravan.go): and, his transport holding goods, registers
 	// his caravan.
 	caravanOnEnd(context.Background(), sess, hub, endedNPC, endedMode)
+	// Round 1267: the conversation's end turns the special trade purchase
+	// mark into the ten-minute job (s:0x5108ad..s:0x5108dc).
+	specialTradeOnEnd(context.Background(), sess, hub, endedNPC, endedMode)
 	return true
 }
 

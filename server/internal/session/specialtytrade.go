@@ -27,6 +27,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/shop"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/specialty"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/species"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/timedjob"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
@@ -78,10 +79,124 @@ const (
 	tradeErrNoTransport   uint16 = 5
 	tradeErrNoInteraction uint16 = 3
 	tradeErrDead          uint16 = 2
+	tradeErrTimedJob      uint16 = 0x18d1 // TIMED_JOB_SPECIAL_TRADE
 )
 
 // tradeLevelFloor is the buy's level test (GetLevel < 20 -> 0x184e).
 const tradeLevelFloor = 20
+
+// specialTradeTimedJobActive is HasTimedJob(TIMED_JOB_SPECIAL_TRADE, 1)
+// (READ s:0x618435; CTJ_SpecialTradeKeeper, category 7, job 1: ten minutes).
+// A store error is logged and reads as no job.
+func specialTradeTimedJobActive(ctx context.Context, store timedjob.Store, characterID int64, now time.Time) bool {
+	ok, err := hasSpecialTradeJob(ctx, store, characterID, 1, now)
+	if err != nil {
+		specialtyNow().d.Logger.Error("specialty: reading the timed jobs", "character", characterID, "err", err)
+		return false
+	}
+	return ok
+}
+
+// hasSpecialTradeJob tests the category-7 job of ref (0 the purchase mark,
+// 1 the ten-minute ban) and a non-zero error.
+func hasSpecialTradeJob(ctx context.Context, store timedjob.Store, characterID, ref int64, now time.Time) (bool, error) {
+	if store == nil {
+		return false, nil
+	}
+	jobs, err := store.List(ctx, characterID)
+	if err != nil {
+		return false, err
+	}
+	for _, j := range jobs {
+		if j.Type == timedSpecialTrade && j.Ref == ref && (j.End.IsZero() || now.Before(j.End)) {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+// markSpecialTradeBought is the start of job 7 / 0 after a bargain good is
+// bought (READ s:0x618654..s:0x618686): one that lasts 36,500 days and
+// refuses nothing.
+func markSpecialTradeBought(ctx context.Context, store timedjob.Store, characterID int64, now time.Time) {
+	if store == nil {
+		return
+	}
+	if ok, err := hasSpecialTradeJob(ctx, store, characterID, 0, now); err == nil && ok {
+		return
+	}
+	if err := store.Put(ctx, timedjob.Job{CharID: characterID, Type: timedSpecialTrade, Ref: 0,
+		Start: now, End: now.Add(specialTradeMark)}); err != nil {
+		specialtyNow().d.Logger.Error("specialty: saving the job 7 / 0", "character", characterID, "err", err)
+	}
+}
+
+// startSpecialTradeJob exchanges job 7 / 0 for job 7 / 1 when the specialty
+// store is opened again (READ s:0x51051f..s:0x510557, s:0x656170): ten
+// minutes, told to the owner with 0x320C {u8 7, u32 seconds left} (READ
+// s:0x6519a2..s:0x651a0f).
+func startSpecialTradeJob(ctx context.Context, sess *gateway.Session, store timedjob.Store, characterID int64, now time.Time) {
+	if store == nil {
+		return
+	}
+	ok, err := hasSpecialTradeJob(ctx, store, characterID, 0, now)
+	if err != nil {
+		specialtyNow().d.Logger.Error("specialty: reading the timed jobs", "character", characterID, "err", err)
+		return
+	}
+	if !ok {
+		return
+	}
+	if err := store.Delete(ctx, characterID, timedSpecialTrade, "", 0); err != nil {
+		specialtyNow().d.Logger.Error("specialty: deleting the job 7 / 0", "character", characterID, "err", err)
+		return
+	}
+	end := now.Add(specialTradeBan)
+	if err := store.Put(ctx, timedjob.Job{CharID: characterID, Type: timedSpecialTrade, Ref: 1,
+		Start: now, End: end}); err != nil {
+		specialtyNow().d.Logger.Error("specialty: saving the job 7 / 1", "character", characterID, "err", err)
+		return
+	}
+	if sess != nil {
+		data := binary.LittleEndian.AppendUint32([]byte{timedSpecialTrade}, uint32(specialTradeBan.Seconds()))
+		_ = sess.Send(&proto.Packet{Opcode: proto.OpTimedJobPush, Data: data})
+	}
+}
+
+// specialTradeOnEnd is s:0x510838..s:0x5108dc: the conversation's end takes
+// the purchase mark into the ten-minute job under the same conditions as the
+// caravan's registration (mode 5 or 6, an NPC of interaction 0x0c, and a
+// transport that holds goods).
+func specialTradeOnEnd(ctx context.Context, sess *gateway.Session, hub *world.Hub, npcUID uint32, mode byte) {
+	if sess == nil || (mode != 5 && mode != 6) {
+		return
+	}
+	hub = hub.For(sess)
+	if hub == nil {
+		return
+	}
+	e, ok := hub.EntityBySession(sess.ID())
+	if !ok {
+		return
+	}
+	pl, found := npcInZone(npcUID, e.Zone)
+	if !found || !npcHas(pl.npc.Interact, npctalk.IDSpecial) || !haveTradeItem(ctx, e.CharacterID) {
+		return
+	}
+	startSpecialTradeJob(ctx, sess, specialtyNow().d.Timed, e.CharacterID, time.Now())
+}
+
+// specialTradeMark and specialTradeBan are CTJ_SpecialTradeKeeper's two
+// lengths (READ s:0x651924 and s:0x651907): job 0 36,500 days, job 1 ten
+// minutes.
+const (
+	specialTradeMark = 36500 * 24 * time.Hour
+	specialTradeBan  = 10 * time.Minute
+)
+
+// timedSpecialTrade is CTJ_SpecialTradeKeeper's category (the special trade
+// timed job 7).
+const timedSpecialTrade = 7
 
 // SpecialtyDeps are the trade's tables (cmd/server).
 type SpecialtyDeps struct {
@@ -103,8 +218,11 @@ type SpecialtyDeps struct {
 	SafeOption, SafeNum int
 	SafeSet             bool
 	Items               ItemLookup
-	Chars               character.Store
-	Logger              *slog.Logger
+	// Timed is the timed-job store (round 1267: the special trade timed
+	// job, category 7 / job 1, refuses a bargain good with 0x18d1).
+	Timed  timedjob.Store
+	Chars  character.Store
+	Logger *slog.Logger
 }
 
 type specialtyRuntime struct {
@@ -287,6 +405,9 @@ func specialtyOpen(ctx context.Context, sess *gateway.Session, e world.Entity, n
 	if !rt.d.Board.Has(int64(npcRef)) {
 		return 0
 	}
+	// READ s:0x51051f..s:0x510557: opening the specialty store again turns
+	// the purchase mark into the ten-minute ban.
+	startSpecialTradeJob(ctx, sess, rt.d.Timed, e.CharacterID, time.Now())
 	sendTradePrices(ctx, sess, e.CharacterID, rt.d.Board.Prices(int64(npcRef)))
 	return 6
 }
@@ -543,6 +664,11 @@ func handleBuyToCOS(ctx context.Context, sess *gateway.Session, data []byte, d I
 	if it.TypeID4 == 2 && !rt.d.SpecialGoods {
 		return fail(tradeErrNotSelling)
 	}
+	// READ (s:0x618435): a bargain good is refused with
+	// 0x18d1 while the special trade timed job (category 7, job 1) runs.
+	if it.TypeID4 == 2 && specialTradeTimedJobActive(ctx, rt.d.Timed, e.CharacterID, time.Now()) {
+		return fail(tradeErrTimedJob)
+	}
 	if cartDistance(e, o, time.Now()) > specialty.LeashRange {
 		return fail(tradeErrTooFar)
 	}
@@ -613,6 +739,9 @@ func handleBuyToCOS(ctx context.Context, sess *gateway.Session, data []byte, d I
 		return err
 	}
 	refreshTradeScale(ctx, e.CharacterID)
+	if it.TypeID4 == 2 {
+		markSpecialTradeBought(ctx, rt.d.Timed, e.CharacterID, time.Now())
+	}
 	return nil
 }
 

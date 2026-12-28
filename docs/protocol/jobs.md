@@ -642,11 +642,21 @@ press of it (its handlers, c:0xd71470); it is hidden on a transport.
 
 ### Still OPEN
 
-The bargain goods' schedule; the timed job 7; the 0x42404 mode; the
+The bargain goods' schedule; the 0x42404 mode; the
 `FUN_0061aa40` rule list; a party's share of the sale; the option
 (`0x4f9ca0()+0x12a`) with which the calculator lists three stars instead of
 five; the order of the quotation rows; when the stock is written back; what a
 released transport's goods become.
+
+### The bargain goods' ten minutes (timed job 7, round 1267)
+
+READ. A bargain good (TypeID4 2) is refused 0x18d1 while timed job 7 / 1 runs
+(`s:0x618435`; `CTJ_SpecialTradeKeeper`), tested after 0x18af. Buying one writes job
+7 / 0 (`s:0x618654`..`s:0x618686`): 36,500 days, refuses nothing. It becomes job 7 / 1,
+ten minutes (`s:0x651907`), when a conversation in mode 5 or 6 with an NPC of
+interaction 0x0c ends while the transport holds goods (`s:0x510838`..`s:0x5108dc`), and
+when the store is opened again (`s:0x51051f`..`s:0x510557`). The client is told with
+`0x320C` {u8 7, u32 seconds left} (`s:0x6519a2`..`s:0x651a0f`).
 
 ## Job PvP (round 802)
 

@@ -7483,6 +7483,22 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1267 — Ten minutes without bargain goods after a trader bought some (pull request #86 from Zeidev)
+
+**What.** Whoever has bought a bargain good (TypeID4 2) of the specialty trade may go on buying them while the
+store is open. Then ten minutes start in which they are refused with 0x18d1. All other goods can still be bought.
+
+**READ.** The refusal is timed job 7 / 1, tested after the 0x18af of goods not on sale (`s:0x618435`). A bought
+bargain good writes job 7 / 0, which refuses nothing (`s:0x618654`). It is exchanged for job 7 / 1 when a
+conversation in mode 5 or 6 with an NPC of interaction 0x0c ends while the transport holds goods
+(`s:0x510838`, `s:0x5108ad`), and when the store is opened again (`s:0x51051f`). Job 7 / 1 lasts ten minutes
+(`s:0x651907`) and is told to the client with `0x320C` {u8 7, u32 seconds left} (`s:0x6519a2`).
+
+**OPEN.** Our client does not show the time left; what the original's client does with kind 7 is not read.
+
+**Tests.** Round 801's trade over a socket now also buys a bargain good, a second one with the store open, closes
+the store with goods aboard, or without any and opens it again, gets the `0x320C` and is refused.
+
 ## Round 1266 — A fortress's upgrade times start again when its owner changes (pull request #85 from Zeidev)
 
 **What.** When a war gives a fortress a new owner, the upgrade time of its structures starts again at the war's

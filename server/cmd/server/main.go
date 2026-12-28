@@ -2313,7 +2313,7 @@ func main() {
 	}
 	session.StartJobWeekly(ctx, *jobWeekDay, *jobWeekHour, logger)
 	// The specialty trade (round 801).
-	specialtyShops := loadSpecialty(ctx, logger, *specialtyShopsCSV, *quotationCSV, *tradeScale, *specialGoods, refItems, chars)
+	specialtyShops := loadSpecialty(ctx, logger, *specialtyShopsCSV, *quotationCSV, *tradeScale, *specialGoods, timedJobs, refItems, chars)
 	// The item mall (round 837).
 	mallCatalogue := loadMall(logger, *mallCSV)
 	// Round 844 lane G part 2: the guild stores' GP prices.

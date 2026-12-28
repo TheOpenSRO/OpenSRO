@@ -71,6 +71,7 @@ Thank you to everyone whose work is part of OpenSRO.
   - A fortress gate stops blows in any state ([#83](https://github.com/TheOpenSRO/OpenSRO/pull/83))
   - Items of the to-do list that are built are ticked ([#84](https://github.com/TheOpenSRO/OpenSRO/pull/84))
   - A fortress's upgrade times start again when its owner changes ([#85](https://github.com/TheOpenSRO/OpenSRO/pull/85))
+  - Ten minutes without bargain goods after a trader bought some ([#86](https://github.com/TheOpenSRO/OpenSRO/pull/86))
   - The cursor notices a window opening under a still mouse ([#15](https://github.com/TheOpenSRO/OpenSRO/pull/15))
   - The minimap's signs over its frame ([#14](https://github.com/TheOpenSRO/OpenSRO/pull/14))
   - The exchange trusts the union's allied guilds ([#16](https://github.com/TheOpenSRO/OpenSRO/pull/16))
