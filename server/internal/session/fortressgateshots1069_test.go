@@ -10,7 +10,8 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/siege"
 )
 
-// A shut gate keeps the blows of its two sides from each other.
+// A gate's static line keeps the blows of its two sides from each other in
+// any state (docs/protocol/siege.md "Blows through a gate").
 func TestFortressGateStopsBlows1069(t *testing.T) {
 	ctx := context.Background()
 	z := startItemField(t, rankSkills{})
@@ -60,12 +61,12 @@ func TestFortressGateStopsBlows1069(t *testing.T) {
 		t.Errorf("the refusal %q", got)
 	}
 	gate.State = siege.StateOpen
-	check("an open gate", false)
+	check("an open gate", true)
 	if claimThroughDoor(z.hub, aria, past) {
 		t.Error("an open gate stops a claimed step")
 	}
 	gate.State = siege.StateBroken
-	check("a broken gate", false)
+	check("a broken gate", true)
 	gate.State, gate.Kind = 0, siege.Barricade
 	check("a barricade", false)
 	if !claimThroughDoor(z.hub, aria, past) {
@@ -82,7 +83,7 @@ func TestFortressGateStopsBlows1069(t *testing.T) {
 	}
 	delete(z.f.battles, 1)
 	if mayStrikeMonster(aria.CharacterID, mob) {
-		t.Error("a shut gate lets blows through in peace")
+		t.Error("a gate lets blows through in peace")
 	}
 }
 
