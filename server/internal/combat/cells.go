@@ -253,6 +253,10 @@ func (h *Hub) Read(refs []Ref, do func(i int, m *Monster)) {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 	for i := range refs {
+		if i%stepStride == stepStride-1 {
+			h.mu.RUnlock() // the blows that wait get their turn (round 1265)
+			h.mu.RLock()
+		}
 		do(i, refs[i].m)
 	}
 }

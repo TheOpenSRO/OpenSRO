@@ -181,6 +181,12 @@ const (
 // CasterLookup answers for a record's caster.
 type CasterLookup func(sourceID int64, isMonster bool) CasterState
 
+// Breakable reports whether BreakOnHit could change anything: it ends root,
+// sleep and stun, and nothing else.
+func (h *Holder) Breakable() bool {
+	return h != nil && (h.Holds(SlotRoot) || h.Holds(SlotSleep) || h.Holds(SlotStun))
+}
+
 // BreakOnHit handles the states present *before* this blow adds its own
 // records. The magical subtotal clears root (0x58f491, 0x58fb3d) even
 // during incubation. Once per target, damage wakes sleep and can end

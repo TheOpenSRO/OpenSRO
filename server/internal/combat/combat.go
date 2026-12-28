@@ -11,6 +11,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/TheOpenSRO/OpenSRO/server/internal/combine"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/metrics"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
 )
@@ -765,6 +766,7 @@ func SPFor(maxHP int) int64 {
 // over a region line, ApplyDamage's kill takes it out.
 type Hub struct {
 	mu     sync.RWMutex
+	line   combine.Line // the blows (ApplyRolledDamage)
 	byID   map[int64]*Monster
 	nextID atomic.Int64
 	// cells, zoneCells and cellOf are the region-cell index (cells.go).
@@ -1321,9 +1323,11 @@ func (h *Hub) ApplyDamageFrom(id, attacker int64, amount int) (monster Monster, 
 // The callback runs once under the monster lock if the target still exists.
 // It must only do arithmetic on the prepared roll, with no other locks or I/O.
 func (h *Hub) ApplyRolledDamage(id, attacker int64, settle func(hp int) int) (monster Monster, died bool, ok bool, hits []Hit) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
+	h.line.Do(&h.mu, func() { monster, died, ok, hits = h.applyRolledDamageLocked(id, attacker, settle) })
+	return monster, died, ok, hits
+}
 
+func (h *Hub) applyRolledDamageLocked(id, attacker int64, settle func(hp int) int) (monster Monster, died bool, ok bool, hits []Hit) {
 	m, exists := h.byID[id]
 	if !exists {
 		return Monster{}, false, false, nil

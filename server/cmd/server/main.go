@@ -2048,6 +2048,8 @@ func main() {
 		if !clusterOpts.on() && envOr("OPENSRO_ROW_CACHE", "1") != "0" {
 			sqlChars.CacheRows()
 			sqlEq.CacheRows()
+			sqlInv.CacheRows()
+			sqlAvatars.CacheRows()
 			sqlSkills.CacheRows()
 			// Round 1258: hit points and last uses are written behind. The
 			// last flush runs before the pool closes (deferred after it).
@@ -3180,9 +3182,11 @@ func main() {
 		// emptied the bag looks the same, and gets a kit too, which is the
 		// cheaper mistake on a test server.
 		session.WorldHandlerWithHook(chars, eq, hub, func(ctx context.Context, c *character.Character) error {
-			// Round 1250: as enterOwned has the other two stores read again.
-			if k, ok := skills.(interface{ ForgetRow(int64) }); ok {
-				k.ForgetRow(c.ID)
+			// Round 1250: as enterOwned has the other stores read again.
+			for _, store := range []any{skills, inv, avatars} {
+				if k, ok := store.(interface{ ForgetRow(int64) }); ok {
+					k.ForgetRow(c.ID)
+				}
 			}
 			worn, err := eq.Get(ctx, c.ID)
 			if err != nil || len(worn) > 0 {

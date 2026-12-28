@@ -1,5 +1,17 @@
 # Release notes
 
+## v0.1.866 (2026-12-28)
+
+The server keeps up better when thousands are fighting
+
+- Players no longer wait for each other so much on a full server. Blows, spells, walking and item drops have their own way through now, so one busy moment holds up fewer others.
+- The server asks its database for much less. It remembers what it has just saved, so it need not read it back.
+- All the loot from one monster now reaches you together, and so do the moves of the monsters around you. Nothing is held back for it.
+- Items, gold and experience are saved at once, as before.
+- Attacks no longer pass through a fortress gate, whether it is shut, open or broken, as in the original. Thanks to Zeidev for #83 and #84.
+- For server owners: if you change a character, a worn item, a skill or a guild directly in the database, the server can take up to 5 minutes to notice. It notices a character's own changes sooner if the character logs in again. It was 30 seconds before.
+- Only the server changed. Your v0.1.865 game works with it as it is.
+
 ## v0.1.865 (2026-12-28)
 
 The server list shows full status labels and marks Crowded in red
@@ -198,12 +210,3 @@ NPCs fade in and out, and sending a pet to attack reveals you
 
 - NPCs now fade into view over two seconds and fade out when you walk away, as in the original. Before, they popped in and out.
 - Sending your pet to attack now ends your invisibility, stealth or transformation, as using a skill does. This change is on the server.
-
-## v0.1.846 (2026-12-26)
-
-Rules of the closed worlds
-
-- Entering the Job Temple now protects you for 15 seconds, as in the original, instead of 6.
-- Uniques inside the Forgotten World, the Jupiter temple and the fortress dungeon are no longer announced to the whole server. The original keeps them quiet.
-- Uniques in the other closed worlds, such as the Pharaoh tomb, are now announced when they appear.
-- These changes are on the server.

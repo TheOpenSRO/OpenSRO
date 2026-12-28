@@ -169,22 +169,24 @@ func TestSplitWantsRoom(t *testing.T) {
 func TestSplitSeveralStacksOneAtATime(t *testing.T) {
 	f := newCompoundFixture(t, nil, map[int64]int{cmpMaterial: 100, cmpRondo1: 100})
 	first := f.wire(cmpMaterial)
-	var later []func()
+	later := make(chan func(), 8)
 	alchemyAfter = func(d time.Duration, fn func()) {
 		if d != AlchemyDelay {
 			t.Errorf("waits %v", d)
 		}
-		later = append(later, fn)
+		later <- fn
 	}
 	if got := f.compound(AlchemyOpSplit, first, first+1); got != cmpDone(first, 50) {
 		t.Fatalf("got % x", got)
 	}
 	f.wantTotals(map[int64]int{cmpMaterial: 50, cmpRondo1: 0, cmpEarth: 50})
 	// The second has no Rondo left: its refusal ends the run.
-	if len(later) != 1 {
-		t.Fatalf("%d steps waiting, want 1", len(later))
+	select {
+	case next := <-later:
+		next()
+	case <-time.After(5 * time.Second):
+		t.Fatal("no step waiting, want 1")
 	}
-	later[0]()
 	if p := f.recv(); string(p.Data) != cmpRefused(compoundErrNoRondo) {
 		t.Fatalf("got % x", p.Data)
 	}

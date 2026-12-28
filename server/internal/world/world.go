@@ -12,11 +12,13 @@
 package world
 
 import (
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/combine"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
 )
 
@@ -163,6 +165,8 @@ func InView(a, b combat.Cell) bool {
 // it without copying the zone. Safe for concurrent use.
 type Hub struct {
 	mu        sync.RWMutex
+	line      combine.Line                  // those who start a move (StartMove)
+	paused    func()                        // tests: run where a pass lets the lock go
 	byZone    map[string]map[uint64]*Entity // zone -> session ID -> entity
 	bySession map[uint64]*Entity
 	// byChar and byName answer the lookups by character id and by name in
@@ -552,9 +556,7 @@ func (h *Hub) SetHeading(sess *gateway.Session, heading float64) bool {
 // Used by other systems (e.g. combat) that need to broadcast to everyone
 // present rather than "everyone except the session that triggered this".
 func (h *Hub) EntitiesInZone(zone string) []Entity {
-	h.mu.RLock()
-	defer h.mu.RUnlock()
-	return h.entitiesInZoneLocked(zone)
+	return h.pub.all(func(e *Entity) bool { return e.Zone == zone })
 }
 
 func (h *Hub) entitiesInZoneLocked(zone string) []Entity {
@@ -571,47 +573,43 @@ func (h *Hub) entitiesInZoneLocked(zone string) []Entity {
 // hub has it now (the ViewRadius window, round 737): who sees it and whom it
 // sees, itself included; nil when it is not in the world.
 func (h *Hub) ViewOfCharacter(characterID int64) []Entity {
-	h.mu.RLock()
-	defer h.mu.RUnlock()
-	e, ok := h.byChar[characterID]
+	v, ok := h.pub.chars.Load(characterID)
 	if !ok {
 		return nil
 	}
-	return h.viewAtLocked(e.Cell)
+	return h.viewAt(v.(*atomic.Pointer[Entity]).Load().Cell)
 }
 
 // ViewAt snapshots the visibility window of a stationary point, such as a
 // placed trap. Its caster may have crossed a block boundary since casting.
 func (h *Hub) ViewAt(zone string, pos Position) []Entity {
-	h.mu.RLock()
-	defer h.mu.RUnlock()
-	return h.viewAtLocked(CellOf(zone, pos))
+	return h.viewAt(CellOf(zone, pos))
 }
 
-func (h *Hub) viewAtLocked(cell combat.Cell) []Entity {
-	now := h.clock()
+func (h *Hub) viewAt(cell combat.Cell) []Entity {
+	now := h.pub.now()
 	var out []Entity
-	h.forWindowLocked(cell, func(o *Entity) { out = append(out, outLocked(o, now)) })
+	for _, w := range h.watchers(cell, nobody) {
+		if v, ok := h.pub.sessions.Load(w.Session.ID()); ok {
+			out = append(out, outLocked(v.(*atomic.Pointer[Entity]).Load(), now))
+		}
+	}
 	return out
 }
 
 // Sees reports whether the players on sessions a and b are both in the world
 // and in view of each other now (InView of their blocks).
 func (h *Hub) Sees(a, b uint64) bool {
-	h.mu.RLock()
-	defer h.mu.RUnlock()
-	ea, ok := h.bySession[a]
+	va, ok := h.pub.sessions.Load(a)
 	if !ok {
 		return false
 	}
-	eb, ok := h.bySession[b]
+	vb, ok := h.pub.sessions.Load(b)
 	if !ok {
 		return false
 	}
-	if ea.Held || eb.Held {
-		return false
-	}
-	return InView(ea.Cell, eb.Cell)
+	ea, eb := va.(*atomic.Pointer[Entity]).Load(), vb.(*atomic.Pointer[Entity]).Load()
+	return !ea.Held && !eb.Held && InView(ea.Cell, eb.Cell)
 }
 
 // AllEntities returns every entity currently in the world, in any zone.
@@ -626,14 +624,12 @@ func (h *Hub) AllEntities() []Entity {
 // SnapshotWithArrival pairs the roster with an arrival watermark. Any
 // session added after this snapshot has a strictly higher Entity.Arrival.
 func (h *Hub) SnapshotWithArrival() ([]Entity, uint64) {
+	// An arrival takes its number and is published in one hold of the lock:
+	// whoever has a number up to this one is there to be read by now.
 	h.mu.RLock()
-	defer h.mu.RUnlock()
-	now := h.clock()
-	out := make([]Entity, 0, len(h.bySession))
-	for _, e := range h.bySession {
-		out = append(out, outLocked(e, now))
-	}
-	return out, arrivalSeq.Load()
+	through := arrivalSeq.Load()
+	h.mu.RUnlock()
+	return h.pub.all(nil), through
 }
 
 type arrival struct {
@@ -646,8 +642,32 @@ type arrival struct {
 // whole zone is a safe superset. Both paths include held players and use
 // current leg positions, just like EntitiesInZone.
 func (h *Hub) ZoneCandidates(zone string, sessionIDs []uint64, through uint64) []Entity {
-	if h.pub.newest.Load() <= through {
-		return h.pub.candidates(zone, sessionIDs, through)
+	// The indexed first and the arrivals after: somebody who arrives anew in
+	// between (a teleport) is found as an arrival, never in neither.
+	out := h.pub.candidates(zone, sessionIDs, through)
+	newest := h.pub.newest.Load()
+	if newest <= through {
+		return out
+	}
+	if late, ok := h.pub.arrivedSince(through, newest); ok {
+		now := h.pub.now()
+		for _, a := range late {
+			if v, ok := h.pub.sessions.Load(a.sessionID); ok {
+				if e := v.(*atomic.Pointer[Entity]).Load(); e.Zone == zone && e.Arrival == a.seq {
+					i := len(out)
+					if slices.Contains(sessionIDs, a.sessionID) { // indexed, and arrived anew: once
+						for i = 0; i < len(out) && out[i].Session.ID() != a.sessionID; i++ {
+						}
+					}
+					if i < len(out) {
+						out[i] = outLocked(e, now)
+					} else {
+						out = append(out, outLocked(e, now))
+					}
+				}
+			}
+		}
+		return out
 	}
 	h.mu.RLock()
 	defer h.mu.RUnlock()
@@ -655,7 +675,7 @@ func (h *Hub) ZoneCandidates(zone string, sessionIDs []uint64, through uint64) [
 		return h.entitiesInZoneLocked(zone)
 	}
 	now := h.clock()
-	out := make([]Entity, 0, len(sessionIDs))
+	out = out[:0]
 	for _, id := range sessionIDs {
 		if e := h.bySession[id]; e != nil && e.Zone == zone && e.Arrival <= through {
 			out = append(out, outLocked(e, now))
@@ -722,6 +742,7 @@ func (h *Hub) insertLocked(e *Entity) {
 	id := e.Session.ID()
 	h.recent[h.nextRecent] = arrival{id, e.Arrival}
 	h.nextRecent = (h.nextRecent + 1) % len(h.recent)
+	h.pub.arrivedLocked(arrival{id, e.Arrival})
 	e.Cell = CellOf(e.Zone, e.Pos)
 	h.bySession[id] = e
 	if h.byZone[e.Zone] == nil {

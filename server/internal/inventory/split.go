@@ -83,6 +83,7 @@ func (m *MemStore) SplitItem(ctx context.Context, characterID int64, from, to, c
 
 // SplitItem implements Splitter, in one transaction.
 func (s *SQLStore) SplitItem(ctx context.Context, characterID int64, from, to, count int) error {
+	defer s.kept.Writing(ctx, characterID)()
 	reach := s.capacityFor(ctx, characterID)
 	place := s.placeCapacityFor(ctx, characterID)
 	if from < 0 || from >= reach || to < 0 || to >= place || from == to {
@@ -198,6 +199,7 @@ func (m *MemStore) PlaceItemInstance(ctx context.Context, characterID int64, slo
 
 // PlaceItemInstance implements Placer.
 func (s *SQLStore) PlaceItemInstance(ctx context.Context, characterID int64, slot int, itemID int64, quantity int, inst Instance) error {
+	defer s.kept.Writing(ctx, characterID)()
 	if slot < 0 || slot >= s.placeCapacityFor(ctx, characterID) || quantity <= 0 {
 		return ErrInvalidSlot
 	}

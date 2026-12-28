@@ -1,6 +1,9 @@
 package buff
 
-import "time"
+import (
+	"slices"
+	"time"
+)
 
 // A summon follows its owner's most recent direct attack. READ at
 // 0x582750: it has a separate last-attack clock and target stamp. The
@@ -23,6 +26,12 @@ func newSummon(interval time.Duration) *summonState {
 // MarkSummon returns a wake-up time only for the first hit. Further blows
 // before that time replace its target, including clearing a dead target.
 func (b *Books) MarkSummon(owner, target int64, player bool, now time.Time) (token uint32, wait time.Duration) {
+	b.mu.RLock()
+	none := !b.summonsLocked(owner, now)
+	b.mu.RUnlock()
+	if none {
+		return 0, 0 // most attackers have no summon (round 1265)
+	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	bk := b.books[owner]
@@ -42,6 +51,13 @@ func (b *Books) MarkSummon(owner, target int64, player bool, now time.Time) (tok
 		return r.Token, max(0, s.last.Add(s.interval).Sub(now))
 	}
 	return 0, 0
+}
+
+// summonsLocked reports whether owner has a summon out. The caller holds the
+// lock, shared or not.
+func (b *Books) summonsLocked(owner int64, now time.Time) bool {
+	bk := b.books[owner]
+	return bk != nil && slices.ContainsFunc(bk.records, func(r Record) bool { return r.summon != nil && !r.Expired(now) })
 }
 
 // TakeSummon consumes a queued strike only on the original, live token.

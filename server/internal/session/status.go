@@ -214,8 +214,15 @@ func statusDice(memory *combat.ChanceTracker, ownerID int64) statuseffect.Roller
 // deals no damage (READ 0x593ac9..0x593c8f). Do this before adding any
 // new states. Ordinary status ticks and starting a buff are not attacks.
 func (s *statusRuntime) hitCharacter(hub *world.Hub, id int64, magic bool) {
-	s.mu.Lock()
+	s.mu.RLock()
 	h := s.pcs[id]
+	none := !h.Breakable()
+	s.mu.RUnlock()
+	if none {
+		return // nothing a hit could break: nearly every blow (round 1265)
+	}
+	s.mu.Lock()
+	h = s.pcs[id]
 	if !h.BreakOnHit(magic, statusDice(s.recovery, id)) {
 		s.mu.Unlock()
 		return
@@ -228,8 +235,15 @@ func (s *statusRuntime) hitCharacter(hub *world.Hub, id int64, magic bool) {
 }
 
 func (s *statusRuntime) hitMonster(d combatDeps, m combat.Monster, magic bool) {
-	s.mu.Lock()
+	s.mu.RLock()
 	h := s.mobs[m.ID]
+	none := !h.Breakable()
+	s.mu.RUnlock()
+	if none {
+		return // nothing a hit could break: nearly every blow (round 1265)
+	}
+	s.mu.Lock()
+	h = s.mobs[m.ID]
 	if !h.BreakOnHit(magic, statusDice(s.recovery, monsterKey(m.ID))) {
 		s.mu.Unlock()
 		return
@@ -271,11 +285,11 @@ func (s *statusRuntime) applyToMonster(d combatDeps, characterID int64, castRow 
 	clampResists(&target)
 	// READ 0x5906e6: param 169 belongs to the target. A monster with
 	// disease has the same bonus to subsequent status rolls as a player.
-	s.mu.Lock()
+	s.mu.RLock()
 	if h := s.mobs[monsterID]; h != nil {
 		target.Disease = h.Disease()
 	}
-	s.mu.Unlock()
+	s.mu.RUnlock()
 	applyStatusPassives(characterID, castRow, runs, &target)
 	recs := statuseffect.ResolveAll(runs, target, s.ms(now), statusRoller(characterID))
 	if len(recs) == 0 {
@@ -805,12 +819,19 @@ func (s *statusRuntime) forgetRecovery(key int64) {
 // gone; a respawn is a new monster with a new id -- cmd/server
 // maintainMonster), so nothing is sent.
 func (s *statusRuntime) forgetMonster(id int64) {
-	s.mu.Lock()
-	delete(s.mobs, id)
-	delete(s.legPct, id)
-	delete(s.mobDeps, id)
-	s.forgetRecovery(monsterKey(id))
-	s.mu.Unlock()
+	s.mu.RLock()
+	_, held := s.mobs[id]
+	_, leg := s.legPct[id]
+	_, deps := s.mobDeps[id]
+	s.mu.RUnlock()
+	if held || leg || deps { // most die without one (round 1265)
+		s.mu.Lock()
+		delete(s.mobs, id)
+		delete(s.legPct, id)
+		delete(s.mobDeps, id)
+		s.mu.Unlock()
+	}
+	s.forgetRecovery(monsterKey(id)) // the tracker has locks of its own
 	// Round 785: its knock, its debuffs and their rows go with it.
 	forgetKnock(id)
 	forgetMonsterBuffs(id)
@@ -878,6 +899,29 @@ type pcNow struct {
 	hp    int
 }
 
+// refresh makes a push of step's what holds now: a blow may have woken
+// somebody since, and its message must not be followed by an older state.
+func (s *statusRuntime) refresh(p statusPush) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	in := s.pcs
+	if p.monster {
+		in = s.mobs
+	}
+	now := &ObjectStatus{OwnerKind: p.msg.OwnerKind, OwnerID: p.msg.OwnerID} // no holder: no state
+	if h := in[p.msg.OwnerID]; h != nil {
+		now.Mask, now.Levels = h.Mask(), h.Levels()
+		if !p.monster {
+			now = characterStatus(p.msg.OwnerID, h)
+		}
+	}
+	*p.msg = *now
+}
+
+// statusStride is how many holders step looks at before it lets others at the
+// lock (round 1265, OURS). Each holder's step is its own.
+const statusStride = 64
+
 // step is one pass over every holder at now. Under the runtime's lock it only
 // expires and ticks the records (Holder.Step) and notes what to deal and what
 // to announce; the store reads come before it and the damage, the kills and
@@ -940,7 +984,19 @@ func (s *statusRuntime) step(ctx context.Context, now time.Time) {
 			delete(s.legPct, id)
 		}
 	}
-	for id, h := range s.mobs {
+	mobs := make([]int64, 0, len(s.mobs))
+	for id := range s.mobs {
+		mobs = append(mobs, id)
+	}
+	for i, id := range mobs {
+		if i%statusStride == statusStride-1 {
+			s.mu.Unlock() // the blows that wait get their turn
+			s.mu.Lock()
+		}
+		h := s.mobs[id]
+		if h == nil {
+			continue // gone meanwhile
+		}
 		mm, md := monsOf(id)
 		m, ok := monsterOf(mm, id)
 		if !ok || m.HP <= 0 {
@@ -969,10 +1025,14 @@ func (s *statusRuntime) step(ctx context.Context, now time.Time) {
 			delete(s.mobDeps, id)
 		}
 	}
-	for id, h := range s.pcs {
-		p, seen := pcs[id]
-		if !seen {
-			continue // afflicted after the reads: the next pass
+	for i, id := range ids { // one afflicted after the reads: the next pass
+		if i%statusStride == statusStride-1 {
+			s.mu.Unlock()
+			s.mu.Lock()
+		}
+		h, p := s.pcs[id], pcs[id]
+		if h == nil {
+			continue
 		}
 		if !p.alive {
 			// Dead, or gone from the world: the states end (OURS for the
@@ -1004,6 +1064,7 @@ func (s *statusRuntime) step(ctx context.Context, now time.Time) {
 	s.mu.Unlock()
 
 	for _, p := range pushes {
+		s.refresh(p)
 		if p.monster {
 			ph, pm := hub, mons
 			if p.mons != nil {
@@ -1131,6 +1192,11 @@ func (s *statusRuntime) dealMonsterTick(ctx context.Context, d combatDeps, mt mo
 func (s *statusRuntime) dealCharacterTick(ctx context.Context, d strikeDeps, st RegenDeps, ct characterTick) bool {
 	if d.chars == nil || deadCharacter(d.hub, ct.id) {
 		return true
+	}
+	if d.hub != nil {
+		if _, in := entityOf(d.hub, ct.id); !in {
+			return true // left since the pass looked: nobody to hurt
+		}
 	}
 	// Preserve the source on delayed PvP damage. Recheck the relationship
 	// before charging damage, without sending a fresh refusal on every tick.

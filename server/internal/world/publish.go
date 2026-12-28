@@ -30,6 +30,13 @@ type published struct {
 	crossing atomic.Uint64
 	// newest is the hub's latest arrival (Entity.Arrival).
 	newest atomic.Uint64
+	// lately is the last arrivals, oldest first, a slice never written again
+	// once stored: at most latelyKept of them.
+	lately atomic.Pointer[[]arrival]
+	// pending is the list with a newcomer on it who is not published yet. The
+	// hub's lock guards it.
+	pending *[]arrival
+	size    atomic.Int64 // sessions, about
 	// clock is the hub's when it is not time.Now.
 	clock atomic.Pointer[func() time.Time]
 }
@@ -47,6 +54,64 @@ func (p *published) read(index *sync.Map, id any) (Entity, bool) {
 		return Entity{}, false
 	}
 	return outLocked(v.(*atomic.Pointer[Entity]).Load(), p.now()), true
+}
+
+// nobody is no session's id.
+const nobody = ^uint64(0)
+
+// latelyKept is how many arrivals are published. An index is a tenth of a
+// second old, at most a few seconds on a server in trouble.
+const latelyKept = 256
+
+// arrivedLocked publishes an arrival. The one who arrives is not published
+// yet; until then readers of the old list find newest ahead of it and ask
+// under the lock. Caller must hold the hub's lock for writing.
+func (p *published) arrivedLocked(a arrival) {
+	var had []arrival
+	if l := p.lately.Load(); l != nil {
+		had = *l
+	}
+	if len(had) >= latelyKept {
+		had = had[len(had)-latelyKept+1:]
+	}
+	list := append(append(make([]arrival, 0, len(had)+1), had...), a)
+	p.pending = &list
+}
+
+// arrivedSince is the arrivals after through, where the published list holds
+// them all, up to newest.
+func (p *published) arrivedSince(through, newest uint64) ([]arrival, bool) {
+	l := p.lately.Load()
+	if l == nil || len(*l) == 0 || (*l)[len(*l)-1].seq < newest {
+		return nil, false
+	}
+	list := *l
+	if len(list) >= latelyKept && list[0].seq > through {
+		return nil, false // older ones may be missing
+	}
+	i := len(list)
+	for i > 0 && list[i-1].seq > through {
+		i--
+	}
+	return list[i:], true
+}
+
+// all is everyone in the hub that keep takes, nil for everyone. It copies
+// thousands, several times a second: under the hub's lock every step taken
+// meanwhile waited for it (round 1265).
+func (p *published) all(keep func(*Entity) bool) []Entity {
+	now := p.now()
+	var out []Entity
+	if keep == nil {
+		out = make([]Entity, 0, p.size.Load())
+	}
+	p.sessions.Range(func(_, v any) bool {
+		if e := v.(*atomic.Pointer[Entity]).Load(); keep == nil || keep(e) {
+			out = append(out, outLocked(e, now))
+		}
+		return true
+	})
+	return out
 }
 
 // candidates is ZoneCandidates when nobody has arrived since the index.
@@ -81,9 +146,14 @@ func publishLocked(e *Entity) {
 // changing zones is never missing in between. Caller must hold h.mu for
 // writing.
 func (h *Hub) syncLocked(sessionID uint64, characterIDs ...int64) {
+	defer func() { h.pub.size.Store(int64(len(h.bySession))) }()
 	if e := h.bySession[sessionID]; e != nil {
 		publishLocked(e)
 		h.pub.sessions.Store(sessionID, e.slot)
+		if l := h.pub.pending; l != nil {
+			h.pub.lately.Store(l) // the newcomer can be read now
+			h.pub.pending = nil
+		}
 	} else {
 		h.pub.sessions.Delete(sessionID)
 	}

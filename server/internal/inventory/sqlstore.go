@@ -4,9 +4,11 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/durability"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/rowcache"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
 
 	_ "github.com/jackc/pgx/v5/stdlib" // driver registration ("pgx")
@@ -96,6 +98,7 @@ type SQLStore struct {
 	// ownsDB is false for a store opened on a shared pool (NewSQLStoreOwned),
 	// which Close leaves open for the others.
 	ownsDB bool
+	kept   *rowcache.Cache[[]Slot] // List, between writes (CacheRows)
 }
 
 // TxDB implements txn.TxDBer: the database an action over this store runs
@@ -256,8 +259,30 @@ func (s *SQLStore) lock(ctx context.Context, q txn.Querier, owner int64) error {
 	return txn.LockOwner(ctx, q, s.table, owner)
 }
 
+// CacheRows keeps each owner's list between reads (round 1265, as round
+// 1245's worn sets): every blow asks what costume is worn, every pickup what
+// the bag holds. Only for a table that this store alone writes. Every method
+// that writes a slot says so first (TestEverySlotWriterAnnouncesItself).
+func (s *SQLStore) CacheRows() { s.kept = rowcache.New(cloneSlots) }
+
+// ForgetRow drops what is kept of owner: it enters the world.
+func (s *SQLStore) ForgetRow(owner int64) { s.kept.Forget(owner) }
+
+// cloneSlots copies a list with what its slots point at.
+func cloneSlots(in []Slot) []Slot {
+	out := slices.Clone(in)
+	for i := range out {
+		out[i].MagParams = cloneParams(out[i].MagParams)
+	}
+	return out
+}
+
 // List implements Store.
 func (s *SQLStore) List(ctx context.Context, characterID int64) ([]Slot, error) {
+	val, ticket, ok := s.kept.Get(ctx, characterID)
+	if ok {
+		return val, nil
+	}
 	rows, err := txn.Conn(ctx, s.db).QueryContext(ctx,
 		s.q(`SELECT slot, item_id, quantity, variance, durability, opt_level, mag_params, adv_elixir, creator, model_item_id, sockets FROM %s WHERE character_id = $1 ORDER BY slot`),
 		characterID)
@@ -292,6 +317,11 @@ func (s *SQLStore) List(ctx context.Context, characterID int64) ([]Slot, error) 
 	}
 	// Persist the instances legacy rows just received, so the roll happens
 	// once and every later read agrees with this one.
+	if len(legacy) == 0 {
+		s.kept.Put(ticket, out)
+		return out, nil
+	}
+	defer s.kept.Writing(ctx, characterID)()
 	for _, sl := range legacy {
 		if _, err := txn.Conn(ctx, s.db).ExecContext(ctx,
 			s.q(`UPDATE %s SET variance = $1, durability = $2 WHERE character_id = $3 AND slot = $4`),
@@ -324,6 +354,7 @@ func (s *SQLStore) AddItemInstance(ctx context.Context, characterID, itemID int6
 
 // SetDurability implements Store.
 func (s *SQLStore) SetDurability(ctx context.Context, characterID int64, slot int, durabilityLeft int) error {
+	defer s.kept.Writing(ctx, characterID)()
 	if !s.reachable(ctx, characterID, slot) {
 		return ErrInvalidSlot
 	}
@@ -341,6 +372,7 @@ func (s *SQLStore) SetDurability(ctx context.Context, characterID int64, slot in
 
 // SetInstance implements Store.
 func (s *SQLStore) SetInstance(ctx context.Context, characterID int64, slot int, inst Instance) error {
+	defer s.kept.Writing(ctx, characterID)()
 	if !s.reachable(ctx, characterID, slot) {
 		return ErrInvalidSlot
 	}
@@ -359,6 +391,7 @@ func (s *SQLStore) SetInstance(ctx context.Context, characterID int64, slot int,
 // MutateItem implements Mutator: one UPDATE of the row, guarded by the item
 // it must hold, so the row keeps its slot and serial.
 func (s *SQLStore) MutateItem(ctx context.Context, owner int64, slot int, wantItem, newItem int64, inst Instance) error {
+	defer s.kept.Writing(ctx, owner)()
 	if !s.reachable(ctx, owner, slot) {
 		return ErrInvalidSlot
 	}
@@ -384,6 +417,7 @@ func (s *SQLStore) MutateItem(ctx context.Context, owner int64, slot int, wantIt
 }
 
 func (s *SQLStore) addItem(ctx context.Context, characterID, itemID int64, quantity int, inst Instance) error {
+	defer s.kept.Writing(ctx, characterID)()
 	maxStack, err := s.maxStacks.GetMaxStack(ctx, itemID)
 	if err != nil {
 		return fmt.Errorf("inventory: looking up max stack for item %d: %w", itemID, err)
@@ -520,6 +554,7 @@ func (s *SQLStore) takeLocked(ctx context.Context, tx txn.Querier, owner int64, 
 
 // TakeItem implements Taker, in one transaction (or inside the context's).
 func (s *SQLStore) TakeItem(ctx context.Context, owner int64, slot, quantity int, wantItem int64) (int64, Instance, error) {
+	defer s.kept.Writing(ctx, owner)()
 	if !s.reachable(ctx, owner, slot) {
 		return 0, Instance{}, ErrInvalidSlot
 	}
@@ -543,6 +578,7 @@ func (s *SQLStore) TakeItem(ctx context.Context, owner int64, slot, quantity int
 
 // RemoveItem implements Store.
 func (s *SQLStore) RemoveItem(ctx context.Context, characterID int64, slot int, quantity int) error {
+	defer s.kept.Writing(ctx, characterID)()
 	if !s.reachable(ctx, characterID, slot) {
 		return ErrInvalidSlot
 	}
@@ -577,6 +613,7 @@ func (s *SQLStore) RemoveItem(ctx context.Context, characterID int64, slot int, 
 // and a slot held past it (SetKeepHeld) may be emptied or merged from but not
 // swapped into -- a swap would place the other item there.
 func (s *SQLStore) MoveItem(ctx context.Context, characterID int64, from, to int) error {
+	defer s.kept.Writing(ctx, characterID)()
 	reach := s.capacityFor(ctx, characterID)
 	place := s.placeCapacityFor(ctx, characterID)
 	if from < 0 || from >= reach || to < 0 || to >= place {

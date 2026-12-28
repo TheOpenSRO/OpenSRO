@@ -458,8 +458,17 @@ func (h *Hub) StartMove(sess *gateway.Session, o MoveOrder) (r MoveResult, statu
 	if to := h.routed(sess); to != nil {
 		return to.StartMove(sess, o)
 	}
-	h.mu.Lock()
-	defer h.unlockAndWatch(&r)
+	h.line.Do(&h.mu, func() { r, status = h.startMoveLocked(sess, o) })
+	if status == MoveAccepted {
+		metrics.MoveLeg(o.Heading)
+	}
+	if r.refiled { // see unlockAndWatch
+		r.Watchers = h.watchers(r.Entity.Cell, r.Entity.Session.ID())
+	}
+	return r, status
+}
+
+func (h *Hub) startMoveLocked(sess *gateway.Session, o MoveOrder) (r MoveResult, status MoveStatus) {
 	now := h.clock()
 	e, ok := h.bySession[sess.ID()]
 	if !ok {
@@ -522,7 +531,6 @@ func (h *Hub) StartMove(sess *gateway.Session, o MoveOrder) (r MoveResult, statu
 	h.refileLocked(e, now, &r)
 	r.Entity = *e
 	publishLocked(e)
-	metrics.MoveLeg(o.Heading)
 	return r, MoveAccepted
 }
 
@@ -590,6 +598,11 @@ type Pass struct {
 	Moved []Entity
 }
 
+// passStride is how many movers a pass takes before it lets others at the
+// lock (round 1265, OURS). One mover's step is its own; nothing about a pass
+// needs the others to stand still.
+const passStride = 128
+
 // AdvanceMovers is the periodic pass over the characters with a leg: each
 // one's stored position is brought up to now, a leg that arrived ends, a
 // heading run past HeadingRunLimit ends, and the ones whose position crossed
@@ -603,6 +616,7 @@ type Pass struct {
 // their own windows).
 func (h *Hub) AdvanceMovers(speedOf func(characterID int64) float64) Pass {
 	var speeds map[int64]float64
+	asked := h.pub.now() // a leg begun from here on has its speed already
 	if speedOf != nil {
 		h.mu.RLock()
 		ids := make([]int64, 0, len(h.moving))
@@ -627,11 +641,30 @@ func (h *Hub) AdvanceMovers(speedOf func(characterID int64) float64) Pass {
 	}
 	var ended []ending
 	var out Pass
-	h.mu.Lock()
-	held := time.Now()
-	now := h.clock()
-	out.Moved = make([]Entity, 0, len(h.moving))
+	h.mu.RLock()
+	under := make([]*Entity, 0, len(h.moving))
 	for _, e := range h.moving {
+		under = append(under, e)
+	}
+	h.mu.RUnlock()
+	out.Moved = make([]Entity, 0, len(under))
+	h.mu.Lock()
+	held, longest := time.Now(), time.Duration(0)
+	now := h.clock()
+	for i, e := range under {
+		if i%passStride == passStride-1 {
+			// Everybody who wants to move waits for this lock.
+			longest = max(longest, time.Since(held))
+			h.mu.Unlock()
+			if h.paused != nil {
+				h.paused()
+			}
+			h.mu.Lock()
+			held, now = time.Now(), h.clock()
+		}
+		if h.moving[e.Session.ID()] != e {
+			continue // arrived, stopped or left meanwhile
+		}
 		leg := e.Move
 		wall := leg != nil && leg.Wall
 		h.settleLocked(e, now)
@@ -641,7 +674,7 @@ func (h *Hub) AdvanceMovers(speedOf func(characterID int64) float64) Pass {
 		}
 		out.Moved = append(out.Moved, outLocked(e, now))
 		if m := e.Move; m != nil {
-			if s := speeds[e.CharacterID]; s > 0 {
+			if s := speeds[e.CharacterID]; s > 0 && m.Start.Before(asked) {
 				rebaseLocked(e, now, s)
 			}
 			if m.Heading && now.Sub(m.Start) >= HeadingRunLimit {
@@ -669,7 +702,7 @@ func (h *Hub) AdvanceMovers(speedOf func(characterID int64) float64) Pass {
 			publishLocked(e)
 		}
 	}
-	h.passHold.Store(int64(time.Since(held)))
+	h.passHold.Store(int64(max(longest, time.Since(held))))
 	h.mu.Unlock()
 
 	if len(crossed) == 0 && len(ended) == 0 {
@@ -687,8 +720,8 @@ func (h *Hub) AdvanceMovers(speedOf func(characterID int64) float64) Pass {
 	}
 	for _, en := range ended {
 		e := en.e
-		if h.bySession[e.Session.ID()] != e {
-			continue
+		if h.bySession[e.Session.ID()] != e || e.Move != nil {
+			continue // left, or set off again: a stop would come after the new leg
 		}
 		r := MoveResult{Entity: outLocked(e, now), EndedBy: en.by, EndedLeg: en.leg}
 		h.forWindowLocked(e.Cell, func(o *Entity) {
@@ -767,13 +800,7 @@ func (h *Hub) walkedNow(sess *gateway.Session) (leg *Mover, y float64, walked bo
 	if groundFunc.Load() == nil {
 		return nil, 0, false
 	}
-	h.mu.RLock()
-	e, exists := h.bySession[sess.ID()]
-	var c Entity
-	if exists {
-		c = outLocked(e, h.clock())
-	}
-	h.mu.RUnlock()
+	c, exists := h.pub.read(&h.pub.sessions, sess.ID())
 	if !exists || c.Move == nil {
 		return nil, 0, false
 	}

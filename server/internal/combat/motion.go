@@ -115,13 +115,16 @@ func (h *Hub) SetShape(id int64, shape uint8) (Monster, bool) {
 	return *m, true
 }
 
+// stepStride is how many legs StepCells takes in one hold of the lock.
+const stepStride = 256
+
 // StepCells advances every moving monster whose cell awake answers true for
 // (nil: every monster) by dt seconds with MoverStep and clears Moving on
 // arrival, appending to dst and returning a CellChange for each one the step
 // carried over a region line, re-filed under its new cell. It holds h.mu for
-// the whole pass, the lock ApplyDamage deletes a killed monster under, so a
-// monster killed mid-leg is simply absent here: it is neither stepped nor
-// brought back. Round 656 made it the hub's one step (it was StepAll, every
+// stepStride monsters at a time, the lock ApplyDamage deletes a killed monster
+// under, and looks each one up in that hold, so a monster killed mid-leg is
+// simply absent here: it is neither stepped nor brought back. Round 656 made it the hub's one step (it was StepAll, every
 // monster, no crossings) and has it walk the moving set, not every monster
 // alive. A monster whose cell
 // is asleep keeps its leg and its place until its cell wakes (session's
@@ -132,9 +135,23 @@ func (h *Hub) SetShape(id int64, shape uint8) (Monster, bool) {
 // it is. It answers how many times dt the monster walks: 0 asleep, 1, or more
 // for one that is stepped only now and then (round 1195).
 func (h *Hub) StepCells(dt float64, awake func(id int64, c Cell) float64, dst []CellChange) []CellChange {
+	h.mu.RLock()
+	under := make([]int64, 0, len(h.moving))
+	for id := range h.moving {
+		under = append(under, id)
+	}
+	h.mu.RUnlock()
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	for id, m := range h.moving {
+	for i, id := range under {
+		if i%stepStride == stepStride-1 {
+			h.mu.Unlock() // the blows that wait get their turn (round 1265)
+			h.mu.Lock()
+		}
+		m, ok := h.moving[id]
+		if !ok {
+			continue // stopped or dead meanwhile
+		}
 		step := dt
 		if awake != nil {
 			if step *= awake(id, h.cellOf[id]); step <= 0 {

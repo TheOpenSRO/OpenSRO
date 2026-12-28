@@ -154,7 +154,8 @@ type SQLStore struct {
 	// ownsDB is false on a shared pool (NewSQLStore), which Close leaves open.
 	ownsDB bool
 	// rows keeps character rows between reads; nil keeps none (CacheRows).
-	rows *rowcache.Cache[Character]
+	rows     *rowcache.Cache[Character]
+	bagSizes *rowcache.Cache[int] // InventorySize, kept as rows are
 	// live is the hit points of the characters being played; nil on a store
 	// that keeps nothing, whose hp column is always the truth (CacheRows).
 	live *liveHP
@@ -195,6 +196,7 @@ func NewSQLStore(db *sql.DB) (*SQLStore, error) {
 // before the store is used.
 func (s *SQLStore) CacheRows() {
 	s.rows = rowcache.New(func(c Character) Character { return c })
+	s.bagSizes = rowcache.New(func(n int) int { return n })
 	s.live = newLiveHP(s.db)
 }
 
@@ -204,6 +206,7 @@ func (s *SQLStore) ForgetRow(characterID int64) {
 	defer cancel()
 	s.live.forget(ctx, characterID)
 	s.rows.Forget(characterID)
+	s.bagSizes.Forget(characterID)
 }
 
 // TxDB implements txn.TxDBer.

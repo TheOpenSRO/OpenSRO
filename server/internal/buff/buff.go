@@ -53,6 +53,7 @@ package buff
 
 import (
 	"math"
+	"slices"
 	"sort"
 	"sync"
 	"sync/atomic"
@@ -521,6 +522,17 @@ func (b *Books) speedLocked(ownerID int64, bk *book) uint32 {
 // speed: 100 clears it, 50 frostbite, 75 slow (statuseffect.Holder.SpeedPercent).
 // It returns the run speed after and whether it moved.
 func (b *Books) SetStatusSpeed(ownerID int64, percent int) Speed {
+	want := percent
+	if want <= 0 || want >= 100 {
+		want = 0
+	}
+	b.mu.RLock()
+	if b.statusSpeed[ownerID] == want { // 0 when there is none
+		sp := Speed{RunSpeed: b.speedLocked(ownerID, b.books[ownerID])}
+		b.mu.RUnlock()
+		return sp
+	}
+	b.mu.RUnlock()
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	before := b.speedLocked(ownerID, b.books[ownerID])
@@ -1187,9 +1199,19 @@ func (b *Books) Expire(now time.Time) map[int64][]Record {
 
 // endWhere ends ownerID's records matching end, in book order.
 func (b *Books) endWhere(ownerID int64, end func(Record) bool) ([]Record, Speed) {
+	// Nearly every cast asks and ends nothing: that much is a look, which
+	// others may take at the same time (round 1265).
+	b.mu.RLock()
+	bk := b.books[ownerID]
+	if bk == nil || !slices.ContainsFunc(bk.records, end) {
+		sp := Speed{RunSpeed: b.speedLocked(ownerID, bk)}
+		b.mu.RUnlock()
+		return nil, sp
+	}
+	b.mu.RUnlock()
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	bk := b.books[ownerID]
+	bk = b.books[ownerID]
 	if bk == nil {
 		return nil, Speed{RunSpeed: b.speedLocked(ownerID, nil)}
 	}

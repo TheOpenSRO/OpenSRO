@@ -38,10 +38,20 @@ type Cache[T any] struct {
 	clone func(T) T
 	now   func() time.Time
 
+	parts [parts]part[T]
+}
+
+// parts is how many locks share the characters (round 1265): every blow
+// reads several kept rows, and one lock had them all in one line.
+const parts = 64
+
+type part[T any] struct {
 	mu    sync.Mutex
 	rows  map[int64]*row[T]
 	swept time.Time
 }
+
+func (c *Cache[T]) part(id int64) *part[T] { return &c.parts[uint64(id)%parts] }
 
 type row[T any] struct {
 	val   T
@@ -64,7 +74,11 @@ type Ticket[T any] struct {
 
 // New makes a cache. clone copies a value, so no caller holds the cache's own.
 func New[T any](clone func(T) T) *Cache[T] {
-	return &Cache[T]{clone: clone, now: time.Now, rows: map[int64]*row[T]{}}
+	c := &Cache[T]{clone: clone, now: time.Now}
+	for i := range c.parts {
+		c.parts[i].rows = map[int64]*row[T]{}
+	}
+	return c
 }
 
 // Get answers id's value, or a ticket for Put. Inside a transaction it
@@ -73,18 +87,20 @@ func (c *Cache[T]) Get(ctx context.Context, id int64) (val T, t *Ticket[T], ok b
 	if c == nil || txn.InSQL(ctx) {
 		return val, nil, false
 	}
-	now := c.now()
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	r := c.rows[id]
+	now, p := c.now(), c.part(id)
+	p.mu.Lock()
+	r := p.rows[id]
 	if r == nil {
-		c.sweep(now)
+		p.sweep(now)
 		r = &row[T]{at: now}
-		c.rows[id] = r
+		p.rows[id] = r
 	}
 	if r.valid && now.Sub(r.at) < Age {
-		return c.clone(r.val), nil, true
+		val = r.val
+		p.mu.Unlock()
+		return c.clone(val), nil, true // a value kept is never changed, only replaced
 	}
+	defer p.mu.Unlock()
 	if r.writes > 0 || now.Before(r.hold) {
 		return val, nil, false
 	}
@@ -97,11 +113,11 @@ func (c *Cache[T]) Put(t *Ticket[T], val T) {
 		return
 	}
 	val = c.clone(val)
-	now := c.now()
-	c.mu.Lock()
-	defer c.mu.Unlock()
+	now, p := c.now(), c.part(t.id)
+	p.mu.Lock()
+	defer p.mu.Unlock()
 	r := t.row
-	if c.rows[t.id] != r || r.writes > 0 || r.gen != t.gen {
+	if p.rows[t.id] != r || r.writes > 0 || r.gen != t.gen {
 		return
 	}
 	r.val, r.valid, r.at = val, true, now
@@ -117,19 +133,20 @@ func (c *Cache[T]) Writing(ctx context.Context, id int64) (done func()) {
 		return func() {}
 	}
 	var zero T
-	c.mu.Lock()
-	r := c.rows[id]
+	p := c.part(id)
+	p.mu.Lock()
+	r := p.rows[id]
 	if r == nil {
 		r = &row[T]{at: c.now()}
-		c.rows[id] = r
+		p.rows[id] = r
 	}
 	r.val, r.valid = zero, false
 	r.gen++
 	r.writes++
-	c.mu.Unlock()
+	p.mu.Unlock()
 	end := func(sure bool) {
-		c.mu.Lock()
-		defer c.mu.Unlock()
+		p.mu.Lock()
+		defer p.mu.Unlock()
 		r.gen++
 		r.writes--
 		if !sure {
@@ -152,24 +169,25 @@ func (c *Cache[T]) Amend(ctx context.Context, id int64) (done func(change func(T
 		return func(func(T) T) {}
 	}
 	var zero T
-	c.mu.Lock()
-	r := c.rows[id]
+	p := c.part(id)
+	p.mu.Lock()
+	r := p.rows[id]
 	if r == nil {
 		r = &row[T]{at: c.now()}
-		c.rows[id] = r
+		p.rows[id] = r
 	}
 	val, valid := r.val, r.valid
 	r.val, r.valid = zero, false
 	r.gen++
 	r.writes++
 	gen := r.gen
-	c.mu.Unlock()
+	p.mu.Unlock()
 	end := func(change func(T) T, sure bool) {
 		if valid = valid && change != nil; valid {
-			val = change(val)
+			val = change(c.clone(val)) // a reader may still be copying the old one
 		}
-		c.mu.Lock()
-		defer c.mu.Unlock()
+		p.mu.Lock()
+		defer p.mu.Unlock()
 		if valid && r.gen == gen && r.writes == 1 {
 			r.val, r.valid = val, true // as old as it was: Age counts from the read
 		}
@@ -197,9 +215,10 @@ func (c *Cache[T]) Forget(id int64) {
 		return
 	}
 	var zero T
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if r := c.rows[id]; r != nil {
+	p := c.part(id)
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if r := p.rows[id]; r != nil {
 		r.val, r.valid = zero, false
 		r.gen++
 	}
@@ -207,14 +226,14 @@ func (c *Cache[T]) Forget(id int64) {
 
 // sweep removes the rows nobody has read for a while, once per Age. A row
 // being written stays: its writer holds it.
-func (c *Cache[T]) sweep(now time.Time) {
-	if now.Sub(c.swept) < Age {
+func (p *part[T]) sweep(now time.Time) {
+	if now.Sub(p.swept) < Age {
 		return
 	}
-	c.swept = now
-	for id, r := range c.rows {
+	p.swept = now
+	for id, r := range p.rows {
 		if r.writes == 0 && now.Sub(r.at) >= Age && !now.Before(r.hold) {
-			delete(c.rows, id)
+			delete(p.rows, id)
 		}
 	}
 }

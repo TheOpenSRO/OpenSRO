@@ -134,6 +134,7 @@ func newArenaRig(t *testing.T, players ...string) *arenaRig {
 func (a *arenaRig) join(g arena.Goal, players ...string) {
 	a.t.Helper()
 	for _, p := range players {
+		forgetBattle(a.id(p)) // a fight of another test's character with this id
 		e, ok := hubOfChar(a.hub, a.id(p)).EntityByCharacterID(a.id(p))
 		if !ok {
 			a.t.Fatal(p, "is not in the world")

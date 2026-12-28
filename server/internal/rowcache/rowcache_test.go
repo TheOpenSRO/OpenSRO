@@ -84,22 +84,22 @@ func TestAReadBesideAWriteIsNotKept(t *testing.T) {
 func TestSweepRemovesWhatNobodyReads(t *testing.T) {
 	ctx := context.Background()
 	c := New(func(v int) int { return v })
-	now := time.Unix(1000, 0)
+	now := time.Unix(1000, 0) // every id here is of one part, as a sweep is
 	c.now = func() time.Time { return now }
-	for id := int64(0); id < 50; id++ {
+	for id := int64(0); id < 50*parts; id += parts {
 		_, ticket, _ := c.Get(ctx, id)
 		c.Put(ticket, 1)
 	}
-	done := c.Writing(ctx, 3)
-	_, late, _ := c.Get(ctx, 60)
+	done := c.Writing(ctx, 3*parts)
+	_, late, _ := c.Get(ctx, 60*parts)
 	now = now.Add(2 * Age)
-	c.Get(ctx, 100)
-	if len(c.rows) != 2 {
-		t.Fatalf("%d rows left, want the one being written and the new one", len(c.rows))
+	c.Get(ctx, 100*parts)
+	if len(c.part(0).rows) != 2 {
+		t.Fatalf("%d rows left, want the one being written and the new one", len(c.part(0).rows))
 	}
 	done()
 	c.Put(late, 1) // its row is gone: not kept
-	if _, _, ok := c.Get(ctx, 60); ok {
+	if _, _, ok := c.Get(ctx, 60*parts); ok {
 		t.Fatal("a read whose row was swept was kept")
 	}
 }

@@ -257,39 +257,25 @@ func (s *SQLStore) AddSkillExp(ctx context.Context, characterID int64, sexp int6
 	if sexp < 0 {
 		sexp = 0
 	}
-	// A transaction rather than one clever statement: Postgres RETURNING sees
-	// the NEW row, so there is no way to report how many points this call
-	// awarded from a single upsert. Read, compute, write -- the row is locked
-	// FOR UPDATE so two kills on one character cannot interleave.
-	tx, err := s.db.BeginTx(ctx, nil)
+	// One upsert (round 1265; a transaction of two statements before, five
+	// trips to the database for every kill). RETURNING sees the new row only,
+	// but the remainder it had follows from the new one: what it carried is
+	// always below a point's worth.
+	const point = leveldata.SkillExpPerPoint
+	var total int
+	var carried int64
+	err := s.db.QueryRowContext(ctx,
+		`INSERT INTO character_skill_points AS p (character_id, points, skill_exp)
+		 VALUES ($1, $2::bigint / $3::bigint, $2::bigint % $3::bigint)
+		 ON CONFLICT (character_id) DO UPDATE SET
+		   points = p.points + (p.skill_exp + $2::bigint) / $3::bigint,
+		   skill_exp = (p.skill_exp + $2::bigint) % $3::bigint
+		 RETURNING points, skill_exp`, characterID, sexp, int64(point)).Scan(&total, &carried)
 	if err != nil {
 		return 0, 0, fmt.Errorf("skill: adding skill experience: %w", err)
 	}
-	defer tx.Rollback()
-
-	var points int
-	var carried int64
-	err = tx.QueryRowContext(ctx,
-		`INSERT INTO character_skill_points (character_id) VALUES ($1)
-		 ON CONFLICT (character_id) DO UPDATE SET character_id = EXCLUDED.character_id
-		 RETURNING points, skill_exp`, characterID).Scan(&points, &carried)
-	if err != nil {
-		return 0, 0, fmt.Errorf("skill: reading carried skill experience: %w", err)
-	}
-
-	carried += sexp
-	gained := int(carried / leveldata.SkillExpPerPoint)
-	carried %= leveldata.SkillExpPerPoint
-	total := points + gained
-
-	if _, err := tx.ExecContext(ctx,
-		`UPDATE character_skill_points SET points = $2, skill_exp = $3 WHERE character_id = $1`,
-		characterID, total, carried); err != nil {
-		return 0, 0, fmt.Errorf("skill: storing skill experience: %w", err)
-	}
-	if err := tx.Commit(); err != nil {
-		return 0, 0, fmt.Errorf("skill: committing skill experience: %w", err)
-	}
+	had := ((carried-sexp)%point + point) % point
+	gained := int((had + sexp) / point)
 	change = func(int) int { return total }
 	return gained, total, nil
 }

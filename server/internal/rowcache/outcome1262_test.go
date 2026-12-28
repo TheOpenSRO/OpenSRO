@@ -101,7 +101,7 @@ func TestNothingIsKeptAfterAnUnsureWrite(t *testing.T) {
 	done := c.Writing(ctx, 1)
 	cancel()
 	done()
-	c.Get(context.Background(), 2) // sweeps
+	c.Get(context.Background(), 1+parts) // sweeps
 	if _, ticket, _ := c.Get(context.Background(), 1); ticket != nil {
 		t.Error("kept right after a write nobody knows the end of")
 	}

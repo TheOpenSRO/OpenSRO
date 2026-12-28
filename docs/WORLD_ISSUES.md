@@ -7483,6 +7483,35 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1265 — The locks that were left
+
+MEASURED with v0.1.866: healthy to about 6,800 players, 7,234 at most. The lines at the locks were a tenth of
+what they had been. These are the ones that were left. All of this is OURS; no rule of the game changed.
+
+**Look first.** A cast that ends no buff, an attacker without a summon, a speed that stays as it is, a blow on
+somebody without root, sleep or stun, and the death of a monster without a state only look now, beside each
+other. What finds something takes the lock and looks again.
+
+**Together.** Who starts a move or strikes while others stand in line for the lock has the work done by the first
+of the line, in one hold (`internal/combine`). Nobody waits for more to come: a free lock is taken as before. In a
+benchmark of 4,000 people on 14 cores (macOS, `BenchmarkStartMoveRush`) a move took 1.5 microseconds, 2.4 before,
+with 5 microseconds of other work between two, 2.5 and 3.1 with 20, and 8.7 and 8.4 with 100, where no line
+forms.
+
+**Shorter holds.** The passes over abnormal states, walking players and walking monsters let others at the lock
+every 64, 128 and 256 of them. The lists of everyone in a zone or in view are read from what the hub publishes,
+and so is who arrived since the last index: during logins every monster's message had taken the hub's lock
+(`published.arrivedSince`). What is kept of characters has 64 locks, not one.
+
+**Database.** Bag sizes, bags and costumes are kept as worn sets are. Each writer of a slot says so first
+(`TestEverySlotWriterAnnouncesItself`). Skill experience is one statement; it was a transaction of two.
+
+**OPEN.** What this gives with 10,000 players is not measured yet.
+
+**Tests.** Published lists against the lock's own over 3,000 random steps, arrivals beside snapshots, 32,000 works
+through one line with a panic among them, a bag's kept list over 400 random actions and rollbacks, skill
+experience against the memory store kill for kill, and blows and casts beside a reader who holds the lock.
+
 ## Round 1264 — Items of the to-do list that are built are ticked (pull request #84 from Zeidev)
 
 **What.** `docs/TODO.md` only. Items that were built since are ticked, each with the place in the code: the
