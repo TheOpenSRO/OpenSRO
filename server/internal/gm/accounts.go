@@ -198,7 +198,16 @@ func (t target) String() string {
 // username (exact, as the store holds it), anything else a character by its
 // name (without case), online or not.
 func (d *Deps) resolve(ctx context.Context, name string) (target, string) {
-	if d.AccountLookup == nil || d.Punishments == nil {
+	if d.Punishments == nil {
+		return target{}, "no account store"
+	}
+	return d.resolveAccount(ctx, name)
+}
+
+// resolveAccount is resolve without the punishment store: the commands that
+// name an account but touch no punishment (the PIN's /unpin and /unlock).
+func (d *Deps) resolveAccount(ctx context.Context, name string) (target, string) {
+	if d.AccountLookup == nil {
 		return target{}, "no account store"
 	}
 	if user, ok := strings.CutPrefix(name, "@"); ok {

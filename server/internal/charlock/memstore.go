@@ -103,6 +103,17 @@ func (m *MemStore) ResetFailures(_ context.Context, accountID int64) error {
 	return nil
 }
 
+// ClearLock implements Store.
+func (m *MemStore) ClearLock(_ context.Context, accountID int64) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if r := m.recs[accountID]; r != nil {
+		r.Failures, r.Locks = 0, 0
+		r.LockedUntil = time.Time{}
+	}
+	return nil
+}
+
 // RememberDevice implements Store.
 func (m *MemStore) RememberDevice(_ context.Context, accountID int64, tokenHash []byte, now time.Time) error {
 	m.mu.Lock()

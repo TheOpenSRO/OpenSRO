@@ -3342,6 +3342,7 @@ func main() {
 	// The account PIN (round 788, OURS): its requests, and Start, delete and
 	// restore held until the session has entered it (charlock.go).
 	charLock := characterLock(accounts, logger)
+	gmDeps.Locks = charLock
 	handle = session.CharacterLockGate(charLock, logger, handle)
 	// Round 862: what a return scroll's cast refuses beyond the moves, the
 	// action and the attacks (session/scrollhold.go, retail's filter).

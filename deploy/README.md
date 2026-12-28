@@ -2105,10 +2105,10 @@ retail game has none). Five wrong entries lock the PIN for 30 minutes, kept in t
 - **Retail clients.** The original client has no PIN window: on an account with a PIN it can list
   its characters but every Start, Delete and Restore answers "Failed to connect to server." (code
   0x40e); under `-require-pin` it can start no character at all.
-- **A player locked out of their PIN** (forgotten, not the 30-minute lock): there is no GM command
-  yet. Remove the PIN, its count and its remembered PCs by account id:
-  `docker compose exec -T postgres psql -U postgres opensro -c "DELETE FROM character_locks WHERE account_id = <id>; DELETE FROM character_lock_devices WHERE account_id = <id>;"`
-  (the id: `SELECT id FROM accounts WHERE username = '<name>';`). The player then has no PIN.
+- **A player locked out of their PIN**: a GM can clear it from the game console with
+  `/unpin <character|@account>` (removes the PIN, its wrong-entry count, its lock and every
+  remembered PC) or lift only the lock with `/unlock <character|@account>` (keeps the PIN). Both
+  refuse another game master's account; `docs/DEBUG_TOOLS.md` lists them.
 - Players need a client from this release for the window; an older client against this server
   never asks, and is refused Start, Delete and Restore only on an account that has a PIN.
 

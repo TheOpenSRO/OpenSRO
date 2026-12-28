@@ -34,7 +34,9 @@ const GM_COMMANDS := ["tp", "goto", "give", "item", "avatar", "gold", "level", "
 	"device", "devban", "devunban", "devbans",
 	# Round 907: the characters whose client declared a bot (OURS, the
 	# server's gm/bots.go).
-	"bots"]
+	"bots",
+	# The account PIN's operator commands (OURS, the server's gm/charlock.go).
+	"unpin", "unlock"]
 
 ## Set from the server's GM probe reply; decides whether help shows the GM
 ## line and its window shows the GM section.

@@ -7483,6 +7483,22 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1259 — GMs can clear a player's PIN or its lock (pull request #80 from Zeidev)
+
+**What.** OURS, as the PIN itself is. A GM can help a player with the account PIN from the console.
+`/unpin <character|@account>` removes the PIN, its wrong entries, the lock and the remembered PCs.
+`/unlock <character|@account>` lifts the lock and keeps the PIN and the PCs. Both refuse an account without
+a PIN.
+
+**Another GM.** Both refuse another GM's account, named by character or as `@account`, online or not. A GM's
+own account is allowed. A server that cannot tell who is a GM allows only the caller's own account.
+
+**Also recorded.** The wrong-password counts live in memory in the original too (READ), and a deleted
+character's other rows are kept on purpose, as the audit trail.
+
+**Tests.** Both commands on a player, on oneself, on another GM both ways with nothing changed, and without
+the GM test. `ClearLock` on both stores.
+
 ## Round 1256 — The server builds on Windows and reports its load (pull request #81 from Zeidev)
 
 **What.** OURS. `go build ./...` failed on Windows, because `internal/cluster` read its CPU time with a Unix

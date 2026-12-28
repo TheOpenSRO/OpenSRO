@@ -117,6 +117,9 @@ type Store interface {
 	RecordFailure(ctx context.Context, accountID int64, max int, until time.Time) (int, time.Time, error)
 	// ResetFailures sets Failures and Locks back to 0 (a right entry).
 	ResetFailures(ctx context.Context, accountID int64) error
+	// ClearLock lifts the lock and resets Failures and Locks, keeping the
+	// PIN and the remembered PCs (a GM's /unlock).
+	ClearLock(ctx context.Context, accountID int64) error
 	// RememberDevice adds a token hash to the account's list (a no-op when
 	// it is there), keeping at most MaxDevices, the newest.
 	RememberDevice(ctx context.Context, accountID int64, tokenHash []byte, now time.Time) error

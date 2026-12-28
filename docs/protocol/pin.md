@@ -86,6 +86,12 @@ character, but Start, Delete and Restore each answer "Failed to connect to serve
 must enter the PIN once with OpenSRO's client, or remove it there. Under `-require-pin` a retail
 client can start no character at all.
 
+**The operator's decision (OURS, settled).** The PIN is an OpenSRO-only feature and retail has no
+window to ask for one, so there is nothing to build for a PIN account on a retail client. An
+operator who wants retail clients to play should leave the PIN off (the default) or remove it
+per account with `/unpin`; this is documented here rather than worked around in the gate, because
+a PIN that a retail client could skip would not be a lock.
+
 ## Storage (server)
 
 `server/internal/charlock` (a new package, so the account package lane S also edits stays apart):
@@ -150,9 +156,9 @@ character_lock_devices (account_id BIGINT, token_hash BYTEA, added_at TIMESTAMPT
 
 ## OPEN
 
-- The retail-protocol (legacy) select path that round 788's lane C adds must not send 0x0120 to a
-  retail server; `CharSelectLock.query()` is called unconditionally from `CharacterSelect._setup_lock`
-  today (the merge note in `docs/rounds/r788p.md`).
-- No GM tool to clear a player's PIN or lock (an operator can `DELETE FROM character_locks WHERE
-  account_id = ...`, which also needs the devices' rows removed).
+- ~~The retail-protocol (legacy) select path that round 788's lane C adds must not send 0x0120 to a
+  retail server~~ — done in round 788's merge (`CharacterSelect.gd`: `not NetClient.is_retail()`).
+- ~~No GM tool to clear a player's PIN or lock~~ — the GM console has `/unpin` (removes the PIN,
+  its failures, the lock and the remembered PCs) and `/unlock` (lifts the lock, keeps the PIN);
+  `docs/DEBUG_TOOLS.md` lists both.
 - The lock lengths and the 5 tries are constants, not flags.

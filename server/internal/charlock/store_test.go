@@ -195,3 +195,46 @@ func TestSQLStoreLockSurvivesARestart(t *testing.T) {
 		t.Fatalf("after a restart: %+v %v, want locked until %v", rec, err, until)
 	}
 }
+
+// ClearLock lifts a lock and resets failures and the successive-lock count,
+// keeping the PIN and the remembered PCs (a GM's /unlock).
+func TestStoreClearLockKeepsPinAndDevices(t *testing.T) {
+	eachStore(t, func(t *testing.T, s Store) {
+		ctx := context.Background()
+		hash, _ := HashPin("1234")
+		if err := s.SetPin(ctx, 7, hash); err != nil {
+			t.Fatal(err)
+		}
+		token := HashToken("0123456789abcdef0123456789abcdef")
+		if err := s.RememberDevice(ctx, 7, token, t0); err != nil {
+			t.Fatal(err)
+		}
+		until := t0.Add(LockFor)
+		for i := 0; i < MaxFailures; i++ {
+			if _, _, err := s.RecordFailure(ctx, 7, MaxFailures, until); err != nil {
+				t.Fatal(err)
+			}
+		}
+		rec, _ := s.Get(ctx, 7)
+		if !rec.HasPin() || rec.LockedUntil.IsZero() || rec.Locks == 0 {
+			t.Fatalf("setup: not locked: %+v", rec)
+		}
+		if err := s.ClearLock(ctx, 7); err != nil {
+			t.Fatal(err)
+		}
+		rec, _ = s.Get(ctx, 7)
+		if !rec.HasPin() || !PinMatches(rec.PinHash, "1234") {
+			t.Fatalf("ClearLock lost the PIN: %+v", rec)
+		}
+		if rec.Failures != 0 || rec.Locks != 0 || !rec.LockedUntil.IsZero() {
+			t.Fatalf("ClearLock left the lock state: %+v", rec)
+		}
+		if len(rec.Devices) != 1 || !rec.Remembers(token) {
+			t.Fatalf("ClearLock lost the remembered PC: %+v", rec.Devices)
+		}
+		// Clearing a lock on an account with no PIN row is a no-op.
+		if err := s.ClearLock(ctx, 9); err != nil {
+			t.Fatalf("ClearLock on an account without a PIN: %v", err)
+		}
+	})
+}
