@@ -125,6 +125,45 @@ func (c *Cache[T]) Writing(ctx context.Context, id int64) (done func()) {
 	return end
 }
 
+// Amend is Writing for a write that knows what it changes: the function it
+// answers takes the change and keeps the value with it, nil after a write
+// that failed. Where anything else changed the row meanwhile, or inside a
+// transaction, the value is dropped as Writing drops it.
+func (c *Cache[T]) Amend(ctx context.Context, id int64) (done func(change func(T) T)) {
+	if c == nil {
+		return func(func(T) T) {}
+	}
+	if txn.InSQL(ctx) {
+		end := c.Writing(ctx, id)
+		return func(func(T) T) { end() }
+	}
+	var zero T
+	c.mu.Lock()
+	r := c.rows[id]
+	if r == nil {
+		r = &row[T]{at: c.now()}
+		c.rows[id] = r
+	}
+	val, valid := r.val, r.valid
+	r.val, r.valid = zero, false
+	r.gen++
+	r.writes++
+	gen := r.gen
+	c.mu.Unlock()
+	return func(change func(T) T) {
+		if valid = valid && change != nil; valid {
+			val = change(val)
+		}
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		if valid && r.gen == gen && r.writes == 1 {
+			r.val, r.valid = val, true // as old as it was: Age counts from the read
+		}
+		r.gen++
+		r.writes--
+	}
+}
+
 // Forget drops id's value, so the next read asks the database.
 func (c *Cache[T]) Forget(id int64) {
 	if c == nil {

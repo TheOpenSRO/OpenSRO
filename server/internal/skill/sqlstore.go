@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"maps"
 	"strings"
 	"time"
 
@@ -47,6 +48,8 @@ type SQLStore struct {
 	db *sql.DB
 	// ownsDB is false on a shared pool (NewSQLStore), which Close leaves open.
 	ownsDB bool
+	// kept is its characters' rows between reads; empty: none (CacheRows).
+	kept kept
 }
 
 // OpenSQLStore opens a PostgreSQL database at dsn and ensures its schema
@@ -98,6 +101,7 @@ func (s *SQLStore) TruncateForTest(ctx context.Context) error {
 
 // Learn implements Store.
 func (s *SQLStore) Learn(ctx context.Context, characterID, skillID int64) error {
+	defer s.kept.known.Writing(ctx, characterID)()
 	_, err := s.db.ExecContext(ctx,
 		`INSERT INTO character_skills (character_id, skill_id) VALUES ($1, $2)`, characterID, skillID)
 	if err != nil {
@@ -111,6 +115,10 @@ func (s *SQLStore) Learn(ctx context.Context, characterID, skillID int64) error 
 
 // Knows implements Store.
 func (s *SQLStore) Knows(ctx context.Context, characterID, skillID int64) (bool, error) {
+	if uses, ok, err := s.knownUses(ctx, characterID); ok || err != nil {
+		_, known := uses[skillID]
+		return known, err
+	}
 	var exists bool
 	err := s.db.QueryRowContext(ctx,
 		`SELECT EXISTS(SELECT 1 FROM character_skills WHERE character_id = $1 AND skill_id = $2)`,
@@ -123,6 +131,9 @@ func (s *SQLStore) Knows(ctx context.Context, characterID, skillID int64) (bool,
 
 // KnownSkills implements Store.
 func (s *SQLStore) KnownSkills(ctx context.Context, characterID int64) ([]int64, error) {
+	if uses, ok, err := s.knownUses(ctx, characterID); ok || err != nil {
+		return sortedSkills(uses), err
+	}
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT skill_id FROM character_skills WHERE character_id = $1 ORDER BY skill_id`, characterID)
 	if err != nil {
@@ -143,6 +154,16 @@ func (s *SQLStore) KnownSkills(ctx context.Context, characterID int64) ([]int64,
 
 // LastUsed implements Store.
 func (s *SQLStore) LastUsed(ctx context.Context, characterID, skillID int64) (time.Time, bool, error) {
+	if uses, ok, err := s.knownUses(ctx, characterID); ok || err != nil {
+		if err != nil {
+			return time.Time{}, false, err
+		}
+		at, known := uses[skillID]
+		if !known {
+			return time.Time{}, false, ErrNotKnown
+		}
+		return at, !at.IsZero(), nil
+	}
 	var lastUsed sql.NullTime
 	err := s.db.QueryRowContext(ctx,
 		`SELECT last_used_at FROM character_skills WHERE character_id = $1 AND skill_id = $2`,
@@ -161,6 +182,9 @@ func (s *SQLStore) LastUsed(ctx context.Context, characterID, skillID int64) (ti
 
 // RecordUse implements Store.
 func (s *SQLStore) RecordUse(ctx context.Context, characterID, skillID int64, usedAt time.Time) error {
+	var change func(map[int64]time.Time) map[int64]time.Time
+	done := s.kept.known.Amend(ctx, characterID)
+	defer func() { done(change) }()
 	res, err := s.db.ExecContext(ctx,
 		`UPDATE character_skills SET last_used_at = $1 WHERE character_id = $2 AND skill_id = $3`,
 		usedAt, characterID, skillID)
@@ -174,25 +198,33 @@ func (s *SQLStore) RecordUse(ctx context.Context, characterID, skillID int64, us
 	if n == 0 {
 		return ErrNotKnown
 	}
+	change = func(uses map[int64]time.Time) map[int64]time.Time { return withUse(uses, skillID, usedAt) }
 	return nil
 }
 
 // SkillPoints implements Store.
 func (s *SQLStore) SkillPoints(ctx context.Context, characterID int64) (int, error) {
+	n, ticket, ok := s.kept.points.Get(ctx, characterID)
+	if ok {
+		return n, nil
+	}
 	var points int
 	err := s.db.QueryRowContext(ctx,
 		`SELECT points FROM character_skill_points WHERE character_id = $1`, characterID).Scan(&points)
 	if err == sql.ErrNoRows {
+		s.kept.points.Put(ticket, 0)
 		return 0, nil
 	}
 	if err != nil {
 		return 0, fmt.Errorf("skill: reading skill points: %w", err)
 	}
+	s.kept.points.Put(ticket, points)
 	return points, nil
 }
 
 // AddSkillPoints implements Store.
 func (s *SQLStore) AddSkillPoints(ctx context.Context, characterID int64, delta int) (int, error) {
+	defer s.kept.points.Writing(ctx, characterID)()
 	var total int
 	err := s.db.QueryRowContext(ctx,
 		`INSERT INTO character_skill_points (character_id, points) VALUES ($1, GREATEST($2, 0))
@@ -207,6 +239,9 @@ func (s *SQLStore) AddSkillPoints(ctx context.Context, characterID int64, delta 
 // AddSkillExp implements Store. One statement, so the read-modify-write of the
 // carried remainder cannot interleave with another kill on the same character.
 func (s *SQLStore) AddSkillExp(ctx context.Context, characterID int64, sexp int64) (int, int, error) {
+	var change func(int) int
+	done := s.kept.points.Amend(ctx, characterID)
+	defer func() { done(change) }()
 	if sexp < 0 {
 		sexp = 0
 	}
@@ -243,11 +278,16 @@ func (s *SQLStore) AddSkillExp(ctx context.Context, characterID int64, sexp int6
 	if err := tx.Commit(); err != nil {
 		return 0, 0, fmt.Errorf("skill: committing skill experience: %w", err)
 	}
+	change = func(int) int { return total }
 	return gained, total, nil
 }
 
 // MasteryLevels implements Store.
 func (s *SQLStore) MasteryLevels(ctx context.Context, characterID int64) (map[int64]int, error) {
+	levels, ticket, ok := s.kept.masteries.Get(ctx, characterID)
+	if ok {
+		return maps.Clone(levels), nil
+	}
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT mastery_id, level FROM character_mastery_levels WHERE character_id = $1`, characterID)
 	if err != nil {
@@ -263,12 +303,18 @@ func (s *SQLStore) MasteryLevels(ctx context.Context, characterID int64) (map[in
 		}
 		out[id] = level
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	s.kept.masteries.Put(ticket, maps.Clone(out))
+	return out, nil
 }
 
 // RaiseMastery implements Store: one transaction that checks the cap and the
 // character's points, spends cost, and raises the mastery.
 func (s *SQLStore) RaiseMastery(ctx context.Context, characterID, masteryID int64, cost, levelCap int) (int, error) {
+	defer s.kept.points.Writing(ctx, characterID)()
+	defer s.kept.masteries.Writing(ctx, characterID)()
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return 0, fmt.Errorf("skill: raising mastery: %w", err)

@@ -2048,6 +2048,7 @@ func main() {
 		if !clusterOpts.on() && envOr("OPENSRO_ROW_CACHE", "1") != "0" {
 			sqlChars.CacheRows()
 			sqlEq.CacheRows()
+			sqlSkills.CacheRows()
 		}
 		guilds, quests, friends = sqlGuilds, sqlQuests, sqlFriends
 		logger.Info("postgres storage ready")
@@ -3175,6 +3176,10 @@ func main() {
 		// emptied the bag looks the same, and gets a kit too, which is the
 		// cheaper mistake on a test server.
 		session.WorldHandlerWithHook(chars, eq, hub, func(ctx context.Context, c *character.Character) error {
+			// Round 1250: as enterOwned has the other two stores read again.
+			if k, ok := skills.(interface{ ForgetRow(int64) }); ok {
+				k.ForgetRow(c.ID)
+			}
 			worn, err := eq.Get(ctx, c.ID)
 			if err != nil || len(worn) > 0 {
 				return err

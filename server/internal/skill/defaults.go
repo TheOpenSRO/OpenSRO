@@ -17,6 +17,7 @@ import (
 // SeedMasteries gives characterID each of masteryIDs at level 0, leaving any
 // it already has as it is. Implements session.CharDefaultSkills.
 func (s *SQLStore) SeedMasteries(ctx context.Context, characterID int64, masteryIDs []int64) error {
+	defer s.kept.masteries.Writing(ctx, characterID)()
 	for _, id := range masteryIDs {
 		if _, err := s.db.ExecContext(ctx,
 			`INSERT INTO character_mastery_levels (character_id, mastery_id, level) VALUES ($1, $2, 0)
@@ -53,6 +54,7 @@ type MasterySetter interface {
 
 // SetMasteryLevel implements MasterySetter.
 func (s *SQLStore) SetMasteryLevel(ctx context.Context, characterID, masteryID int64, level int) error {
+	defer s.kept.masteries.Writing(ctx, characterID)()
 	if _, err := s.db.ExecContext(ctx,
 		`INSERT INTO character_mastery_levels (character_id, mastery_id, level) VALUES ($1, $2, $3)
 		 ON CONFLICT (character_id, mastery_id) DO UPDATE SET level = EXCLUDED.level`, characterID, masteryID, level); err != nil {

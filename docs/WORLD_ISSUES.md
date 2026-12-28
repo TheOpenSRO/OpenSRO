@@ -7483,6 +7483,22 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1250 — Skills, masteries and skill points are kept between reads
+
+**What.** OURS. Every cast asked the database whether the skill is known, when it was last used and how far
+its mastery is, and every stat push how many skill points there are. The skill store keeps them as round
+1245's stores keep character rows and worn sets, under the same switch (`OPENSRO_ROW_CACHE`), and reads them
+again at the character's entry. A cast's own write and a kill's skill experience know what they change, so
+the kept value takes the change (`rowcache.Amend`); when anything else wrote the row meanwhile it is dropped.
+
+MEASURED, 2,500 hunting bots on a private server (12-core laptop), 20 s each: 1.90 cores before, 1.72
+after; database reads from 4.4 CPU seconds to 1.8, the status pass from 22 to 18 ms, potions from 88 to 66.
+
+**Tests.** After every write the store has, the kept answers are the tables' own, at a read that misses and
+at one that does not. Six skills used at once keep each its own last use. A value is not kept when another
+write, a failed write or a forget came between. The test that every writer announces itself covers the
+three skill tables.
+
 ## Round 1249 — A walker's height is walked on, not walked again
 
 **What.** OURS. Everyone who comes to see a walking player is told the height the server's own walk has it

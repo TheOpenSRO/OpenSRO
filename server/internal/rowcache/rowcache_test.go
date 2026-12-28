@@ -107,12 +107,19 @@ func TestSweepRemovesWhatNobodyReads(t *testing.T) {
 // Every store method that writes a kept table says so first, and nothing
 // outside the stores writes one while the server runs.
 func TestEveryWriterAnnouncesItself(t *testing.T) {
-	tables := map[string]string{"character": "characters", "equipment": "equipment_slots"}
+	tables := []struct{ pkg, table, cache string }{
+		{"character", "characters", "s.rows"},
+		{"equipment", "equipment_slots", "s.rows"},
+		{"skill", "character_skills", "s.kept.known"},
+		{"skill", "character_mastery_levels", "s.kept.masteries"},
+		{"skill", "character_skill_points", "s.kept.points"},
+	}
 	// Not one known character's row: PurgeDeleted forgets the rows it took,
 	// the others make a new one.
 	other := map[string]bool{"PurgeDeleted": true, "Create": true, "CreateCharacter": true, "TruncateForTest": true}
 	fn := regexp.MustCompile(`(?m)^func (?:\([^)]*\) )?(\w+)`)
-	for pkg, table := range tables {
+	for _, tab := range tables {
+		pkg, table := tab.pkg, tab.table
 		write := regexp.MustCompile(`(UPDATE|INSERT INTO|DELETE FROM|TRUNCATE TABLE)\s+` + table + `\b`)
 		found := 0
 		err := filepath.WalkDir("..", func(path string, d os.DirEntry, err error) error {
@@ -141,8 +148,8 @@ func TestEveryWriterAnnouncesItself(t *testing.T) {
 					continue
 				}
 				found++
-				if !strings.Contains(body, "s.rows.Writing(ctx, characterID)()") {
-					t.Errorf("%s: %s writes %s without s.rows.Writing", path, name, table)
+				if !strings.Contains(body, tab.cache+".Writing(ctx, characterID)()") && !strings.Contains(body, tab.cache+".Amend(ctx, characterID)") {
+					t.Errorf("%s: %s writes %s without %s.Writing or Amend", path, name, table, tab.cache)
 				}
 			}
 			return nil
@@ -150,7 +157,7 @@ func TestEveryWriterAnnouncesItself(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if found < 7 {
+		if found < 3 {
 			t.Errorf("%s: only %d writers found, the test looks in the wrong place", table, found)
 		}
 	}

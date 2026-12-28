@@ -20,6 +20,7 @@ type PointsTxer interface {
 // AddSkillPointsTx implements PointsTxer: AddSkillPoints' statement on the
 // context's transaction.
 func (s *SQLStore) AddSkillPointsTx(ctx context.Context, characterID int64, delta int) (int, error) {
+	defer s.kept.points.Writing(ctx, characterID)()
 	var total int
 	err := txn.Conn(ctx, s.db).QueryRowContext(ctx,
 		`INSERT INTO character_skill_points (character_id, points) VALUES ($1, GREATEST($2, 0))

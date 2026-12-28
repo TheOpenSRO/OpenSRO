@@ -26,6 +26,7 @@ func (m *MemStore) Forget(_ context.Context, characterID, skillID int64) error {
 
 // Forget implements Forgetter.
 func (s *SQLStore) Forget(ctx context.Context, characterID, skillID int64) error {
+	defer s.kept.known.Writing(ctx, characterID)()
 	if _, err := s.db.ExecContext(ctx,
 		`DELETE FROM character_skills WHERE character_id = $1 AND skill_id = $2`, characterID, skillID); err != nil {
 		return fmt.Errorf("skill: forgetting skill %d: %w", skillID, err)
