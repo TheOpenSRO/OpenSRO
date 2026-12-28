@@ -959,7 +959,7 @@ func tradePartyShare(ctx context.Context, sellerID int64, state, scale byte, gol
 	members := func(job byte) []int64 {
 		out := []int64{}
 		for _, m := range pt.Members {
-			if m.CharacterID != sellerID && jobStateNow(ctx, m.CharacterID) != job {
+			if jobStateNow(ctx, m.CharacterID) != job {
 				continue
 			}
 			e, ok := d.hub.EntityByCharacterID(m.CharacterID)
@@ -975,7 +975,7 @@ func tradePartyShare(ctx context.Context, sellerID int64, state, scale byte, gol
 		return out
 	}
 	pay := func(id, amount int64) {
-		if amount == 0 || id == sellerID {
+		if amount == 0 {
 			return
 		}
 		if amount > 0 {
