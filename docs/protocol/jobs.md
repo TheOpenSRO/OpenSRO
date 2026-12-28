@@ -642,11 +642,11 @@ press of it (its handlers, c:0xd71470); it is hidden on a transport.
 
 ### Still OPEN
 
-The bargain goods' schedule; the timed job 7; the 0x42404 mode; the
+The bargain goods' schedule; the 0x42404 mode; the
 `FUN_0061aa40` rule list; a party's share of the sale; the option
 (`0x4f9ca0()+0x12a`) with which the calculator lists three stars instead of
 five; the order of the quotation rows; when the stock is written back; what a
-released transport's goods become.
+released transport's goods become. (Timed job 7 is read: `CTJ_SpecialTradeKeeper` category 7, job 1, ten minutes; a bargain good is refused 0x18d1 while it runs, round 1262.)
 
 ## Job PvP (round 802)
 

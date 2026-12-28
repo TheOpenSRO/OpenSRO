@@ -27,6 +27,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/shop"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/specialty"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/species"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/timedjob"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
@@ -78,10 +79,34 @@ const (
 	tradeErrNoTransport   uint16 = 5
 	tradeErrNoInteraction uint16 = 3
 	tradeErrDead          uint16 = 2
+	tradeErrTimedJob      uint16 = 0x18d1 // TIMED_JOB_SPECIAL_TRADE
 )
 
 // tradeLevelFloor is the buy's level test (GetLevel < 20 -> 0x184e).
 const tradeLevelFloor = 20
+
+// specialTradeTimedJobActive is HasTimedJob(TIMED_JOB_SPECIAL_TRADE, 1)
+// (CTJ_SpecialTradeKeeper, category 7, job 1: ten minutes). A store miss or
+// error reads as no job.
+func specialTradeTimedJobActive(ctx context.Context, store timedjob.Store, characterID int64, now time.Time) bool {
+	if store == nil {
+		return false
+	}
+	jobs, err := store.List(ctx, characterID)
+	if err != nil {
+		return false
+	}
+	for _, j := range jobs {
+		if j.Type == timedSpecialTrade && j.Ref == 1 && (j.End.IsZero() || now.Before(j.End)) {
+			return true
+		}
+	}
+	return false
+}
+
+// timedSpecialTrade is CTJ_SpecialTradeKeeper's category (the special trade
+// timed job 7).
+const timedSpecialTrade = 7
 
 // SpecialtyDeps are the trade's tables (cmd/server).
 type SpecialtyDeps struct {
@@ -103,8 +128,11 @@ type SpecialtyDeps struct {
 	SafeOption, SafeNum int
 	SafeSet             bool
 	Items               ItemLookup
-	Chars               character.Store
-	Logger              *slog.Logger
+	// Timed is the timed-job store (round 1262: the special trade timed
+	// job, category 7 / job 1, refuses a bargain good with 0x18d1).
+	Timed  timedjob.Store
+	Chars  character.Store
+	Logger *slog.Logger
 }
 
 type specialtyRuntime struct {
@@ -542,6 +570,11 @@ func handleBuyToCOS(ctx context.Context, sess *gateway.Session, data []byte, d I
 	}
 	if it.TypeID4 == 2 && !rt.d.SpecialGoods {
 		return fail(tradeErrNotSelling)
+	}
+	// READ (GPackageItem.cpp, CheckBuyItem): a bargain good is refused with
+	// 0x18d1 while the special trade timed job (category 7, job 1) runs.
+	if it.TypeID4 == 2 && specialTradeTimedJobActive(ctx, rt.d.Timed, e.CharacterID, time.Now()) {
+		return fail(tradeErrTimedJob)
 	}
 	if cartDistance(e, o, time.Now()) > specialty.LeashRange {
 		return fail(tradeErrTooFar)
