@@ -709,6 +709,16 @@ procedure (`_SiegeFortressFinished` -> `_SiegeFortressResetStructUpgradeLevel_No
 READ in the shard DB) resets every structure and sets its MakeDate to now, so the
 upgrade time starts over (`endFortressBattles`).
 
+That procedure, in the copy read (`SRO_VT_SHARD.Bak` of the local private shard,
+not an official retail database):
+- runs the level reset only in the branch where the temporary owner is set and
+  differs from the current owner; an owner that keeps the fortress does not;
+- also runs when a fortress previously without an owner gets its first owner;
+- walks type ids 1..4 (heart, tower, gate, defense position) and updates every
+  structure row of the fortress of each type, not only the lowered ones: base
+  object, full HP, owner, state 0, MakeDate = now. Type 4 = 6 rows are deleted
+  before it independently.
+
 ## The fortress's page of the world map (round 1161)
 
 - The world map's pages 1001 to 2000 show the structures (READ `c:0x6205b0`): each in
