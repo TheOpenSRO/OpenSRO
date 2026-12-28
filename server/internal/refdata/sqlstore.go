@@ -327,6 +327,10 @@ ALTER TABLE drop_group_entries ADD COLUMN IF NOT EXISTS magic_group_id BIGINT NO
 // PostgreSQL (via the pgx driver).
 type SQLStore struct {
 	db *sql.DB
+	// drops and dropGroups keep each monster's drop rows and each group's
+	// entries once read (round 1258: every kill read them again), as items
+	// and skills below; an import forgets them. Readers share the rows.
+	drops, dropGroups sync.Map
 	// ownsDB is false on a shared pool (NewSQLStore), which Close leaves open.
 	ownsDB bool
 	// items and skills hold the whole items and skills tables once read
@@ -1040,6 +1044,7 @@ func (s *SQLStore) CountSkillsWithStatusParams(ctx context.Context) (int, error)
 // ImportMonsterDrops upserts every drop in drops (by MonsterID+ItemGroupID),
 // inside one transaction.
 func (s *SQLStore) ImportMonsterDrops(ctx context.Context, drops []MonsterDrop) error {
+	defer s.drops.Clear()
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("refdata: beginning transaction: %w", err)
@@ -1073,6 +1078,9 @@ func (s *SQLStore) ImportMonsterDrops(ctx context.Context, drops []MonsterDrop) 
 // GetMonsterDrops returns every real drop assignment for monsterID, ordered
 // by item group ID.
 func (s *SQLStore) GetMonsterDrops(ctx context.Context, monsterID int64) ([]*MonsterDrop, error) {
+	if kept, ok := s.drops.Load(monsterID); ok {
+		return kept.([]*MonsterDrop), nil
+	}
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT monster_id, item_group_id, overlap, drop_amount_min, drop_amount_max, drop_ratio, assigned
 		FROM monster_drops WHERE monster_id = $1 ORDER BY item_group_id`, monsterID)
@@ -1091,7 +1099,11 @@ func (s *SQLStore) GetMonsterDrops(ctx context.Context, monsterID int64) ([]*Mon
 		}
 		out = append(out, &d)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	s.drops.Store(monsterID, out)
+	return out, nil
 }
 
 // CountMonsterDrops returns how many monster-drop rows are stored.
@@ -1104,6 +1116,7 @@ func (s *SQLStore) CountMonsterDrops(ctx context.Context) (int, error) {
 // ImportDropGroupEntries upserts every entry in entries (by GroupID+ItemID),
 // inside one transaction.
 func (s *SQLStore) ImportDropGroupEntries(ctx context.Context, entries []DropGroupEntry) error {
+	defer s.dropGroups.Clear()
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("refdata: beginning transaction: %w", err)
@@ -1135,6 +1148,9 @@ func (s *SQLStore) ImportDropGroupEntries(ctx context.Context, entries []DropGro
 // GetDropGroupEntries returns every real item in groupID, ordered by item
 // ID.
 func (s *SQLStore) GetDropGroupEntries(ctx context.Context, groupID int64) ([]*DropGroupEntry, error) {
+	if kept, ok := s.dropGroups.Load(groupID); ok {
+		return kept.([]*DropGroupEntry), nil
+	}
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT group_id, code_name, item_id, select_ratio, magic_group_id
 		FROM drop_group_entries WHERE group_id = $1 ORDER BY item_id`, groupID)
@@ -1151,7 +1167,11 @@ func (s *SQLStore) GetDropGroupEntries(ctx context.Context, groupID int64) ([]*D
 		}
 		out = append(out, &e)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	s.dropGroups.Store(groupID, out)
+	return out, nil
 }
 
 // CountDropGroupEntries returns how many drop-group-entry rows are stored.

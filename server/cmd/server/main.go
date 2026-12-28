@@ -2049,6 +2049,9 @@ func main() {
 			sqlChars.CacheRows()
 			sqlEq.CacheRows()
 			sqlSkills.CacheRows()
+			// Round 1258: hit points and last uses are written behind. The
+			// last flush runs before the pool closes (deferred after it).
+			defer runWriteBehind(logger, sqlChars.FlushHP, sqlSkills.FlushUses)()
 			sqlGuilds.CacheRows()
 		}
 		guilds, quests, friends = sqlGuilds, sqlQuests, sqlFriends

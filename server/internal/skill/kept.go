@@ -22,6 +22,7 @@ type kept struct {
 	known     *rowcache.Cache[map[int64]time.Time] // each known skill's last use, zero: never
 	masteries *rowcache.Cache[map[int64]int]
 	points    *rowcache.Cache[int]
+	uses      *pendingUses // the last uses not in the rows yet; nil with known
 }
 
 // CacheRows makes the store keep its characters' rows. Only for a process
@@ -31,6 +32,7 @@ func (s *SQLStore) CacheRows() {
 		known:     rowcache.New(func(m map[int64]time.Time) map[int64]time.Time { return m }),
 		masteries: rowcache.New(func(m map[int64]int) map[int64]int { return m }),
 		points:    rowcache.New(func(n int) int { return n }),
+		uses:      &pendingUses{db: s.db, m: map[int64]map[int64]time.Time{}},
 	}
 }
 
@@ -52,9 +54,8 @@ func (s *SQLStore) knownUses(ctx context.Context, characterID int64) (uses map[i
 	if hit {
 		return uses, true, nil
 	}
-	if ticket == nil {
-		return nil, false, nil // a write is under way
-	}
+	// Copied before the read: a use written meanwhile is in one of the two.
+	pending := s.kept.uses.of(characterID)
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT skill_id, last_used_at FROM character_skills WHERE character_id = $1`, characterID)
 	if err != nil {
@@ -73,7 +74,12 @@ func (s *SQLStore) knownUses(ctx context.Context, characterID int64) (uses map[i
 	if err := rows.Err(); err != nil {
 		return nil, false, fmt.Errorf("skill: reading known skills: %w", err)
 	}
-	s.kept.known.Put(ticket, uses)
+	for id, at := range pending {
+		if _, known := uses[id]; known {
+			uses[id] = at
+		}
+	}
+	s.kept.known.Put(ticket, uses) // nothing without a ticket: a write is under way
 	return uses, true, nil
 }
 

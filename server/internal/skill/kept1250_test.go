@@ -48,6 +48,9 @@ func TestKeptSkillsFollowTheStoresWrites(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
+		if err := s.FlushUses(ctx); err != nil { // written behind (round 1258)
+			t.Fatal(err)
+		}
 		same(name)
 	}
 	same("nothing")

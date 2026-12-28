@@ -182,6 +182,18 @@ func (s *SQLStore) LastUsed(ctx context.Context, characterID, skillID int64) (ti
 
 // RecordUse implements Store.
 func (s *SQLStore) RecordUse(ctx context.Context, characterID, skillID int64, usedAt time.Time) error {
+	if uses, ok, err := s.knownUses(ctx, characterID); ok || err != nil {
+		if err != nil {
+			return err
+		}
+		if _, known := uses[skillID]; !known {
+			return ErrNotKnown
+		}
+		done := s.kept.known.Amend(ctx, characterID)
+		s.kept.uses.add(characterID, skillID, time.UnixMicro(usedAt.UnixMicro()))
+		done(func(uses map[int64]time.Time) map[int64]time.Time { return withUse(uses, skillID, usedAt) })
+		return nil
+	}
 	var change func(map[int64]time.Time) map[int64]time.Time
 	done := s.kept.known.Amend(ctx, characterID)
 	defer func() { done(change) }()

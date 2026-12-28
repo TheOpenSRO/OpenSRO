@@ -117,6 +117,12 @@ func TestEveryWriterAnnouncesItself(t *testing.T) {
 	// Not one known character's row: PurgeDeleted forgets the rows it took,
 	// the others make a new one.
 	other := map[string]bool{"PurgeDeleted": true, "Create": true, "CreateCharacter": true, "TruncateForTest": true}
+	// Written behind: the store answers these columns from memory, never
+	// from the kept row alone (round 1258; liveHP.over, pendingUses.of).
+	behind := map[string]bool{
+		filepath.Join("..", "character", "livehp.go") + " write": true,
+		filepath.Join("..", "skill", "uses.go") + " flush":       true,
+	}
 	fn := regexp.MustCompile(`(?m)^func (?:\([^)]*\) )?(\w+)`)
 	for _, tab := range tables {
 		pkg, table := tab.pkg, tab.table
@@ -138,7 +144,7 @@ func TestEveryWriterAnnouncesItself(t *testing.T) {
 					end = heads[i+1][0]
 				}
 				name, body := src[h[2]:h[3]], src[h[0]:end]
-				if !write.MatchString(body) || other[name] {
+				if !write.MatchString(body) || other[name] || behind[path+" "+name] {
 					continue
 				}
 				if filepath.Dir(path) != filepath.Join("..", pkg) {

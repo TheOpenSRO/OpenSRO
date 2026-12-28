@@ -22,6 +22,9 @@ func TestKeptHPFollowsBlowsAndHeals(t *testing.T) {
 		if _, _, ok := s.rows.Get(ctx, c.ID); ok != kept {
 			t.Fatalf("after %s: the row is kept %v, want %v", after, ok, kept)
 		}
+		if err := s.FlushHP(ctx); err != nil { // written behind (round 1258)
+			t.Fatal(err)
+		}
 		a, errA := s.GetByID(ctx, c.ID)
 		b, errB := plain.GetByID(ctx, c.ID)
 		if errA != nil || errB != nil || *a != *b {
@@ -47,7 +50,7 @@ func TestKeptHPFollowsBlowsAndHeals(t *testing.T) {
 	if _, _, err := s.ApplyDamage(ctx, c.ID, 5); err != nil {
 		t.Fatal(err)
 	}
-	same("a blow on a body", false) // it wrote nothing it knows of
+	same("a blow on a body", true)
 	if _, err := s.Heal(ctx, c.ID+1000, 1, 10); err != ErrNotFound {
 		t.Fatalf("healing nobody: %v", err)
 	}
@@ -76,6 +79,9 @@ func TestKeptHPFollowsBlowsAndHeals(t *testing.T) {
 		})
 	}
 	wg.Wait()
+	if err := s.FlushHP(ctx); err != nil {
+		t.Fatal(err)
+	}
 	a, _ := s.GetByID(ctx, c.ID)
 	b, _ := plain.GetByID(ctx, c.ID)
 	if *a != *b {
