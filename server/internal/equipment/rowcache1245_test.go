@@ -1,0 +1,108 @@
+package equipment
+
+import (
+	"context"
+	"errors"
+	"reflect"
+	"sync"
+	"testing"
+
+	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
+)
+
+// Round 1245, on the database: readers beside writers that commit and roll
+// back never leave a worn set in memory the database does not hold.
+func TestKeptWornSetsNeverGoStale(t *testing.T) {
+	eq, _ := openTestStores(t)
+	eq.CacheRows()
+	ctx := context.Background()
+	const chars = 3
+	for id := int64(1); id <= chars; id++ {
+		if err := eq.PutWorn(ctx, id, SlotWeapon, 100, inventory.Instance{Durability: 1, MagParams: []uint64{9}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	undo := errors.New("undone")
+	for round := 0; round < 25; round++ {
+		var writers, readers sync.WaitGroup
+		stop := make(chan struct{})
+		for id := int64(1); id <= chars; id++ {
+			for r := 0; r < 2; r++ {
+				readers.Go(func() {
+					for {
+						select {
+						case <-stop:
+							return
+						default:
+						}
+						if _, err := eq.Get(ctx, id); err != nil {
+							t.Error(err)
+							return
+						}
+					}
+				})
+			}
+			writers.Go(func() {
+				for i := 0; i < 6; i++ {
+					n := round*100 + i + 2
+					if err := eq.SetDurability(ctx, id, SlotWeapon, n); err != nil {
+						t.Error(err)
+					}
+					// Nothing else writes this character: the writer reads its own.
+					if worn, err := eq.Get(ctx, id); err != nil || len(worn) != 1 || worn[0].Durability != n {
+						t.Errorf("after writing %d: %+v, %v", n, worn, err)
+					}
+					err := txn.For(eq).Run(ctx, func(ctx context.Context) error {
+						if err := eq.SetDurability(ctx, id, SlotWeapon, n+50); err != nil {
+							return err
+						}
+						if worn, err := eq.Get(ctx, id); err != nil || worn[0].Durability != n+50 {
+							t.Errorf("the transaction does not see its own write: %+v, %v", worn, err)
+						}
+						if i%2 == 0 {
+							return undo
+						}
+						return nil
+					})
+					want := n
+					if i%2 == 1 {
+						want = n + 50
+					} else if !errors.Is(err, undo) {
+						t.Error(err)
+					}
+					if worn, err := eq.Get(ctx, id); err != nil || worn[0].Durability != want {
+						t.Errorf("after the transaction: %+v, %v, want %d", worn, err, want)
+					}
+				}
+			})
+		}
+		writers.Wait()
+		close(stop)
+		readers.Wait()
+		for id := int64(1); id <= chars; id++ {
+			kept, _ := eq.Get(ctx, id)
+			held, err := eq.read(ctx, id)
+			if err != nil || !reflect.DeepEqual(kept, held) {
+				t.Fatalf("round %d, character %d: kept %+v, the database holds %+v (%v)", round, id, kept, held, err)
+			}
+		}
+	}
+
+	// A caller's changes to its copy stay its own, and a row is really kept.
+	mine, _ := eq.Get(ctx, 1)
+	mine[0].ItemID, mine[0].MagParams[0] = 5, 5
+	if again, _ := eq.Get(ctx, 1); again[0].ItemID != 100 || again[0].MagParams[0] != 9 {
+		t.Fatalf("a caller changed the kept set: %+v", again)
+	}
+	if _, err := eq.db.ExecContext(ctx, `UPDATE equipment_slots SET durability = 7777 WHERE character_id = 1`); err != nil {
+		t.Fatal(err)
+	}
+	if worn, _ := eq.Get(ctx, 1); worn[0].Durability == 7777 {
+		t.Fatal("the set was read again, nothing is kept")
+	}
+	eq.ForgetRow(1)
+	if worn, _ := eq.Get(ctx, 1); worn[0].Durability != 7777 {
+		t.Fatal("ForgetRow did not have it read again")
+	}
+}

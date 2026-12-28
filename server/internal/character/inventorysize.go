@@ -101,6 +101,7 @@ func (s *SQLStore) InventorySize(ctx context.Context, characterID int64) (int, e
 
 // SetInventorySize implements InventorySizeStore.
 func (s *SQLStore) SetInventorySize(ctx context.Context, characterID int64, size int) error {
+	defer s.rows.Writing(ctx, characterID)()
 	res, err := txn.Conn(ctx, s.db).ExecContext(ctx, `UPDATE characters SET inventory_size = $1 WHERE id = $2`, size, characterID)
 	if err != nil {
 		return fmt.Errorf("character: setting inventory size: %w", err)
@@ -118,6 +119,7 @@ func (s *SQLStore) SetInventorySize(ctx context.Context, characterID int64, size
 // ExpandInventory implements InventorySizeStore. The ceiling check is in the
 // statement, so a concurrent expansion cannot slip past it.
 func (s *SQLStore) ExpandInventory(ctx context.Context, characterID int64, base, amount, ceiling int) (int, error) {
+	defer s.rows.Writing(ctx, characterID)()
 	if amount <= 0 {
 		return 0, fmt.Errorf("character: expanding by %d", amount)
 	}

@@ -1688,6 +1688,13 @@ func handleStart(ctx context.Context, sess *gateway.Session, p *proto.Packet, ch
 // enterOwned puts owned, already resolved to the session's account, into the
 // world: the shared tail of OpEnterWorld and Start.
 func enterOwned(ctx context.Context, sess *gateway.Session, owned *character.Character, chars character.Store, eq equipment.Store, hub *world.Hub, onEnter EnterHook, zerk *berserk.Tracker) error {
+	// Round 1245: what the stores kept of the character is read again, so a
+	// change made outside the server while it was away is seen at once.
+	for _, store := range []any{chars, eq} {
+		if k, ok := store.(interface{ ForgetRow(int64) }); ok {
+			k.ForgetRow(owned.ID)
+		}
+	}
 	if onEnter != nil {
 		if err := onEnter(ctx, owned); err != nil {
 			slog.Warn("enter hook failed", "character", owned.Name, "err", err)

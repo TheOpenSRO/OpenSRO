@@ -7483,6 +7483,42 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1245 — Half the server time for the same thousand players
+
+**What.** OURS, no change in behaviour. A server with 1,000 players who hunt, on the full map with about
+67,000 monsters, needed 2.2 cores; it needs 1.1. Profiles named the costs:
+
+- **The walk's blocking lines.** Each step of a monster tested every blocking terrain segment of its
+  region, one after the other: over a quarter of the whole server's time. The graph now files them in a
+  24 x 24 grid (`navmesh.fileBlocking`) and a leg tests those in the cells it touches. A tie still goes to
+  the first segment, as before. The objects near a leg are gathered without a set per step.
+- **Character rows and worn sets.** Four of five database reads asked for one of these two, mostly
+  unchanged. A server that runs as one process now keeps them between reads (`internal/rowcache`). A
+  write drops the row at once, and nothing is kept again until the write's transaction has ended. Reads
+  inside a transaction always go to the database. A row changed in the database by hand is seen at the
+  character's next entry or within 30 s. `OPENSRO_ROW_CACHE=0` turns it off; fronts and worlds of a
+  cluster never keep rows.
+- **The monster pass's sort** orders ids, not the monsters themselves.
+
+MEASURED, 1,000 bots on a private server (12-core laptop, 20 s each), before and after:
+
+| | before | after |
+|---|---|---|
+| server CPU | 2.19 cores | 1.13 cores |
+| monster pass (every 100 ms) | 90.6 ms | 40.5 ms |
+| potion pass | 259 ms | 89 ms |
+| regeneration pass | 20.7 ms | 10.4 ms |
+| status effect pass | 24.7 ms | 4.2 ms |
+| memory allocated | 346 MB/s | 139 MB/s |
+
+**Tests.** The grid finds what the full search finds on 120,000 random legs, ties and region borders
+included. Readers beside writers that commit and roll back never leave an old worn set in memory (run
+on PostgreSQL, also with the race detector). `rowcache`'s source test fails when a store method writes one
+of the two tables without announcing it, or anything outside the stores does.
+`BenchmarkMonsterAIScale` runs the monster pass with up to 10,000 players.
+
+**OPEN.** The monster pass still runs on one core.
+
 ## Round 1244 — The bot goes to a smith for its repair
 
 **What.** OURS: the original has no bot. The pin moves to oBot 0.2.15. A bot that repairs goes to an NPC

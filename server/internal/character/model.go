@@ -33,6 +33,7 @@ func (m *MemStore) SetModel(_ context.Context, characterID, refObjID int64, scal
 
 // SetModel implements ModelStore.
 func (s *SQLStore) SetModel(ctx context.Context, characterID, refObjID int64, scale int, gender string) error {
+	defer s.rows.Writing(ctx, characterID)()
 	res, err := txn.Conn(ctx, s.db).ExecContext(ctx,
 		`UPDATE characters SET ref_obj_id = $1, scale = $2, gender = $3 WHERE id = $4`,
 		refObjID, scale, gender, characterID)

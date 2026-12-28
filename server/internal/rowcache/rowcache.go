@@ -1,0 +1,154 @@
+// Package rowcache keeps a character's rows in memory between a store's
+// reads (round 1245). OURS: on a full server four of five database reads
+// asked for a worn set or a character row nothing had changed.
+//
+// A cache is only right while every write of its rows goes through the store
+// that owns it, in this process: the server switches it on when it runs as
+// one process, never as a front or a world of a cluster. What a write
+// outside the server changes is seen after Age, or at the character's next
+// entry (Forget).
+package rowcache
+
+import (
+	"context"
+	"sync"
+	"time"
+
+	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
+)
+
+// Age is how long a value is used before it is read again.
+const Age = 30 * time.Second
+
+// Cache holds one value per character. The nil Cache keeps nothing.
+type Cache[T any] struct {
+	clone func(T) T
+	now   func() time.Time
+
+	mu    sync.Mutex
+	rows  map[int64]*row[T]
+	swept time.Time
+}
+
+type row[T any] struct {
+	val   T
+	valid bool
+	at    time.Time // when val was read, or the row made
+	// gen counts the changes; writes is the ones under way, a transaction's
+	// until it ends.
+	gen    uint64
+	writes int
+}
+
+// Ticket is a read that missed: Put takes its answer only if nothing changed
+// the row since.
+type Ticket[T any] struct {
+	id  int64
+	row *row[T]
+	gen uint64
+}
+
+// New makes a cache. clone copies a value, so no caller holds the cache's own.
+func New[T any](clone func(T) T) *Cache[T] {
+	return &Cache[T]{clone: clone, now: time.Now, rows: map[int64]*row[T]{}}
+}
+
+// Get answers id's value, or a ticket for Put. Inside a transaction it
+// answers neither: the caller reads what its own transaction sees.
+func (c *Cache[T]) Get(ctx context.Context, id int64) (val T, t *Ticket[T], ok bool) {
+	if c == nil || txn.InSQL(ctx) {
+		return val, nil, false
+	}
+	now := c.now()
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	r := c.rows[id]
+	if r == nil {
+		c.sweep(now)
+		r = &row[T]{at: now}
+		c.rows[id] = r
+	}
+	if r.valid && now.Sub(r.at) < Age {
+		return c.clone(r.val), nil, true
+	}
+	if r.writes > 0 {
+		return val, nil, false
+	}
+	return val, &Ticket[T]{id: id, row: r, gen: r.gen}, false
+}
+
+// Put keeps what the read of ticket t answered.
+func (c *Cache[T]) Put(t *Ticket[T], val T) {
+	if c == nil || t == nil {
+		return
+	}
+	val = c.clone(val)
+	now := c.now()
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	r := t.row
+	if c.rows[t.id] != r || r.writes > 0 || r.gen != t.gen {
+		return
+	}
+	r.val, r.valid, r.at = val, true, now
+}
+
+// Writing is called before a write of id's rows, inside its transaction if it
+// has one, and the function it answers after the write. The value is dropped
+// at once, and nothing is kept until the write is done: until the whole
+// transaction has ended, so a read beside it never keeps the state it
+// replaces.
+func (c *Cache[T]) Writing(ctx context.Context, id int64) (done func()) {
+	if c == nil {
+		return func() {}
+	}
+	var zero T
+	c.mu.Lock()
+	r := c.rows[id]
+	if r == nil {
+		r = &row[T]{at: c.now()}
+		c.rows[id] = r
+	}
+	r.val, r.valid = zero, false
+	r.gen++
+	r.writes++
+	c.mu.Unlock()
+	end := func() {
+		c.mu.Lock()
+		r.gen++
+		r.writes--
+		c.mu.Unlock()
+	}
+	if txn.AfterEnd(ctx, end) {
+		return func() {}
+	}
+	return end
+}
+
+// Forget drops id's value, so the next read asks the database.
+func (c *Cache[T]) Forget(id int64) {
+	if c == nil {
+		return
+	}
+	var zero T
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if r := c.rows[id]; r != nil {
+		r.val, r.valid = zero, false
+		r.gen++
+	}
+}
+
+// sweep removes the rows nobody has read for a while, once per Age. A row
+// being written stays: its writer holds it.
+func (c *Cache[T]) sweep(now time.Time) {
+	if now.Sub(c.swept) < Age {
+		return
+	}
+	c.swept = now
+	for id, r := range c.rows {
+		if r.writes == 0 && now.Sub(r.at) >= Age {
+			delete(c.rows, id)
+		}
+	}
+}

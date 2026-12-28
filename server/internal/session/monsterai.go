@@ -355,11 +355,12 @@ type monsterAI struct {
 	workers atomic.Int64
 	// The tick's reusable buffers and per-pass indexes (round 656), so a pass
 	// over thousands of monsters allocates next to nothing: live is the pass's
-	// monsters in id order, awake the cells this pass runs (with sleep on)
+	// monsters (order: by id), awake the cells this pass runs (with sleep on)
 	// and how many passes' time each walks (awakeFor), players the living and
 	// dead players by the cell they stand in, crossed the cell lines this
 	// pass's step carried monsters over, cellBuf/candBuf/sessBuf scratch space.
 	live  []combat.Monster
+	order []liveRef // live's order by monster id
 	awake map[combat.Cell]float64
 	// insistent is, with sleep on, the monsters in BATTLE or HOMING this
 	// pass: they run wherever they are (round 656's review).
@@ -607,6 +608,12 @@ type monsterPush struct {
 	// send: a town removal's watchers as they were at the removal (round
 	// 674's review, safezone.go).
 	also []*gateway.Session
+}
+
+// liveRef is one monster of a pass's live list: its id and its place there.
+type liveRef struct {
+	id int64
+	at int32
 }
 
 // tickPushHook, when set, runs in the pass between its unlock and its pushes:
@@ -882,9 +889,16 @@ func (a *monsterAI) tick(now time.Time) {
 		a.live = a.monsters.AppendAll(a.live[:0])
 	}
 	live := a.live
-	slices.SortFunc(live, func(x, y combat.Monster) int { return cmp.Compare(x.ID, y.ID) })
+	// Round 1245: the order is sorted, not the monsters: a monster is a large
+	// value, and moving them took a third of a full field's pass.
+	a.order = a.order[:0]
 	for i := range live {
-		m := &live[i]
+		a.order = append(a.order, liveRef{id: live[i].ID, at: int32(i)})
+	}
+	slices.SortFunc(a.order, func(x, y liveRef) int { return cmp.Compare(x.id, y.id) })
+	order := a.order
+	for _, ref := range order {
+		m := &live[ref.at]
 		if b := a.brains[m.ID]; b != nil {
 			// Round 813: where the step started it (b.m is still the last
 			// pass's snapshot: its leg start, or where a stop left it).
@@ -951,8 +965,8 @@ func (a *monsterAI) tick(now time.Time) {
 	}
 
 	// 4. Each brain once.
-	for i := range live {
-		if b := a.brains[live[i].ID]; b != nil && b.seenTick == a.tickN {
+	for _, ref := range order {
+		if b := a.brains[ref.id]; b != nil && b.seenTick == a.tickN {
 			a.update(b)
 		}
 	}

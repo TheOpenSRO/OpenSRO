@@ -77,6 +77,7 @@ func (s *SQLStore) AppointedTeleport(ctx context.Context, characterID int64) (in
 
 // SetAppointedTeleport implements RecallStore.
 func (s *SQLStore) SetAppointedTeleport(ctx context.Context, characterID int64, objectID int64) error {
+	defer s.rows.Writing(ctx, characterID)()
 	res, err := txn.Conn(ctx, s.db).ExecContext(ctx, `UPDATE characters SET appointed_teleport = $1 WHERE id = $2`, objectID, characterID)
 	if err != nil {
 		return fmt.Errorf("character: saving the appointed teleport: %w", err)

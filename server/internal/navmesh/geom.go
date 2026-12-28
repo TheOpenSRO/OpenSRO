@@ -70,10 +70,10 @@ func segmentIntersect(fromA, toA, fromB, toB V2) (V2, bool) {
 
 // segmentHit is NavGraph._segment_hit: a bounding test, then the crossing.
 func segmentHit(from, to, a, b V2) (V2, bool) {
-	if math.Max(a.X, b.X) < math.Min(from.X, to.X) || math.Min(a.X, b.X) > math.Max(from.X, to.X) {
+	if max(a.X, b.X) < min(from.X, to.X) || min(a.X, b.X) > max(from.X, to.X) {
 		return V2{}, false
 	}
-	if math.Max(a.Y, b.Y) < math.Min(from.Y, to.Y) || math.Min(a.Y, b.Y) > math.Max(from.Y, to.Y) {
+	if max(a.Y, b.Y) < min(from.Y, to.Y) || min(a.Y, b.Y) > max(from.Y, to.Y) {
 		return V2{}, false
 	}
 	return segmentIntersect(from, to, a, b)

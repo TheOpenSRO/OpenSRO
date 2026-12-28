@@ -91,6 +91,7 @@ func (s *SQLStore) AutoPotion(ctx context.Context, characterID int64) ([]byte, e
 
 // SetAutoPotion implements AutoPotionStore.
 func (s *SQLStore) SetAutoPotion(ctx context.Context, characterID int64, settings []byte) error {
+	defer s.rows.Writing(ctx, characterID)()
 	if len(settings) != AutoPotionSize {
 		return ErrBadAutoPotion
 	}

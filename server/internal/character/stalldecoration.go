@@ -67,6 +67,7 @@ func (s *SQLStore) StallDecoration(ctx context.Context, characterID int64) (int,
 
 // SetStallDecoration implements StallDecorationStore.
 func (s *SQLStore) SetStallDecoration(ctx context.Context, characterID int64, refObjID int) error {
+	defer s.rows.Writing(ctx, characterID)()
 	res, err := txn.Conn(ctx, s.db).ExecContext(ctx, `UPDATE characters SET stall_decoration = $1 WHERE id = $2`, refObjID, characterID)
 	if err != nil {
 		return fmt.Errorf("character: saving the stall decoration: %w", err)

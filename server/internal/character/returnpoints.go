@@ -116,6 +116,7 @@ func (s *SQLStore) ReturnPoint(ctx context.Context, characterID int64, kind Retu
 
 // SetReturnPoint implements ReturnPointStore.
 func (s *SQLStore) SetReturnPoint(ctx context.Context, characterID int64, kind ReturnPointKind, p SavedPoint) error {
+	defer s.rows.Writing(ctx, characterID)()
 	if !kind.valid() {
 		return fmt.Errorf("character: no return point kind %d", kind)
 	}

@@ -4,11 +4,14 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"slices"
+
 	"github.com/TheOpenSRO/OpenSRO/server/internal/durability"
 
 	_ "github.com/jackc/pgx/v5/stdlib" // driver registration ("pgx")
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/rowcache"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
 )
 
@@ -42,7 +45,25 @@ type SQLStore struct {
 	rollFresh func(ctx context.Context, itemID int64) (inventory.Instance, error)
 	// ownsDB is false on a shared pool (NewSQLStore), which Close leaves open.
 	ownsDB bool
+	// rows keeps worn sets between reads; nil keeps none (CacheRows).
+	rows *rowcache.Cache[[]Equipped]
 }
+
+// CacheRows has the store keep worn sets in memory between reads (package
+// rowcache, which says when that is right). Called once, before the store is
+// used.
+func (s *SQLStore) CacheRows() {
+	s.rows = rowcache.New(func(worn []Equipped) []Equipped {
+		out := slices.Clone(worn)
+		for i := range out {
+			out[i].MagParams = slices.Clone(out[i].MagParams)
+		}
+		return out
+	})
+}
+
+// ForgetRow drops what the store keeps of the character.
+func (s *SQLStore) ForgetRow(characterID int64) { s.rows.Forget(characterID) }
 
 // OpenSQLStore opens a PostgreSQL database at dsn and ensures its schema
 // exists.
@@ -127,6 +148,19 @@ func validSlot(slot Slot) bool {
 
 // Get implements Store.
 func (s *SQLStore) Get(ctx context.Context, characterID int64) ([]Equipped, error) {
+	worn, ticket, ok := s.rows.Get(ctx, characterID)
+	if ok {
+		return worn, nil
+	}
+	worn, err := s.read(ctx, characterID)
+	if err == nil {
+		s.rows.Put(ticket, worn)
+	}
+	return worn, err
+}
+
+// read is Get from the database.
+func (s *SQLStore) read(ctx context.Context, characterID int64) ([]Equipped, error) {
 	rows, err := txn.Conn(ctx, s.db).QueryContext(ctx,
 		`SELECT slot, item_id, variance, durability, opt_level, mag_params, adv_elixir, quantity, model_item_id, sockets, creator FROM equipment_slots WHERE character_id = $1`, characterID)
 	if err != nil {
@@ -168,6 +202,7 @@ func (s *SQLStore) Get(ctx context.Context, characterID int64) ([]Equipped, erro
 			continue
 		}
 		out[i].Variance, out[i].Durability = inst.Variance, inst.Durability
+		defer s.rows.Writing(ctx, characterID)()
 		if _, err := txn.Conn(ctx, s.db).ExecContext(ctx,
 			`UPDATE equipment_slots SET variance = $1, durability = $2 WHERE character_id = $3 AND slot = $4`,
 			int64(inst.Variance), inst.Durability, characterID, int(out[i].Slot)); err != nil {
@@ -180,6 +215,7 @@ func (s *SQLStore) Get(ctx context.Context, characterID int64) ([]Equipped, erro
 // Equip implements Store, in one transaction (round 743): the bag's removal,
 // the displaced item's return and the worn row are one commit.
 func (s *SQLStore) Equip(ctx context.Context, characterID int64, slot Slot, inventorySlot int) error {
+	defer s.rows.Writing(ctx, characterID)()
 	if !validSlot(slot) {
 		return ErrInvalidSlot
 	}
@@ -247,6 +283,7 @@ func (s *SQLStore) Equip(ctx context.Context, characterID int64, slot Slot, inve
 // read FOR UPDATE and its delete must find it, so two racing unequips return
 // the item once.
 func (s *SQLStore) Unequip(ctx context.Context, characterID int64, slot Slot) error {
+	defer s.rows.Writing(ctx, characterID)()
 	if !validSlot(slot) {
 		return ErrInvalidSlot
 	}
@@ -290,6 +327,7 @@ func (s *SQLStore) Unequip(ctx context.Context, characterID int64, slot Slot) er
 // for Equip's "clear the slot first" step.
 // SetDurability implements Store.
 func (s *SQLStore) SetDurability(ctx context.Context, characterID int64, slot Slot, durabilityLeft int) error {
+	defer s.rows.Writing(ctx, characterID)()
 	if !validSlot(slot) {
 		return ErrInvalidSlot
 	}
@@ -307,6 +345,7 @@ func (s *SQLStore) SetDurability(ctx context.Context, characterID int64, slot Sl
 
 // SetInstance implements InstanceSetter.
 func (s *SQLStore) SetInstance(ctx context.Context, characterID int64, slot Slot, inst inventory.Instance) error {
+	defer s.rows.Writing(ctx, characterID)()
 	if !validSlot(slot) {
 		return ErrInvalidSlot
 	}
@@ -327,6 +366,7 @@ func (s *SQLStore) SetInstance(ctx context.Context, characterID int64, slot Slot
 // SpendWorn implements AmmoStore: one UPDATE, so two spends never read the
 // same count.
 func (s *SQLStore) SpendWorn(ctx context.Context, characterID int64, slot Slot, n int) (int, error) {
+	defer s.rows.Writing(ctx, characterID)()
 	if !validSlot(slot) {
 		return 0, ErrInvalidSlot
 	}
@@ -345,6 +385,7 @@ func (s *SQLStore) SpendWorn(ctx context.Context, characterID int64, slot Slot, 
 
 // PutWorn implements Dresser.
 func (s *SQLStore) PutWorn(ctx context.Context, characterID int64, slot Slot, itemID int64, inst inventory.Instance) error {
+	defer s.rows.Writing(ctx, characterID)()
 	if !validSlot(slot) {
 		return ErrInvalidSlot
 	}
@@ -364,6 +405,7 @@ func (s *SQLStore) PutWorn(ctx context.Context, characterID int64, slot Slot, it
 
 // DiscardWorn implements AmmoStore.
 func (s *SQLStore) DiscardWorn(ctx context.Context, characterID int64, slot Slot) error {
+	defer s.rows.Writing(ctx, characterID)()
 	if !validSlot(slot) {
 		return ErrInvalidSlot
 	}

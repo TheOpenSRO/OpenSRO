@@ -102,6 +102,7 @@ func (s *SQLStore) Title(ctx context.Context, characterID int64) (uint8, string,
 
 // SetTitle implements TitleStore.
 func (s *SQLStore) SetTitle(ctx context.Context, characterID int64, level uint8, custom string) error {
+	defer s.rows.Writing(ctx, characterID)()
 	if level != CustomTitleLevel {
 		custom = ""
 	}

@@ -2,6 +2,7 @@ package navmesh
 
 import (
 	"math"
+	"slices"
 	"sort"
 )
 
@@ -165,6 +166,10 @@ type Graph struct {
 	Objects         map[int]*Placed
 	objectTiles     map[int][]int
 	TerrainBlocking []V2
+	// TerrainBlocking's segments by the grid cell their bounds touch (round
+	// 1245, fileBlocking): cell c's are blockList[blockStart[c]:blockStart[c+1]].
+	blockStart []int32
+	blockList  []int32
 }
 
 // Build is NavGraph.build.
@@ -196,7 +201,50 @@ func Build(r *Region, placed []*Placed) *Graph {
 			}
 		}
 	}
+	g.fileBlocking()
 	return g
+}
+
+// blockSide is the cells of the blocking segments' grid along a region's
+// side, blockCell their size. OURS, round 1245: a monster's step is a few
+// units and a region has up to thousands of these segments, and testing each
+// one was most of the monster AI's time on a full server.
+const (
+	blockSide = 24
+	blockCell = TileMapSide * TileSize / blockSide
+)
+
+// blockCells is the range of cells the bounds of a-b touch. What lies outside
+// the region is filed and looked up at the border, so two bounds that meet
+// always share a cell.
+func blockCells(a, b V2) (c0, c1, r0, r1 int) {
+	at := func(v float64) int { return clampi(int(math.Floor(v/blockCell)), 0, blockSide-1) }
+	return at(min(a.X, b.X)), at(max(a.X, b.X)), at(min(a.Y, b.Y)), at(max(a.Y, b.Y))
+}
+
+// fileBlocking builds the grid from TerrainBlocking.
+func (g *Graph) fileBlocking() {
+	start := make([]int32, blockSide*blockSide+1)
+	each := func(do func(cell int, seg int32)) {
+		for i := 0; i+1 < len(g.TerrainBlocking); i += 2 {
+			c0, c1, r0, r1 := blockCells(g.TerrainBlocking[i], g.TerrainBlocking[i+1])
+			for r := r0; r <= r1; r++ {
+				for c := c0; c <= c1; c++ {
+					do(r*blockSide+c, int32(i))
+				}
+			}
+		}
+	}
+	each(func(cell int, _ int32) { start[cell+1]++ })
+	for c := range blockSide * blockSide {
+		start[c+1] += start[c]
+	}
+	list, next := make([]int32, start[len(start)-1]), slices.Clone(start)
+	each(func(cell int, seg int32) {
+		list[next[cell]] = seg
+		next[cell]++
+	})
+	g.blockStart, g.blockList = start, list
 }
 
 func clampi(v, lo, hi int) int { return max(lo, min(hi, v)) }
@@ -216,14 +264,15 @@ func (g *Graph) CellIndexAt(x, z float64) int {
 
 // ObjectsAt is NavGraph.objects_at: the cell's own object list, then the
 // footprint index.
-func (g *Graph) ObjectsAt(x, z float64) []int {
-	var out []int
-	seen := map[int]bool{}
+func (g *Graph) ObjectsAt(x, z float64) []int { return g.appendObjectsAt(nil, x, z) }
+
+// appendObjectsAt appends ObjectsAt's objects to out, leaving out what it
+// already holds: a handful, so looking through it costs less than a set.
+func (g *Graph) appendObjectsAt(out []int, x, z float64) []int {
 	if ci := g.CellIndexAt(x, z); ci >= 0 && ci < len(g.Region.Cells) {
 		for _, o := range g.Region.Cells[ci].Objects {
 			oi := int(o)
-			if _, ok := g.Objects[oi]; ok && !seen[oi] {
-				seen[oi] = true
+			if _, ok := g.Objects[oi]; ok && !slices.Contains(out, oi) {
 				out = append(out, oi)
 			}
 		}
@@ -233,8 +282,7 @@ func (g *Graph) ObjectsAt(x, z float64) []int {
 		return out
 	}
 	for _, oi := range g.objectTiles[row*TileMapSide+col] {
-		if !seen[oi] {
-			seen[oi] = true
+		if !slices.Contains(out, oi) {
 			out = append(out, oi)
 		}
 	}
@@ -537,7 +585,7 @@ func (g *Graph) firstEvent(from, to V2, on int, fromY float64) (event, bool) {
 	cur, onObject := g.Objects[on]
 	onObject = onObject && on != OnTerrain
 	if !onObject || cur.TerrainCollide {
-		if t := firstCrossing(g.TerrainBlocking, from, to); t >= 0 {
+		if t := g.firstBlocking(from, to); t >= 0 {
 			a, b := g.TerrainBlocking[t], g.TerrainBlocking[t+1]
 			if hit, ok := segmentIntersect(from, to, a, b); ok {
 				if d := from.Dist2(hit); d < bestD {
@@ -546,7 +594,8 @@ func (g *Graph) firstEvent(from, to V2, on int, fromY float64) (event, bool) {
 				}
 			}
 		}
-		for _, oi := range g.candidateObjects(from, to) {
+		var near [32]int
+		for _, oi := range g.candidateObjects(near[:0], from, to) {
 			if oi == on {
 				continue
 			}
@@ -554,10 +603,10 @@ func (g *Graph) firstEvent(from, to V2, on int, fromY float64) (event, bool) {
 			if !ok {
 				continue
 			}
-			if math.Max(from.X, to.X) < p.Min.X || math.Min(from.X, to.X) > p.Max.X {
+			if max(from.X, to.X) < p.Min.X || min(from.X, to.X) > p.Max.X {
 				continue
 			}
-			if math.Max(from.Y, to.Y) < p.Min.Y || math.Min(from.Y, to.Y) > p.Max.Y {
+			if max(from.Y, to.Y) < p.Min.Y || min(from.Y, to.Y) > p.Max.Y {
 				continue
 			}
 			for e := range p.EdgeFlags {
@@ -879,19 +928,13 @@ func edgeHeightAt(p *Placed, edge int, at V2) float64 {
 	return a.Y + s*(b.Y-a.Y)
 }
 
-func (g *Graph) candidateObjects(from, to V2) []int {
-	seen := map[int]bool{}
-	var out []int
+// candidateObjects is the objects near the leg from-to, appended to out.
+func (g *Graph) candidateObjects(out []int, from, to V2) []int {
 	steps := max(1, int(math.Ceil(from.Dist(to)/TileSize))+1)
 	for s := 0; s <= steps; s++ {
 		t := float64(s) / float64(steps)
 		p := from.Add(to.Sub(from).Mul(t))
-		for _, oi := range g.ObjectsAt(p.X, p.Y) {
-			if !seen[oi] {
-				seen[oi] = true
-				out = append(out, oi)
-			}
-		}
+		out = g.appendObjectsAt(out, p.X, p.Y)
 	}
 	return out
 }
@@ -906,14 +949,25 @@ func onFromSide(a, b, p, inside V2) bool {
 	return (sp > 0) == (si > 0)
 }
 
-// firstCrossing is NavGraph._first_crossing: the index into the flat pairs
-// of the segment crossed first, or -1.
-func firstCrossing(segs []V2, from, to V2) int {
+// firstBlocking is NavGraph._first_crossing over TerrainBlocking: the index
+// into the flat pairs of the segment crossed first, or -1. It tests the
+// segments of the cells the leg's bounds touch; one in several cells is
+// tested again, which changes nothing, and of equally near ones the first in
+// TerrainBlocking is taken, as when all of them were tested in order.
+func (g *Graph) firstBlocking(from, to V2) int {
 	best, bestD := -1, math.Inf(1)
-	for i := 0; i+1 < len(segs); i += 2 {
-		if hit, ok := segmentHit(from, to, segs[i], segs[i+1]); ok {
-			if d := from.Dist2(hit); d < bestD {
-				best, bestD = i, d
+	if len(g.blockList) == 0 {
+		return best
+	}
+	c0, c1, r0, r1 := blockCells(from, to)
+	for r := r0; r <= r1; r++ {
+		cells := g.blockStart[r*blockSide+c0 : r*blockSide+c1+2]
+		for _, seg := range g.blockList[cells[0]:cells[len(cells)-1]] {
+			i := int(seg)
+			if hit, ok := segmentHit(from, to, g.TerrainBlocking[i], g.TerrainBlocking[i+1]); ok {
+				if d := from.Dist2(hit); d < bestD || (d == bestD && i < best) {
+					best, bestD = i, d
+				}
 			}
 		}
 	}

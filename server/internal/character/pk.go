@@ -80,6 +80,7 @@ func (s *SQLStore) PK(ctx context.Context, characterID int64) (PK, error) {
 
 // SetPK implements PKStore.
 func (s *SQLStore) SetPK(ctx context.Context, characterID int64, pk PK) error {
+	defer s.rows.Writing(ctx, characterID)()
 	res, err := txn.Conn(ctx, s.db).ExecContext(ctx,
 		`UPDATE characters SET daily_pk = $1, total_pk = $2, pk_penalty = $3, pk_keeper = $4 WHERE id = $5`,
 		pk.Daily, pk.Total, pk.Penalty, pk.Keeper, characterID)

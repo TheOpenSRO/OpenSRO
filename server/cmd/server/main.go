@@ -2042,6 +2042,12 @@ func main() {
 		}
 		guildChest, guildGold = sqlGuildChest, sqlGuildGold
 		inv, eq, skills = sqlInv, sqlEq, sqlSkills
+		// Round 1245: only one process writes these rows, so it may keep
+		// them. A front and its worlds each write some, and keep none.
+		if !clusterOpts.on() && envOr("OPENSRO_ROW_CACHE", "1") != "0" {
+			sqlChars.CacheRows()
+			sqlEq.CacheRows()
+		}
 		guilds, quests, friends = sqlGuilds, sqlQuests, sqlFriends
 		logger.Info("postgres storage ready")
 	}

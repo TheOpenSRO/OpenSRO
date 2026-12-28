@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/metrics"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/rowcache"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
 	_ "github.com/jackc/pgx/v5/stdlib" // driver registration ("pgx")
 )
@@ -151,6 +152,8 @@ type SQLStore struct {
 	db *sql.DB
 	// ownsDB is false on a shared pool (NewSQLStore), which Close leaves open.
 	ownsDB bool
+	// rows keeps character rows between reads; nil keeps none (CacheRows).
+	rows *rowcache.Cache[Character]
 }
 
 // OpenSQLStore opens a PostgreSQL database at dsn and ensures its schema
@@ -182,6 +185,16 @@ func NewSQLStore(db *sql.DB) (*SQLStore, error) {
 	}
 	return &SQLStore{db: db}, nil
 }
+
+// CacheRows has the store keep character rows in memory between GetByID's
+// reads (package rowcache, which says when that is right). Called once,
+// before the store is used.
+func (s *SQLStore) CacheRows() {
+	s.rows = rowcache.New(func(c Character) Character { return c })
+}
+
+// ForgetRow drops what the store keeps of the character.
+func (s *SQLStore) ForgetRow(characterID int64) { s.rows.Forget(characterID) }
 
 // TxDB implements txn.TxDBer.
 func (s *SQLStore) TxDB() *sql.DB {
@@ -249,6 +262,7 @@ func (s *SQLStore) Create(ctx context.Context, accountID int64, name string) (*C
 
 // Delete implements Store.
 func (s *SQLStore) Delete(ctx context.Context, accountID, characterID int64) error {
+	defer s.rows.Writing(ctx, characterID)()
 	res, err := txn.Conn(ctx, s.db).ExecContext(ctx,
 		`DELETE FROM characters WHERE id = $1 AND account_id = $2`, characterID, accountID)
 	if err != nil {
@@ -266,6 +280,7 @@ func (s *SQLStore) Delete(ctx context.Context, accountID, characterID int64) err
 
 // AddGold implements Store.
 func (s *SQLStore) AddGold(ctx context.Context, characterID int64, amount int64) error {
+	defer s.rows.Writing(ctx, characterID)()
 	res, err := txn.Conn(ctx, s.db).ExecContext(ctx,
 		`UPDATE characters SET gold = gold + $1 WHERE id = $2`, amount, characterID)
 	if err != nil {
@@ -284,6 +299,7 @@ func (s *SQLStore) AddGold(ctx context.Context, characterID int64, amount int64)
 
 // DeductGold implements Store.
 func (s *SQLStore) DeductGold(ctx context.Context, characterID int64, amount int64) error {
+	defer s.rows.Writing(ctx, characterID)()
 	res, err := txn.Conn(ctx, s.db).ExecContext(ctx,
 		`UPDATE characters SET gold = gold - $1 WHERE id = $2 AND gold >= $1`, amount, characterID)
 	if err != nil {
@@ -312,6 +328,7 @@ func (s *SQLStore) DeductGold(ctx context.Context, characterID int64, amount int
 
 // AddStorageGold implements Store.
 func (s *SQLStore) AddStorageGold(ctx context.Context, characterID int64, amount int64) error {
+	defer s.rows.Writing(ctx, characterID)()
 	res, err := txn.Conn(ctx, s.db).ExecContext(ctx,
 		`UPDATE characters SET storage_gold = storage_gold + $1 WHERE id = $2`, amount, characterID)
 	if err != nil {
@@ -329,6 +346,7 @@ func (s *SQLStore) AddStorageGold(ctx context.Context, characterID int64, amount
 
 // SetHwanCount implements Store.
 func (s *SQLStore) SetHwanCount(ctx context.Context, characterID int64, count int) error {
+	defer s.rows.Writing(ctx, characterID)()
 	res, err := txn.Conn(ctx, s.db).ExecContext(ctx,
 		`UPDATE characters SET hwan_count = $1 WHERE id = $2`, count, characterID)
 	if err != nil {
@@ -346,6 +364,7 @@ func (s *SQLStore) SetHwanCount(ctx context.Context, characterID int64, count in
 
 // DeductStorageGold implements Store.
 func (s *SQLStore) DeductStorageGold(ctx context.Context, characterID int64, amount int64) error {
+	defer s.rows.Writing(ctx, characterID)()
 	res, err := txn.Conn(ctx, s.db).ExecContext(ctx,
 		`UPDATE characters SET storage_gold = storage_gold - $1 WHERE id = $2 AND storage_gold >= $1`, amount, characterID)
 	if err != nil {
@@ -374,6 +393,7 @@ func (s *SQLStore) DeductStorageGold(ctx context.Context, characterID int64, amo
 // racing blows made the transition (Store's contract, round 550); a row the
 // UPDATE skipped is then told apart from a missing one.
 func (s *SQLStore) ApplyDamage(ctx context.Context, characterID int64, amount int) (int, bool, error) {
+	defer s.rows.Writing(ctx, characterID)()
 	var hp int
 	err := txn.Conn(ctx, s.db).QueryRowContext(ctx,
 		`UPDATE characters SET hp = GREATEST(hp - $1, 0) WHERE id = $2 AND hp > 0 RETURNING hp`,
@@ -399,6 +419,7 @@ func (s *SQLStore) ApplyDamage(ctx context.Context, characterID int64, amount in
 
 // Heal implements Store.
 func (s *SQLStore) Heal(ctx context.Context, characterID int64, amount, maxHP int) (int, error) {
+	defer s.rows.Writing(ctx, characterID)()
 	// Zero is also used to clamp HP when the active maximum falls.
 	amount = max(0, amount)
 	var hp int
@@ -422,6 +443,7 @@ func hpPctFactor(pct float64) float64 { return 1 + pct/100 }
 // RespawnHP implements Store: back from death at RespawnFraction of maximum,
 // floored at 1 so a character never respawns dead.
 func (s *SQLStore) RespawnHP(ctx context.Context, characterID int64) error {
+	defer s.rows.Writing(ctx, characterID)()
 	// Round 769's review F1: the maximum with the worn items' bonus
 	// (MaxHPWith), as the memory store's MaxHP has it.
 	// Round 785's review: and its buffs' percent ('hpi', b.HPPct), as
@@ -445,6 +467,7 @@ func (s *SQLStore) RespawnHP(ctx context.Context, characterID int64) error {
 }
 
 func (s *SQLStore) ResetHP(ctx context.Context, characterID int64) error {
+	defer s.rows.Writing(ctx, characterID)()
 	// Max HP scales with the row's own level (base + per-level), so a reset
 	// heals to the level-appropriate maximum.
 	// With the worn items' bonus (round 769's review F1; MaxHPWith).
@@ -468,6 +491,11 @@ func (s *SQLStore) ResetHP(ctx context.Context, characterID int64) error {
 
 // GetByID implements Store.
 func (s *SQLStore) GetByID(ctx context.Context, characterID int64) (*Character, error) {
+	kept, ticket, ok := s.rows.Get(ctx, characterID)
+	if ok {
+		noteBaseStats(kept.ID, kept.Str, kept.Int)
+		return &kept, nil
+	}
 	c, err := scanCharacter(txn.Conn(ctx, s.db).QueryRowContext(ctx,
 		`SELECT `+characterColumns+` FROM characters WHERE id = $1`, characterID))
 	if err == sql.ErrNoRows {
@@ -477,11 +505,13 @@ func (s *SQLStore) GetByID(ctx context.Context, characterID int64) (*Character, 
 		return nil, fmt.Errorf("character: getting character: %w", err)
 	}
 	noteBaseStats(c.ID, c.Str, c.Int)
+	s.rows.Put(ticket, *c)
 	return c, nil
 }
 
 // SetLeveling implements Store.
 func (s *SQLStore) SetLeveling(ctx context.Context, characterID int64, level int, exp int64, statPoints, str, intel int) error {
+	defer s.rows.Writing(ctx, characterID)()
 	res, err := txn.Conn(ctx, s.db).ExecContext(ctx,
 		`UPDATE characters SET max_level = GREATEST(max_level, level, $1), level = $1, exp = $2, stat_points = $3, str = $4, intel = $5 WHERE id = $6`,
 		level, exp, statPoints, str, intel, characterID)
@@ -502,6 +532,7 @@ func (s *SQLStore) SetLeveling(ctx context.Context, characterID int64, level int
 
 // SetGender implements Store.
 func (s *SQLStore) SetGender(ctx context.Context, characterID int64, gender string) error {
+	defer s.rows.Writing(ctx, characterID)()
 	// A China gender carries its legacy body with it (LegacyModelFor), so the
 	// old create path and the tests that set a gender keep RefObjID agreeing.
 	res, err := txn.Conn(ctx, s.db).ExecContext(ctx,
@@ -522,6 +553,7 @@ func (s *SQLStore) SetGender(ctx context.Context, characterID int64, gender stri
 
 // SavePosition implements Store.
 func (s *SQLStore) SavePosition(ctx context.Context, characterID int64, zone, frame string, x, y, z float64) error {
+	defer s.rows.Writing(ctx, characterID)()
 	res, err := txn.Conn(ctx, s.db).ExecContext(ctx,
 		`UPDATE characters SET latest_zone = $1, latest_frame = $2, pos_x = $3, pos_y = $4, pos_z = $5 WHERE id = $6`,
 		zone, frame, x, y, z, characterID)

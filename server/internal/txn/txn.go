@@ -51,6 +51,37 @@ type Querier interface {
 type sqlState struct {
 	tx   *sql.Tx
 	next atomic.Int64 // savepoint names
+
+	mu    sync.Mutex
+	after []func() // AfterEnd's
+}
+
+// ended runs what AfterEnd registered.
+func (st *sqlState) ended() {
+	if st == nil {
+		return
+	}
+	st.mu.Lock()
+	after := st.after
+	st.after = nil
+	st.mu.Unlock()
+	for _, f := range after {
+		f()
+	}
+}
+
+// AfterEnd has f run once the SQL transaction ctx carries has ended, by
+// commit or by rollback: the outermost one, when they are nested. False,
+// and f is not kept, when ctx carries none.
+func AfterEnd(ctx context.Context, f func()) bool {
+	st := sqlFrom(ctx)
+	if st == nil {
+		return false
+	}
+	st.mu.Lock()
+	st.after = append(st.after, f)
+	st.mu.Unlock()
+	return true
 }
 
 type sqlKey struct{}
@@ -122,6 +153,7 @@ func (t *Tx) Commit() error {
 	}
 	t.end = true
 	if t.sp == "" {
+		defer sqlFrom(t.Ctx).ended()
 		return t.tx.Commit()
 	}
 	_, err := t.tx.ExecContext(t.Ctx, "RELEASE SAVEPOINT "+t.sp)
@@ -136,6 +168,7 @@ func (t *Tx) Rollback() error {
 	}
 	t.end = true
 	if t.sp == "" {
+		defer sqlFrom(t.Ctx).ended()
 		return t.tx.Rollback()
 	}
 	// The context may be the one that failed; the savepoint must still go.

@@ -83,6 +83,7 @@ func (s *SQLStore) BeginnerMark(ctx context.Context, characterID int64) (on bool
 
 // SetBeginnerMark implements BeginnerStore.
 func (s *SQLStore) SetBeginnerMark(ctx context.Context, characterID int64, on bool) error {
+	defer s.rows.Writing(ctx, characterID)()
 	return s.serviceUpdate(ctx, `UPDATE characters SET beginner_mark = $1 WHERE id = $2`, on, characterID)
 }
 
@@ -100,5 +101,6 @@ func (s *SQLStore) HelperMark(ctx context.Context, characterID int64) (on bool, 
 
 // SetHelperMark implements BeginnerStore.
 func (s *SQLStore) SetHelperMark(ctx context.Context, characterID int64, on bool) error {
+	defer s.rows.Writing(ctx, characterID)()
 	return s.serviceUpdate(ctx, `UPDATE characters SET helper_mark = $1 WHERE id = $2`, on, characterID)
 }

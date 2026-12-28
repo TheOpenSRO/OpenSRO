@@ -254,11 +254,13 @@ func (s *SQLStore) PlateColours(ctx context.Context, characterID int64) (uint32,
 
 // SetNameColour implements ServiceStore.
 func (s *SQLStore) SetNameColour(ctx context.Context, characterID int64, argb uint32) error {
+	defer s.rows.Writing(ctx, characterID)()
 	return s.serviceUpdate(ctx, `UPDATE characters SET name_colour = $1 WHERE id = $2`, int64(argb), characterID)
 }
 
 // SetTitleColour implements ServiceStore.
 func (s *SQLStore) SetTitleColour(ctx context.Context, characterID int64, argb uint32) error {
+	defer s.rows.Writing(ctx, characterID)()
 	return s.serviceUpdate(ctx, `UPDATE characters SET title_colour = $1 WHERE id = $2`, int64(argb), characterID)
 }
 
@@ -279,6 +281,7 @@ func (s *SQLStore) serviceUpdate(ctx context.Context, q string, args ...any) err
 
 // AddWaivedSP implements ServiceStore.
 func (s *SQLStore) AddWaivedSP(ctx context.Context, characterID int64, n int64) error {
+	defer s.rows.Writing(ctx, characterID)()
 	res, err := txn.Conn(ctx, s.db).ExecContext(ctx, `UPDATE characters SET waived_sp = waived_sp + $1 WHERE id = $2`, n, characterID)
 	if err != nil {
 		return fmt.Errorf("character: recording waived SP: %w", err)
@@ -291,6 +294,7 @@ func (s *SQLStore) AddWaivedSP(ctx context.Context, characterID int64, n int64) 
 
 // TakeWaivedSP implements ServiceStore: one statement reads and clears it.
 func (s *SQLStore) TakeWaivedSP(ctx context.Context, characterID int64) (int64, error) {
+	defer s.rows.Writing(ctx, characterID)()
 	var w int64
 	err := txn.Conn(ctx, s.db).QueryRowContext(ctx, `UPDATE characters c SET waived_sp = 0
 FROM (SELECT id, waived_sp FROM characters WHERE id = $1 FOR UPDATE) old
@@ -319,12 +323,14 @@ func (s *SQLStore) ServicePending(ctx context.Context, characterID int64) (uint3
 
 // AddServicePending implements ServiceStore.
 func (s *SQLStore) AddServicePending(ctx context.Context, characterID int64, flags uint32) (uint32, error) {
+	defer s.rows.Writing(ctx, characterID)()
 	return s.pendingUpdate(ctx, `UPDATE characters SET service_pending = service_pending | $1 WHERE id = $2 RETURNING service_pending`,
 		int64(flags), characterID)
 }
 
 // ClearServicePending implements ServiceStore.
 func (s *SQLStore) ClearServicePending(ctx context.Context, characterID int64, flags uint32) (uint32, error) {
+	defer s.rows.Writing(ctx, characterID)()
 	return s.pendingUpdate(ctx, `UPDATE characters SET service_pending = service_pending & ~$1::integer WHERE id = $2 RETURNING service_pending`,
 		int64(flags), characterID)
 }
@@ -348,6 +354,7 @@ func (s *SQLStore) pendingUpdate(ctx context.Context, q string, flags, character
 // the old name is retired for good, as `_RenameCharNameByID` freezes it in
 // `_CharNameList` (READ, RetiredNameSchema).
 func (s *SQLStore) Rename(ctx context.Context, characterID int64, name string) error {
+	defer s.rows.Writing(ctx, characterID)()
 	tx, err := txn.Begin(ctx, s.db)
 	if err != nil {
 		return fmt.Errorf("character: beginning rename: %w", err)

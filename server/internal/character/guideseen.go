@@ -71,5 +71,6 @@ func (s *SQLStore) GuideSeen(ctx context.Context, characterID int64) (uint64, er
 
 // MarkGuideSeen implements GuideStore.
 func (s *SQLStore) MarkGuideSeen(ctx context.Context, characterID int64, bits uint64) error {
+	defer s.rows.Writing(ctx, characterID)()
 	return s.serviceUpdate(ctx, `UPDATE characters SET guide_seen = guide_seen | $1 WHERE id = $2`, int64(bits), characterID)
 }

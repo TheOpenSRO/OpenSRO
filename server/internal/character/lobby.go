@@ -231,6 +231,7 @@ func (s *SQLStore) NameTaken(ctx context.Context, name string) (bool, error) {
 
 // MarkDeleted implements LobbyStore.
 func (s *SQLStore) MarkDeleted(ctx context.Context, accountID, characterID int64, at time.Time) error {
+	defer s.rows.Writing(ctx, characterID)()
 	res, err := txn.Conn(ctx, s.db).ExecContext(ctx,
 		`UPDATE characters SET deleted_at = $3 WHERE id = $1 AND account_id = $2 AND deleted_at IS NULL`,
 		characterID, accountID, at)
@@ -242,6 +243,7 @@ func (s *SQLStore) MarkDeleted(ctx context.Context, accountID, characterID int64
 
 // Restore implements LobbyStore.
 func (s *SQLStore) Restore(ctx context.Context, accountID, characterID int64) error {
+	defer s.rows.Writing(ctx, characterID)()
 	res, err := txn.Conn(ctx, s.db).ExecContext(ctx,
 		`UPDATE characters SET deleted_at = NULL WHERE id = $1 AND account_id = $2 AND deleted_at IS NOT NULL`,
 		characterID, accountID)
@@ -286,6 +288,7 @@ func (s *SQLStore) PurgeDeleted(ctx context.Context, cutoff time.Time) ([]int64,
 		if err := rows.Scan(&id); err != nil {
 			return nil, err
 		}
+		s.rows.Forget(id)
 		out = append(out, id)
 	}
 	return out, rows.Err()
