@@ -454,7 +454,10 @@ type Books struct {
 	base float64
 	// gmSpeed is the GM console's /speed multiplier per owner (OURS).
 	gmSpeed map[int64]float64
-	berserk func(int64) bool
+	// statusSpeed is an owner's abnormal-state speed percent (100 or
+	// absent is normal, 50 frostbite, 75 slow; statuseffect.Holder.SpeedPercent).
+	statusSpeed map[int64]int
+	berserk     func(int64) bool
 	// links are each caster's link records (linkEntry), by caster.
 	links map[int64][]linkEntry
 	// stats is each owner's stat sums (round 785, stats.go), a snapshot
@@ -466,7 +469,8 @@ type Books struct {
 
 // NewBooks returns an empty set of books whose owners run at baseRunSpeed.
 func NewBooks(baseRunSpeed float64) *Books {
-	return &Books{books: map[int64]*book{}, base: baseRunSpeed, gmSpeed: map[int64]float64{}, links: map[int64][]linkEntry{}}
+	return &Books{books: map[int64]*book{}, base: baseRunSpeed, gmSpeed: map[int64]float64{},
+		statusSpeed: map[int64]int{}, links: map[int64][]linkEntry{}}
 }
 
 // NextToken allocates a server-unique token, never 0 (0 means "any" in a
@@ -503,7 +507,28 @@ func (b *Books) speedLocked(ownerID int64, bk *book) uint32 {
 	if b.berserk != nil && b.berserk(ownerID) {
 		f *= 2
 	}
+	// The owner's abnormal states (frostbite 50 %, slow 75 %); a monster's
+	// legs read their own percent in status.go, so only players use this.
+	if pct := b.statusSpeed[ownerID]; pct > 0 && pct < 100 {
+		f *= float64(pct) / 100
+	}
 	return uint32(math.Round(base * f))
+}
+
+// SetStatusSpeed folds an owner's abnormal-state speed percent into its run
+// speed: 100 clears it, 50 frostbite, 75 slow (statuseffect.Holder.SpeedPercent).
+// It returns the run speed after and whether it moved.
+func (b *Books) SetStatusSpeed(ownerID int64, percent int) Speed {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	before := b.speedLocked(ownerID, b.books[ownerID])
+	if percent <= 0 || percent >= 100 {
+		delete(b.statusSpeed, ownerID)
+	} else {
+		b.statusSpeed[ownerID] = percent
+	}
+	after := b.speedLocked(ownerID, b.books[ownerID])
+	return Speed{RunSpeed: after, Changed: after != before}
 }
 
 // MaxGMSpeedFactor bounds /speed (OURS, a test tool).
