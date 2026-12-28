@@ -310,8 +310,9 @@ Find all the effects this applies to and what exact times they trigger."
       the wrong-password count only on its success; OpenSRO clears it on the login's success.
 - [ ] **The SMC's other punishment fields** (shard, character name and info, position, sentenced
       time, e-mail template) are not kept; nothing reads them yet.
-- [ ] **The wrong-password counts are in memory**: a restart forgets them (where retail keeps them,
-      GlobalManager's memory or the database, is not traced).
+- [x] **The wrong-password counts are in memory**: a restart forgets them. READ: GlobalManager
+      (`0x464ac0`) keeps each name's `UVFailureHistory` in a process map and nothing reads or
+      writes the database; `dev`'s in-memory count is the original's behaviour.
 
 ## Round 785 follow-ups (the skills, server side; docs/protocol/skill_census.md)
 
@@ -2038,8 +2039,9 @@ refresh, DIVISIONINFO / GATEPORT, the agent hand-off, the edit alignment and mas
       (`QTUTORIAL_CH`, `QEVENT_GUIDE`, ...) has a setup in the server's scripts or a class OpenSRO can
       read, so there is nothing to open (MEASURED, the exporter's `-quest-report`). The higher-level
       default rows (RequiredLevel 5..60) are not given at create and when they are is OPEN.
-- [ ] **Quests, round 785 OPEN items** (`docs/protocol/quests.md` section 7): party kill credit
-      (`LuaSetDivideType`, 125 quests), time-limited quests (`LuaSetRealTime`, 58), job quests
+- [ ] **Quests, round 785 OPEN items** (`docs/protocol/quests.md` section 7): ~~party kill credit~~
+      (built: `questOnKill` / `creditKill` / `divideOK` in `session/quest.go`, round 1033),
+      time-limited quests (`LuaSetRealTime`, 58), job quests
       (`LuaSetJobTypeStartCondition`, 33), the change-item mission class
       (blocks QNO_EU_EASTEU_1/2/3), 5 compiled classes missing from the decompilation, the reward
       choice block (refqusetreward cols 5-9), and the second level value (`LuaSetStartCodition`'s last
@@ -2070,7 +2072,9 @@ refresh, DIVISIONINFO / GATEPORT, the agent hand-off, the edit alignment and mas
 - [x] **Ammunition**. Worn arrow and bolt stacks have quantities as of round 838.
       See `session/ammo.go`.
 - [ ] **The purge removes the characters row only**: the bag, worn items, skills, quests and guild
-      rows of a purged character stay, as `Store.Delete` always left them.
+      rows of a purged character stay, as `Store.Delete` always left them. Kept on purpose: the
+      rows are the audit trail (maintainer's decision); a setting to erase data on request may
+      come later.
 - [ ] **Europe in the world**: bodies are drawn as the China default until lane W (RefObjID + scale on
       the entity wire); death returns and the warp home go to Jangan, not `STORE_EU_GATE`;
       `leveldata.KillExp`'s Europe arm is never selected (the killer's race is not passed); Europe's
@@ -2092,8 +2096,9 @@ refresh, DIVISIONINFO / GATEPORT, the agent hand-off, the edit alignment and mas
 - [x] **The legacy select path** (round 788 lane C's adapter for retail-protocol servers) must skip
       `CharSelectLock.query()`: 0x0120 means nothing to a retail server. Done in round 788's merge
       (`CharacterSelect.gd`: `not NetClient.is_retail()`).
-- [ ] **No GM command clears a player's PIN or lock**; the operator deletes the rows by hand
-      (deploy/README.md, "Account PIN (Character Lock)").
+- [x] **No GM command clears a player's PIN or lock**; the operator deletes the rows by hand
+      (deploy/README.md, "Account PIN (Character Lock)"). Fixed: `/unpin` removes the PIN and
+      every remembered PC, `/unlock` lifts the lock keeping the PIN (`gm/charlock.go`).
 - [ ] **The lock's numbers are constants** (5 tries, 30 minutes, 16 remembered PCs): flags if an
       operator asks.
 - [ ] **A retail client on an account with a PIN** can list but not start, delete or restore (0x40e,
@@ -2536,8 +2541,9 @@ Left:
       (`+0xbd`, animation state 9) and the animation-speed change for frostbite and slow (`+0xc0`).
       Nor does the player's own buff bar show its abnormal states (`UI_STATE::0x7836d0`), nor the
       tooltip's description line.
-- [ ] **A character resists nothing.** Params 27..32 / 145..150 (item magic options, buffs) are not
-      published; `statuseffect.Target` takes them.
+- [x] **A character resists nothing.** Params 27..32 / 145..150 (item magic options, buffs) are not
+      published; `statuseffect.Target` takes them. Built: `session/resist.go`
+      (`statusTargetOf`, `buffResists`, option tags and passive lists), tested in `resist881_test.go`.
 - [ ] **Unpublished params**: myopia's range cut (183, `combat.ApproachBand`), dark's attack rate
       (11), electric shock's parry (9), the curses (3, 4, 5, 6, 178..181), param 140 under
       frostbite/slow, and all of them on a character. The mask shows; the numbers do not move.
@@ -2546,9 +2552,12 @@ Left:
       (`[esp+0x43]`, the call's fifth argument); 'tb' (+0x474, not applied) and 'csmp' (no
       applier, not applied); the target flags word whose bits 4 and 8 withhold states
       (`0x58f3f4`); fear's AI message 0x14.
-- [ ] **A player's speed is not slowed**: the client moves its own character; the server applies
+- [x] **A player's speed is not slowed**: the client moves its own character; the server applies
       frostbite and slow only to monster legs (a moving monster's leg is restarted at the new speed
-      on the next AI tick, up to 100 ms after retail's immediate republish).
+      on the next AI tick, up to 100 ms after retail's immediate republish). Built:
+      `session.syncPlayerSpeed` folds `statuseffect.Holder.SpeedPercent` into
+      `buff.Books.SetStatusSpeed` and sends the new run speed to the owner's zone (the same
+      `OpBuffEnd` path as buffs and /speed); the server's claim bound reads the same speed.
 - [ ] **A death by a tick is reported as `OpMonsterAttacked` with the status-tick flag 0x08** (OURS,
       round 659's review): retail's message for it is not read. The victim's client enters the dead
       state from it, and other clients play her hit clip, as for a blow's death.

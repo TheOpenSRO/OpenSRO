@@ -150,6 +150,15 @@ func (s *SQLStore) ResetFailures(ctx context.Context, accountID int64) error {
 	return nil
 }
 
+// ClearLock implements Store.
+func (s *SQLStore) ClearLock(ctx context.Context, accountID int64) error {
+	if _, err := txn.Conn(ctx, s.db).ExecContext(ctx,
+		`UPDATE character_locks SET failures = 0, locks = 0, locked_until = NULL WHERE account_id = $1`, accountID); err != nil {
+		return fmt.Errorf("charlock: clearing the lock: %w", err)
+	}
+	return nil
+}
+
 // RememberDevice implements Store.
 func (s *SQLStore) RememberDevice(ctx context.Context, accountID int64, tokenHash []byte, now time.Time) error {
 	return s.inTx(ctx, func(q txn.Querier) error {

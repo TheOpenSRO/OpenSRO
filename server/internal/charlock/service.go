@@ -185,6 +185,22 @@ func (s *Service) Verify(ctx context.Context, accountID int64, pin string, remem
 	return OK, nil
 }
 
+// ClearPin takes the PIN off the account without asking for it: the GM
+// console's /unpin (docs/DEBUG_TOOLS.md). Every remembered PC goes with it,
+// as with Remove.
+func (s *Service) ClearPin(ctx context.Context, accountID int64) error {
+	if err := s.Store.ClearPin(ctx, accountID); err != nil {
+		return err
+	}
+	return nil
+}
+
+// ClearLock lifts the PIN's lock and resets the failure count without asking
+// for the PIN: the GM console's /unlock. The PIN and the remembered PCs stay.
+func (s *Service) ClearLock(ctx context.Context, accountID int64) error {
+	return s.Store.ClearLock(ctx, accountID)
+}
+
 // Remove takes the PIN off the account, given the PIN (a wrong one counts as
 // a wrong entry, the same counter as Verify's). Every remembered PC goes with
 // it.

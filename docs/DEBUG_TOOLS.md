@@ -129,6 +129,16 @@ original game blocked accounts from its operator console, outside the game.
 Every block records who set it (your account name) and when, and the server
 logs the command line.
 
+### The account PIN (OURS)
+
+The PIN ("Character Lock") is OpenSRO's own feature (`docs/protocol/pin.md`).
+An operator whose player lost the PIN can clear it from the console:
+
+| Command | What it does |
+|---|---|
+| `/unpin <character\|@account>` | Removes the account's PIN, its failure count, the lock and every remembered PC. The next login can set a new PIN (or start without one when the server does not require it). Refused when the account has no PIN, or when the target is another game master's account (a GM may unpin their own). |
+| `/unlock <character\|@account>` | Lifts the PIN's lock and resets the failure count while keeping the PIN and the remembered PCs. Refused when the account has no PIN, or when the target is another game master's account. |
+
 ### Device bans (round 905)
 
 A current client sends the server an opaque id for the PC it runs on, just
