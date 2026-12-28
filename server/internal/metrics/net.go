@@ -23,6 +23,14 @@ var (
 		"reason")
 	bytesTotal = factory.counterVec("gateway_bytes_total",
 		"Bytes read from (in) and written to (out) client sockets.", "dir")
+	writes = factory.counter("gateway_writes_total",
+		"Writes to client sockets. gateway_packets_total{dir=\"out\"} over it is how many packets one write carries.")
+	groundNews = factory.counterVec("ground_news_total",
+		"Packets about items on the ground, one per player told, by why: dropped, view_in, view_out, picked, expired, unseen (gone, but this player had not been shown it), released (the owner's time is over).",
+		"why")
+	groundSample = factory.counterVec("ground_view_sample_total",
+		"Items that came into the view of one session in 16, by back: yes when the item had gone out of that view less than 10 s before.",
+		"back")
 	packets = factory.counterVec("gateway_packets_total",
 		"Packets read (in) and queued (out), by opcode (the hex of an opcode the server's code names, or \"other\") and its group (login, world, combat, item, economy, guild, social, quest, cos, lobby, gm, other): group=\"guild\" dir=\"in\" is the guild operations requested, and so on.",
 		"dir", "opcode", "group")
@@ -77,6 +85,34 @@ func BytesOut(n int) {
 		bytesOut.Add(float64(n))
 	}
 }
+
+// Write counts one write to a client's socket.
+func Write() { writes.Inc() }
+
+// Why a player is told about an item on the ground (GroundNews).
+var (
+	GroundDropped  = groundNews.WithLabelValues("dropped")
+	GroundViewIn   = groundNews.WithLabelValues("view_in")
+	GroundViewOut  = groundNews.WithLabelValues("view_out")
+	GroundPicked   = groundNews.WithLabelValues("picked")
+	GroundExpired  = groundNews.WithLabelValues("expired")
+	GroundUnseen   = groundNews.WithLabelValues("unseen")
+	GroundReleased = groundNews.WithLabelValues("released")
+)
+
+// GroundViewSample counts one item that came into a sampled session's view.
+func GroundViewSample(back bool) {
+	if back {
+		groundSampleBack.Inc()
+	} else {
+		groundSampleNew.Inc()
+	}
+}
+
+var (
+	groundSampleBack = groundSample.WithLabelValues("yes")
+	groundSampleNew  = groundSample.WithLabelValues("no")
+)
 
 // Broadcast counts one frame encoded for many; BroadcastDeliveries n of them
 // queued to one session.

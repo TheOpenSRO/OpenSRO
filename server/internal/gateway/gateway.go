@@ -735,6 +735,7 @@ func (s *Session) writeDrain(buf []byte) (int, error) {
 	for len(buf) > 0 {
 		k := min(len(buf), writeSlice)
 		n, err := writeFrames(s.conn, buf[:k])
+		metrics.Write()
 		written += n
 		s.outMu.Lock()
 		s.inFlight -= n

@@ -1,6 +1,7 @@
 package session
 
 import (
+	"maps"
 	"sync"
 	"time"
 
@@ -8,6 +9,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gameworld"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/grounditem"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/metrics"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
@@ -103,6 +105,49 @@ type groundWire struct {
 	sync.Mutex
 	world   *world.Hub
 	visible map[int64]combat.Cell
+	// left is when items went out of a sampled session's view, in Unix
+	// milliseconds, for ground_view_sample_total only (round 1269); nil for
+	// the others. No pointers in it: the garbage collector skips it.
+	left map[int64]int64
+}
+
+const (
+	groundBackWithin = 10 * time.Second
+	groundLeftMax    = 1024
+)
+
+// groundSampleEvery: one session in this many keeps a groundWire.left. A
+// variable for the tests.
+var groundSampleEvery uint64 = 16
+
+// countLeft notes an item that went out of the view of session id; countIn
+// counts one that came into it. The caller holds the wire lock.
+func (w *groundWire) countLeft(session uint64, item int64, now time.Time) {
+	metrics.GroundViewOut.Inc()
+	if session%groundSampleEvery != 0 {
+		return
+	}
+	if w.left == nil {
+		w.left = map[int64]int64{}
+	}
+	if len(w.left) >= groundLeftMax {
+		old := now.Add(-groundBackWithin).UnixMilli()
+		maps.DeleteFunc(w.left, func(_, at int64) bool { return at <= old })
+		if len(w.left) >= groundLeftMax {
+			clear(w.left)
+		}
+	}
+	w.left[item] = now.UnixMilli()
+}
+
+func (w *groundWire) countIn(session uint64, item int64, now time.Time) {
+	metrics.GroundViewIn.Inc()
+	if session%groundSampleEvery != 0 {
+		return
+	}
+	at, was := w.left[item]
+	delete(w.left, item)
+	metrics.GroundViewSample(was && now.UnixMilli()-at < groundBackWithin.Milliseconds())
 }
 
 // Ground IDs are local to a world. Reject messages from a previous
@@ -114,6 +159,7 @@ func (w *groundWire) forWorld(sess *gateway.Session, hub *world.Hub) bool {
 	}
 	if w.world != hub {
 		clear(w.visible)
+		clear(w.left)
 		w.world = hub
 	}
 	return true
@@ -228,8 +274,18 @@ func sendGroundBatch(hub *world.Hub, v *monsterAOI, sess *gateway.Session, msgs 
 				continue
 			}
 			wire.visible[m.id] = m.cell
+			metrics.GroundDropped.Inc()
 		case OpGroundItemRemoved:
+			if _, shown := wire.visible[m.id]; !shown {
+				metrics.GroundUnseen.Inc()
+			} else if r, err := DecodeGroundItemRemoved(m.p.Data); err == nil && r.Reason == GroundItemRemovedExpired {
+				metrics.GroundExpired.Inc()
+			} else {
+				metrics.GroundPicked.Inc()
+			}
 			delete(wire.visible, m.id)
+		case OpGroundItemOwnerReleased:
+			metrics.GroundReleased.Inc()
 		}
 		out = append(out, m.p)
 	}
@@ -395,6 +451,7 @@ func (v *monsterAOI) deliverGroundMove(ground *grounditem.Hub, mv groundViewMove
 	if !ok || !wire.forWorld(mv.sess, v.world) {
 		return // it left the world: nothing is owed
 	}
+	now := time.Now()
 	var frames []*proto.Packet
 	flush := func(force bool) bool {
 		if len(frames) == 0 || (!force && len(frames) < groundBatchMax) {
@@ -415,11 +472,11 @@ func (v *monsterAOI) deliverGroundMove(ground *grounditem.Hub, mv groundViewMove
 		frames = append(frames, &proto.Packet{Opcode: OpGroundItemRemoved,
 			Data: (&GroundItemRemoved{ID: id, Reason: GroundItemRemovedLeft}).Encode()})
 		delete(wire.visible, id)
+		wire.countLeft(mv.sess.ID(), id, now)
 		if !flush(false) {
 			return
 		}
 	}
-	now := time.Now()
 	for _, c := range mv.gained {
 		if !centre.Near(c, AOIRadius) {
 			continue // out of the window again
@@ -435,6 +492,7 @@ func (v *monsterAOI) deliverGroundMove(ground *grounditem.Hub, mv groundViewMove
 			snap := snapshotOf(it, now).forViewer(mv.viewer)
 			snap.Lying = true
 			wire.visible[it.ID] = c
+			wire.countIn(mv.sess.ID(), it.ID, now)
 			frames = append(frames, &proto.Packet{Opcode: OpGroundItemSpawned, Data: snap.EncodeSpawned()})
 			if !flush(false) {
 				return
