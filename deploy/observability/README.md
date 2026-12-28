@@ -78,6 +78,7 @@ character or an account; every label takes its values from a fixed set.
 | `gateway_disconnects_total` | counter | `reason`: client_closed, read_error, handler_error, handler_panic, ended, send_stalled, shutdown, codec_start, proxy_header (round 901: a `-proxy-trusted` proxy's connection without a good PROXY header) | `gateway.serveConn` |
 | `gateway_send_stalls_total` | counter | `reason`: timeout, budget, queue | `gateway.stallLocked` |
 | `gateway_writes_total` | counter | | the session writer: one per write to a client's socket (round 1269) |
+| `gateway_solo_writes_total` | counter | `opcode` | the session writer: writes that carried one packet (round 1271) |
 | `ground_news_total` | counter | `why`: dropped, view_in, view_out, picked, expired, unseen, released | the ground items' senders, one per player told (round 1269) |
 | `ground_view_sample_total` | counter | `back`: yes, no | items coming into the view of one session in 16; yes when it had left that view less than 10 s before (round 1269) |
 | `gateway_bytes_total` | counter | `dir`: in, out | the socket reader; the session writer |

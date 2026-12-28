@@ -9,6 +9,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/tls"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"io"
@@ -664,6 +665,11 @@ func (s *Session) writeLoop() {
 			if s.stalled.Load() {
 				err = ErrSendStalled
 			} else {
+				if s.codec == nil {
+					if op, solo := onePacket(buf); solo {
+						metrics.SoloWrite(op)
+					}
+				}
 				n, err = s.writeDrain(buf)
 			}
 		}
@@ -746,6 +752,14 @@ func (s *Session) writeDrain(buf []byte) (int, error) {
 		buf = buf[k:]
 	}
 	return written, nil
+}
+
+// onePacket is the opcode of buf's frame when it holds just one (round 1271).
+func onePacket(buf []byte) (op uint16, solo bool) {
+	if len(buf) < 6 || 6+int(binary.LittleEndian.Uint16(buf)) != len(buf) {
+		return 0, false
+	}
+	return binary.LittleEndian.Uint16(buf[2:]), true
 }
 
 // writeFrames writes buf, encoded frames, in ONE write: the writer's drain

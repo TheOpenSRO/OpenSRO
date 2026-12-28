@@ -25,6 +25,9 @@ var (
 		"Bytes read from (in) and written to (out) client sockets.", "dir")
 	writes = factory.counter("gateway_writes_total",
 		"Writes to client sockets. gateway_packets_total{dir=\"out\"} over it is how many packets one write carries.")
+	soloWrites = factory.counterVec("gateway_solo_writes_total",
+		"Writes to client sockets that carried one packet, by its opcode: which senders cost a write of their own.",
+		"opcode")
 	groundNews = factory.counterVec("ground_news_total",
 		"Packets about items on the ground, one per player told, by why: dropped, view_in, view_out, picked, expired, unseen (gone, but this player had not been shown it), released (the owner's time is over).",
 		"why")
@@ -84,6 +87,19 @@ func BytesOut(n int) {
 	if n > 0 {
 		bytesOut.Add(float64(n))
 	}
+}
+
+var soloTable [1 << 16]atomic.Pointer[prometheus.Counter]
+
+// SoloWrite counts a write that carried one packet, op.
+func SoloWrite(op uint16) {
+	c := soloTable[op].Load()
+	if c == nil {
+		n := soloWrites.WithLabelValues(OpcodeLabel(op))
+		c = &n
+		soloTable[op].Store(c)
+	}
+	(*c).Inc()
 }
 
 // Write counts one write to a client's socket.

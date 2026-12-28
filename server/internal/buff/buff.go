@@ -1167,6 +1167,7 @@ func (b *Books) DueAndLinks(now time.Time) ([]int64, []Record) {
 		due := false
 		for i := range bk.records {
 			r := &bk.records[i] // a Record is large: looked at, not copied
+			// The sum is EndsAt's with no extension; Expired decides.
 			if r.Dura > 0 && nowMs-r.Start.UnixMilli() >= r.Dura.Milliseconds() && r.Expired(now) {
 				due = true
 			} else if r.RogueRange > 0 && r.LinkSource {

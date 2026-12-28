@@ -196,7 +196,7 @@ type Hub struct {
 	byCell map[combat.Cell]map[int64]*Item
 	// owned and expiring are when items become everyone's and when they go,
 	// the soonest first, so that a pass looks at what is due and not at the
-	// whole ground (round 1269). One picked or released sooner stays in them
+	// whole ground (round 1269). One picked sooner stays in them
 	// until its time and is passed over then.
 	owned, expiring dueQueue
 	// start is what their times count from: the first drop's.

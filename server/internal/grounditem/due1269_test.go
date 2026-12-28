@@ -7,7 +7,7 @@ import (
 )
 
 // Round 1269: the queues give back what a look through the whole ground did,
-// at every step of a long run of drops, pick-ups and early releases.
+// at every step of a long run of drops, pick-ups and items no longer busy.
 func TestTheDueQueuesAgreeWithTheWholeGround(t *testing.T) {
 	h := NewHub()
 	now := time.Now()
