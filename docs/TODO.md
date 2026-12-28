@@ -173,8 +173,9 @@ Find all the effects this applies to and what exact times they trigger."
 - [ ] **What ends a trace that OpenSRO has no system for** (READ, docs/protocol/trace.md): knockdown
       and knockback on players, `stns` / `pao` / `hide`, arena and flag worlds, the PK
       relation list, and the walker's refusal under a `stns` stun.
-- [ ] **A running auto-attack and a new trace**: retail queues the trace behind the attack's execute
-      or keep-up phase (depth 2) and the keep-up ends itself; OpenSRO ends the attack at once.
+- [x] **A running auto-attack and a new trace**: built -- `ActionHandler` queues the trace behind
+      `keepUp.afterRun` at depth 2, answers {2, 1} when the keep-up ends and starts then
+      (`session/trace.go`, `trace832_test.gd`).
 - [x] **The arrow keys' cancel** (`0x78f7c0`): built (`World3D._arrow_cancel_action`) with the
       original's 2,000 ms guard (READ c:0x78f809).
 - [ ] OPEN: Esc and the target menu; the fresh-install value of option +0x1a; whether the menu's
@@ -3285,12 +3286,11 @@ The server starts an action-kind-3 cast as a record in the caster's book, ends i
 on cancel, and moves the caster for a Ghost Walk; the wire and every rule's source are in
 `docs/protocol/skill_buffs.md`. opensro-01 needs the skills CSV re-exported and re-imported
 (`deploy/README.md`, "ROUND 616"). Left open, each with what is already read:
-- [ ] **The other publishing params.** Only `hste`/`hst3` (run speed) reach anything. `defr`,
-      `defp`, `apau`/`apru`, `hpi`/`mpi`, `irgc`, `er`/`terd`/`thrd` are read in `0x594ac0` (the
-      protocol doc lists their param/slot writes) but damage, defence and HP/MP are computed
-      without ParamKeeper slots, so each needs its own hook into `combat`/`stats.go`.
-- [ ] **The imbues' `att`** on the caster's later blows (Ice River Force & co.): the buff starts,
-      the extra damage is not dealt.
+- [x] **The other publishing params.** Built since: `buff.StatContributions` (`buff/stats.go`,
+      round 785) writes `defr`, `defp`, `apau`/`apru`, `hpi`/`mpi`, `irgc`, `er`/`terd`/`thrd` into
+      ParamKeeper slots and the combat/stats readers take them.
+- [x] **The imbues' `att`** on the caster's later blows: built in `session/skillimbue.go`
+      (skill_attack.md "The imbue").
 - [x] **Toggles -- round 640.** `onff`'s MP drain (onff[1] every onff[0] ms, strictly after), its
       end when the MP is short, and the recast that switches a toggle off (Tick_UseSkill's phase 0),
       for all 116 `onff` rows (the walls and the Bard songs and dances). Left open: the `BDMD`
