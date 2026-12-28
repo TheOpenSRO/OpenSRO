@@ -235,9 +235,10 @@ Find all the effects this applies to and what exact times they trigger."
         archive's skill, which the server refuses). Making them act as their mall twins is OURS.
   - [x] **The re-check's other triggers**: round 882's `gearreqs.go` re-check runs after every
         equipment move, durability change and avatar move, over the whole requirement list.
-- [ ] **Params with no reader**: an avatar's `hpna`/`mpna` (52/53), `mdia` (188),
-      `umdu` (259) and a player's damage-taken multipliers 174..177 (`dara`) are carried in the
-      totals and change nothing; `brna`'s leaf (param 10, gated on `+0x190`) is not followed.
+- [x] **Params with no reader**: built since -- `hpna`/`mpna` scale the Str/Int chain
+      (`character.chainPct`, round 838), `umdu` reaches the rare blow (`combat/rarity.go`), `mdia`
+      the defence skip (`combat/chancememory.go`), `dara` the damage-taken slot
+      (`session/buffstats.go`), and `brna` is `bri`'s leaf (`session/avatarstats.go`).
 - [ ] **Which use awakens a devil's spirit in retail** (vslot 325's caller), the `0x3078` after a
       Nasrun extension (three fields), and when `UIIT_MSG_NASRUN_WEAR_EXTENSION_ITEM_NOT_USE` fires.
       OURS meanwhile: using it from the bag; the extension's target in the use's option byte.
