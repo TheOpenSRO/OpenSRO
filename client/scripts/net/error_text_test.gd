@@ -116,6 +116,12 @@ func _init() -> void:
 	_check(no_table == "That drop still belongs to someone else.", "a null table gives the fallback (got %s)" % no_table)
 	_check(ErrorText.repair_line(0x1c07, null) == "Not enough gold.", "a null table gives the repair fallback")
 
+	# Round 1243: a repair away from the smith. 4 has the interaction switch's
+	# text; 5 falls to its default, which shows nothing.
+	var reach := _table(PackedStringArray([_row("UIIT_MSG_INTERACTION_FAIL_TOO_FAR", "Fixture out of reach")]))
+	_check(ErrorText.repair_line(4, reach) == "Fixture out of reach", "a repair out of reach shows the table's TOO_FAR text")
+	_check(ErrorText.repair_line(5, reach) == "", "a repair with no smith's store open shows nothing")
+
 	# Codes nobody names.
 	var unknown := ErrorText.repair_line(0x1234, fixture)
 	_check(unknown == "Repair refused (code 0x1234).", "an unknown repair code names itself (got %s)" % unknown)

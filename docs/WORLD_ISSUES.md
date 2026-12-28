@@ -7483,6 +7483,25 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1243 — Require an open repair NPC for repair requests (pull request #79 from Zeidev)
+
+**What.** The server repairs only while an NPC that repairs has its store open for the character and is
+in reach. Without one the request is refused with 5, out of reach with 4. Before, a repair was granted
+anywhere. The client shows the game's own "too far" line for 4 and nothing for 5; it showed the bare
+code for both.
+
+**READ, the original's server.** The repair request's handler looks for the NPC it names in reach
+(`s:0x513250`, `s:0x4a8e10`), and the NPC's own handler asks that it offers interaction 4
+(`s:0x4c7a10`) before anything else, or refuses with 5.
+
+**READ, the client.** The interaction switch gives 4 `UIIT_MSG_INTERACTION_FAIL_TOO_FAR`
+(`c:0x7ba03b`) and sends 5 to its default, which shows nothing.
+
+**OURS.** Our repair request carries no NPC id, so the server asks the NPC whose store is open.
+
+**oBot.** Up to 0.2.14 it asks for its repair wherever it stands and is refused by this server.
+0.2.15 goes to a smith first.
+
 ## Round 1242 — Refuse an item above the character's hwan level (pull request #76 from Zeidev)
 
 **What.** An item whose hwan level requirement (type 0x301) the character does not meet is refused

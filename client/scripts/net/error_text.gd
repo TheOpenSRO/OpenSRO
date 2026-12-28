@@ -174,8 +174,12 @@ static func pick_up_line(code: int, table: UiTextTable) -> String:
 ## "cannot be repaired" and "not enough gold" texts also cover those, as
 ## pick_up_line's 0x1839 does for the pick-up. The fallbacks are our own
 ## wording.
+## Round 1243: 4 (the smith is out of reach) and 5 (no smith's store is open) go
+## through category 0xd as the rest do: 4 has a text, 5 shows nothing ("").
 static func repair_line(code: int, table: UiTextTable) -> String:
 	match code:
+		4, 5:
+			return interaction_line(code, table)
 		0x1c07:
 			return resolve(code, table, "Not enough gold.")
 		0x1c0b:

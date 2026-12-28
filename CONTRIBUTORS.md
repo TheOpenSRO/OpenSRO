@@ -64,6 +64,7 @@ Thank you to everyone whose work is part of OpenSRO.
   - Test that an NPC does not open while the open market is open ([#75](https://github.com/TheOpenSRO/OpenSRO/pull/75))
   - Refuse mounting in battle and during an attack's windup ([#77](https://github.com/TheOpenSRO/OpenSRO/pull/77))
   - Refuse an item above the character's hwan level ([#76](https://github.com/TheOpenSRO/OpenSRO/pull/76))
+  - Require an open repair NPC for repair requests ([#79](https://github.com/TheOpenSRO/OpenSRO/pull/79))
   - The cursor notices a window opening under a still mouse ([#15](https://github.com/TheOpenSRO/OpenSRO/pull/15))
   - The minimap's signs over its frame ([#14](https://github.com/TheOpenSRO/OpenSRO/pull/14))
   - The exchange trusts the union's allied guilds ([#16](https://github.com/TheOpenSRO/OpenSRO/pull/16))

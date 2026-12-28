@@ -3444,7 +3444,9 @@ func _on_repair_result(code: int, gold_spent: int, durabilities: Array) -> void:
 	var who := NetClient.current_character_name
 	if code != 0:
 		print("HudPanels: repair refused (0x%x)" % code)
-		system_notice.emit(ErrorText.repair_line(code, _text_table()))
+		var line := ErrorText.repair_line(code, _text_table())
+		if line != "":
+			system_notice.emit(line)
 		return
 	var after := {}
 	for d in durabilities:

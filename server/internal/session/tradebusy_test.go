@@ -39,7 +39,7 @@ func TestNPCServicesRefusedWhileTrading(t *testing.T) {
 		return []gateway.Handler{
 			ShopHandler(d.chars, &shop.Service{Gold: d.chars, Inv: d.inv, Items: shopItems}, d.trades, nil),
 			StorageHandler(d.chars, &storage.Service{Bag: d.inv, Warehouse: warehouse, Gold: d.chars, Accounts: d.accounts}, d.trades, nil),
-			RepairHandlerWithBag(d.chars, eq, nil, nil, d.trades),
+			RepairHandlerWithBag(d.chars, eq, nil, nil, d.trades, nil),
 			EquipmentHandlerWithRules(d.chars, eq, d.inv, nil, d.trades),
 		}
 	})
