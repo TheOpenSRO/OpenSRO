@@ -7490,6 +7490,9 @@ row (round 1245), so the very next question about that character read all of it 
 write answers the new HP, and the kept row takes it (`rowcache.Amend`, round 1250). A blow on a body that
 has no HP left, a failed write and one beside another write drop the row as before.
 
+MEASURED, 2,500 hunting bots on a private server (12-core laptop), 20 s each: 1.72 cores before, 1.65
+after; the potions' pass 66 to 46 ms, the states' 18 to 9, the healing's 11 to 8.
+
 **Tests.** The kept row equals the table's after a blow, a heal, a heal past the maximum, the last blow and a
 blow on a body, and after 320 blows and heals from eight hands at once.
 
