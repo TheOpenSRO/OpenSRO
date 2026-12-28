@@ -1095,6 +1095,9 @@ func _init(builder: UiBuilder = null) -> void:
 
 func _ready() -> void:
 	_wire_letters_net_895()
+	child_entered_tree.connect(_on_window_entered)
+	for c in get_children():
+		_on_window_entered(c)
 	# A transparent full-screen container: it must not eat world clicks.
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1945,6 +1948,35 @@ func stack_over(chat: Control) -> void:
 		return
 	if chat.get_index() > get_index():
 		get_parent().move_child(chat, get_index())
+
+## Round 1255: puts `node`, a sibling, directly below this node wherever it
+## stood: over the rest of the interface, under every window here.
+func put_under(node: Control) -> void:
+	if node == null or get_parent() == null or node.get_parent() != get_parent():
+		return
+	var at := node.get_index()
+	var mine := get_index()
+	if at > mine:
+		get_parent().move_child(node, mine)
+	elif at < mine - 1:
+		get_parent().move_child(node, mine - 1)
+
+## Round 1255: the world map (world_map) is a window beside this node. It
+## raises itself as it opens; a window here opened or pressed after that comes
+## out over it, as the original raises the last opened (c:0x79a7e0).
+func _on_window_entered(n: Node) -> void:
+	var w := n as HudWindow
+	if w == null or w.has_meta("raise_wired"):
+		return
+	w.set_meta("raise_wired", true)
+	w.raised.connect(_on_window_raised)
+	w.visibility_changed.connect(func() -> void:
+		if w.is_visible_in_tree():
+			_on_window_raised())
+
+func _on_window_raised() -> void:
+	if world_map != null and is_instance_valid(world_map) and world_map.get_index() > get_index():
+		put_under(world_map)
 
 const QUEST_ID := "quest"
 
@@ -3025,7 +3057,7 @@ func open_shop(npc_name: String, tabs: Array, npc_code: String = "") -> void:
 			var cos_h := hud_cos.window.size.y if hud_cos.window != null else 390.0
 			did = hud_cos.specialty_store_opened(Vector2(beside.x, (view.y - cos_h) * 0.5).round())
 		print("HudPanels: specialty store -- the bag hidden, the transport's window %s (0x811130 / 0x7a0980(0))" % did)
-		# The store is raised last (0x79dcf0), over the COS window's layer.
+		# The store is raised last (0x79dcf0), over the COS window.
 		move_to_front()
 		window.move_to_front()
 	else:
@@ -8648,6 +8680,12 @@ func _topmost_window_at(at: Vector2) -> HudWindow:
 			continue
 		if best == null or _drawn_above(win, best):
 			best = win
+	# Round 1255: the COS window stands among these and takes its own drops
+	# (HudCos.accept_drop): where it is in front, none of these is.
+	var cos_window: HudWindow = hud_cos.window if hud_cos != null else null
+	if best != null and cos_window != null and cos_window.is_visible_in_tree() \
+			and cos_window.get_global_rect().has_point(at) and _drawn_above(cos_window, best):
+		return null
 	return best
 
 static func _drawn_above(a: Control, b: Control) -> bool:

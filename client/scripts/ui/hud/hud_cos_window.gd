@@ -364,13 +364,11 @@ func open_for(d: CosNet.Data, requested: int, unsaved_at: Variant = null) -> voi
 		var view := screen_size()
 		position = Vector2(floorf((view.x - size.x) / 2.0), floorf((view.y - size.y) / 2.0))
 	show()
+	# Round 1255: only the window is raised. It stands among HudPanels' windows
+	# (HudCos.host_window_in). Round 801 raised its host HudCos too, and with it
+	# every COS's status picture and command icons, which then stayed over every
+	# other window.
 	move_to_front()
-	# Round 801: the window lives under HudCos, a sibling HudPanels' windows
-	# draw over; an opened window comes out on top of them (OURS: the
-	# original's GInterface raises every opened window).
-	var host := get_parent() as CanvasItem
-	if host != null:
-		host.move_to_front()
 
 ## Closes it, saving the position (0x79bcd0 with open 0).
 func close_window() -> void:

@@ -7483,6 +7483,31 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1255 — The windows stay over the pets' icons
+
+The user: the skill and inventory windows go under the pet icons at the bottom right and the pet portrait
+beside the minimap, and so does the Ping / FPS box.
+
+**Cause.** `HudCosWindow.open_for` raised its host `HudCos` with it (round 801), so that the pet window came
+out over the windows under `HudPanels`. `HudCos` also holds every pet's portrait and command icons: once the
+pet window had been opened, they stayed over every window for the rest of the session. The Ping / FPS box
+stood just above the minimap, so they covered it from the start. The target window and the area banner are
+made after `HudPanels`, and covered the windows too.
+
+**Now.**
+- The pet window stands among `HudPanels`' windows (`HudCos.host_window_in`) and is raised alone, as the
+  original raises the opened window alone (READ, `MsgBoxOrder`: c:0x79a7e0). The portraits and icons keep
+  their place under every window.
+- The area banner, the target window and the Ping / FPS box go directly under the windows
+  (`World3D._order_hud_under_windows`, `HudPanels.put_under`). OURS, on the user's word: whether the original
+  raises its target window when it is shown has not been read.
+- A window opened or pressed after the world map comes out over the map; before, the map stayed in front.
+- Where the pet window lies over the bag, a dropped item goes to the pet window; it went to the bag below.
+
+**Tests.** `hud_windows_on_top_test.gd` presses real mouse events where the parts overlap; with the old
+raising put back, seven of its checks fail. In the game with a rabbit out, the pet window opened and then
+the bag dragged over the portrait and over the icons: the bag covers both.
+
 ## Round 1254 — A blow and a heal leave the kept character row in place
 
 **What.** OURS. Each tick of healing and each blow taken wrote the new HP and dropped the character's kept

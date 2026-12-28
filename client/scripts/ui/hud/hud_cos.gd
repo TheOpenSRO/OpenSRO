@@ -174,6 +174,19 @@ func _ensure_window() -> void:
 	window.bag_slot_used.connect(func(uid: int, slot: int) -> void: bag_slot_used.emit(uid, slot))
 	window.sell_all_requested.connect(func(uid: int) -> void: sell_all_requested.emit(uid))
 
+## Round 1255: puts the COS window among `host`'s windows (HudPanels), so that
+## it is raised and covered as each of them is, while the status pictures and
+## the command icons keep this node's place under every window. The original
+## has one list for all of them and raises the opened window alone (READ,
+## MsgBoxOrder: c:0x79a7e0).
+func host_window_in(host: Control) -> void:
+	_ensure_window()
+	if host == null or window.get_parent() == host:
+		return
+	if window.get_parent() != null:
+		window.get_parent().remove_child(window)
+	host.add_child(window)
+
 func _ensure_pet_info() -> void:
 	if pet_info != null:
 		return

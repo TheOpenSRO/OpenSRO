@@ -37,6 +37,8 @@ class_name HudWindow
 const UiBuilder = preload("res://scripts/ui/ui_builder.gd")
 const UiLayoutParser = preload("res://scripts/ui/ui_layout_parser.gd")
 
+## A press brought the window to the front (round 1255).
+signal raised
 signal closed
 ## Emitted while the player drags the window by its strip, after each move,
 ## so an owner that keeps its own idea of where the window should be (the
@@ -607,6 +609,7 @@ func _gui_input(event: InputEvent) -> void:
 		var mb := event as InputEventMouseButton
 		if mb.pressed:
 			move_to_front()
+			raised.emit()
 			if in_drag_strip(mb.position):
 				_dragging = true
 				_drag_offset = mb.position

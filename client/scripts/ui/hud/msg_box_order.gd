@@ -60,7 +60,7 @@ class_name MsgBoxOrder
 ##   canvas above the whole HUD, independent of this pass.
 ##   `watch` runs it (deferred, once a frame at most) whenever the children of
 ##   the UI root or of HudPanels change order: every opener here ends in a
-##   move_to_front (the window, HudPanels or HudCos), so this is the opener's
+##   move_to_front (the window or HudPanels), so this is the opener's
 ##   pass; a box's opening and its strip press run it through `raise`.
 ## - The chat and the system list join UNDER_BOXES (World3D, as it adds
 ##   them); `raise` also moves each UNDER_BOXES node that sits above the box's

@@ -762,7 +762,8 @@ func _on_node_added_for_range(n: Node) -> void:
 			_apply_character_range_to(n as GeometryInstance3D)
 
 ## Round 832 (OURS): the Ping / FPS box (PingFpsCounter), shown or removed.
-## It sits just above the minimap, under the windows.
+## It sits over the rest of the interface, under the windows (round 1255: it
+## sat just above the minimap, under the pets' pictures and icons).
 var _ping_fps: PingFpsCounter = null
 
 func _apply_ping_fps_counter(on: bool) -> void:
@@ -771,11 +772,19 @@ func _apply_ping_fps_counter(on: bool) -> void:
 		_ping_fps = PingFpsCounter.new()
 		_ping_fps.net = NetClient
 		ui_control.add_child(_ping_fps)
-		if _hud_minimap != null and _hud_minimap.get_parent() == ui_control:
-			ui_control.move_child(_ping_fps, _hud_minimap.get_index() + 1)
+		_order_hud_under_windows()
 	elif not on and have:
 		_ping_fps.queue_free()
 		_ping_fps = null
+
+## Round 1255: the always-on parts made after HudPanels -- the area banner and
+## the target window -- and the Ping / FPS box go under every window.
+func _order_hud_under_windows() -> void:
+	if _hud_panels == null:
+		return
+	for part in [_hud_region, _hud_target, _ping_fps]:
+		if part != null and is_instance_valid(part):
+			_hud_panels.put_under(part)
 
 ## Round 832: the Option window's Extra tab on Apply / Confirm. The action
 ## short cut is read where the right click asks for it.
@@ -3833,6 +3842,7 @@ func _set_up_dev_tools() -> void:
 	if not GameCursor.has_cursors():
 		_log_system(GameCursor.missing_hint())
 	_build_target_window()
+	_order_hud_under_windows()
 	set_name_plate_range(ClientSettings.name_plate_range(NAME_PLATE_RANGE))
 
 	# The camera arm leaves the player's body for a pivot of its own (see
@@ -33838,6 +33848,8 @@ func _job_setup() -> void:
 	_specialty_flow = SpecialtyFlow.new(self, _hud_panels, _hud_cos)
 	# Round 841: the specialty store's transport window and Escape's COS step.
 	_hud_panels.hud_cos = _hud_cos
+	if _hud_cos != null:
+		_hud_cos.host_window_in(_hud_panels)
 	NetClient.notice_word.connect(func(w: int) -> void: _specialty_flow.on_notice_word(w))
 	if _hud_cos != null:
 		_hud_cos.sell_all_requested.connect(func(uid: int) -> void: _specialty_flow.sell_all(uid))
