@@ -7491,6 +7491,9 @@ ground, or is not let in after all (`comeIn`, `fortressentry.go`). Each counts t
 on the way, and then the ground; whoever left the first list by then is on the ground, so nobody is missed. Two who
 want the last place at the same moment can both be refused; asking again lets one in. What a side may hold is as before.
 
+**OPEN.** The way back to the fortress after a death does not ask for room, as before, so a side can still pass its half
+that way. An attacker let in just before a capture and arriving just after it stays inside: the clearance looks once.
+
 MEASURED in the test, 40 asking at once for 4 places: 40 inside before, 4 now, in 20 runs of 20.
 
 **Which packets cost a write of their own.** `gateway_solo_writes_total{opcode}` counts the writes that carry one

@@ -90,6 +90,32 @@ func TestFortressRoomAtOnce(t *testing.T) {
 		t.Errorf("%d places still held", len(f.coming))
 	}
 
+	// A panic in the check leaves neither the lock nor a place taken.
+	allied := f.battles[1].Allied
+	f.battles[1].Allied = func(a, b int64) bool {
+		if !f.mu.TryLock() {
+			panic("asked under the lock")
+		}
+		f.mu.Unlock()
+		return true
+	}
+	func() {
+		defer func() {
+			if recover() == nil {
+				t.Error("the check did not panic")
+			}
+		}()
+		enterFortress(ctx, inner, people[0])
+	}()
+	if !f.mu.TryLock() {
+		t.Fatal("the lock is still held after a panic")
+	}
+	f.mu.Unlock()
+	if len(f.coming) != 0 {
+		t.Errorf("%d places held after a panic", len(f.coming))
+	}
+	f.battles[1].Allied = allied
+
 	goIn := func(e world.Entity) {
 		code, done := enterFortress(ctx, inner, e)
 		defer done()

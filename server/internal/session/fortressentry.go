@@ -58,7 +58,8 @@ func (f *fortressField) comeIn(c comer) (before []comer, done func()) {
 // enterFortress is why e may not go to a fortress's point, 0 when it may. Only
 // the entrances ask, and only during its war (READ s:0x4f2fb0, s:0x61d3d0).
 // Its place is held until done, which the caller calls once e has moved, or
-// will not.
+// will not. The places are this process's: the entrances stand in the open
+// world, so nobody comes in from another one.
 func enterFortress(ctx context.Context, dest teleport.Point, e world.Entity) (code uint16, done func()) {
 	done = func() {}
 	id, f := fortressOfPoint(dest), fortressStanding.Load()
@@ -73,18 +74,26 @@ func enterFortress(ctx context.Context, dest teleport.Point, e world.Entity) (co
 	if !fighting {
 		return 0, done
 	}
+	counted := false
 	var defenders, attackers int
 	sides := map[int64]siege.Side{} // by guild
 	if side != siege.Outsider {
 		var before []comer
 		before, done = f.comeIn(comer{id, e.CharacterID, guildID})
+		defer func() {
+			if !counted || code != 0 { // a panic on its way out, or refused
+				done()
+			}
+		}()
 		guilds := map[int64]int64{} // by character, whoever has or will have a place
 		for _, o := range before {
 			guilds[o.character] = o.guild
 		}
 		for _, o := range f.hub.AllEntities() {
 			if o.Session != nil && o.CharacterID != e.CharacterID && f.fortressAt(o.Zone, o.Pos) == id {
-				guilds[o.CharacterID] = guildIDOfCharacter(ctx, o.CharacterID)
+				if g := guildIDOfCharacter(ctx, o.CharacterID); g != 0 {
+					guilds[o.CharacterID] = g
+				}
 			}
 		}
 		for _, g := range guilds {
@@ -101,15 +110,21 @@ func enterFortress(ctx context.Context, dest teleport.Point, e world.Entity) (co
 			}
 		}
 	}
-	f.mu.Lock()
-	if b := f.battles[id]; b != nil {
-		code = b.Enter(guildID, defenders, attackers, f.worlds[id].MaxUsers, time.Now())
-	}
-	f.mu.Unlock()
-	if code != 0 {
-		done()
-	}
+	code = f.askBattle(id, guildID, defenders, attackers)
+	counted = true
 	return code, done
+}
+
+// askBattle asks the battle over a fortress whether a member of guild may come
+// in, with so many inside.
+func (f *fortressField) askBattle(fortress, guild int64, defenders, attackers int) uint16 {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	b := f.battles[fortress]
+	if b == nil {
+		return 0
+	}
+	return b.Enter(guild, defenders, attackers, f.worlds[fortress].MaxUsers, time.Now())
 }
 
 // outside is one of the entrances in the open world that lead to a fortress
