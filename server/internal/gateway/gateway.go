@@ -607,10 +607,17 @@ const writerKeepCap = 64 << 10
 func (s *Session) writeLoop() {
 	defer close(s.writerDone)
 	var spare []byte
+	var pace writePace
 	for {
 		s.outMu.Lock()
 		for len(s.out) == 0 && !s.closing {
 			s.outCond.Wait()
+		}
+		// Round 1248: a crowded session's writes are paced (pace.go).
+		if hold := pace.wait(time.Now()); hold > 0 && !s.closing && !s.stalled.Load() {
+			s.outMu.Unlock()
+			time.Sleep(hold)
+			s.outMu.Lock()
 		}
 		if len(s.out) == 0 || s.stalled.Load() {
 			// Closing with nothing left to write, or given up: the queue is
@@ -628,6 +635,7 @@ func (s *Session) writeLoop() {
 		s.outMu.Unlock()
 
 		start := time.Now()
+		pace.wrote(start)
 		limit := s.timeout
 		spent := false
 		if s.budget > 0 {

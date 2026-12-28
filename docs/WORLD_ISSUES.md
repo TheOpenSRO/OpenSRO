@@ -7483,6 +7483,24 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1248 — A crowded player's messages go out together
+
+**What.** OURS. In a packed town every step of every player around was a write, and a packet on the
+wire, of its own. A session written to more than five times in 100 ms now gets what is queued at most
+every 20 ms, in one write (`gateway/pace.go`). It stays so while it has four writes or more in 100 ms. A
+session with less to hear is written to at once, as before. Order and content do not change; in a crowd
+a message can leave up to 20 ms later than it did.
+
+MEASURED, 3,000 players on Jangan's plaza of whom 900 walk, on a private server (12-core laptop, about 153
+steps a second, each told to all): 2.55 cores before, 2.25 with a gap of 10 ms, 2.11 with 20 ms. Packets on
+the wire, INFERRED from the host's count, acknowledgements included: about 45 to 50 a second for each
+player where there was one a step. No player was dropped and every click was answered. With 1,000 players
+of whom 100 walk the server took 0.44 cores before this round.
+
+**Tests.** The pacing on a made-up clock: 40 sends a second are never held back, 1,000 a second make about
+50 writes a second, and none waits longer than the gap. 600 messages sent in a row arrive whole and in
+order, in at most a quarter as many writes.
+
 ## Round 1247 — Healing, potions and player records, several characters at a time
 
 **What.** OURS. Three passes went through the characters one after another and spent most of the time
