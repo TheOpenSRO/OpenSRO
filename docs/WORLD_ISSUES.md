@@ -7483,6 +7483,36 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1258 — Health and cooldowns are written behind
+
+The next login wave on the test server, with round 1257 in: the monster step stayed at 0.1 s up to 7,020
+players online, but from about 6,500 the potion, regen, buff and mover passes came 9 to 17 s late, and deaths
+rose (MEASURED).
+
+**Cause.** All 32 connections of the stores' pool were in use, with 1.1 million waits for one. In five minutes
+the server had made 3.7 million queries, about 45 for every monster killed: 853,000 updates of `characters`,
+346,000 of `character_skills`, 578,000 reads of `characters` and 320,000 of the drop tables, which never change.
+`ApplyDamage(id, 0)`, a question about the hit points, was an UPDATE too.
+
+**Now.** All OURS, and only where one process owns the rows (`CacheRows`).
+- `character/livehp.go`: the hit points of the characters being played live in memory. They are written in
+  batches every 2 s (`runWriteBehind`) and at the stop. A row another transaction holds is skipped and written
+  by a later flush, so a flush never waits inside a transaction of many rows. An entry into the world writes
+  what is owed and reads the row anew.
+- `skill/uses.go`: the last use of a skill, the same way.
+- `refdata`: a monster's drop rows and a group's entries are read once; an import forgets them.
+- `AddGold`, `SetLeveling` and `SavePosition` say what they changed (`Amend`), so the kept row stays.
+- `ResetHP` and `RespawnHP` take `Character.MaxHP`, which truncates (round 875). The row's own formula rounded,
+  and could leave one point more than the maximum.
+
+A server that dies loses up to two seconds of hit points and cooldowns. Items, gold and experience are still
+one transaction each.
+
+**Tests.** `TestLiveHPIsTheRowsArithmetic`, `TestLiveHPFlushNeverWaits`, `TestLiveHPUnderManyHands`,
+`TestLastUsesAreWrittenBehind`, `TestDropRowsAreKeptUntilAnImport`.
+
+**OPEN.** The bag is still read about six times for every kill. 10,000 hunting players are still to be tried.
+
 ## Round 1257 — A wave of logins no longer stalls the server
 
 With 3,000 bots hunting on the test server, 7,000 more logged in at 20 to 40 a second. At about 6,000 the

@@ -1,5 +1,13 @@
 # Release notes
 
+## v0.1.863 (2026-12-28)
+
+Thousands of players can log in without stalling the server
+
+- When many players logged in or returned to town at once, the server could fall behind for minutes: monsters stood still, potions came late and characters died. That no longer happens for this reason.
+- Walking past places with a lot of loot on the ground costs the server far less.
+- Only the server changed. Your v0.1.862 game works with it as it is.
+
 ## v0.1.862 (2026-12-28)
 
 Windows stay on top of the pet icons
@@ -196,12 +204,3 @@ Simpler shapes for distant characters, as in the original
 - Monsters, people and pets far from the camera are now drawn with the simpler shapes from the game files. This is what the original does, and it means less work for the graphics card in busy places.
 - Your own character and unique monsters always keep their full shape.
 - Moving cloth on others now stops at the distance the original uses, which depends on the size of the body.
-
-## v0.1.843 (2026-12-26)
-
-Bars for repair kits and quest items, premium scrolls by chat
-
-- A fortress repair kit shows a bar while it repairs. Its button stops the repair (on a server of this version).
-- The bar of a quest item has a button that calls the use off. The item is still used up.
-- While such a bar runs, or while you build in a fortress, you stand still: no walking, attacks, skills or actions. Potions still work.
-- Type /Return, /Reverse Return or /Resurrection in chat to use that scroll of the premium you have running.
