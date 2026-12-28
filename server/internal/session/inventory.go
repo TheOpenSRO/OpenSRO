@@ -180,7 +180,7 @@ func bagListResult(ctx context.Context, store inventory.Store, characterID int64
 	}
 	return &StorageListResult{
 		InventoryListResult: InventoryListResult{Slots: snaps, Durabilities: inventoryDurabilities(ctx, slots, items)},
-		Capacity:            inventory.CapacityOf(ctx, store, characterID),
+		Capacity:            inventory.CapacityHolding(ctx, store, characterID, slots),
 		Infos:               slotItemInfos(ctx, slots, items),
 	}
 }

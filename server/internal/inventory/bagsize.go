@@ -102,6 +102,29 @@ func CapacityOf(ctx context.Context, store Store, owner int64) int {
 	return store.Capacity()
 }
 
+// HeldCapacity is a store that can say CapacityFor to a caller who has just
+// listed the owner's slots, without reading them again.
+type HeldCapacity interface {
+	CapacityHolding(ctx context.Context, owner int64, slots []Slot) int
+}
+
+// CapacityHolding is CapacityOf for a caller holding all of owner's slots.
+func CapacityHolding(ctx context.Context, store Store, owner int64, slots []Slot) int {
+	if hc, ok := store.(HeldCapacity); ok {
+		return hc.CapacityHolding(ctx, owner, slots)
+	}
+	return CapacityOf(ctx, store, owner)
+}
+
+// highestOf is the highest index of slots, -1 for none.
+func highestOf(slots []Slot) int {
+	hi := -1
+	for _, sl := range slots {
+		hi = max(hi, sl.Index)
+	}
+	return hi
+}
+
 // PlacementCapacityOf is the size a new item may be placed within for owner:
 // the configured or stored size, NOT raised for items held past it
 // (SetKeepHeld). Stores without the distinction answer CapacityOf.
@@ -156,11 +179,11 @@ type heldReach struct {
 
 // raise answers the reach for owner: n, or the highest held slot + 1 when that
 // is more. Each raise is logged once per owner and size.
-func (h *heldReach) raise(ctx context.Context, store HighestSlotter, owner int64, n int) int {
+func (h *heldReach) raise(owner int64, n int, highest func() (int, error)) int {
 	if !h.on {
 		return n
 	}
-	hi, err := store.HighestSlot(ctx, owner)
+	hi, err := highest()
 	if err != nil || hi < n {
 		return n
 	}

@@ -366,7 +366,10 @@ func (s *SQLStore) SetInstance(ctx context.Context, characterID int64, slot Slot
 // SpendWorn implements AmmoStore: one UPDATE, so two spends never read the
 // same count.
 func (s *SQLStore) SpendWorn(ctx context.Context, characterID int64, slot Slot, n int) (int, error) {
-	defer s.rows.Writing(ctx, characterID)()
+	// Every shot spends one: the kept set takes the new count (round 1262).
+	var change func([]Equipped) []Equipped
+	done := s.rows.Amend(ctx, characterID)
+	defer func() { done(change) }()
 	if !validSlot(slot) {
 		return 0, ErrInvalidSlot
 	}
@@ -379,6 +382,14 @@ func (s *SQLStore) SpendWorn(ctx context.Context, characterID int64, slot Slot, 
 	}
 	if err != nil {
 		return 0, fmt.Errorf("equipment: spending slot %d: %w", slot, err)
+	}
+	change = func(worn []Equipped) []Equipped {
+		for i := range worn { // the cache's own copy
+			if worn[i].Slot == slot {
+				worn[i].Quantity = left
+			}
+		}
+		return worn
 	}
 	return left, nil
 }

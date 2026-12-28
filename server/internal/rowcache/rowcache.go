@@ -17,8 +17,10 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
 )
 
-// Age is how long a value is used before it is read again.
-const Age = 30 * time.Second
+// Age is how long a value is used before it is read again. Round 1262: five
+// minutes, not half a one. Every player's five values were read again each
+// time, a sixth of all the database did at 3,000 players.
+const Age = 5 * time.Minute
 
 // Cache holds one value per character. The nil Cache keeps nothing.
 type Cache[T any] struct {
@@ -127,15 +129,12 @@ func (c *Cache[T]) Writing(ctx context.Context, id int64) (done func()) {
 
 // Amend is Writing for a write that knows what it changes: the function it
 // answers takes the change and keeps the value with it, nil after a write
-// that failed. Where anything else changed the row meanwhile, or inside a
-// transaction, the value is dropped as Writing drops it.
+// that failed. Where anything else changed the row meanwhile the value is
+// dropped as Writing drops it. Inside a transaction the change is made when it
+// has ended, and only if everything written in it stands (round 1262).
 func (c *Cache[T]) Amend(ctx context.Context, id int64) (done func(change func(T) T)) {
 	if c == nil {
 		return func(func(T) T) {}
-	}
-	if txn.InSQL(ctx) {
-		end := c.Writing(ctx, id)
-		return func(func(T) T) { end() }
 	}
 	var zero T
 	c.mu.Lock()
@@ -150,7 +149,7 @@ func (c *Cache[T]) Amend(ctx context.Context, id int64) (done func(change func(T
 	r.writes++
 	gen := r.gen
 	c.mu.Unlock()
-	return func(change func(T) T) {
+	end := func(change func(T) T) {
 		if valid = valid && change != nil; valid {
 			val = change(val)
 		}
@@ -162,6 +161,16 @@ func (c *Cache[T]) Amend(ctx context.Context, id int64) (done func(change func(T
 		r.gen++
 		r.writes--
 	}
+	var made func(T) T // the writer's, on its own goroutine as its transaction is
+	if txn.AfterOutcome(ctx, func(stands bool) {
+		if !stands {
+			made = nil
+		}
+		end(made)
+	}) {
+		return func(change func(T) T) { made = change }
+	}
+	return end
 }
 
 // Forget drops id's value, so the next read asks the database.

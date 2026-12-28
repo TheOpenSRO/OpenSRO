@@ -106,3 +106,56 @@ func TestKeptWornSetsNeverGoStale(t *testing.T) {
 		t.Fatal("ForgetRow did not have it read again")
 	}
 }
+
+// Round 1262: shots beside each other and in transactions that fail leave the
+// count the database has.
+func TestSpentAmmunitionIsKeptRight(t *testing.T) {
+	eq, _ := openTestStores(t)
+	eq.CacheRows()
+	ctx := context.Background()
+	if err := eq.PutWorn(ctx, 1, SlotShield, 100, inventory.Instance{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := eq.db.Exec(`UPDATE equipment_slots SET quantity = 500 WHERE character_id = 1`); err != nil {
+		t.Fatal(err)
+	}
+	check := func(when string, want int) {
+		t.Helper()
+		for range 2 { // from the store, then from what it kept
+			if worn, err := eq.Get(ctx, 1); err != nil || len(worn) != 1 || worn[0].Quantity != want {
+				t.Fatalf("%s: %+v %v, want %d", when, worn, err, want)
+			}
+		}
+	}
+	check("before", 500)
+	for i := range 20 {
+		if left, err := eq.SpendWorn(ctx, 1, SlotShield, 1); err != nil || left != 499-i {
+			t.Fatal(left, err)
+		}
+		check("after a shot", 499-i)
+	}
+	if _, _, ok := eq.rows.Get(ctx, 1); !ok {
+		t.Error("a shot dropped the kept set")
+	}
+	var shots sync.WaitGroup
+	for range 4 {
+		shots.Go(func() {
+			for range 10 {
+				if _, err := eq.SpendWorn(ctx, 1, SlotShield, 1); err != nil {
+					t.Error(err)
+				}
+				_, _ = eq.Get(ctx, 1)
+			}
+		})
+	}
+	shots.Wait()
+	check("after four at once", 440)
+	undo := errors.New("undone")
+	_ = txn.For(eq).Run(ctx, func(ctx context.Context) error {
+		if _, err := eq.SpendWorn(ctx, 1, SlotShield, 5); err != nil {
+			t.Error(err)
+		}
+		return undo
+	})
+	check("after one undone", 440)
+}

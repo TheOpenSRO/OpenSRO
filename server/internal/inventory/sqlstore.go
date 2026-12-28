@@ -204,7 +204,18 @@ func (s *SQLStore) placeCapacityFor(ctx context.Context, owner int64) int {
 // slot + 1 under SetKeepHeld -- the bound on reading, removing and moving OUT
 // what is already held. Asked outside any transaction, like placeCapacityFor.
 func (s *SQLStore) capacityFor(ctx context.Context, owner int64) int {
-	return s.reach.raise(ctx, s, owner, s.placeCapacityFor(ctx, owner))
+	return s.reach.raise(owner, s.placeCapacityFor(ctx, owner), func() (int, error) { return s.HighestSlot(ctx, owner) })
+}
+
+// reachable is 0 <= slot < capacityFor. A slot within the size answers
+// without a look at what the bag holds past it (round 1262).
+func (s *SQLStore) reachable(ctx context.Context, owner int64, slot int) bool {
+	return slot >= 0 && (slot < s.placeCapacityFor(ctx, owner) || slot < s.capacityFor(ctx, owner))
+}
+
+// CapacityHolding implements HeldCapacity.
+func (s *SQLStore) CapacityHolding(ctx context.Context, owner int64, slots []Slot) int {
+	return s.reach.raise(owner, s.placeCapacityFor(ctx, owner), func() (int, error) { return highestOf(slots), nil })
 }
 
 // DB exposes the connection for a one-off migration (storage.MigrateToAccounts)
@@ -313,7 +324,7 @@ func (s *SQLStore) AddItemInstance(ctx context.Context, characterID, itemID int6
 
 // SetDurability implements Store.
 func (s *SQLStore) SetDurability(ctx context.Context, characterID int64, slot int, durabilityLeft int) error {
-	if slot < 0 || slot >= s.capacityFor(ctx, characterID) {
+	if !s.reachable(ctx, characterID, slot) {
 		return ErrInvalidSlot
 	}
 	res, err := txn.Conn(ctx, s.db).ExecContext(ctx,
@@ -330,7 +341,7 @@ func (s *SQLStore) SetDurability(ctx context.Context, characterID int64, slot in
 
 // SetInstance implements Store.
 func (s *SQLStore) SetInstance(ctx context.Context, characterID int64, slot int, inst Instance) error {
-	if slot < 0 || slot >= s.capacityFor(ctx, characterID) {
+	if !s.reachable(ctx, characterID, slot) {
 		return ErrInvalidSlot
 	}
 	res, err := txn.Conn(ctx, s.db).ExecContext(ctx,
@@ -348,7 +359,7 @@ func (s *SQLStore) SetInstance(ctx context.Context, characterID int64, slot int,
 // MutateItem implements Mutator: one UPDATE of the row, guarded by the item
 // it must hold, so the row keeps its slot and serial.
 func (s *SQLStore) MutateItem(ctx context.Context, owner int64, slot int, wantItem, newItem int64, inst Instance) error {
-	if slot < 0 || slot >= s.capacityFor(ctx, owner) {
+	if !s.reachable(ctx, owner, slot) {
 		return ErrInvalidSlot
 	}
 	res, err := txn.Conn(ctx, s.db).ExecContext(ctx,
@@ -509,7 +520,7 @@ func (s *SQLStore) takeLocked(ctx context.Context, tx txn.Querier, owner int64, 
 
 // TakeItem implements Taker, in one transaction (or inside the context's).
 func (s *SQLStore) TakeItem(ctx context.Context, owner int64, slot, quantity int, wantItem int64) (int64, Instance, error) {
-	if slot < 0 || slot >= s.capacityFor(ctx, owner) {
+	if !s.reachable(ctx, owner, slot) {
 		return 0, Instance{}, ErrInvalidSlot
 	}
 	if quantity <= 0 {
@@ -532,7 +543,7 @@ func (s *SQLStore) TakeItem(ctx context.Context, owner int64, slot, quantity int
 
 // RemoveItem implements Store.
 func (s *SQLStore) RemoveItem(ctx context.Context, characterID int64, slot int, quantity int) error {
-	if slot < 0 || slot >= s.capacityFor(ctx, characterID) {
+	if !s.reachable(ctx, characterID, slot) {
 		return ErrInvalidSlot
 	}
 	// See MemStore.RemoveItem: a negative quantity passes the upper-bound check

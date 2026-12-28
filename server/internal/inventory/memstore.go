@@ -72,7 +72,7 @@ func (m *MemStore) placeCapacityFor(ctx context.Context, owner int64) int {
 // slot + 1 under SetKeepHeld -- the bound on reading, removing and moving OUT
 // what is already held. Called before m.mu is taken (HighestSlot locks).
 func (m *MemStore) capacityFor(ctx context.Context, owner int64) int {
-	return m.reach.raise(ctx, m, owner, m.placeCapacityFor(ctx, owner))
+	return m.reach.raise(owner, m.placeCapacityFor(ctx, owner), func() (int, error) { return m.HighestSlot(ctx, owner) })
 }
 
 // SetDurabilityLookup gives the store the reference data it needs to roll a

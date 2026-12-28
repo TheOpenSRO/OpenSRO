@@ -63,7 +63,9 @@ func (s *SQLStore) Heading(ctx context.Context, characterID int64) (float64, err
 
 // SetHeading implements HeadingStore.
 func (s *SQLStore) SetHeading(ctx context.Context, characterID int64, heading float64) error {
-	defer s.rows.Writing(ctx, characterID)()
+	var change func(Character) Character // of the kept row (round 1254)
+	done := s.rows.Amend(ctx, characterID)
+	defer func() { done(change) }()
 	res, err := txn.Conn(ctx, s.db).ExecContext(ctx, `UPDATE characters SET heading = $1 WHERE id = $2`, heading, characterID)
 	if err != nil {
 		return fmt.Errorf("character: saving heading: %w", err)
@@ -75,5 +77,6 @@ func (s *SQLStore) SetHeading(ctx context.Context, characterID int64, heading fl
 	if n == 0 {
 		return ErrNotFound
 	}
+	change = func(c Character) Character { return c } // the row kept has no heading
 	return nil
 }

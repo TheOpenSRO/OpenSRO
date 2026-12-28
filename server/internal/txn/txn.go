@@ -53,11 +53,15 @@ type sqlState struct {
 	next atomic.Int64 // savepoint names
 
 	mu    sync.Mutex
-	after []func() // AfterEnd's
+	after []func(stands bool) // AfterEnd's and AfterOutcome's
+	// undone: a savepoint was rolled back, so not all that was written stands.
+	undone atomic.Bool
 }
 
-// ended runs what AfterEnd registered.
-func (st *sqlState) ended() {
+// ended runs what AfterEnd and AfterOutcome registered. committed is false
+// after a rollback and after a commit that answered an error, which may or
+// may not have happened.
+func (st *sqlState) ended(committed bool) {
 	if st == nil {
 		return
 	}
@@ -65,8 +69,9 @@ func (st *sqlState) ended() {
 	after := st.after
 	st.after = nil
 	st.mu.Unlock()
+	stands := committed && !st.undone.Load()
 	for _, f := range after {
-		f()
+		f(stands)
 	}
 }
 
@@ -74,6 +79,13 @@ func (st *sqlState) ended() {
 // commit or by rollback: the outermost one, when they are nested. False,
 // and f is not kept, when ctx carries none.
 func AfterEnd(ctx context.Context, f func()) bool {
+	return AfterOutcome(ctx, func(bool) { f() })
+}
+
+// AfterOutcome is AfterEnd for an f that asks whether everything written in
+// the transaction stands: true only after a commit without an error, with no
+// savepoint rolled back on the way.
+func AfterOutcome(ctx context.Context, f func(stands bool)) bool {
 	st := sqlFrom(ctx)
 	if st == nil {
 		return false
@@ -153,8 +165,9 @@ func (t *Tx) Commit() error {
 	}
 	t.end = true
 	if t.sp == "" {
-		defer sqlFrom(t.Ctx).ended()
-		return t.tx.Commit()
+		err := t.tx.Commit()
+		sqlFrom(t.Ctx).ended(err == nil)
+		return err
 	}
 	_, err := t.tx.ExecContext(t.Ctx, "RELEASE SAVEPOINT "+t.sp)
 	return err
@@ -168,9 +181,10 @@ func (t *Tx) Rollback() error {
 	}
 	t.end = true
 	if t.sp == "" {
-		defer sqlFrom(t.Ctx).ended()
+		defer sqlFrom(t.Ctx).ended(false)
 		return t.tx.Rollback()
 	}
+	sqlFrom(t.Ctx).undone.Store(true)
 	// The context may be the one that failed; the savepoint must still go.
 	ctx := context.WithoutCancel(t.Ctx)
 	if _, err := t.tx.ExecContext(ctx, "ROLLBACK TO SAVEPOINT "+t.sp); err != nil {
