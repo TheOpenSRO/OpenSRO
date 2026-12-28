@@ -7483,6 +7483,21 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1263 — A fortress gate stops blows in any state (pull request #83 from Zeidev)
+
+**What.** A fortress gate now stops blows across its line whether it is shut, open or broken. Before, an open
+or a broken one let them through (OURS, round 1069). Who fights somebody on the other side steps through first.
+Walking is as it was: a shut gate stops everybody, an open or a broken one nobody.
+
+**READ.** The test of the way to a target reads flag 0x80 of the mesh's edge (`s:0x98d880`, `s:0x9b518d`).
+Opening, shutting or breaking a gate writes the gate's state word and sends `0x385f` (`s:0x4cf860`,
+`s:0x4cf9a0`); neither touches the mesh. INFERRED: a broken gate's mesh stays where it was, as that of a
+broken heart or tower does.
+
+**Tests.** A player, a monster and the heart across a gate that is shut, open and broken; the gate itself can
+be struck in each state; one on the wall is not stopped; a barricade stops no blow. Round 1069's test had
+expected an open and a broken gate to let blows through.
+
 ## Round 1261 — Server list labels fit and Crowded is red
 
 The 45 px status column cut off both Crowded and Populated. With the archive font they

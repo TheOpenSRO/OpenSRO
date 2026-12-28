@@ -93,12 +93,14 @@ func (f *fortressField) shut(s *fortressStruct) bool {
 	return s.State == 0 && !s.gone
 }
 
-// gateBetween reports a shut gate between a and b, which keeps their blows from
-// each other: a target with the way to it blocked is refused with 0x3010 (READ
-// s:0x528d70, s:0x58e52b). READ (s:0x98d880, s:0x9b518d): edge flag 0x80 blocks
-// it when both stand on the ground, unless the mesh's header has bit 3; the
-// gates' models have that flag, the barricades' the bit too and the others'
-// neither (MEASURED). OURS: an open gate lets blows through.
+// gateBetween reports a gate line between a and b, which keeps their blows
+// from each other: a target with the way to it blocked is refused with 0x3010
+// (READ s:0x528d70, s:0x58e52b). READ (s:0x98d880, s:0x9b51a4): edge flag 0x80
+// blocks it when both stand on the ground, unless the mesh's header has bit 3;
+// the gates' models have that flag, the barricades' the bit too and the others'
+// neither (MEASURED). The test reads the static mesh flag, not the gate's
+// state (READ s:0x4cf860: opening or breaking one touches no mesh), so a gate
+// stops blows shut, open and broken.
 func gateBetween(zone string, a, b world.Position, except uint32) bool {
 	f := fortressStanding.Load()
 	if f == nil || zone == "" {
@@ -109,7 +111,7 @@ func gateBetween(zone string, a, b world.Position, except uint32) bool {
 			math.Abs(a.Y-s.pos.Y) > gateHeight || math.Abs(b.Y-s.pos.Y) > gateHeight {
 			continue
 		}
-		if _, _, crosses := gameworld.LineStop(s.line, a.X, a.Z, b.X, b.Z); crosses && f.shut(s) {
+		if _, _, crosses := gameworld.LineStop(s.line, a.X, a.Z, b.X, b.Z); crosses {
 			return true
 		}
 	}

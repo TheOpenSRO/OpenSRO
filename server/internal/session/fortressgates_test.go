@@ -112,6 +112,11 @@ func TestFortressGates1058(t *testing.T) {
 	}
 	gate.State = siege.StateOpen
 	want("an open gate", 8, 1900, false)
+	// Blows read the mesh's static flag, not the gate's state: an open gate
+	// still stands between the two sides (siege.md "Blows through a gate").
+	if !gateBetween(bucket, world.Position{X: x0, Z: z0}, world.Position{X: x1, Z: z1}, 0) {
+		t.Error("blows crossed an open gate")
+	}
 	openMonster := monsters.Spawn(bucket, "Mangyang", x0, 0, z0, 1000, 0, 0, 0)
 	ai.startLeg(&brain{id: openMonster.ID, m: *openMonster}, x1, z1, 0, "leg")
 	if afterOpen, _ := monsters.Get(openMonster.ID); afterOpen.DestX != x1 || afterOpen.DestZ != z1 {
