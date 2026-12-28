@@ -440,10 +440,22 @@ func refusalMessage(err error) string {
 	}
 }
 
+// resolvedCharacterKey holds the id resolveCharacterID last answered on the
+// connection.
+const resolvedCharacterKey = "session.resolved_character"
+
 func resolveCharacterID(ctx context.Context, sess *gateway.Session, chars character.Store, name string) (int64, string) {
 	accountID, ok := AuthenticatedAccountID(sess)
 	if !ok {
 		return -1, errNotAuthenticated
+	}
+	// Round 1249: nearly always the one asked for before, the character being
+	// played. Its row says whether it still has that name and account.
+	if id, ok := sess.Get(resolvedCharacterKey); ok {
+		c, err := chars.GetByID(ctx, id.(int64))
+		if err == nil && c.AccountID == accountID && c.Name == name && c.DeletedAt.IsZero() {
+			return c.ID, ""
+		}
 	}
 	list, err := chars.ListByAccount(ctx, accountID)
 	if err != nil {
@@ -451,6 +463,7 @@ func resolveCharacterID(ctx context.Context, sess *gateway.Session, chars charac
 	}
 	for _, c := range list {
 		if c.Name == name {
+			sess.Set(resolvedCharacterKey, c.ID)
 			return c.ID, ""
 		}
 	}

@@ -7483,6 +7483,24 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1249 — A walker's height is walked on, not walked again
+
+**What.** OURS. Everyone who comes to see a walking player is told the height the server's own walk has it
+at (round 822), and that walk began at the start of the leg each time. A leg now keeps the furthest point
+it was walked to and its height (`world.legMark`), and the next walk goes on from there. A point that does
+not lie beyond it on the same line, and one behind a wall, is walked from the start as before.
+The name a request carries is looked up in the row of the character resolved before on that connection
+(`resolveCharacterID`), and the account's whole list is read only when that row does not answer.
+
+MEASURED, 2,500 hunting bots on a private server (12-core laptop), 20 s each: 2.15 to 2.28 cores before,
+1.90 after. The navigation-mesh walks went from 13.6 CPU seconds to 4.1.
+
+**Tests.** 20,906 random walks on the user's own mesh, over twelve regions of towns and fields, 4,048 of the
+32,000 begun on an object: taken in two to six stages they all end at the height of the walk in one go
+(within 0.01; runs only with NAVMESH_DIR). Where a walk begins, with a mark, before it, off its line and
+after a wall. A resolved character that has another name, belongs to another account or was deleted is not
+answered.
+
 ## Round 1248 — A crowded player's messages go out together
 
 **What.** OURS. In a packed town every step of every player around was a write, and a packet on the

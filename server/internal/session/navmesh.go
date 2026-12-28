@@ -75,33 +75,34 @@ const groundWalkLimit = 10000.0
 // client's walk carries it frame to frame. A walk a wall stops short (a
 // heading run the server does not clip) answers the surface at (x, z) under
 // the wall's height. ok false with no mesh there, a dungeon, or past
-// groundWalkLimit.
-func navGround(zone string, from world.Position, x, z float64) (float64, bool) {
+// groundWalkLimit. clear says no wall stopped the walk.
+func navGround(zone string, from world.Position, x, z float64) (y float64, clear, ok bool) {
 	if math.Hypot(x-from.X, z-from.Z) > groundWalkLimit {
-		return 0, false
+		return 0, false, false
 	}
 	w := navWorld.Load()
 	if w == nil {
-		return 0, false
+		return 0, false, false
 	}
 	r, ok := navWalk(zone, from.X, from.Y, from.Z, x, z)
 	if !ok || !r.Checked || math.IsNaN(r.Y) {
-		return 0, false
+		return 0, false, false
 	}
 	if !r.Blocked {
-		return r.Y, true
+		return r.Y, true, true
 	}
 	if rid, dungeon := dungeonOf(zone); dungeon {
-		return dungeonFloor(w, rid, x, r.Y, z)
+		y, ok := dungeonFloor(w, rid, x, r.Y, z)
+		return y, false, ok
 	}
 	ox, oy, ok := entityFrame(zone)
 	if !ok {
-		return 0, false
+		return 0, false, false
 	}
 	if y := w.Height(ox, oy, x, z, r.Y); !math.IsNaN(y) {
-		return y, true
+		return y, false, true
 	}
-	return 0, false
+	return 0, false, false
 }
 
 // navArrivalHeight is the height an arrival at pos in zone stands at: the

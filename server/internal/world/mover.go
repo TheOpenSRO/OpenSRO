@@ -2,6 +2,7 @@ package world
 
 import (
 	"math"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -64,6 +65,7 @@ type Mover struct {
 	// keeps it. The height the leg has the character at now is found by
 	// walking from here (Hub.walkedLocked). The zero Position: Src.
 	Origin Position
+	ground *legMark // LegGround's, of the line from Origin
 	// A heading run's walk (round 857): walked says the server's navigation
 	// mesh walks the run (a WallFunc is installed); clear is how far along
 	// it from Src the walk has found no wall, clearY the walked height
@@ -137,7 +139,52 @@ func (m *Mover) headingSpan(now time.Time) (d float64, atWall bool) {
 // (x, z) in zone arrives at on the server's navigation mesh, carrying its
 // footing (a deck, the terrain under it) as the client's walk does; ok false
 // where none was walked (round 822, OURS: session.SetNavmesh installs it).
-type GroundFunc func(zone string, from Position, x, z float64) (y float64, ok bool)
+//
+// clear says that no wall stopped the walk (round 1249): it can be taken up
+// again at (x, z), at height y.
+type GroundFunc func(zone string, from Position, x, z float64) (y float64, clear, ok bool)
+
+// legMark is the furthest point of a leg LegGround has walked to, at its
+// walked height. OURS, round 1249: everyone who comes to see a walker asks
+// for its height, and walking its leg from the beginning for each was a fifth
+// of a full server's time. The copies of a leg that keep its Origin share it.
+type legMark struct {
+	mu  sync.Mutex
+	set bool
+	at  Position
+}
+
+// from is where the walk to (x, z) can begin: the mark when it lies on the
+// way there from origin, else origin.
+func (l *legMark) from(origin Position, x, z float64) Position {
+	if l == nil {
+		return origin
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if !l.set {
+		return origin
+	}
+	dx, dz := x-origin.X, z-origin.Z
+	mx, mz := l.at.X-origin.X, l.at.Z-origin.Z
+	length, done := math.Hypot(dx, dz), math.Hypot(mx, mz)
+	if length < done || dx*mx+dz*mz <= 0 || math.Abs(dx*mz-dz*mx) > 1e-3*length {
+		return origin
+	}
+	return l.at
+}
+
+// reached moves the mark on to p.
+func (l *legMark) reached(origin, p Position) {
+	if l == nil {
+		return
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if !l.set || math.Hypot(p.X-origin.X, p.Z-origin.Z) > math.Hypot(l.at.X-origin.X, l.at.Z-origin.Z) {
+		l.set, l.at = true, p
+	}
+}
 
 var groundFunc atomic.Pointer[GroundFunc]
 
@@ -168,7 +215,11 @@ func LegGround(e Entity) (float64, bool) {
 	if from == (Position{}) {
 		from = e.Move.Src
 	}
-	return (*f)(e.Zone, from, e.Pos.X, e.Pos.Z)
+	y, clear, ok := (*f)(e.Zone, e.Move.ground.from(from, e.Pos.X, e.Pos.Z), e.Pos.X, e.Pos.Z)
+	if ok && clear {
+		e.Move.ground.reached(from, Position{X: e.Pos.X, Y: y, Z: e.Pos.Z})
+	}
+	return y, ok
 }
 
 // At is the position the leg gives at now: Src plus the travel direction times
@@ -448,7 +499,7 @@ func (h *Hub) StartMove(sess *gateway.Session, o MoveOrder) (MoveResult, MoveSta
 	if o.HasSrcY {
 		e.Pos.Y = o.SrcY
 	}
-	m := &Mover{Src: e.Pos, Origin: e.Pos, Start: now, Speed: o.Speed}
+	m := &Mover{Src: e.Pos, Origin: e.Pos, ground: &legMark{}, Start: now, Speed: o.Speed}
 	if o.Heading {
 		m.Heading = true
 		m.DirX, m.DirZ = math.Sin(o.HeadingRadians), math.Cos(o.HeadingRadians)
@@ -750,6 +801,7 @@ func (h *Hub) Turn(sess *gateway.Session, heading float64, wire uint16) (e Entit
 		}
 		n := *m
 		n.Src, n.Origin, n.Start = ent.Pos, ent.Pos, now
+		n.ground = &legMark{}
 		n.DirX, n.DirZ = math.Sin(heading), math.Cos(heading)
 		n.WireAngle = wire
 		n.startWalk()

@@ -446,7 +446,7 @@ func moveByRequest(sess *gateway.Session, data []byte, hub *world.Hub, chars cha
 		// Round 1058: or at a fortress's gate.
 		if sx, sz, blocked := doorStop(hub, e, e.Pos.X, e.Pos.Z, order.Dest.X, order.Dest.Z); blocked {
 			order.Dest = world.Position{X: sx, Y: e.Pos.Y, Z: sz}
-			if wy, ok := navGround(e.Zone, world.Position{X: e.Pos.X, Y: fromY, Z: e.Pos.Z}, sx, sz); ok {
+			if wy, _, ok := navGround(e.Zone, world.Position{X: e.Pos.X, Y: fromY, Z: e.Pos.Z}, sx, sz); ok {
 				order.Dest.Y = wy
 			}
 			order.Wall = true

@@ -92,7 +92,7 @@ func TestRound822TheBridgeFixture(t *testing.T) {
 	if w, ok := navWalk(spawnZone, 95, deckAt(95), 0, 200, 0); !ok || w.Blocked {
 		t.Fatalf("from the deck's top at its height: %+v, want across", w)
 	}
-	if y, ok := navGround(spawnZone, world.Position{}, 95, 0); !ok || math.Abs(y-deckAt(95)) > 0.01 {
+	if y, _, ok := navGround(spawnZone, world.Position{}, 95, 0); !ok || math.Abs(y-deckAt(95)) > 0.01 {
 		t.Fatalf("walked from the run's start to the deck's top: %v %v, want %.2f", y, ok, deckAt(95))
 	}
 }

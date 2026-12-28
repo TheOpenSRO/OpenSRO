@@ -297,7 +297,7 @@ func landPlayerKnock(hub *world.Hub, e world.Entity, from world.Position, kind u
 	if x, z, blocked := doorStop(hub, e, e.Pos.X, e.Pos.Z, dest.X, dest.Z); blocked {
 		dest.X, dest.Z = x, z
 	}
-	if y, ok := navGround(e.Zone, e.Pos, dest.X, dest.Z); ok {
+	if y, _, ok := navGround(e.Zone, e.Pos, dest.X, dest.Z); ok {
 		dest.Y = y
 	}
 	landing, region, ix, iy, iz := truncatedLanding(e.Zone, dest)
