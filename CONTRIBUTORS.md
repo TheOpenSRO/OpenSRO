@@ -67,6 +67,7 @@ Thank you to everyone whose work is part of OpenSRO.
   - Require an open repair NPC for repair requests ([#79](https://github.com/TheOpenSRO/OpenSRO/pull/79))
   - The server builds on Windows and reports its load ([#81](https://github.com/TheOpenSRO/OpenSRO/pull/81))
   - GMs can clear a player's PIN or its lock ([#80](https://github.com/TheOpenSRO/OpenSRO/pull/80))
+  - Frostbite and slow slow a player down ([#82](https://github.com/TheOpenSRO/OpenSRO/pull/82))
   - The cursor notices a window opening under a still mouse ([#15](https://github.com/TheOpenSRO/OpenSRO/pull/15))
   - The minimap's signs over its frame ([#14](https://github.com/TheOpenSRO/OpenSRO/pull/14))
   - The exchange trusts the union's allied guilds ([#16](https://github.com/TheOpenSRO/OpenSRO/pull/16))

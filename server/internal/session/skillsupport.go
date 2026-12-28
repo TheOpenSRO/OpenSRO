@@ -290,6 +290,7 @@ func (s *statusRuntime) cureCharacter(hub *world.Hub, id int64, rule statuseffec
 			d.hub = hub
 			pushStats(context.Background(), d, st, id)
 		}
+		s.syncPlayerSpeed(hub, id)
 	}
 }
 

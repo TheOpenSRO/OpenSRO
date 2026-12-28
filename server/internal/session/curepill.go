@@ -177,5 +177,6 @@ func (g gmAfflict) Afflict(characterID int64, code string, values []int) (uint32
 	msg := characterStatus(characterID, h)
 	statusFX.mu.Unlock()
 	broadcastStatus(g.hub, "", msg)
+	statusFX.syncPlayerSpeed(g.hub, characterID)
 	return msg.Mask, nil
 }

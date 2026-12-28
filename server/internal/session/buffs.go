@@ -648,7 +648,8 @@ func (g gmSpeed) GMSpeed(characterID int64) (float64, uint32) {
 }
 
 // sendSpeed tells zone ownerID's run speed with no buff: an OpBuffEnd
-// carrying no tokens. The caller holds buffLock(ownerID).
+// carrying no tokens. The caller holds buffLock(ownerID), or the owner's
+// statusSpeedLock (syncPlayerSpeed).
 func sendSpeed(zone []world.Entity, ownerID int64, runSpeed uint32) {
 	msg := &BuffEnd{OwnerID: ownerID, RunSpeed: runSpeed, OwnerKind: OwnerCharacter}
 	sendAboutOwner(zone, ownerID, OpBuffEnd, msg.Encode())

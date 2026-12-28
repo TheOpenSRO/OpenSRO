@@ -493,6 +493,43 @@ func (s *statusRuntime) applyStateToPlayer(ctx context.Context, d strikeDeps, so
 	if stopped && d.hub != nil {
 		haltForState(d.hub, characterID)
 	}
+	s.syncPlayerSpeed(d.hub, characterID)
+}
+
+// syncPlayerSpeed folds characterID's abnormal-state speed into its run
+// speed (frostbite 50 %, slow 75 %; statuseffect.Holder.SpeedPercent) and
+// tells its zone when the speed moved. A player moves its own character, so
+// the new speed reaches the client the way a buff's or /speed's does: an
+// OpBuffEnd with no tokens, which the client applies to its own owner. The
+// server's own leg and claim bound read mutable buffBooks.RunSpeed, so both
+// ends agree.
+func (s *statusRuntime) syncPlayerSpeed(hub *world.Hub, characterID int64) {
+	// A lock of its own, not buffLock: an 'efr' cure can run inside a cast
+	// that already holds the target's buffLock (skill.go), so taking it here
+	// would deadlock that cast. The percent is read under this lock too, so
+	// two concurrent syncs cannot finish in the other's order.
+	sl := statusSpeedLock(characterID)
+	sl.Lock()
+	defer sl.Unlock()
+	s.mu.Lock()
+	pct := 100
+	if h := s.pcs[characterID]; h != nil {
+		pct = h.SpeedPercent()
+	}
+	s.mu.Unlock()
+	sp := buffBooks.SetStatusSpeed(characterID, pct)
+	if sp.Changed && hub != nil {
+		sendSpeed(zoneOf(hubOfChar(hub, characterID), characterID), characterID, sp.RunSpeed)
+	}
+}
+
+// statusSpeedLocks serialize syncPlayerSpeed per owner (apart from buffLock
+// so a cure inside a cast cannot deadlock).
+var statusSpeedLocks sync.Map // int64 -> *sync.Mutex
+
+func statusSpeedLock(ownerID int64) *sync.Mutex {
+	l, _ := statusSpeedLocks.LoadOrStore(ownerID, &sync.Mutex{})
+	return l.(*sync.Mutex)
 }
 
 // characterCanMove reports whether characterID's states let it walk (round
@@ -855,6 +892,9 @@ func (s *statusRuntime) step(ctx context.Context, now time.Time) {
 	// statIDs are the characters a state that moves a stat has just left
 	// (round 881): their stats go out again.
 	var statIDs []int64
+	// speedIDs are the characters whose states changed or ended: their run
+	// speed follows frostbite and slow (syncPlayerSpeed).
+	var speedIDs []int64
 
 	s.mu.Lock()
 	cd, sd, st, mons := s.cdeps, s.sdeps, s.stats, s.mons
@@ -942,6 +982,7 @@ func (s *statusRuntime) step(ctx context.Context, now time.Time) {
 			}
 			delete(s.pcs, id)
 			s.forgetRecovery(id)
+			speedIDs = append(speedIDs, id)
 			continue
 		}
 		before := h.Mask()
@@ -954,6 +995,7 @@ func (s *statusRuntime) step(ctx context.Context, now time.Time) {
 		}
 		if changed {
 			pushes = append(pushes, statusPush{zone: p.e.Zone, msg: characterStatus(id, h)})
+			speedIDs = append(speedIDs, id)
 		}
 		if h.Idle(nowMs) {
 			delete(s.pcs, id)
@@ -976,6 +1018,9 @@ func (s *statusRuntime) step(ctx context.Context, now time.Time) {
 	}
 	for _, id := range statIDs {
 		pushStats(ctx, sd, st, id)
+	}
+	for _, id := range speedIDs {
+		s.syncPlayerSpeed(hub, id)
 	}
 	dead := map[int64]bool{}
 	for _, mt := range mticks {
@@ -1218,11 +1263,13 @@ func (s *statusRuntime) endCharacter(hub *world.Hub, characterID int64) {
 	s.forgetRecovery(characterID)
 	s.mu.Unlock()
 	if h == nil || h.Empty() {
+		s.syncPlayerSpeed(hub, characterID)
 		return
 	}
 	if e, ok := entityOf(hub, characterID); ok {
 		broadcastStatus(hub, e.Zone, &ObjectStatus{OwnerKind: OwnerCharacter, OwnerID: characterID})
 	}
+	s.syncPlayerSpeed(hub, characterID)
 }
 
 // statusKill is a monster killed by a state's tick.

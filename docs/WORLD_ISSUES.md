@@ -7483,6 +7483,22 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1260 — Frostbite and slow slow a player down (pull request #82 from Zeidev)
+
+**What.** Frostbite and slow now slow a player's run: to 50 % and to 75 %, as they already did a monster's.
+Under both, frostbite counts. READ: the appliers write the walk and run speed in the scale slot
+(`docs/protocol/status_effects.md`, "Speed"). The new speed goes out as a buff's does, a running leg goes on
+at it, and the server's own checks of a move use the same number.
+
+**The lock.** A cast holds its target's buff lock while its cure runs, so the change of speed has a lock of
+its own.
+
+**OPEN.** The walk is not slowed: no buff changes the walk speed on this server yet. A buff that starts or
+ends in the same instant as the state can send its speed last, and the client then shows the older number until the next
+change.
+
+**Tests.** Frostbite, slow and their end on the run speed; the change of speed while the buff lock is held.
+
 ## Round 1259 — GMs can clear a player's PIN or its lock (pull request #80 from Zeidev)
 
 **What.** OURS, as the PIN itself is. A GM can help a player with the account PIN from the console.
