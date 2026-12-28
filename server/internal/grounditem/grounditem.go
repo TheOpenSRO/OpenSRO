@@ -45,11 +45,13 @@ package grounditem
 
 import (
 	"math"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
+	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/metrics"
 )
@@ -187,6 +189,10 @@ type Hub struct {
 	mu     sync.Mutex
 	nextID int64
 	items  map[int64]*Item
+	// byCell is the items by the message block they lie in, for InCells. An
+	// item never moves, and items and byCell change together (Drop,
+	// takeLocked).
+	byCell map[combat.Cell]map[int64]*Item
 	// now is swappable for tests.
 	now func() time.Time
 	// rules answers what a drop of an item needs from its reference row; nil
@@ -211,7 +217,7 @@ func (h *Hub) SetSerialSource(next func() int64) {
 }
 
 func NewHub() *Hub {
-	return &Hub{items: make(map[int64]*Item), now: time.Now}
+	return &Hub{items: make(map[int64]*Item), byCell: make(map[combat.Cell]map[int64]*Item), now: time.Now}
 }
 
 // NewLayer returns an independent ground for an instance using the same
@@ -355,8 +361,50 @@ func (h *Hub) Drop(zone string, itemID int64, quantity int32, gold bool, x, y, z
 		X: x, Y: y, Z: z, OwnerID: ownerID, Bound: r.Bound, DroppedAt: now, ExpiresAt: now.Add(LifetimeFor(r.DecayTimeMs)),
 		noPick: r.NoPick, ownerOnly: r.OwnerOnly, Expendable: r.Expendable, Serial: serial}
 	h.items[it.ID] = it
+	cell := CellOf(it)
+	if h.byCell[cell] == nil {
+		h.byCell[cell] = make(map[int64]*Item)
+	}
+	h.byCell[cell][it.ID] = it
 	metrics.ItemDropped(gold)
 	return *it
+}
+
+// CellOf is the message block an item lies in, the players' and monsters' own
+// index.
+func CellOf(it *Item) combat.Cell {
+	return combat.CellOf(it.Zone, float64(it.X), float64(it.Z))
+}
+
+// takeLocked takes it off the ground. Caller holds h.mu.
+func (h *Hub) takeLocked(it *Item) {
+	delete(h.items, it.ID)
+	cell := CellOf(it)
+	delete(h.byCell[cell], it.ID)
+	if len(h.byCell[cell]) == 0 {
+		delete(h.byCell, cell)
+	}
+}
+
+// InCells lists what lies in the cells, oldest first: only they are looked
+// through, not the whole ground (round 1257). A cell named twice counts once.
+func (h *Hub) InCells(cells ...combat.Cell) []Item {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	now := h.now()
+	var out []Item
+	for i, c := range cells {
+		if slices.Contains(cells[:i], c) {
+			continue
+		}
+		for _, it := range h.byCell[c] {
+			if now.Before(it.ExpiresAt) {
+				out = append(out, *it)
+			}
+		}
+	}
+	sortByID(out)
+	return out
 }
 
 // Count is how many stacks lie on the ground now (opensro_world_entities).
@@ -493,7 +541,7 @@ func (h *Hub) Remove(id int64) (Item, bool) {
 	if !ok {
 		return Item{}, false
 	}
-	delete(h.items, id)
+	h.takeLocked(it)
 	return *it, true
 }
 
@@ -525,10 +573,10 @@ func (h *Hub) Expire() []Item {
 	defer h.mu.Unlock()
 	now := h.now()
 	var out []Item
-	for id, it := range h.items {
+	for _, it := range h.items {
 		if !now.Before(it.ExpiresAt) {
 			out = append(out, *it)
-			delete(h.items, id)
+			h.takeLocked(it)
 		}
 	}
 	sortByID(out)

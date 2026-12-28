@@ -219,16 +219,15 @@ func sendGroundNews(hub *world.Hub, v *monsterAOI, cell combat.Cell, sess *gatew
 	_ = sess.Send(p)
 }
 
-// groundCellOf is the cell an item lies in.
-func groundCellOf(it *grounditem.Item) combat.Cell {
-	return combat.CellOf(it.Zone, float64(it.X), float64(it.Z))
-}
-
 // groundItemsNear is what lies in the window centred on cell, in id order.
 func groundItemsNear(ground *grounditem.Hub, cell combat.Cell) []grounditem.Item {
-	return ground.Where(func(it *grounditem.Item) bool {
-		return cell.Near(groundCellOf(it), AOIRadius)
-	})
+	cells := make([]combat.Cell, 0, aoiWindow*aoiWindow)
+	for x := cell.X - AOIRadius; x <= cell.X+AOIRadius; x++ {
+		for z := cell.Z - AOIRadius; z <= cell.Z+AOIRadius; z++ {
+			cells = append(cells, combat.Cell{Zone: cell.Zone, X: x, Z: z})
+		}
+	}
+	return ground.InCells(cells...)
 }
 
 // sendGroundItemList answers sess's OpGroundItemList: the items of its
@@ -275,7 +274,7 @@ const groundBatchMax = 64
 // window gained and the removal of those in the cells it lost, each only if
 // it is still true at the send: an item is sent only while it still lies
 // there and the view still holds its cell. Remove previously shown items
-// that left view or disappeared. One scan serves all gains this tick.
+// that left view or disappeared. A cell several views gained is read once.
 func (v *monsterAOI) deliverGroundMoves(moves []groundViewMove) {
 	if len(moves) == 0 {
 		return
@@ -284,19 +283,13 @@ func (v *monsterAOI) deliverGroundMoves(moves []groundViewMove) {
 	if ground == nil {
 		return
 	}
-	wanted := map[combat.Cell]struct{}{}
+	byCell := map[combat.Cell][]grounditem.Item{}
 	for _, mv := range moves {
 		for _, c := range mv.gained {
-			wanted[c] = struct{}{}
+			if _, read := byCell[c]; !read {
+				byCell[c] = ground.InCells(c)
+			}
 		}
-	}
-	byCell := map[combat.Cell][]grounditem.Item{}
-	for _, it := range ground.Where(func(it *grounditem.Item) bool {
-		_, ok := wanted[groundCellOf(it)]
-		return ok
-	}) {
-		c := groundCellOf(&it)
-		byCell[c] = append(byCell[c], it)
 	}
 	for _, mv := range moves {
 		v.deliverGroundMove(ground, mv, byCell)

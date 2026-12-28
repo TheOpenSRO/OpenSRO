@@ -181,13 +181,19 @@ type Hub struct {
 	clock  func() time.Time
 	// A periodic interest index must include sessions admitted since its
 	// snapshot. Keep the latest arrivals here. A burst larger than the
-	// history simply uses ordinary zone lookups until the index catches up.
-	recent     [64]arrival
+	// history uses ordinary zone lookups until the index catches up, and
+	// those copy every player of the world for every monster message: with
+	// 64 arrivals kept, a late pass at 6,000 players never caught up again
+	// (round 1257). A lookup reads only the arrivals since the index.
+	recent     [arrivalsKept]arrival
 	nextRecent int
 	// passHold is how long the last AdvanceMovers held the write lock, in
 	// nanoseconds (round 749's review, F7: measured by world's tests).
 	passHold atomic.Int64
 }
+
+// arrivalsKept is how many arrivals a hub remembers for ZoneCandidates.
+const arrivalsKept = 4096
 
 // NewHub returns an empty Hub.
 func NewHub() *Hub {

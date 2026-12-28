@@ -139,7 +139,7 @@ type monsterAOI struct {
 	through uint64
 	// watchers is, for each cell some window holds, the views whose window
 	// holds it: the recipients of a message about a monster in that cell.
-	// Rebuilt under mu whenever a view moves (rebuildLocked).
+	// Kept under mu as each view moves (fileLocked, unfileLocked).
 	watchers map[combat.Cell][]*aoiView
 }
 
@@ -147,6 +147,9 @@ type monsterAOI struct {
 type aoiView struct {
 	sess *gateway.Session
 	cell combat.Cell
+	// slots is where the view stands in the watchers list of each cell of
+	// its window (windowSlot), so it leaves a list without a search.
+	slots [aoiWindow * aoiWindow]int
 	// pending is the monsters a view move has owed this player an enter for
 	// that has not been sent yet (round 656's second review): a leg for one
 	// of them is held back (mayShowLeg) -- the client would answer a leg for a
@@ -231,15 +234,44 @@ func aoiFor(monsters *combat.Hub) *monsterAOI {
 	return nil
 }
 
-// rebuildLocked recomputes watchers from views. Called with mu held for
-// writing.
-func (v *monsterAOI) rebuildLocked() {
-	clear(v.watchers)
-	for _, view := range v.views {
-		for x := view.cell.X - AOIRadius; x <= view.cell.X+AOIRadius; x++ {
-			for z := view.cell.Z - AOIRadius; z <= view.cell.Z+AOIRadius; z++ {
-				c := combat.Cell{Zone: view.cell.Zone, X: x, Z: z}
-				v.watchers[c] = append(v.watchers[c], view)
+// aoiWindow is how many cells a window is wide.
+const aoiWindow = 2*AOIRadius + 1
+
+// windowSlot is the index in slots of cell c of the window centred on centre.
+func windowSlot(centre, c combat.Cell) int {
+	return (c.X-centre.X+AOIRadius)*aoiWindow + c.Z - centre.Z + AOIRadius
+}
+
+// fileLocked lists view among the watchers of its window's cells. One view's
+// move touches its own cells alone (round 1257: every list request filed
+// every player anew, under the lock each monster message needs). Called with
+// mu held for writing.
+func (v *monsterAOI) fileLocked(view *aoiView) {
+	for x := view.cell.X - AOIRadius; x <= view.cell.X+AOIRadius; x++ {
+		for z := view.cell.Z - AOIRadius; z <= view.cell.Z+AOIRadius; z++ {
+			c := combat.Cell{Zone: view.cell.Zone, X: x, Z: z}
+			view.slots[windowSlot(view.cell, c)] = len(v.watchers[c])
+			v.watchers[c] = append(v.watchers[c], view)
+		}
+	}
+}
+
+// unfileLocked takes view off the lists fileLocked put it on; view.cell is
+// still the cell it was filed with. The last of a list takes its place.
+func (v *monsterAOI) unfileLocked(view *aoiView) {
+	for x := view.cell.X - AOIRadius; x <= view.cell.X+AOIRadius; x++ {
+		for z := view.cell.Z - AOIRadius; z <= view.cell.Z+AOIRadius; z++ {
+			c := combat.Cell{Zone: view.cell.Zone, X: x, Z: z}
+			list, at := v.watchers[c], view.slots[windowSlot(view.cell, c)]
+			end := len(list) - 1
+			last := list[end]
+			list[at] = last
+			last.slots[windowSlot(last.cell, c)] = at
+			list[end] = nil
+			if end == 0 {
+				delete(v.watchers, c)
+			} else {
+				v.watchers[c] = list[:end]
 			}
 		}
 	}
@@ -258,11 +290,13 @@ func (v *monsterAOI) setView(sess *gateway.Session, cell combat.Cell) {
 		return
 	}
 	if view == nil {
-		v.views[sess.ID()] = &aoiView{sess: sess, cell: cell}
+		view = &aoiView{sess: sess}
+		v.views[sess.ID()] = view
 	} else {
-		view.cell = cell
+		v.unfileLocked(view)
 	}
-	v.rebuildLocked()
+	view.cell = cell
+	v.fileLocked(view)
 }
 
 // mayShowLeg reports whether a leg, blow or other push about monster id may
@@ -321,7 +355,6 @@ func (v *monsterAOI) reconcile() {
 	var groundOwed []groundViewMove
 	v.mu.Lock()
 	present := make(map[uint64]struct{}, len(ents))
-	moved := false
 	for _, e := range ents {
 		if e.Session == nil {
 			continue
@@ -331,16 +364,18 @@ func (v *monsterAOI) reconcile() {
 		cell := combat.CellOf(e.Zone, e.Pos.X, e.Pos.Z)
 		view := v.views[id]
 		if view == nil {
-			v.views[id] = &aoiView{sess: e.Session, cell: cell}
-			moved = true
+			view = &aoiView{sess: e.Session, cell: cell}
+			v.views[id] = view
+			v.fileLocked(view)
 			continue
 		}
 		if view.cell == cell {
 			continue
 		}
 		old := view.cell
+		v.unfileLocked(view)
 		view.cell = cell
-		moved = true
+		v.fileLocked(view)
 		if old.Zone != cell.Zone {
 			continue
 		}
@@ -350,8 +385,8 @@ func (v *monsterAOI) reconcile() {
 		ev.enters = v.monsters.IDsInCells(nil, gained)
 		view.markPending(ev.enters)
 		ev.leaves = v.monsters.IDsInCells(nil, lost)
-		if v.logger != nil {
-			v.logger.Info("aoi: view moved", "character_id", e.CharacterID, "zone", cell.Zone,
+		if v.logger != nil && v.logger.Enabled(context.Background(), slog.LevelDebug) {
+			v.logger.Debug("aoi: view moved", "character_id", e.CharacterID, "zone", cell.Zone,
 				"from", fmt.Sprintf("%d,%d", old.X, old.Z), "to", fmt.Sprintf("%d,%d", cell.X, cell.Z),
 				"entering", len(ev.enters), "leaving", len(ev.leaves))
 		}
@@ -359,14 +394,11 @@ func (v *monsterAOI) reconcile() {
 			owed = append(owed, ev)
 		}
 	}
-	for id := range v.views {
+	for id, view := range v.views {
 		if _, ok := present[id]; !ok {
+			v.unfileLocked(view)
 			delete(v.views, id)
-			moved = true
 		}
-	}
-	if moved {
-		v.rebuildLocked()
 	}
 	v.through = through
 	v.mu.Unlock()

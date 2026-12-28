@@ -213,7 +213,7 @@ func TestGroundItemsEnterAndLeaveWithTheView(t *testing.T) {
 	// read the watchers before the view moved.
 	late := dropForTest(ground, cellX(2), 60, 0)
 	pkt := &proto.Packet{Opcode: OpGroundItemSpawned, Data: (&GroundItemSnapshot{ID: late.ID}).EncodeSpawned()}
-	sendGroundNews(r.hub, v, groundCellOf(&late), sess, pkt, late.ID)
+	sendGroundNews(r.hub, v, grounditem.CellOf(&late), sess, pkt, late.ID)
 	if n := readGroundNews(t, c); !n.empty() {
 		t.Fatalf("a drop outside the window was sent: %+v", n)
 	}
