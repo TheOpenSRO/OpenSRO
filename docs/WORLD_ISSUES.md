@@ -7483,6 +7483,20 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1244 — The bot goes to a smith for its repair
+
+**What.** OURS: the original has no bot. The pin moves to oBot 0.2.15. A bot that repairs goes to an NPC
+that offers it (interaction 4 in the NPC's spawn record), or to where the game files put a town's smith
+or armour seller, and opens its store before it asks. Round 1243's server refuses a repair asked for
+anywhere else. It makes the walk only when a worn item has lost durability; otherwise it asks where it
+stands, as before. A worn item with no durability left now starts a visit to town as well.
+
+MEASURED, one bot with damaged gear on private servers, before the rule for whole gear was added (unit
+tests cover that one): it repaired and then bought in Jangan on v0.1.860, and in
+Jangan, Hotan and Donwhang on a server with round 1243, which refused an older bot's repair with 5.
+
+**Rollout.** Bots that run on their own need 0.2.15 before their server has round 1243.
+
 ## Round 1243 — Require an open repair NPC for repair requests (pull request #79 from Zeidev)
 
 **What.** The server repairs only while an NPC that repairs has its store open for the character and is
