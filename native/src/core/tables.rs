@@ -1032,12 +1032,41 @@ fn scan_left_to_right<'a>(cols: &[&'a str], lowest: usize) -> &'a str {
     cols.iter().skip(lowest).find(|c| usable_latin(c)).map_or("", |c| strip(c))
 }
 
+/// `_placeholders`: a text's printf placeholders in order, a letter each.
+fn placeholders(text: &str) -> impl Iterator<Item = u8> + '_ {
+    let b = text.as_bytes();
+    let mut i = 0;
+    std::iter::from_fn(move || {
+        while i < b.len() {
+            i += 1;
+            if b[i - 1] != b'%' {
+                continue;
+            }
+            if b.get(i) == Some(&b'%') {
+                i += 1;
+                continue;
+            }
+            while b.get(i).is_some_and(|c| c.is_ascii_digit() || b".+-".contains(c)) {
+                i += 1;
+            }
+            if b.get(i) == Some(&b'l') {
+                i += 1;
+            }
+            if let Some(&c) = b.get(i).filter(|c| b"diuscfxX".contains(c)) {
+                i += 1;
+                return Some(if c == b'i' || c == b'u' { b'd' } else { c });
+            }
+        }
+        None
+    })
+}
+
 /// `_pick_language_column`.
 fn pick_language_column<'a>(cols: &[&'a str], mut preferred: usize) -> &'a str {
     if preferred != UI_COL_ENGLISH {
         if cols.len() == UI_LANGUAGES_ROW_WIDTH && preferred < cols.len() {
             let t = strip(cols[preferred]);
-            if !t.is_empty() && t != "0" {
+            if !t.is_empty() && t != "0" && placeholders(t).eq(placeholders(cols[UI_COL_ENGLISH])) {
                 return t;
             }
         }
@@ -1545,6 +1574,9 @@ mod tests {
         let data: Vec<u8> = text.encode_utf16().flat_map(u16::to_le_bytes).collect();
         assert_eq!(ui_text_rows(&data, 15).unwrap().values, ["Speichern", "Save", "저장", "Save"]);
         assert_eq!(ui_text_rows(&data, 8).unwrap().values, ["Save"; 4]);
+        let sig = |t| String::from_utf8(placeholders(t).collect()).unwrap();
+        assert_eq!(sig("%d of %02d, 5% off, 100%% %s%lu %"), "ddsd");
+        assert_eq!(sig("%%d % d %S"), "");
     }
 
     #[test]

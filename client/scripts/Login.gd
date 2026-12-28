@@ -232,8 +232,6 @@ func _finish_ready() -> void:
 	# launch, with the account name.
 	show_server_field(server_address_edit, _selected, _remembered_address())
 	_show_selected_server()
-	if _selected == null:
-		server_address_edit.text_changed.connect(func(t: String) -> void: server_address_edit.tooltip_text = t)
 	var remembered_username := ClientSettings.username()
 	if remembered_username != "":
 		username_edit.text = remembered_username
@@ -285,6 +283,9 @@ func _wire_fields() -> void:
 	# Enter submits from any field.
 	for field in [username_edit, password_edit, server_address_edit]:
 		field.text_submitted.connect(func(_t): _on_login_pressed())
+	if _selected == null:
+		server_address_edit.tooltip_text = server_address_edit.text
+		server_address_edit.text_changed.connect(func(t: String) -> void: server_address_edit.tooltip_text = t)
 	_set_tab_order()
 
 ## What the title shows and hides with the login window.
@@ -628,7 +629,12 @@ func _on_language_chosen(code: String) -> void:
 		return
 	var started := Time.get_ticks_msec()
 	# What was read in the old language goes, once the readers still at work on
-	# it are done.
+	# it are done: seconds on a slow PC, so the screen draws on meanwhile.
+	_set_busy(true)
+	while CharTables.loading() or ItemTableReader.loading():
+		await get_tree().process_frame
+	_set_busy(false)
+	print("LOGIN: the old language's readers done after %d ms" % (Time.get_ticks_msec() - started))
 	CharTables.clear_shared()
 	ItemTableReader.clear_shared()
 	QuestTables.set_shared(null)

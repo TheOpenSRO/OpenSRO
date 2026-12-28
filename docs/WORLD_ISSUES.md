@@ -7489,7 +7489,8 @@ stays on the box for older revisions through `GODOT_BIN`).
 of 16 fields, Korean at 2, English at 8, Turkish 12, Spanish 13, Arabic 14, German 15; of the interface rows that have
 English, 94% have Turkish and 88% Spanish and German, of quest, item and monster rows 94 to 99%. `GameLanguage` holds
 the choice (ClientSettings `[ui] language`), `UiTextTable` reads that column, and a text the language lacks is the
-English one. The native reader does the same (API 7). Rows of another width have no such columns and read as before.
+English one. So is one whose placeholders
+differ from the English one's (68 of some 170,000), as the callers fill those. The native reader does the same (API 7). Rows of another width have no such columns and read as before.
 
 **The login screen.** OURS: a globe beside the login window with the language in use under it, drawn by a shader. The
 archive's own button for it (`outer\\sf_language_button.ddj`) is a flat plate with a Korean placeholder on it. The

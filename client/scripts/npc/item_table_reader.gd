@@ -159,6 +159,13 @@ static func _read_all(media: Pk2Reader) -> Dictionary:
 	last_load_parts = parts
 	return rows
 
+## Whether a preload is still at work, so that waiting would hold the frame.
+static func loading() -> bool:
+	for t in [_pending_task]:
+		if t >= 0 and not WorkerThreadPool.is_task_completed(t):
+			return true
+	return false
+
 ## Drops the shared rows (tests).
 static func clear_shared() -> void:
 	if _pending_task >= 0:

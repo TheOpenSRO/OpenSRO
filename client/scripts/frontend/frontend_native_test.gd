@@ -236,6 +236,8 @@ func _sources() -> void:
 	var boot := _src("res://scripts/Boot.gd")
 	_check(boot != "" and not boot.contains("ConfirmationDialog.new"), "Boot makes no ConfirmationDialog")
 	var login := _without(_src("res://scripts/Login.gd"), ["_build_ui", "_slot_field", "_plate", "_text_button", "_button_style"])
+	# The globe (round 1272) is a TextureButton of its own, not a Godot Button.
+	login = login.replace("LanguageButton.new()", "")
 	_check(login != "" and not login.contains("Button.new()") and not login.contains("PanelContainer.new()"),
 		"Login makes no Button / PanelContainer outside the no-archive screen")
 	var sel := _src("res://scripts/CharacterSelect.gd")

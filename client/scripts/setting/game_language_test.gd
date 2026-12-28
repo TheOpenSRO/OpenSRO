@@ -34,6 +34,7 @@ func _initialize() -> void:
 		row("K_PART", {2: "부분", 8: "Only English"}),
 		row("K_BLANK", {8: "Blank there", 12: "  ", 15: ""}),
 		row("K_OLD", {8: "Old row", 15: "Other"}, 19),
+		row("K_FILLED", {8: "%d of %s", 12: "%s: %d", 13: "%d de %s", 15: "Nichts"}),
 		row("K_HWAN", {8: "Hwan mode", 15: "Hwan Modus"}),
 		row(GameLanguage.TITLE_KEY, {2: "언어 선택", 8: "Select Language", 12: "Dil seçimi", 13: "Seleccionar idioma", 15: "Sprache wählen"})])
 	var want := {
@@ -47,6 +48,7 @@ func _initialize() -> void:
 		_check(t.get_text("K_PART") == "Only English" and t.get_text("K_BLANK") == "Blank there",
 			"%s: a text it lacks is the English one" % c)
 		_check(t.get_text("K_OLD") == "Old row", "%s: a row without the languages reads as before" % c)
+		_check(t.get_text("K_FILLED") == ("%d de %s" if c == "es" else "%d of %s"), "%s: only a text with the English one's placeholders (%s)" % [c, t.get_text("K_FILLED").c_escape()])
 		_check(t.get_text("K_HWAN").begins_with("Berserk"), "%s: Berserk (%s)" % [c, t.get_text("K_HWAN")])
 	_check(GameLanguage.offered(data) == PackedStringArray(["en", "de", "es", "tr"]), "all four are offered: %s" % [GameLanguage.offered(data)])
 	_check(GameLanguage.offered(table([row(GameLanguage.TITLE_KEY, {8: "Select Language", 15: "Sprache wählen"})])) == PackedStringArray(["en", "de"]),
@@ -55,6 +57,8 @@ func _initialize() -> void:
 		and GameLanguage.offered(table([row("K_ALL", full)])) == PackedStringArray(["en"]) and GameLanguage.offered(PackedByteArray()) == PackedStringArray(["en"]),
 		"another archive offers English alone")
 	_check(GameLanguage.known("xx") == "en" and GameLanguage.known("de") == "de", "an unknown code is English")
+
+	_check(UiTextTable._placeholders("%d of %02d, 5% off, 100%% %s%lu %") == "ddsd" and UiTextTable._placeholders("%%d % d %S") == "", "placeholders are read")
 
 	# Both readers agree (the native one when it is there).
 	GameLanguage.set_for_test("de")

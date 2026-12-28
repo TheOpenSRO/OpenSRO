@@ -61,7 +61,8 @@ void fragment() {
 	float in_ball = 1.0 - smoothstep(0.77 - px, 0.77 + px, r);
 	col = mix(gold, ball, in_ball);
 	col *= 1.0 + 0.35 * glow - 0.25 * press;
-	COLOR = vec4(col, 1.0 - smoothstep(0.98 - px, 0.98 + px, r));
+	// Times what came in: the title fades the button with the login window.
+	COLOR *= vec4(col, 1.0 - smoothstep(0.98 - px, 0.98 + px, r));
 }
 """
 

@@ -22,7 +22,7 @@ extends SceneTree
 ##   speeds_by_code ("CHAR_" and ""), country_by_code ("CHAR_" and ""),
 ##   bc_radius_by_code ("" and "MOB_"), names, name_keys and models_by_name;
 ##   ItemTableReader.parse (every Item field); UiTextTable.parse (language
-##   columns 8, 3 and 12, keep_first true and false); SkillEffectReader.parse_all.
+##   columns 8, 3, 12, 13 and 15, keep_first true and false); SkillEffectReader.parse_all.
 ## Then the parts the client merges -- characterdata's and itemdata's, in the
 ## order World3D reads them -- are accumulated into one Dictionary both ways,
 ## which is where a duplicate id across parts would show.
@@ -197,6 +197,8 @@ func _readers() -> Array:
 		["ui 8 last", func(d): return UiTextTable.parse(d, 8, false)._strings],
 		["ui 3", func(d): return UiTextTable.parse(d, 3)._strings],
 		["ui 12", func(d): return UiTextTable.parse(d, 12)._strings],
+		["ui 13", func(d): return UiTextTable.parse(d, 13)._strings],
+		["ui 15", func(d): return UiTextTable.parse(d, 15)._strings],
 		["skill_effects", func(d): return SkillEffectReader.parse_all(d)],
 	]
 

@@ -413,6 +413,7 @@ func _seal_edge_checks(panels: Control) -> void:
 	_check(shown.call(0) and shown.call(1), "Rarity 2 and 6 items show the seal edge in the bag")
 	_check(not shown.call(2) and not shown.call(3), "Rarity 0 and 3 items do not")
 	var edge0 := grid.get_child(0).get_node("ItemIcon").get_node("SealEdge")
+	edge0.set_process(false) # its own clock would move it on in a slow frame
 	var phase := int(edge0.get("counter"))
 	panels.call("_fill_inventory_grid", [_slot(0, 501, 1), _slot(2, 503, 1)])
 	await process_frame

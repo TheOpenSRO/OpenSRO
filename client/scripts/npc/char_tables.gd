@@ -182,6 +182,13 @@ static func wait_pending() -> void:
 		_entry_task = -1
 		_entry = _entry_box[0]
 
+## Whether a preload is still at work, so that waiting would hold the frame.
+static func loading() -> bool:
+	for t in [_boot_task, _entry_task]:
+		if t >= 0 and not WorkerThreadPool.is_task_completed(t):
+			return true
+	return false
+
 ## Drops the shared tables (tests).
 static func clear_shared() -> void:
 	wait_pending()
