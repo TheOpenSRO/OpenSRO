@@ -53,7 +53,7 @@ type warConfig struct {
 	guilds   int
 	union    bool // the last guild is in the first one's union
 	maxTime  time.Duration
-	strong   int  // the guild that gets more bots than the others
+	strong   int  // the guild that gets more bots than the others, -1: none
 	fullBags bool // every second bot has no room for a reward
 	mesh     string
 	join     string // a character of somebody's, put into the first guild
@@ -710,7 +710,7 @@ func warUp(cfg config) error {
 	d.Spots = []*trainSpot{{Region: int(out.Region), X: float64(out.X), Y: float64(out.Y), Z: float64(out.Z), Level: 100, Radius: 50, Cap: 1 << 20}}
 	cfg.hunt.perSpot = 1 << 20
 	plans, _, skipped := planHunt(cfg.seed, cfg.prefix, cfg.n, 95, 105, d, book, items, cfg.hunt)
-	if len(plans) != cfg.n || w.guilds < 1 || w.strong < 0 || w.strong >= w.guilds || w.guilds > 26 || cfg.n < w.guilds*siege.MinGuildMembers {
+	if len(plans) != cfg.n || w.guilds < 1 || w.strong < -1 || w.strong >= w.guilds || w.guilds > 26 || cfg.n < w.guilds*siege.MinGuildMembers {
 		return fmt.Errorf("%d bots planned (%d left out) for %d guilds", len(plans), skipped, w.guilds)
 	}
 	raw := make([]byte, 12)
@@ -732,7 +732,7 @@ func warUp(cfg config) error {
 		}
 		// The strong guild takes every second bot of the others.
 		g := p.I % w.guilds
-		if p.I/w.guilds%2 == 1 {
+		if w.strong >= 0 && p.I/w.guilds%2 == 1 {
 			g = w.strong
 		}
 		members[g]++

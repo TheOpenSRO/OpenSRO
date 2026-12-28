@@ -151,7 +151,7 @@ func (f *fortressField) auraPass(ctx context.Context, w auraWork, all []world.En
 		if d >= w.a.radius {
 			continue
 		}
-		if g := guildOfCharacter(ctx, e.CharacterID); g != nil && g.ID == w.guild {
+		if g := guildIDOfCharacter(ctx, e.CharacterID); g != 0 && g == w.guild {
 			in = append(in, near{e, d})
 		}
 	}
@@ -285,7 +285,7 @@ func (f *fortressField) pulse(ctx context.Context, p towerPulse) {
 			continue
 		}
 		if d := dist3(e.Pos, p.pos); d <= p.radius {
-			if g := guildOfCharacter(ctx, e.CharacterID); g == nil || p.holder == 0 || g.ID != p.holder && !guildsAllied(g.ID, p.holder) {
+			if g := guildIDOfCharacter(ctx, e.CharacterID); g == 0 || p.holder == 0 || g != p.holder && !guildsAllied(g, p.holder) {
 				in = append(in, near{e.CharacterID, d})
 			}
 		}

@@ -61,6 +61,15 @@ func unionIDOf(ctx context.Context, q querier, guildID int64) (int64, error) {
 
 // UnionOf implements UnionStore.
 func (s *SQLStore) UnionOf(ctx context.Context, guildID int64) (*Union, error) {
+	if unions, ok, err := s.unionsByGuild(ctx); err != nil {
+		return nil, err
+	} else if ok {
+		if unions[guildID] == nil {
+			return nil, nil
+		}
+		u := *unions[guildID]
+		return &u, nil
+	}
 	id, err := unionIDOf(ctx, s.db, guildID)
 	if err != nil || id == 0 {
 		return nil, err
@@ -70,6 +79,7 @@ func (s *SQLStore) UnionOf(ctx context.Context, guildID int64) (*Union, error) {
 
 // JoinUnion implements UnionStore.
 func (s *SQLStore) JoinUnion(ctx context.Context, guildID, hostGuildID int64) (*Union, error) {
+	defer s.changing(ctx)()
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, fmt.Errorf("guild: beginning transaction: %w", err)
@@ -131,6 +141,7 @@ func (s *SQLStore) JoinUnion(ctx context.Context, guildID, hostGuildID int64) (*
 
 // LeaveUnion implements UnionStore.
 func (s *SQLStore) LeaveUnion(ctx context.Context, guildID int64) (*Union, *Union, error) {
+	defer s.changing(ctx)()
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, nil, fmt.Errorf("guild: beginning transaction: %w", err)

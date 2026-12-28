@@ -29,11 +29,11 @@ func fortressFoes(ctx context.Context, a, b world.Entity) (foes, in bool) {
 	if fortress == 0 || f.fightingAt(b) != fortress {
 		return false, false
 	}
-	ga, gb := guildOfCharacter(ctx, a.CharacterID), guildOfCharacter(ctx, b.CharacterID)
-	if ga == nil || gb == nil {
+	ga, gb := guildIDOfCharacter(ctx, a.CharacterID), guildIDOfCharacter(ctx, b.CharacterID)
+	if ga == 0 || gb == 0 {
 		return false, false
 	}
-	return ga.ID != gb.ID && !guildsAllied(ga.ID, gb.ID), true
+	return ga != gb && !guildsAllied(ga, gb), true
 }
 
 // fightingAt is the fortress on whose ground e is while its war is on, else 0.

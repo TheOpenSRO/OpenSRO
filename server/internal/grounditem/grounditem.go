@@ -394,18 +394,18 @@ func (h *Hub) Get(id int64) (Item, bool) {
 
 // InZone lists what lies in a zone, oldest first.
 func (h *Hub) InZone(zone string) []Item {
-	return h.Where(func(it Item) bool { return it.Zone == zone })
+	return h.Where(func(it *Item) bool { return it.Zone == zone })
 }
 
 // Where lists the items keep accepts, oldest first. keep runs under the hub's
-// lock: it must only look at the item.
-func (h *Hub) Where(keep func(Item) bool) []Item {
+// lock: it must only look at the item, which is the hub's own.
+func (h *Hub) Where(keep func(*Item) bool) []Item {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	now := h.now()
 	var out []Item
 	for _, it := range h.items {
-		if now.Before(it.ExpiresAt) && keep(*it) {
+		if now.Before(it.ExpiresAt) && keep(it) {
 			out = append(out, *it)
 		}
 	}

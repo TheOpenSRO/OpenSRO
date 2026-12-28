@@ -43,12 +43,19 @@ func enterFortress(ctx context.Context, dest teleport.Point, e world.Entity) uin
 		return 0
 	}
 	var defenders, attackers int
+	sides := map[int64]siege.Side{} // by guild
 	if side != siege.Outsider {
 		for _, o := range f.hub.AllEntities() {
 			if o.Session == nil || o.CharacterID == e.CharacterID || f.fortressAt(o.Zone, o.Pos) != id {
 				continue
 			}
-			switch s, _ := f.sideIn(ctx, id, o.CharacterID); s {
+			g := guildIDOfCharacter(ctx, o.CharacterID)
+			s, known := sides[g]
+			if !known {
+				s, _ = f.sideOfGuild(id, g)
+				sides[g] = s
+			}
+			switch s {
 			case siege.Defender:
 				defenders++
 			case siege.Attacker:
@@ -56,10 +63,7 @@ func enterFortress(ctx context.Context, dest teleport.Point, e world.Entity) uin
 			}
 		}
 	}
-	var guildID int64
-	if g := guildOfCharacter(ctx, e.CharacterID); g != nil {
-		guildID = g.ID
-	}
+	guildID := guildIDOfCharacter(ctx, e.CharacterID)
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	b := f.battles[id]
@@ -166,11 +170,7 @@ func (f *fortressField) clearGround(ctx context.Context, deps RegenDeps, now tim
 			if e.Session == nil || e.Life == world.LifeDead || f.fortressAt(e.Zone, e.Pos) != c.fortress {
 				continue
 			}
-			var guildID int64
-			if g := guildOfCharacter(ctx, e.CharacterID); g != nil {
-				guildID = g.ID
-			}
-			if !c.stays(guildID) {
+			if !c.stays(guildIDOfCharacter(ctx, e.CharacterID)) {
 				f.sendOff(ctx, deps, e, c.fortress, c.place, c.why)
 			}
 		}

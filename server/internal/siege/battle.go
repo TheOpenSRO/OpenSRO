@@ -103,6 +103,12 @@ func (b *Battle) friends(x, y int64) bool {
 	return x != 0 && y != 0 && (x == y || b.Allied != nil && b.Allied(x, y))
 }
 
+// Standing is a copy of b that only answers SideOf, for a caller that must
+// not ask Allied under b's lock (round 1252).
+func (b *Battle) Standing() *Battle {
+	return &Battle{Owner: b.Owner, Holder: b.Holder, signed: slices.Clone(b.signed), Allied: b.Allied}
+}
+
 // SideOf is where a guild stands (READ s:0x61ee70, s:0x61d300): the holder
 // and its union defend; the guilds that signed up, their unions and an owner
 // that lost its fortress attack; the rest have no business in there.

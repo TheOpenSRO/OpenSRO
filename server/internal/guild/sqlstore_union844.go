@@ -34,6 +34,7 @@ func (s *SQLStore) ensureUnion844(ctx context.Context) error {
 // BreakUnion implements UnionBreaker (the members go with it: ON DELETE
 // CASCADE).
 func (s *SQLStore) BreakUnion(ctx context.Context, unionID int64) error {
+	defer s.changing(ctx)()
 	if _, err := s.db.ExecContext(ctx, `DELETE FROM guild_unions WHERE id = $1`, unionID); err != nil {
 		return fmt.Errorf("guild: breaking the union: %w", err)
 	}
@@ -42,6 +43,7 @@ func (s *SQLStore) BreakUnion(ctx context.Context, unionID int64) error {
 
 // SetUnionCrest implements UnionCrestStore.
 func (s *SQLStore) SetUnionCrest(ctx context.Context, unionID int64, pixels []byte) (uint32, error) {
+	defer s.changing(ctx)()
 	if len(pixels) != CrestBytes {
 		return 0, fmt.Errorf("guild: a crest is %d bytes, not %d", CrestBytes, len(pixels))
 	}
@@ -63,6 +65,7 @@ func (s *SQLStore) SetUnionCrest(ctx context.Context, unionID int64, pixels []by
 
 // ClearUnionCrest implements UnionCrestStore.
 func (s *SQLStore) ClearUnionCrest(ctx context.Context, unionID int64) error {
+	defer s.changing(ctx)()
 	if err := s.ensureUnion844(ctx); err != nil {
 		return err
 	}

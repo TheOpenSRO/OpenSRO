@@ -214,10 +214,10 @@ func guardStrikeCode(characterID, id int64) int {
 	if g == nil {
 		return 0
 	}
-	mine := guildOfCharacter(context.Background(), characterID)
+	mine := guildIDOfCharacter(context.Background(), characterID)
 	war := fortressPeriods()&siege.PeriodWar != 0
 	switch {
-	case mine != nil && (mine.ID == g.guild || guildsAllied(mine.ID, g.guild)):
+	case mine != 0 && (mine == g.guild || guildsAllied(mine, g.guild)):
 		return siege.ErrCannotAttackAlly
 	case !war && pkStateOf(characterID) == pvp.StateNeutral:
 		// In peace a guard and a murderer or an assaulter are enemies, nobody

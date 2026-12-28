@@ -29,8 +29,8 @@ func fortressStrikeCode(characterID int64, m combat.Monster) int {
 	if s == nil {
 		return siege.ErrOnlyDuringWar
 	}
-	g := guildOfCharacter(context.Background(), characterID)
-	if s.Kind == siege.Flag && g == nil {
+	mine := guildIDOfCharacter(context.Background(), characterID)
+	if s.Kind == siege.Flag && mine == 0 {
 		return siege.ErrCannotAttackFort
 	}
 	f.mu.Lock()
@@ -38,10 +38,6 @@ func fortressStrikeCode(characterID int64, m combat.Monster) int {
 	b := f.battles[s.fortress]
 	if b == nil {
 		return siege.ErrOnlyDuringWar
-	}
-	mine := int64(0)
-	if g != nil {
-		mine = g.ID
 	}
 	if code := b.MayHit(&s.Struct, mine); code != 0 {
 		return code
@@ -53,7 +49,7 @@ func fortressStrikeCode(characterID int64, m combat.Monster) int {
 	}
 	// OURS: who has no part in this war cannot hit either. The original
 	// sends them out of the fortress's world as the war begins.
-	if g == nil || b.SideOf(g.ID) == siege.Outsider {
+	if mine == 0 || b.SideOf(mine) == siege.Outsider {
 		return siege.ErrCannotAttackFort
 	}
 	return 0

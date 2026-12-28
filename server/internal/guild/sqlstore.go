@@ -95,6 +95,8 @@ type SQLStore struct {
 	db *sql.DB
 	// ownsDB is false on a shared pool (NewSQLStore), which Close leaves open.
 	ownsDB bool
+	// kept is memberships and unions between reads; empty: none (CacheRows).
+	kept kept
 }
 
 // OpenSQLStore opens a PostgreSQL database at dsn and ensures its schema
@@ -145,6 +147,7 @@ func (s *SQLStore) TruncateForTest(ctx context.Context) error {
 
 // Create implements Store.
 func (s *SQLStore) Create(ctx context.Context, name string, leaderID int64, leaderName string) (*Guild, error) {
+	defer s.changing(ctx)()
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, fmt.Errorf("guild: beginning transaction: %w", err)
@@ -198,6 +201,7 @@ func (s *SQLStore) Create(ctx context.Context, name string, leaderID int64, lead
 
 // Join implements Store.
 func (s *SQLStore) Join(ctx context.Context, guildID, characterID int64, characterName string) (*Guild, error) {
+	defer s.changing(ctx)()
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, fmt.Errorf("guild: beginning transaction: %w", err)
@@ -249,6 +253,7 @@ func (s *SQLStore) Join(ctx context.Context, guildID, characterID int64, charact
 
 // Leave implements Store.
 func (s *SQLStore) Leave(ctx context.Context, characterID int64) (int64, *Guild, error) {
+	defer s.changing(ctx)()
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return 0, nil, fmt.Errorf("guild: beginning transaction: %w", err)
@@ -332,6 +337,14 @@ func (s *SQLStore) GetByCharacter(ctx context.Context, characterID int64) (*Guil
 
 // GuildIDOf implements Store: one query, no roster.
 func (s *SQLStore) GuildIDOf(ctx context.Context, characterID int64) (int64, error) {
+	if ids, ok, err := s.guildIDs(ctx); err != nil {
+		return 0, err
+	} else if ok {
+		if id := ids[characterID]; id != 0 {
+			return id, nil
+		}
+		return 0, ErrNotInGuild
+	}
 	var guildID int64
 	err := s.db.QueryRowContext(ctx,
 		`SELECT guild_id FROM guild_members WHERE character_id = $1`, characterID).Scan(&guildID)
@@ -572,6 +585,7 @@ func (s *SQLStore) SetNickname(ctx context.Context, actorID, targetID int64, nic
 
 // Remove implements Store.
 func (s *SQLStore) Remove(ctx context.Context, characterID int64) (*Guild, error) {
+	defer s.changing(ctx)()
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, fmt.Errorf("guild: beginning transaction: %w", err)
@@ -607,6 +621,7 @@ func (s *SQLStore) Remove(ctx context.Context, characterID int64) (*Guild, error
 
 // Disband implements Store.
 func (s *SQLStore) Disband(ctx context.Context, guildID int64) (*Guild, error) {
+	defer s.changing(ctx)()
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, fmt.Errorf("guild: beginning transaction: %w", err)

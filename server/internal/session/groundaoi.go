@@ -220,13 +220,13 @@ func sendGroundNews(hub *world.Hub, v *monsterAOI, cell combat.Cell, sess *gatew
 }
 
 // groundCellOf is the cell an item lies in.
-func groundCellOf(it grounditem.Item) combat.Cell {
+func groundCellOf(it *grounditem.Item) combat.Cell {
 	return combat.CellOf(it.Zone, float64(it.X), float64(it.Z))
 }
 
 // groundItemsNear is what lies in the window centred on cell, in id order.
 func groundItemsNear(ground *grounditem.Hub, cell combat.Cell) []grounditem.Item {
-	return ground.Where(func(it grounditem.Item) bool {
+	return ground.Where(func(it *grounditem.Item) bool {
 		return cell.Near(groundCellOf(it), AOIRadius)
 	})
 }
@@ -291,11 +291,11 @@ func (v *monsterAOI) deliverGroundMoves(moves []groundViewMove) {
 		}
 	}
 	byCell := map[combat.Cell][]grounditem.Item{}
-	for _, it := range ground.Where(func(it grounditem.Item) bool {
+	for _, it := range ground.Where(func(it *grounditem.Item) bool {
 		_, ok := wanted[groundCellOf(it)]
 		return ok
 	}) {
-		c := groundCellOf(it)
+		c := groundCellOf(&it)
 		byCell[c] = append(byCell[c], it)
 	}
 	for _, mv := range moves {

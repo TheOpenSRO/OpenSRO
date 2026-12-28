@@ -36,16 +36,21 @@ func (f *fortressField) sideIn(ctx context.Context, fortress, characterID int64)
 	if !fighting {
 		return siege.Outsider, false
 	}
-	var guildID int64
-	if g := guildOfCharacter(ctx, characterID); g != nil {
-		guildID = g.ID
-	}
+	return f.sideOfGuild(fortress, guildIDOfCharacter(ctx, characterID))
+}
+
+// sideOfGuild is sideIn for a guild. Who is allied may be the database's to
+// say, so it is asked outside f.mu: the monsters' passes take that lock
+// (round 1252).
+func (f *fortressField) sideOfGuild(fortress, guildID int64) (side siege.Side, fighting bool) {
 	f.mu.Lock()
-	defer f.mu.Unlock()
 	b := f.battles[fortress]
 	if b == nil {
+		f.mu.Unlock()
 		return siege.Outsider, false
 	}
+	b = b.Standing()
+	f.mu.Unlock()
 	return b.SideOf(guildID), true
 }
 
@@ -96,7 +101,7 @@ func fortressReturn(ctx context.Context, e world.Entity) (arrivalPlace, bool) {
 	case siege.Defender:
 		// READ s:0x601700: the holder's guild at the Gate of Resurrection, its
 		// union outside, at an entrance.
-		if g := guildOfCharacter(ctx, e.CharacterID); g != nil && f.heldBy(fortress, g.ID) {
+		if g := guildIDOfCharacter(ctx, e.CharacterID); g != 0 && f.heldBy(fortress, g) {
 			return f.atPoint(fortress, revivalGate)
 		}
 		return f.atPoint(fortress, fortressGate)

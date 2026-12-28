@@ -2049,6 +2049,7 @@ func main() {
 			sqlChars.CacheRows()
 			sqlEq.CacheRows()
 			sqlSkills.CacheRows()
+			sqlGuilds.CacheRows()
 		}
 		guilds, quests, friends = sqlGuilds, sqlQuests, sqlFriends
 		logger.Info("postgres storage ready")

@@ -499,7 +499,7 @@ func TestExpiredDropBeforeSweep(t *testing.T) {
 	if _, code := h.PickCheck(it.ID, 42, 0, 0, 0, nil); code != ErrNotThere {
 		t.Errorf("pickup at expiry returned %d", code)
 	}
-	if len(h.InZone("jangan")) != 0 || len(h.Where(func(Item) bool { return true })) != 0 {
+	if len(h.InZone("jangan")) != 0 || len(h.Where(func(*Item) bool { return true })) != 0 {
 		t.Error("expired item still listed")
 	}
 	if len(h.ReleaseOwnerships()) != 0 {

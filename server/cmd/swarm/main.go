@@ -676,7 +676,7 @@ func main() {
 	fs.IntVar(&wc.guilds, "guilds", 3, "war: how many guilds the bots are spread over")
 	fs.BoolVar(&wc.union, "union", false, "war: the last guild is in the first one's union")
 	fs.DurationVar(&wc.maxTime, "max-time", 2*time.Hour, "war: give up after this long")
-	fs.IntVar(&wc.strong, "strong", 0, "war: the guild, from 0, that gets more bots than the others")
+	fs.IntVar(&wc.strong, "strong", 0, "war: the guild, from 0, that gets more bots than the others (-1: all alike)")
 	fs.BoolVar(&wc.fullBags, "full-bags", false, "war: fill the bags of every second bot")
 	fs.StringVar(&wc.join, "join", "", "war: also put this character, played by a person, into the first guild")
 	fs.StringVar(&wc.mesh, "navmesh", "", "war: the navigation mesh's directory (default: -data's)")

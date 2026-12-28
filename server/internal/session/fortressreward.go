@@ -85,7 +85,7 @@ func (f *fortressField) holdersOn(ctx context.Context, fortress, guildID int64) 
 		if e.Session == nil || f.fortressAt(e.Zone, e.Pos) != fortress {
 			continue
 		}
-		if g := guildOfCharacter(ctx, e.CharacterID); g != nil && (g.ID == guildID || guildsAllied(guildID, g.ID)) {
+		if g := guildIDOfCharacter(ctx, e.CharacterID); g != 0 && (g == guildID || guildsAllied(guildID, g)) {
 			out = append(out, e)
 		}
 	}

@@ -175,6 +175,7 @@ func (m *MemStore) SetGuildNotice(ctx context.Context, guildID int64, title, bod
 // SetUnionLeader implements AdminStore: the two rows swap slots through a
 // free one (the (union_id, slot) pair is unique).
 func (s *SQLStore) SetUnionLeader(ctx context.Context, unionID, guildID int64) (*Union, error) {
+	defer s.changing(ctx)()
 	var out *Union
 	err := txn.Runner{DB: s.db}.Run(ctx, func(ctx context.Context) error {
 		q := txn.Conn(ctx, s.db)

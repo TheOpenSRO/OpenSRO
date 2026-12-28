@@ -73,8 +73,8 @@ type monsterCorpse struct {
 // drops a monster at its death.
 var monsterCorpses = struct {
 	sync.Mutex
-	byID map[int64]monsterCorpse
-}{byID: map[int64]monsterCorpse{}}
+	byID map[int64]*monsterCorpse
+}{byID: map[int64]*monsterCorpse{}}
 
 // noteMonsterCorpse keeps m, dead at now, for a mask.
 func noteMonsterCorpse(m combat.Monster, now time.Time) {
@@ -84,7 +84,7 @@ func noteMonsterCorpse(m combat.Monster, now time.Time) {
 	c := &monsterCorpses
 	c.Lock()
 	defer c.Unlock()
-	c.byID[m.ID] = monsterCorpse{monster: m, until: now.Add(monsterCorpseTime)}
+	c.byID[m.ID] = &monsterCorpse{monster: m, until: now.Add(monsterCorpseTime)}
 	for id, k := range c.byID {
 		if !now.Before(k.until) {
 			delete(c.byID, id)
@@ -96,8 +96,11 @@ func corpseOf(id int64, now time.Time) (combat.Monster, bool) {
 	c := &monsterCorpses
 	c.Lock()
 	defer c.Unlock()
-	k, ok := c.byID[id]
-	return k.monster, ok && now.Before(k.until)
+	k := c.byID[id]
+	if k == nil {
+		return combat.Monster{}, false
+	}
+	return k.monster, now.Before(k.until)
 }
 
 // takeCorpse is corpseOf, the corpse gone with it (OURS: one mask a corpse).

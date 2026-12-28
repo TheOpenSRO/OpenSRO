@@ -417,6 +417,19 @@ func guildOfCharacter(ctx context.Context, characterID int64) *guild.Guild {
 	return g
 }
 
+// guildIDOfCharacter is guildOfCharacter's id alone, 0 without a guild.
+func guildIDOfCharacter(ctx context.Context, characterID int64) int64 {
+	box := guildPlateStore.Load()
+	if box == nil {
+		return 0
+	}
+	id, err := box.s.GuildIDOf(ctx, characterID)
+	if err != nil {
+		return 0
+	}
+	return id
+}
+
 // toEveryone sends p to every character of every world and process.
 func toEveryone(p *proto.Packet) {
 	for _, e := range localEveryone() {

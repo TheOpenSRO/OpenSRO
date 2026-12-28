@@ -7483,6 +7483,37 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1252 — A fortress war no longer holds up every monster
+
+**What.** OURS. A character going in through a fortress's gate had everybody on its ground sided with the
+defenders or the attackers, to see whether there is room: one by one the whole guild was read, and for each
+guild that signed up the union, from the database, with the fortress's lock held. The monsters' passes take
+that lock. Who is in which guild and which guilds are allied is now kept between reads (`guild/kept.go`,
+under `OPENSRO_ROW_CACHE`); any write that changes either drops both. A side is asked once for each guild,
+and never under the lock (`sideOfGuild`). What needs only the guild's number no longer reads its members.
+
+MEASURED, 1,000 characters in 20 guilds signed up for one war, on a private server (12-core laptop), 2.5
+minutes into it: before, the monsters' pass took 525 ms and the pass of what players see of them 281 ms;
+after, 1.5 and 8 ms. The two wars were not alike: before, all 1,000 were on the ground, after, about 160
+with the others asking at the gates.
+
+That is the second finding: the gate counts who is inside and lets one in some time later, and while the
+count took seconds hundreds passed it at once, far over what the fortress holds. With the quick count the
+limit holds. OPEN: the count and the entry are still two steps, so a few who go in at the same moment can
+exceed it.
+
+**Tests.** After every write of a membership or a union the kept answers are the tables' own, at a read that
+misses and at one that does not; a caller's change to a union stays its own. Every method that writes one
+announces it.
+
+## Round 1251 — A kill and a look at the ground copy less
+
+**What.** OURS. Each kill walked every monster dead within five seconds, a whole copy of each, and each look
+for items near a cell copied every item in the world to ask where it lies. Both look at the kept one now.
+`swarm war -strong -1` spreads its bots evenly over the guilds.
+
+**Tests.** The existing ones of the corpses, the ground's items and what is sent of them.
+
 ## Round 1250 — Skills, masteries and skill points are kept between reads
 
 **What.** OURS. Every cast asked the database whether the skill is known, when it was last used and how far
