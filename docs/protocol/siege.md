@@ -704,8 +704,10 @@ the next objects, and the place, the event zone's point on the fortress's map. A
 empty defensive position is built on with command 0x0b, class 0 (READ `c:0x75c3b0`).
 
 A war's damage stays until it is repaired. OURS: a fortress nobody owns is whole
-again after each war. OPEN: when the
-original's upgrade time starts again after a lost war (OURS: not).
+again after each war. When the owner changes at a war's end the original's shard
+procedure (`_SiegeFortressFinished` -> `_SiegeFortressResetStructUpgradeLevel_NoTx`,
+READ in the shard DB) resets every structure and sets its MakeDate to now, so the
+upgrade time starts over (`endFortressBattles`).
 
 ## The fortress's page of the world map (round 1161)
 

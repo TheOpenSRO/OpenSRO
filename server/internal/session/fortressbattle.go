@@ -393,9 +393,13 @@ func endFortressBattles(ctx context.Context) (owners map[int64]int64) {
 			}
 		}
 		if changed {
+			// READ (the shard's _SiegeFortressFinished ->
+			// _SiegeFortressResetStructUpgradeLevel_NoTx): the reset
+			// structures get MakeDate = now, so the upgrade time starts over.
+			now := fortressNow().Truncate(time.Second)
 			for _, s := range f.structs {
 				if s.fortress == id {
-					s.made = time.Time{}
+					s.made = now
 				}
 			}
 		}
