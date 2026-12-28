@@ -646,7 +646,7 @@ The bargain goods' schedule; the 0x42404 mode; the
 `FUN_0061aa40` rule list; a party's share of the sale; the option
 (`0x4f9ca0()+0x12a`) with which the calculator lists three stars instead of
 five; the order of the quotation rows; when the stock is written back; what a
-released transport's goods become. (Timed job 7 is read: `CTJ_SpecialTradeKeeper` category 7, job 1, ten minutes; a bargain good is refused 0x18d1 while it runs. Its start is built: job 7 / 0 (36,500 days) on a bargain purchase, exchanged for 7 / 1 when the store is opened again, with the 0x320C push. The conversation-end branch that also starts it (`s:0x5107c0`, "Trader Registered") is still OPEN.)
+released transport's goods become. (Timed job 7 is read: `CTJ_SpecialTradeKeeper` category 7, job 1, ten minutes; a bargain good is refused 0x18d1 while it runs. Its start is built: job 7 / 0 (36,500 days) on a bargain purchase, exchanged for 7 / 1 when the store is opened again, with the 0x320C push. It also starts at the conversation's end (`s:0x5107c0`, "Trader Registered": mode 5 or 6, an NPC of interaction 0x0c, a transport holding goods; `s:0x5108ad..s:0x5108dc`).)
 
 ## Job PvP (round 802)
 

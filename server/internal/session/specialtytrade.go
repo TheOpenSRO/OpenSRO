@@ -147,7 +147,10 @@ func startSpecialTradeJob(ctx context.Context, sess *gateway.Session, store time
 	if !ok {
 		return
 	}
-	_ = store.Delete(ctx, characterID, timedSpecialTrade, "", 0)
+	if err := store.Delete(ctx, characterID, timedSpecialTrade, "", 0); err != nil {
+		specialtyNow().d.Logger.Error("specialty: deleting the job 7 / 0", "character", characterID, "err", err)
+		return
+	}
 	end := now.Add(specialTradeBan)
 	if err := store.Put(ctx, timedjob.Job{CharID: characterID, Type: timedSpecialTrade, Ref: 1,
 		Start: now, End: end}); err != nil {
@@ -158,6 +161,29 @@ func startSpecialTradeJob(ctx context.Context, sess *gateway.Session, store time
 		data := binary.LittleEndian.AppendUint32([]byte{timedSpecialTrade}, uint32(specialTradeBan.Seconds()))
 		_ = sess.Send(&proto.Packet{Opcode: proto.OpTimedJobPush, Data: data})
 	}
+}
+
+// specialTradeOnEnd is s:0x510838..s:0x5108dc: the conversation's end takes
+// the purchase mark into the ten-minute job under the same conditions as the
+// caravan's registration (mode 5 or 6, an NPC of interaction 0x0c, and a
+// transport that holds goods).
+func specialTradeOnEnd(ctx context.Context, sess *gateway.Session, hub *world.Hub, npcUID uint32, mode byte) {
+	if sess == nil || (mode != 5 && mode != 6) {
+		return
+	}
+	hub = hub.For(sess)
+	if hub == nil {
+		return
+	}
+	e, ok := hub.EntityBySession(sess.ID())
+	if !ok {
+		return
+	}
+	pl, found := npcInZone(npcUID, e.Zone)
+	if !found || !npcHas(pl.npc.Interact, npctalk.IDSpecial) || !haveTradeItem(ctx, e.CharacterID) {
+		return
+	}
+	startSpecialTradeJob(ctx, sess, specialtyNow().d.Timed, e.CharacterID, time.Now())
 }
 
 // specialTradeMark and specialTradeBan are CTJ_SpecialTradeKeeper's two
