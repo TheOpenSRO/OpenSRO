@@ -1,5 +1,21 @@
 # Release notes
 
+## v0.1.872 (2026-12-28)
+
+Play in German, Spanish or Turkish
+
+- The login screen has a globe beside the login window. Click it to choose English, Deutsch, Español or Türkçe. The game changes at once and remembers your choice.
+- Windows, items, skills, quests, monsters and places then use the game's own translations. A text without one stays in English, and so do the texts OpenSRO added itself.
+- Only the client changed; no server update is needed.
+
+## v0.1.871 (2026-12-28)
+
+Fortress war entrances keep to the limit
+
+- When many players go through a fortress entrance at the same moment, no more get in than their side has room for. Before, a rush could put far more inside.
+- For server owners: a new counter, gateway_solo_writes_total, shows which messages are sent on their own. deploy/observability/README.md lists it.
+- Only the server changed; your game works with it as it is.
+
 ## v0.1.870 (2026-12-28)
 
 Less work for a crowded server
@@ -203,20 +219,3 @@ Faster loading and a better Macro Bot
 - The buttons under the minimap close up, with no empty places between them.
 - The fortress notice is checked for blocked words, as chat is.
 - Known problem: on an AMD handheld the game can freeze for about 1.5 seconds as the loading screen lifts. We are working on it.
-
-## v0.1.852 (2026-12-26)
-
-Auto-equip
-
-- On servers that turn it on, a new button beside the minimap gives you a full set of Seal of Star gear for your level: +5, all blue options and 80% stats. It matches the armor and weapon type you wear.
-- The set grows with you, piece by piece. Press the button again, or teleport, to get better pieces.
-- Your own gear goes to your bag, so leave room for it.
-- European characters also get a cleric rod in their bag. It is upgraded with the set.
-- Auto-equip gear sells for 1 gold and can't be dismantled.
-- Server owners turn this on in OpenFilter. It needs the server from this version.
-
-## v0.1.851 (2026-12-26)
-
-Blocked words in chat
-
-- Chat lines with a blocked word are no longer sent. A red line tells you, as in the original. This also covers global chat and the chat in a stall. The words come from your own game files.
