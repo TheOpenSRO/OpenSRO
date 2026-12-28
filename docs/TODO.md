@@ -117,8 +117,9 @@ and the safe trade (802), the NPC thieves and hunters (804). Left: the OPEN item
       in), the original's own-plate refresh after a mid-game wear or alias change.
 - [ ] **Specialty trade OPEN items:** the bargain goods' schedule (`-special-goods` stands in), timed
       job 7 (0x18d1), the 0x42404 mode, `FUN_0061aa40`'s rule list, a party's share of a sale, the
-      CIFSpecialtyDeal calculator's OK and the Sell All packets, the stock's write-back, the goods of a
-      transport released with its dead rider, the safe-trade record a join creates (AQ 6).
+      stock's write-back, the goods of a transport released with its dead rider, the safe-trade
+      record a join creates (AQ 6). The CIFSpecialtyDeal calculator's OK and the Sell All packets
+      are built (round 1159: `SpecialtyDealBox`, `SpecialtyFlow.sell_all`).
 
 ## Night lights (round 806; docs/protocol/night_lights.md)
 
@@ -534,7 +535,11 @@ In order. Each is checked off here when it ships in a release, with its round in
       `SR_GameServer.exe` (`guild.md`, "What a level-up spends (round 528)"); the master's guild NPC
       line 0x17 (`UIIT_MSG_GUILD_LEVEL_UP`) still shows the placeholder; and other members learn
       the new level only on their next guild reply.
-- [ ] **The guild stores' guild-point price (filed by round 530, a record round).** The engine
+- [x] **The guild stores' guild-point price (filed by round 530, a record round).** Built in round
+      844 lane G: `session/guildgoods.go` refuses 0x18c4 / 0x18c5 after the gold test and spends the
+      GP through `SpendPoints`, with the GP history; the prices come from the mall catalogue
+      (`mall/guildgoods.go`).
+      The engine
       refuses guild-store goods at payment, not at the store: every good the five
       `STORE_*_GUILD` stores sell has a PaymentDevice 8 row in `refpricepolicyofitem`, which the
       server loads as payment flag 8 with its amount at `+0x20` (`ReferenceData::FUN_006a99c0` ->
