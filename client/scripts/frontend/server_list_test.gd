@@ -25,6 +25,9 @@ func _initialize() -> void:
 	# The root (and the autoloads' _ready) are in the tree after a frame.
 	await process_frame
 	_bands()
+	_status_column(null)
+	var translated := "1\tUIO_STT_SERVER_FULL\t0\t0\t0\t0\t0\t0\tVery crowded\tVery crowded\t0\t0\t0\t0\t0\t0"
+	_status_column(UiTextTable.parse(translated.to_utf16_buffer()))
 	_wire()
 	await _unreachable()
 	await _connect_by_name()
@@ -79,9 +82,28 @@ func _bands() -> void:
 	for b in words:
 		_check(ServerStatus.band_text(b, null) == words[b], "%s reads '%s'" % [B.keys()[b], words[b]])
 	var colours := {B.CHECK: Color8(0xC0, 0xBD, 0xFF), B.EASY: Color8(0x6D, 0xFF, 0xEF), B.POPULATED: Color8(0xFF, 0xDA, 0x49),
-		B.CROWDED: Color8(0xFF, 0xB5, 0x41), B.FULL: Color8(0xFF, 0x58, 0x58), B.UNREACHABLE: Color8(0xB4, 0xB4, 0xB4)}
+		B.CROWDED: Color8(0xFF, 0x58, 0x58), B.FULL: Color8(0xFF, 0x58, 0x58), B.UNREACHABLE: Color8(0xB4, 0xB4, 0xB4)}
 	for b in colours:
 		_check(ServerStatus.band_color(b).is_equal_approx(colours[b]), "%s in %s" % [B.keys()[b], colours[b].to_html()])
+
+# Check the cells with the label's own minimum width before clipping.
+func _status_column(table: UiTextTable) -> void:
+	var window := ServerListWindow.new()
+	root.add_child(window)
+	window.open(null, null, table, [], null)
+	var row: Dictionary = window._rows[0]
+	var server: Label = row["name"]
+	var status: Label = row["status"]
+	var cell := status.get_rect()
+	_check(server.get_rect().end.x < cell.position.x and cell.end.x <= window.list.size.x,
+		"the status column fits between the server name and the edge of the list")
+	status.clip_text = false
+	for band in ServerStatus.BAND_KEYS:
+		status.text = ServerStatus.band_text(band, table)
+		if table != null and band == ServerStatus.Band.CROWDED:
+			_check(status.text == "Very crowded", "the longer label comes from the text table")
+		_check(status.get_minimum_size().x <= cell.size.x, "%s fits in the status column" % status.text)
+	window.close()
 
 func _wire() -> void:
 	# The server's exact payload for 50/100, open (server_test: TestServerStatusEncodeExact).

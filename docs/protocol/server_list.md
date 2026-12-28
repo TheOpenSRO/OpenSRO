@@ -94,6 +94,11 @@ client: setting/config.yaml".
   visible (`FUN_0080e4d0(0xd)`; the slider 54 gets count - 13); the selection rect 0,0 204x20
   (`FUN_0080cd50`; 20-px rows INFERRED); the selected row's art `server_select.ddj`, the hovered
   one's `server_rollover.ddj`.
+
+  **OpenSRO (round 1261).** Crowded and FULL both use red (0xFFFF5858). FULL still
+  identifies a server at capacity. The list measures every translated status in its
+  current font and expands the status column to the left as needed, keeping the same
+  right edge. With the archive font, Populated needs 54 px and Crowded needs 48 px.
 - **Behaviour, READ (CPSTitle's message map at 0xec34e0):** LIST (id 0x2c) -> 0x864c80 =
   `FUN_00864870(1, 0)`: sends 0x6101, selects the row named like window 43's text, fades window 10,
   Select and Cancel in and the logo, login box, Connect and Exit out over 0.5 s, `snd_window_open`.

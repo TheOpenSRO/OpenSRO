@@ -319,6 +319,17 @@ func _build() -> void:
 		_update_rows())
 	window.add_child(list)
 	var font_size: int = UiBuilder.FONT_SIZES[clampi(ld.font_index if ld != null else 0, 0, UiBuilder.FONT_SIZES.size() - 1)]
+	# The original 45 px clips both Populated and Crowded in the archive font.
+	# Use the gap first, keeping one column for every row across refreshes.
+	var font := list.get_theme_font(&"font", &"Label")
+	var status_width := COL_STATUS_W
+	for band in ServerStatus.BAND_KEYS:
+		var word := ServerStatus.band_text(band, _text)
+		var width := font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+		status_width = maxi(status_width, ceili(width) + 2)
+	var right := mini(COL_STATUS_X + COL_STATUS_W, int(list.size.x))
+	var status_x := maxi(COL_NAME_X + 4, right - status_width)
+	var name_width := mini(COL_NAME_W, status_x - COL_NAME_X - 4)
 	for r in range(VISIBLE_ROWS):
 		var row_art := TextureRect.new()
 		row_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -327,8 +338,8 @@ func _build() -> void:
 		row_art.size = Vector2(ROW_WIDTH, ROW_HEIGHT)
 		row_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		list.add_child(row_art)
-		var name_label := _cell(list, COL_NAME_X, COL_NAME_W, r, font_size)
-		var status_label := _cell(list, COL_STATUS_X, COL_STATUS_W, r, font_size)
+		var name_label := _cell(list, COL_NAME_X, name_width, r, font_size)
+		var status_label := _cell(list, status_x, right - status_x, r, font_size)
 		_rows.append({"art": row_art, "name": name_label, "status": status_label})
 
 	_build_slider()

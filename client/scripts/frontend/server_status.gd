@@ -106,7 +106,8 @@ const BAND_COLORS := {
 	Band.CHECK: 0xFFC0BDFF,
 	Band.EASY: 0xFF6DFFEF,
 	Band.POPULATED: 0xFFFFDA49,
-	Band.CROWDED: 0xFFFFB541,
+	# Use the measured red for both high bands, keeping FULL distinct in text.
+	Band.CROWDED: 0xFFFF5858,
 	Band.FULL: 0xFFFF5858,
 }
 

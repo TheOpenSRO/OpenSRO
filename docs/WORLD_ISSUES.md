@@ -7483,6 +7483,18 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1261 — Server list labels fit and Crowded is red
+
+The 45 px status column cut off both Crowded and Populated. With the archive font they
+measure 48 and 54 px. The list now reserves the widest translated label plus two pixels
+when it opens. The extra width comes from the gap before it, then from the name column
+if needed. With those English labels the name column keeps its full width.
+
+Crowded used the base orange. It now shares the red recorded in `docs/protocol/server_list.md`
+with FULL. The two words and the population thresholds stay distinct. Checked all six
+statuses in the window and tested the colours, thresholds and a longer translation in
+`server_list_test.gd`.
+
 ## Round 1260 — Frostbite and slow slow a player down (pull request #82 from Zeidev)
 
 **What.** Frostbite and slow now slow a player's run: to 50 % and to 75 %, as they already did a monster's.
