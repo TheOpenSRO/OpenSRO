@@ -7483,6 +7483,28 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1269 — Passes over the crowd look only at what is due
+
+MEASURED at 7,500 and 9,960 players (v0.1.869): no line at a lock is left, the processor is full. Sending is 20% of the
+server's work, the rest many passes of 2 to 6% each. Half of all packets sent are about items on the ground.
+
+**What is new (OURS, nothing a player sees changes).**
+- `grounditem/due.go`: two queues hold when items become everyone's and when they go. The pass went through every item
+  once a second under the ground's lock and sorted those due by insertion, which grows with the square of their number.
+  MEASURED with 50,000 items lying there: 32 ms before and 1.2 ms now with 3,000 due, 2.6 ms before and under 1 us now
+  with none.
+- `moveLog` threw out old entries at every line once it held 4,096; now every ten seconds.
+- `reconcileGates` sorted the gates again for every player, and worked out their cells again.
+- `DueToggles` and `DueAndLinks` copied every record of every player to look at it.
+
+**New counters.** `gateway_writes_total`, `ground_news_total{why}`, `ground_view_sample_total{back}` (one session in 16).
+
+**OPEN.** How often an item is shown again because a player stepped back over a cell's edge, and how the original treats
+that edge. A removal is also sent for an item the client was not shown; one case needs it: a drop the client holds back
+until its monster dies, picked just before a list is built.
+
+**Tests.** `due1269_test.go` (the queues against a look through the whole ground, 4,000 steps), `groundnews1269_test.go`.
+
 ## Round 1268 — The proxy and the server talk through a Unix socket
 
 MEASURED with v0.1.867: 7,558 players at most, but every pass still slowed down from about 6,800 on, as with v0.1.866,
@@ -7499,7 +7521,9 @@ with 99 of 100 in under a millisecond. INFERRED: the system carries all local TC
 header (`proxyproto.Require`). A dead server's socket is replaced; a file, or a socket somebody answers on, is not
 touched. Each connection holds 256 KB in each direction, for macOS gives 8. OpenFilter 0.3.4 connects to it.
 
-**OPEN.** What it gives on the full server is not measured yet.
+**MEASURED with v0.1.869:** 9,964 to 9,978 players for eight minutes, where v0.1.867 gave out at 7,558. At 7,500 a
+movement pass took 24 ms (12.8 s before). At 9,970 the monsters' pass took 132 ms instead of the 100 it has, and all ten
+cores were 95 to 99% busy.
 
 **Tests.** `proxysocket1268_test.go`: the header's address, answers of 1.2 MB, no header, the mode, the four states of
 the path.

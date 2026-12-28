@@ -1,5 +1,23 @@
 # Release notes
 
+## v0.1.869 (2026-12-28)
+
+A shorter way between the server and its proxy
+
+- For server owners: OpenFilter and the server can now talk through a Unix socket when they run on the same machine. On a full server this is much faster than a local network connection. Start the server with -proxy-socket and a path, and give OpenFilter 0.3.4 or later the same path as its upstream. deploy/README.md shows how.
+- The database can be reached the same way with PostgreSQL's own socket. That needs only another connection string.
+- Nothing changes if you don't set it. Only the server changed; your game works with it as it is.
+
+## v0.1.868 (2026-12-28)
+
+A conquered fortress and a trader's special goods have their waiting times
+
+- When a fortress gets a new owner in a war, the waiting time before its structures can be upgraded starts again. Before, the new owner could upgrade at once.
+- After buying special goods, a trader can keep buying them while the store is open. Then there is a ten-minute wait before buying more, as in the original. Other trade goods can still be bought.
+- For server owners: special goods are only on sale when the server runs with `-special-goods`, which is off by default.
+- Thanks to Zeidev for #85 and #86.
+- Only the server changed. Your v0.1.867 game works with it as it is.
+
 ## v0.1.867 (2026-12-28)
 
 The server keeps up better still when thousands are fighting
@@ -199,18 +217,3 @@ Blocked words in chat
 Fortress weapons show when you can't use them
 
 - Fortress axes and hammers now carry the red "can't use" mark when your guild position doesn't allow them. They need the commander, a deputy or an engineer, as in the original.
-
-## v0.1.849 (2026-12-26)
-
-Players who turn invisible vanish at once
-
-- A player who turns invisible or uses stealth now disappears immediately, as in the original. Before, they faded away over a second and a half. This part needs the new server.
-- The "nearest enemy" key no longer selects a hidden player you can only see through detection.
-
-## v0.1.848 (2026-12-26)
-
-The server limits chat flooding too
-
-- The server now stops chat flooding itself, as in the original: four normal chat lines within 4 seconds, or six within 10, shut chat for 10 seconds. Before, only the game client did this, so a changed client could spam everyone.
-- Party, guild, union and academy chat and whispers are not limited. Game masters are not limited either.
-- This change is on the server.
