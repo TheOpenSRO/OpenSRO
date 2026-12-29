@@ -1,5 +1,13 @@
 # Release notes
 
+## v0.1.873 (2026-12-28)
+
+Long words fit in German, Spanish and Turkish
+
+- Labels that are too long for their place now end in "..." and no longer run into the number or button beside them, for example in the skill window and the storage. Move the mouse over one to read all of it.
+- English looks the same as before.
+- Only the client changed; no server update is needed.
+
 ## v0.1.872 (2026-12-28)
 
 Play in German, Spanish or Turkish
@@ -204,18 +212,3 @@ No more falling under bridges, and smoother loading
 - The loading screen moves sooner. The longest freeze while entering the world is much shorter.
 - Skill effects and sounds load while you choose a character, so entering the world does not wait for them.
 - Known problem: on some PCs the game still stutters for a second or two as the loading screen lifts. We are working on it.
-
-## v0.1.853 (2026-12-26)
-
-Faster loading and a better Macro Bot
-
-- Entering the world takes about half as long on PCs with Intel HD 630 graphics, and about a third less on an AMD handheld.
-- Fewer stutters while the world loads.
-- About 10 % faster frames on Intel HD 630 graphics, with the same picture.
-- The game no longer waits at the start for an update check that gets no answer. It gives up after 5 seconds.
-- Auto-Skills in the Macro Bot works again: your attack skills and buffs are cast.
-- The Macro Bot casts imbues in a fight and again when they end, one at a time.
-- Every character has its own Macro Bot setup. The first time you open the window, it asks whether to copy your old one.
-- The buttons under the minimap close up, with no empty places between them.
-- The fortress notice is checked for blocked words, as chat is.
-- Known problem: on an AMD handheld the game can freeze for about 1.5 seconds as the loading screen lifts. We are working on it.
