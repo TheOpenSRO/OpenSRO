@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.880**, updated 2026-12-28.
+Client **v0.1.881**, updated 2026-12-29.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -126,7 +126,7 @@ Hunt field monsters, party mobs and uniques.
 | Aggro on sight | ✅ Supported | Aggressive monsters attack nearby players. Their detection range is approximate. |
 | Linked aggro | ✅ Supported | Nearby monsters can join the fight when a party member attacks. |
 | Threat / hate retarget | ✅ Supported | Monsters can switch to the player dealing the most damage. |
-| Monster skills | ✅ Supported | Dodge monster attacks that hit players in circles, lines and chains. |
+| Monster skills | ✅ Supported | Monsters attack in circles, lines and chains. Windups, projectiles and individual hits use each skill’s effects. |
 | Field uniques | ✅ Supported | Hunt the STR or INT version of seven bosses based on your higher base stat. Equal stats unlock both. |
 | Unique rotation | ✅ Supported | Uniques return at different spawn points within their usual time windows. |
 | Unique notices | ✅ Supported | See when a unique appears and who defeats it. |

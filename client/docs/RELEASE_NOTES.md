@@ -1,5 +1,16 @@
 # Release notes
 
+## v0.1.880 (2026-12-28)
+
+A party shares the profit of a trade run
+
+- When a trader sells goods at a profit in a party, hunters of the party who are near get a part of the profit and job experience, as in the original. Each further trader near raises the profit by 5 %.
+- Thieves in a party share the price and the job experience of the goods they sell evenly, with 5 % more for each further thief near.
+- Only members count who are alive, in the same area, near the seller and in their job suit. Before, the seller kept everything.
+- If a member's share can't be saved, the sale is undone and the goods stay on the transport.
+- Thanks to Zeidev for #87.
+- Only the server changed. Your v0.1.879 game works with it as it is.
+
 ## v0.1.879 (2026-12-28)
 
 A pickup pet says why it takes nothing
@@ -182,18 +193,3 @@ Repairs at the smith and a faster server
 - In a crowd, the server sends what you see around you in small bundles, up to 20 milliseconds later than before. This saves a lot of network traffic in a full town.
 - Server operators: a server that runs as one process now keeps character, skill and guild data in memory. A change you make in the database by hand shows when the character next enters the game, or within 30 seconds. `OPENSRO_ROW_CACHE=0` turns this off, and `OPENSRO_AI_LANES` sets how many cores the monsters may use.
 - Thanks to Zeidev for #75, a test that NPCs stay closed while the open market is open.
-
-## v0.1.860 (2026-12-27)
-
-Five storage pages
-
-- Every account now has five storage pages (150 slots). The storage expansion item still adds a page twice, and accounts that already used one keep the extra page.
-- Guild storage has five pages at guild level 5.
-- The game says when your storage is full. Before, the item just stayed in your bag.
-- Storage slots you cannot use are shown as locked, as in the inventory.
-- The built-in bot finds the shops again after it uses a return scroll in town (oBot 0.2.14).
-- Items cannot be used during a trade, at a stall or in the open market. Thanks to Zeidev for #70.
-- Items cannot be moved, equipped, bought, sold or stored while your own stall is open. Thanks to Zeidev for #71.
-- An item above your level is refused with a message, and you keep it. Thanks to Zeidev for #72.
-- An NPC does not open in the middle of an attack. Thanks to Zeidev for #73.
-- Using berserk while it is already active is refused with the original's answer. Thanks to Zeidev for #74.

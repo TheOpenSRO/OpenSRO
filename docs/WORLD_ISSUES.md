@@ -7483,6 +7483,50 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1284 — Monster skill effects and hit timing
+
+**MEASURED.** Soil Ghost Bug uses attack 1 with a hit at 2,063 ms. Earth Ghost Bug
+uses attack 2 at 1,808 and 2,000 ms. Both use the normal hit effect. Tomb Bug's
+third attack sweeps around the target with two effects on Bone07 and Bone11
+and three damage events at 100, 830 and 1,670 ms. It has no separate impact.
+The movement is in the animation. None of these attacks moves the caster's
+world position.
+
+**READ.** The skill decoration plays its phases and takes the next hit on a
+damage group (0xa54f00, 0xa52fe0, 0xa4f720). The victim's defense effect takes
+precedence over the attacker's DamageEfp (0x9cd480, 0xa49290). The movement
+trail requires a separate move flag (0xa54be0, 0xa50f70).
+
+**Changed.** The client skipped monster impact rows, skipped preparation
+clips and put later damage numbers 250 ms apart. Monster skills now run on
+the same timeline as player casts, including projectile arrival. Extra targets
+share the cast. Missing skill data keeps the basic attack fallback. The server
+already sends the skill and the hits.
+
+**Checked.** The two readers found 1,103 monster entries with 53 distinct
+impact files. With the 200 ms blend the client drew impacts at 2,263 ms for
+Soil and 2,008 and 2,200 ms for Earth. Tomb Bug drew both running effects
+and registered hits at 300, 1,030 and 1,870 ms.
+
+A Bandit Bowman's arrow launched at 1,590 ms and hit at 1,830 ms in the
+test scene. Hashade sent six ice effects. Bomb Stone Ghost, Medusa and Horus
+showed their preparation effects. Regression tests cover a blocked blow,
+an extra victim and a replacement body.
+
+The 101 native tests passed. The client ran 539 suites with one stale
+audio assertion. The corrected suite and the per-hit sound check passed
+on rerun. The native and GDScript readers returned identical tables.
+
+**Performance.** Jangan, Forward+, 1280×720, 40,000 frames per build,
+native readers off. The gate passed. The table uses the isolated repeat
+because other tests overlapped the first runs. Both builds reported the
+same resource warnings on exit.
+
+| Build | Frame (ms) | Entry (ms) | Longest frame (ms) | Frames over 100 ms |
+|---|---:|---:|---:|---:|
+| Before | 1.59 | 7,459 | 933 | 2 |
+| After | 1.31 | 6,746 | 687 | 2 |
+
 ## Round 1281 — A party shares the profit and job exp of a trade run (pull request #87 from Zeidev)
 
 **What.** A trade good sold at a profit in a party is shared as in the original. Those who take part are alive, in
