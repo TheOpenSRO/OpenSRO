@@ -179,11 +179,12 @@ played the SHOT clip, the sounds and the turn, and nothing else: none of the
 table's **3,146 MSKILL effect rows over 1,585 codes** (MEASURED) ever played.
 Retail runs a monster's swing as it runs every cast -- 0xB070 starts the skill
 decoration (`FUN_00a54f00`), whose SHOT groups fire at the clip's type-1
-events (`FUN_00a59970` -> `FUN_00a52fe0`). Now the swing starts `_start_deco`
-for a skill with a skillaniset2 record, handing it the clip it already played
-(`shot_type`, `no_clip`): the groups fire at that clip's hit events, the blow
-still lands by the same event as in round 785. OURS: the deco's READY and WAIT
-are skipped for a swing (a monster swing's clip is its SHOT clip). MEASURED:
+events (`FUN_00a59970` -> `FUN_00a52fe0`). Round 809
+started only the SHOT phase. Round 1284 runs the whole decoration and
+takes the next hit on a damage group, including a projectile's arrival.
+Extra victims share those contacts. The skill's DamageEfp comes from
+the enabled animation row, separately from attached effects. A row
+with no DamageEfp adds no impact burst or blood. MEASURED:
 Hashade's `MSKILL_KK_ISHADE_CLON_ATTACK01/03` (268/269), Ishade's
 `..._ATTACK01/02` (266/267) all have records (SHOT ANI_ATTACK1 / 2 / 3), and
 Ishade's clips carry hit events at 885, 1092/1242 and 1505 ms.

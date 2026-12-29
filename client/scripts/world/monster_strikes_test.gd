@@ -611,6 +611,9 @@ func _test_monster_contacts() -> void:
 extends "res://scripts/World3D.gd"
 var impacts := []
 var clips := []
+var sounds := []
+func _audio_monster_blow(_monster: int, critical: bool, _what: String, skill_id: int = 0) -> void:
+	sounds.append([critical, skill_id])
 func _deco_monster_clip_info(_a: SkinnedBsrAssembler.AssembledCharacter, _group: String, _action: int) -> Dictionary:
 	return {"ms": 500, "events": [50, 150, 325]}
 func _deco_play_clip(_e: Dictionary, phase: int, _action: int, _loop: bool) -> void:
@@ -648,7 +651,7 @@ func _play_skill_hit_effect_on(body: Node3D, _height: float, code: String, wall 
 		SkillEffects._rows[code].append({"ani": SkillAudio.SHOT, "event": key, "act": 0, "kind": 0, "dmg": true})
 	var first := _push_for(_result(20, 80), 10)
 	first.skill_id = 99999
-	first.hits = [[0, false, true], [20, false, false]]
+	first.hits = [[0, false, true], [20, true, false]]
 	var extra := _push_for(_result(30, 70), 11)
 	extra.secondary = true
 	extra.skill_id = first.skill_id
@@ -671,6 +674,8 @@ func _play_skill_hit_effect_on(body: Node3D, _height: float, code: String, wall 
 	w._tick_decos(0.5)
 	_check(w.impacts == [[&"Two", code, false], [&"One", code, false]],
 		"no repeat at clip end and no hit on a replacement body")
+	_check(w.sounds == [[false, 99999], [false, 99999], [true, 99999]],
+		"each hit sound uses its own critical flag and the original skill")
 	w._monster_impact(one, 99999, false, true)
 	_check(w.impacts.back() == [&"One", code, true], "a broken wall suppresses blood")
 	SkillEffects.quality = SkillEffects.EFFECTS_NONE

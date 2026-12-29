@@ -893,8 +893,9 @@ nowhere. While any skill deco whose anim set has `+0x80` is attached, a blow on 
 highest-Priority deco's `+0x80` efp (`IDecoSkill::FUN_009cd480` from `FUN_00a4f720`), else the
 attacker's DamageEfp. `+0x80` is skillaniset2's **DefenseEfp** column, READ: the aniset loader
 `FUN_00a9c470` files column 13 (the table's header: "DefenseEfp") there and column 14 (DamageEfp) at
-`+0x84` -- `fire_ganggi_damage_a.efp` and `hit_2_ice.efp` for the walls. OpenSRO plays HitEffect's
-default layers in place of the attacker's DamageEfp (OURS: the monster's skill is not on its wire).
+`+0x84` -- `fire_ganggi_damage_a.efp` and `hit_2_ice.efp` for the walls. Round 1284 uses the monster's skill for
+this fallback. An older message without a skill still uses the default
+layers when no DefenseEfp remains.
 
 **OpenSRO.** `buff.Books.HitWall` / `EndBrokenWalls` (the holder `book.wallHolder`);
 `session.monsterStrike` resolves an absorbed blow with `resolveBlow(raw, pw[3], pw[2], crit, 0, ...)`
