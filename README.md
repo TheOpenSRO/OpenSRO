@@ -1,12 +1,17 @@
 # ![OpenSRO](docs/images/opensro.jpg)
 
+<p align="center">
+  <a href="https://discord.gg/kFeVtDX35"><img alt="Join OpenSRO on Discord" src="https://img.shields.io/badge/Discord-5865F2?style=for-the-badge&amp;logo=discord&amp;logoColor=white"></a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/License-MIT-257749?style=for-the-badge"></a>
+  <a href="https://opensro.org/"><img alt="OpenSRO website" src="https://img.shields.io/badge/Website-B8301F?style=for-the-badge"></a>
+</p>
+
 OpenSRO is an independent, open-source implementation of Silkroad Online, built from scratch.
 Play on an existing server, host a world for friends, or contribute to the Godot client and Go server.
 
 **[Download](https://github.com/TheOpenSRO/OpenSRO/releases/latest)** ·
 [Screenshots](https://opensro.org/#gameplay) ·
-[Features](FEATURES.md) ·
-[Website](https://opensro.org/)
+[Features](FEATURES.md)
 
 Lead a trade caravan between towns, guard it as a hunter, or raid it as a thief.
 Form a party to explore Forgotten World, hunt [unique monsters](https://opensro.org/#uniques),
