@@ -6,6 +6,7 @@
 package specialty
 
 import (
+	"context"
 	"encoding/csv"
 	"fmt"
 	"io"
@@ -100,6 +101,9 @@ type Quote struct {
 	Base               int64
 	Price              int64
 	MinStock, MaxStock int
+	// dirty is a change not yet written back (the row's +0x8 mark, round
+	// 1291); cleared by the tick's write.
+	dirty bool
 }
 
 // stockBound is the x87 fistp of FUN_004c8220 (round to nearest, ties to
@@ -164,9 +168,13 @@ func (q *Quote) Recompute() bool {
 // is recomputed. changed reports a new price (the engine then sends the
 // single entry, FUN_004c89d0).
 func (q *Quote) Sell(count int) (gold, profit int64, changed bool) {
+	before := q.Row.CurStock
 	q.Row.CurStock += count
 	if q.Row.CurStock > q.MaxStock {
 		q.Row.CurStock = q.MaxStock
+	}
+	if q.Row.CurStock != before {
+		q.dirty = true
 	}
 	gold = q.Price * int64(count)
 	profit = (q.Price - q.Base) * int64(count)
@@ -178,6 +186,7 @@ func (q *Quote) Sell(count int) (gold, profit int64, changed bool) {
 // 0x927C0 ms at s:0x413189): the stock falls by Fluct (to 0 at most), held
 // within [MinStock, MaxStock], and the price is recomputed.
 func (q *Quote) Recover() bool {
+	before := q.Row.CurStock
 	if q.Row.CurStock > q.Row.Fluct {
 		q.Row.CurStock -= q.Row.Fluct
 	} else {
@@ -188,6 +197,9 @@ func (q *Quote) Recover() bool {
 	}
 	if q.Row.CurStock > q.MaxStock {
 		q.Row.CurStock = q.MaxStock
+	}
+	if q.Row.CurStock != before {
+		q.dirty = true
 	}
 	return q.Recompute()
 }
@@ -209,6 +221,9 @@ type Board struct {
 	// trade-info query reads (`WHERE AssocNPC=%d and Service <> 0`).
 	rows  map[int64][]QuoteRow
 	price func(item int64) int64
+	// persist writes the changed rows at the tick (WriteStock), when
+	// SetPersist set one. It gets the tick's context.
+	persist func(context.Context, []StockRecord) error
 }
 
 // NewBoard builds the board from the rows, as FUN_004c8220 does per NPC: a
@@ -304,12 +319,13 @@ func (b *Board) Sell(npc, item int64, count int) (gold, profit int64, changed, o
 		return 0, 0, false, false
 	}
 	b.mu.Lock()
-	defer b.mu.Unlock()
 	q, found := b.npcs[npc][item]
 	if !found {
+		b.mu.Unlock()
 		return 0, 0, false, false
 	}
 	gold, profit, changed = q.Sell(count)
+	b.mu.Unlock()
 	return gold, profit, changed, true
 }
 
@@ -330,6 +346,93 @@ func (b *Board) RecoverAll() map[int64][]UnitPrice {
 		out[npc] = pricesLocked(m)
 	}
 	return out
+}
+
+// WriteStock writes the rows marked dirty since the last write (the tick's
+// s:0x4c8f90, after the prices go out). A failed write leaves them marked
+// for the next tick (OURS).
+func (b *Board) WriteStock(ctx context.Context) error {
+	if b == nil {
+		return nil
+	}
+	b.mu.Lock()
+	f := b.persist
+	if f == nil {
+		b.mu.Unlock()
+		return nil
+	}
+	var recs []StockRecord
+	for npc, m := range b.npcs {
+		for item, q := range m {
+			if q.dirty {
+				recs = append(recs, StockRecord{ID: q.Row.ID, NPC: npc, Item: item, CurStock: q.Row.CurStock})
+			}
+		}
+	}
+	b.mu.Unlock()
+	if len(recs) == 0 {
+		return nil
+	}
+	sort.Slice(recs, func(i, j int) bool {
+		if recs[i].NPC != recs[j].NPC {
+			return recs[i].NPC < recs[j].NPC
+		}
+		return recs[i].Item < recs[j].Item
+	})
+	if err := f(ctx, recs); err != nil {
+		return err
+	}
+	b.mu.Lock()
+	for _, r := range recs {
+		if q, ok := b.npcs[r.NPC][r.Item]; ok && q.dirty && q.Row.CurStock == r.CurStock {
+			q.dirty = false
+		}
+	}
+	b.mu.Unlock()
+	return nil
+}
+
+// StockRecord is one row's persisted stock (CurStockAmount).
+type StockRecord struct {
+	ID       int64
+	NPC      int64
+	Item     int64
+	CurStock int
+}
+
+// ApplyStock restores the saved stock over the loaded rows: a row must
+// match the CSV's ID, NPC and item, and the stock is held within its bounds.
+func (b *Board) ApplyStock(recs []StockRecord) {
+	if b == nil {
+		return
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	for _, r := range recs {
+		q, ok := b.npcs[r.NPC][r.Item]
+		if !ok || q.Row.ID != r.ID {
+			continue
+		}
+		stock := r.CurStock
+		if stock < q.MinStock {
+			stock = q.MinStock
+		}
+		if stock > q.MaxStock {
+			stock = q.MaxStock
+		}
+		q.Row.CurStock = stock
+		q.Recompute()
+	}
+}
+
+// SetPersist installs the stock write-back (nil disables it).
+func (b *Board) SetPersist(f func(context.Context, []StockRecord) error) {
+	if b == nil {
+		return
+	}
+	b.mu.Lock()
+	b.persist = f
+	b.mu.Unlock()
 }
 
 // ItemPercent is one 0xB4D4 row: a good and its sale price as a percent of

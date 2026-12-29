@@ -493,10 +493,18 @@ falls by Fluct (not below 0), held to [MinStock, MaxStock], and every NPC
 sends its whole list. A changed price goes out as a one-entry 0x30E0 to the
 players the NPC sees (`FUN_004c89d0`, INFERRED its +0x1c0 list is the view).
 0x30E0 is `u8 n, n x {u32 ref item, u32 unit price}`, sent only to a player
-whose transport holds goods (s:0x4c8a6c). OURS: the stock is not written
-back to a database. MEASURED on the shard: 492 rows over 13 NPCs, BaseQuot =
-LB = UB on every row (1.1, 1.2 on NPC_KT_SPECIAL's CH goods), so its prices
-never move: 4400 for a 4000 good.
+whose transport holds goods (s:0x4c8a6c). MEASURED on the shard: 492 rows over
+13 NPCs, BaseQuot = LB = UB on every row (1.1, 1.2 on NPC_KT_SPECIAL's CH
+goods), so its prices never move: 4400 for a 4000 good.
+
+**The stock's write-back (round 1291):** READ: a sale and the tick's fall change
+the stock in memory and mark the row (bit 4 at +0x8), only when it differs
+(s:0x4cc5a0, s:0x4c8c10, s:0x4c8c90, s:0x4c8cc8). The tick (s:0x4c8b90) sends the
+prices (s:0x4c8950), then writes every marked row (s:0x4c8f90); a sale writes
+nothing itself. OURS: the server's table `quotation_stock` (row_id, npc, item,
+stock) in place of `_ItemQuotation`. At the start a saved row counts only when
+its three ids match the CSV's row, and is held in [MinStock, MaxStock]; a failed
+write is tried again at the next tick.
 
 **The rewards (s:0x619690..0x6197f2), for a good sold at a profit:** the gold
 with reason 0x14, or a party's share ("The party's share" below); the job exp

@@ -1641,6 +1641,8 @@ func main() {
 		// The timed jobs kept across a restart (round 838, internal/timedjob):
 		// the premium Gold Time and the composite items' grants.
 		timedJobs timedjob.Store
+		// The specialty quotation board's stock (round 1291).
+		stockStore specialty.StockStore
 		// The job records (round 799, internal/jobs): _CharTrijob and its
 		// tables.
 		jobStore jobs.Store
@@ -1727,6 +1729,7 @@ func main() {
 		avatars = avatar.NewMem(memRef)
 		cosStore = cos.NewMemStore()
 		timedJobs = timedjob.NewMemStore()
+		stockStore = specialty.NewMemStockStore()
 		instanceRows = gameworld.NewMemCharStore()
 		jobStore = jobs.NewMemStore()
 		memBags := inventory.NewMemStore(memRef)
@@ -1935,6 +1938,12 @@ func main() {
 			os.Exit(1)
 		}
 		timedJobs = sqlTimed
+		sqlStock, err := specialty.NewSQLStockStore(storePool)
+		if err != nil {
+			logger.Error("opening the quotation stock store", "err", err)
+			os.Exit(1)
+		}
+		stockStore = sqlStock
 		// Round 869: the instance rows (persistence.CharInstanceWorldSchema).
 		sqlInstances, err := gameworld.NewSQLCharStore(storePool)
 		if err != nil {
@@ -2325,7 +2334,7 @@ func main() {
 	}
 	session.StartJobWeekly(ctx, *jobWeekDay, *jobWeekHour, logger)
 	// The specialty trade (round 801).
-	specialtyShops := loadSpecialty(ctx, logger, *specialtyShopsCSV, *quotationCSV, *tradeScale, *specialGoods, *tradeCartLimit, timedJobs, refItems, chars)
+	specialtyShops := loadSpecialty(ctx, logger, *specialtyShopsCSV, *quotationCSV, *tradeScale, *specialGoods, *tradeCartLimit, stockStore, timedJobs, refItems, chars)
 	// The item mall (round 837).
 	mallCatalogue := loadMall(logger, *mallCSV)
 	// Round 844 lane G part 2: the guild stores' GP prices.

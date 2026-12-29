@@ -17,7 +17,7 @@ import (
 // them (session.SetSpecialtyDeps), starting the quotations' ten-minute
 // recovery. It returns the stores' goods, which the NPC set needs for id 0xc.
 func loadSpecialty(ctx context.Context, logger *slog.Logger, shopsCSV, quotesCSV, scale string, specialGoods bool,
-	tradeCartLimit bool, timed timedjob.Store, items session.ItemLookup, chars character.Store) specialty.Shops {
+	tradeCartLimit bool, stock specialty.StockStore, timed timedjob.Store, items session.ItemLookup, chars character.Store) specialty.Shops {
 	var shops specialty.Shops
 	if shopsCSV != "" {
 		s, err := specialty.LoadShops(shopsCSV)
@@ -51,6 +51,17 @@ func loadSpecialty(ctx context.Context, logger *slog.Logger, shopsCSV, quotesCSV
 			}
 			return it.Price
 		})
+		if stock != nil {
+			recs, err := stock.Load(ctx)
+			if err != nil {
+				logger.Warn("reading the quotation stock failed; starting from the CSV", "err", err)
+			} else {
+				board.ApplyStock(recs)
+			}
+			board.SetPersist(func(ctx context.Context, recs []specialty.StockRecord) error {
+				return stock.Save(ctx, recs)
+			})
+		}
 		logger.Info("quotations loaded", "path", quotesCSV, "rows", len(rows), "npcs", len(board.NPCs()))
 	} else {
 		logger.Info("no quotations (-quotation-csv / OPENSRO_QUOTATION_CSV): goods sell at their SellPrice")

@@ -512,6 +512,13 @@ func RunQuotationTick(ctx context.Context) {
 			for npc, list := range b.RecoverAll() {
 				broadcastPrices(ctx, npc, list)
 			}
+			// The prices go out first; the changed rows are written after
+			// (READ s:0x4c8950 before s:0x4c8f90), with a bounded wait.
+			wctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+			if err := b.WriteStock(wctx); err != nil {
+				specialtyNow().d.Logger.Warn("specialty: writing the quotation stock failed", "err", err)
+			}
+			cancel()
 		}
 	}
 }

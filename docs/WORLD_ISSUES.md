@@ -7483,6 +7483,23 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1291 — The specialty NPCs' stock is kept across a restart (pull request #90 from Zeidev)
+
+**What.** The specialty NPCs' stock is kept across a restart. Every ten minutes, after the prices have gone out,
+the rows whose stock changed are written to the server's database; at the start they are read back.
+
+**READ.** A sale (`s:0x4c8d10`) and the tick's fall (`s:0x4c8b90`) change the stock in memory and mark the row, only
+when the stock differs (`0x4cc5a0`, `0x4c8c10`, `0x4c8c90`, `0x4c8cc8`). The tick sends the prices (`0x4c8950`) and
+then writes each marked row (`0x4c8f90`). A sale writes nothing itself, so a restart loses at most the changes
+since the last tick.
+
+**OURS.** The table `quotation_stock` (row id, NPC, item, stock) in place of the shard's `_ItemQuotation`. A saved row
+counts only when all three ids match the CSV's row, and is held within its bounds. A failed write is tried again
+at the next tick. There is no option: with `-quotation-csv` it is on.
+
+**Tests.** A sale and several ticks, a write that fails once, an unchanged row, a row that no longer matches, one
+outside its bounds; the table on PostgreSQL, over a second start.
+
 ## Round 1290 — Two finished monster items ticked in the to-do list (pull request #91 from Zeidev)
 
 **What.** The to-do list only. Two lines about the monster table's columns were still open although the work is
