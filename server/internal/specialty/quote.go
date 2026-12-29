@@ -6,6 +6,7 @@
 package specialty
 
 import (
+	"context"
 	"encoding/csv"
 	"fmt"
 	"io"
@@ -167,9 +168,13 @@ func (q *Quote) Recompute() bool {
 // is recomputed. changed reports a new price (the engine then sends the
 // single entry, FUN_004c89d0).
 func (q *Quote) Sell(count int) (gold, profit int64, changed bool) {
+	before := q.Row.CurStock
 	q.Row.CurStock += count
 	if q.Row.CurStock > q.MaxStock {
 		q.Row.CurStock = q.MaxStock
+	}
+	if q.Row.CurStock != before {
+		q.dirty = true
 	}
 	gold = q.Price * int64(count)
 	profit = (q.Price - q.Base) * int64(count)
@@ -181,6 +186,7 @@ func (q *Quote) Sell(count int) (gold, profit int64, changed bool) {
 // 0x927C0 ms at s:0x413189): the stock falls by Fluct (to 0 at most), held
 // within [MinStock, MaxStock], and the price is recomputed.
 func (q *Quote) Recover() bool {
+	before := q.Row.CurStock
 	if q.Row.CurStock > q.Row.Fluct {
 		q.Row.CurStock -= q.Row.Fluct
 	} else {
@@ -191,6 +197,9 @@ func (q *Quote) Recover() bool {
 	}
 	if q.Row.CurStock > q.MaxStock {
 		q.Row.CurStock = q.MaxStock
+	}
+	if q.Row.CurStock != before {
+		q.dirty = true
 	}
 	return q.Recompute()
 }
@@ -212,9 +221,9 @@ type Board struct {
 	// trade-info query reads (`WHERE AssocNPC=%d and Service <> 0`).
 	rows  map[int64][]QuoteRow
 	price func(item int64) int64
-	// persist is called with the board's current stock after a change
-	// (Sell, RecoverAll), when SetPersist set one.
-	persist func([]StockRecord)
+	// persist writes the changed rows at the tick (WriteStock), when
+	// SetPersist set one. It gets the tick's context.
+	persist func(context.Context, []StockRecord) error
 }
 
 // NewBoard builds the board from the rows, as FUN_004c8220 does per NPC: a
@@ -316,7 +325,6 @@ func (b *Board) Sell(npc, item int64, count int) (gold, profit int64, changed, o
 		return 0, 0, false, false
 	}
 	gold, profit, changed = q.Sell(count)
-	q.dirty = true
 	b.mu.Unlock()
 	return gold, profit, changed, true
 }
@@ -329,38 +337,67 @@ func (b *Board) RecoverAll() map[int64][]UnitPrice {
 		return nil
 	}
 	b.mu.Lock()
+	defer b.mu.Unlock()
 	out := make(map[int64][]UnitPrice, len(b.npcs))
-	var changed []StockRecord
 	for npc, m := range b.npcs {
-		for item, q := range m {
+		for _, q := range m {
 			q.Recover()
-			if q.dirty {
-				changed = append(changed, StockRecord{ID: q.Row.ID, NPC: npc, Item: item, CurStock: q.Row.CurStock})
-				q.dirty = false
-			}
 		}
 		out[npc] = pricesLocked(m)
-	}
-	f := b.persist
-	b.mu.Unlock()
-	if f != nil && len(changed) > 0 {
-		sort.Slice(changed, func(i, j int) bool {
-			if changed[i].NPC != changed[j].NPC {
-				return changed[i].NPC < changed[j].NPC
-			}
-			return changed[i].Item < changed[j].Item
-		})
-		f(changed)
 	}
 	return out
 }
 
+// WriteStock writes the rows marked dirty since the last write (the tick's
+// s:0x4c8f90, after the prices go out). A failed write leaves them marked
+// for the next tick (OURS).
+func (b *Board) WriteStock(ctx context.Context) error {
+	if b == nil {
+		return nil
+	}
+	b.mu.Lock()
+	f := b.persist
+	if f == nil {
+		b.mu.Unlock()
+		return nil
+	}
+	var recs []StockRecord
+	for npc, m := range b.npcs {
+		for item, q := range m {
+			if q.dirty {
+				recs = append(recs, StockRecord{ID: q.Row.ID, NPC: npc, Item: item, CurStock: q.Row.CurStock})
+			}
+		}
+	}
+	b.mu.Unlock()
+	if len(recs) == 0 {
+		return nil
+	}
+	sort.Slice(recs, func(i, j int) bool {
+		if recs[i].NPC != recs[j].NPC {
+			return recs[i].NPC < recs[j].NPC
+		}
+		return recs[i].Item < recs[j].Item
+	})
+	if err := f(ctx, recs); err != nil {
+		return err
+	}
+	b.mu.Lock()
+	for _, r := range recs {
+		if q, ok := b.npcs[r.NPC][r.Item]; ok && q.dirty && q.Row.CurStock == r.CurStock {
+			q.dirty = false
+		}
+	}
+	b.mu.Unlock()
+	return nil
+}
+
 // StockRecord is one row's persisted stock (CurStockAmount).
 type StockRecord struct {
-	ID       int64 `json:"id"`
-	NPC      int64 `json:"npc"`
-	Item     int64 `json:"item"`
-	CurStock int   `json:"cur_stock"`
+	ID       int64
+	NPC      int64
+	Item     int64
+	CurStock int
 }
 
 // StockSnapshot is every row's current stock, in NPC and item order.
@@ -418,7 +455,7 @@ func (b *Board) ApplyStock(recs []StockRecord) {
 }
 
 // SetPersist installs the stock write-back (nil disables it).
-func (b *Board) SetPersist(f func([]StockRecord)) {
+func (b *Board) SetPersist(f func(context.Context, []StockRecord) error) {
 	if b == nil {
 		return
 	}

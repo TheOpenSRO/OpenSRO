@@ -58,10 +58,8 @@ func loadSpecialty(ctx context.Context, logger *slog.Logger, shopsCSV, quotesCSV
 			} else {
 				board.ApplyStock(recs)
 			}
-			board.SetPersist(func(recs []specialty.StockRecord) {
-				if err := stock.Save(context.Background(), recs); err != nil {
-					logger.Warn("writing the quotation stock failed", "err", err)
-				}
+			board.SetPersist(func(ctx context.Context, recs []specialty.StockRecord) error {
+				return stock.Save(ctx, recs)
 			})
 		}
 		logger.Info("quotations loaded", "path", quotesCSV, "rows", len(rows), "npcs", len(board.NPCs()))
