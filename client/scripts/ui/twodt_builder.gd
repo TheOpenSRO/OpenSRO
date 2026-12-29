@@ -357,6 +357,11 @@ func set_text(node: Control, text: String, r: TwoDtReader.Record = null) -> Labe
 			var hold := _hold_centred_overrun.bind(label)
 			label.minimum_size_changed.connect(hold)
 			node.resized.connect(hold)
+		var type := int(node.get_meta(META_TYPE, -1))
+		if type == TwoDtReader.TYPE_STATIC or type == TwoDtReader.TYPE_TAB:
+			var cut := _cut.bind(label, 0.0 if type == TwoDtReader.TYPE_TAB else LabelPeek.SLACK)
+			label.minimum_size_changed.connect(cut)
+			node.resized.connect(cut)
 	label.text = text
 	if int(label.horizontal_alignment) == HORIZONTAL_ALIGNMENT_CENTER:
 		_hold_centred_overrun(label)
@@ -382,6 +387,13 @@ static func _hold_centred_overrun(label: Label) -> void:
 		d = 2.0 * ceilf(over / 2.0) - over
 	if label.offset_left != -d:
 		label.offset_left = -d
+
+## A CNIFStatic's text too long for it is cut as a CIFStatic's (LabelPeek;
+## MEASURED on the bar at the bottom).
+static func _cut(label: Label, slack: float) -> void:
+	var parent := label.get_parent() as Control
+	if parent != null:
+		LabelPeek.cut(label, parent.size.x, slack)
 
 ## The grow direction that keeps an overrunning text aligned the way its
 ## record says (0 left / top, 1 centre, 2 right / bottom -- the inferred

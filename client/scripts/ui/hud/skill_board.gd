@@ -88,6 +88,10 @@ signal scrolled(first_row: int)
 
 const TAB_ON := "interface\\ifcommon\\com_tab_on.ddj"
 const TAB_OFF := "interface\\ifcommon\\com_tab_off.ddj"
+## MEASURED in the current client: the chosen category's title is bold, and the
+## titles of the masteries not chosen are grey.
+const SELECTED_EMBOLDEN := 0.6
+const MASTERY_OFF_COLOUR := Color8(185, 185, 185)
 const MASTERY_TAB_ON := "interface\\skill\\skl_mastery_tab_on.ddj"
 const MASTERY_TAB_OFF := "interface\\skill\\skl_mastery_tab_off.ddj"
 const BOARD_LAYOUT := "resinfo\\ifskillboard.txt"
@@ -335,6 +339,9 @@ func _build_category_tabs(titles: Array, selected: int) -> void:
 		# tab's 60x24 (CIFButton draws its caption with the static's draw).
 		var btn := _tab(TAB_ON, TAB_OFF, category_tab_rect(i), String(titles[i]),
 			Rect2(Vector2.ZERO, CATEGORY_TAB_SIZE), i == selected, VERTICAL_ALIGNMENT_CENTER)
+		if i == selected and builder != null and builder.font_at(0) != null:
+			var title := btn.get_node("Title") as Label
+			title.add_theme_font_override("font", FontOversampling.bold(builder.font_at(0), SELECTED_EMBOLDEN))
 		btn.name = "CategoryTab%d" % i
 		btn.pressed.connect(func() -> void: category_selected.emit(i))
 		strip.add_child(btn)
@@ -347,6 +354,8 @@ func _build_mastery_tabs(titles: Array, selected: int) -> void:
 	for i in range(titles.size()):
 		var btn := _tab(MASTERY_TAB_ON, MASTERY_TAB_OFF, mastery_tab_rect(i), String(titles[i]),
 			MASTERY_TITLE_RECT, i == selected, VERTICAL_ALIGNMENT_TOP)
+		if i != selected:
+			(btn.get_node("Title") as Label).add_theme_color_override("font_color", MASTERY_OFF_COLOUR)
 		btn.name = "MasteryTab%d" % i
 		btn.pressed.connect(func() -> void: mastery_selected.emit(i))
 		strip.add_child(btn)

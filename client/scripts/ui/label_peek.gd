@@ -59,6 +59,14 @@ static func cut(label: Label, width: float, slack: float = SLACK) -> bool:
 
 ## The child follows the label's text, size, colour and font.
 static func _refresh(label: Label, face: Label) -> void:
+	# A label given several lines after it was cut shows itself again.
+	var lines := label.autowrap_mode != TextServer.AUTOWRAP_OFF or label.text.contains("\n")
+	if face.visible == lines:
+		face.visible = not lines
+		label.visible_characters = -1 if lines else 0
+		label.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING if lines else TextServer.OVERRUN_TRIM_ELLIPSIS
+	if lines:
+		return
 	face.horizontal_alignment = label.horizontal_alignment
 	face.vertical_alignment = label.vertical_alignment
 	_dress(face, label)
@@ -133,7 +141,7 @@ func _under_mouse() -> Label:
 		if l == null:
 			_labels.remove_at(i)
 			continue
-		if not l.is_visible_in_tree() or not Rect2(Vector2.ZERO, l.size).has_point(l.get_global_transform_with_canvas().affine_inverse() * _mouse):
+		if not l.is_visible_in_tree() or l.visible_characters != 0 or not Rect2(Vector2.ZERO, l.size).has_point(l.get_global_transform_with_canvas().affine_inverse() * _mouse):
 			continue
 		# The label lets the mouse through: what is under it must be its own
 		# window's, not one that covers it.

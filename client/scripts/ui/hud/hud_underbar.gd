@@ -238,6 +238,10 @@ const SLOT_COUNT := EXT_SLOT_BASE + EXT_BARS_MAX * EXT_PAGES_MAX * 10
 ## `.txt` builder's slots had them (UiBuilder._build_slot).
 const ICON_NODE := "ItemIcon"
 const COUNT_NODE := "CountLabel"
+const ID_SKILL_CAPTION := 11
+const SKILL_CAPTION_KEY := "PARAM_SEXP"
+const SKILL_CAPTION_X := 40.0
+const SKILL_CAPTION_WIDTH := 88.0
 
 var _ui_builder: UiBuilder
 var _media_pk2: Pk2Reader
@@ -321,7 +325,28 @@ func setup(file: Variant = null) -> void:
 	_menu = _nodes.get(ID_MENU)
 	_apply_create_state()
 	_wire()
+	_name_skill_experience()
 	UiBuilder.settle_authored_rects(bar_root)
+
+## The caption over the skill experience. READ in the current client, which gives
+## the file's "Skill point" (control 11) PARAM_SEXP and 88 px of width. MEASURED: it
+## starts at the gauge's left plus 6, at the left, and under the mouse its whole
+## text ends at the label's right edge.
+## OURS: only in the languages other than English, which keeps the file's.
+func _name_skill_experience() -> void:
+	var node := _nodes.get(ID_SKILL_CAPTION) as Control
+	if node == null or GameLanguage.code() == GameLanguage.ENGLISH:
+		return
+	var text := _ui_builder.resolve_text(SKILL_CAPTION_KEY)
+	if text == "" or text == SKILL_CAPTION_KEY:
+		return
+	var rect := Rect2(SKILL_CAPTION_X, node.position.y, SKILL_CAPTION_WIDTH, node.size.y)
+	node.position = rect.position
+	node.size = rect.size
+	node.set_meta(UiBuilder.AUTHORED_RECT_META, rect)
+	var label := _twodt.set_text(node, text)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	label.set_meta(LabelPeek.LEFT_META, true)
 
 func _load(file: Variant) -> TwoDtReader.TwoDtFile:
 	if file is TwoDtReader.TwoDtFile:

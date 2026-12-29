@@ -122,6 +122,10 @@ func _initialize() -> void:
 	window.position.x = 700
 	var edge := LabelPeek.show_full(cut)
 	_check(edge.position.x < -LabelPeek.BOX_SIDE, "and so where it would leave the screen")
+	cut.autowrap_mode = TextServer.AUTOWRAP_WORD
+	await process_frame
+	await process_frame
+	_check(cut.visible_characters == -1 and not (cut.get_node(LabelPeek.CUT_NAME) as Label).visible, "a label given several lines shows itself again")
 	GameLanguage.set_for_test("en")
 	print("label_peek_test: %d failures" % _failures if _failures > 0 else "label_peek_test: PASS")
 	quit(1 if _failures > 0 else 0)
