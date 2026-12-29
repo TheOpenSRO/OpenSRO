@@ -1,5 +1,15 @@
 # Release notes
 
+## v0.1.882 (2026-12-28)
+
+The camera matches the original, and infinite zoom
+
+- You now enter the world with the original's view: almost level and a little closer, instead of looking down from above. Teleports keep the view you have.
+- On a horse or another mount the camera sits higher, as in the original.
+- Two spots with a camera view of their own have it again when you arrive there.
+- New under Option, Extra Settings: Infinite camera zoom. It is off by default. With it on, the mouse wheel zooms out as far as you like.
+- Only the client changed; no server update is needed.
+
 ## v0.1.881 (2026-12-29)
 
 Monster attacks show their skill effects
@@ -173,14 +183,3 @@ Thousands of players can log in without stalling the server
 - When many players logged in or returned to town at once, the server could fall behind for minutes: monsters stood still, potions came late and characters died. That no longer happens for this reason.
 - Walking past places with a lot of loot on the ground costs the server far less.
 - Only the server changed. Your v0.1.862 game works with it as it is.
-
-## v0.1.862 (2026-12-28)
-
-Windows stay on top of the pet icons
-
-- Skills, inventory and the other windows now stay over the pet icons at the bottom right and the pet portrait beside the minimap. Before, opening the pet window once put them on top of everything.
-- Windows also stay over the target window and the area name banner.
-- The Ping / FPS box is no longer hidden behind the pet icons and portrait. It stays under the windows.
-- A window you open while the world map is up now comes out in front of the map.
-- An item dropped on the pet window goes to the pet, also where the pet window covers your inventory.
-- Only the client changed. Servers on v0.1.861 can stay as they are.
