@@ -499,8 +499,8 @@ LB = UB on every row (1.1, 1.2 on NPC_KT_SPECIAL's CH goods), so its prices
 never move: 4400 for a 4000 good.
 
 **The rewards (s:0x619690..0x6197f2), for a good sold at a profit:** the gold
-with reason 0x14 (a party's share, `FUN_005bd180` / `FUN_005bd510`, is OPEN:
-the seller keeps it all, OURS); the job exp `GObjPC::FUN_00410520`:
+with reason 0x14; a party's share is `FUN_005bd180` / `FUN_005bd510` (round 1267,
+`jobs.SharePartySale`, `partySalePlan`); the job exp `GObjPC::FUN_00410520`:
 `float32(profit x f)`, at least 1, f = 0.8 for a trader at scale 1, 0.5 at any
 other scale, 0.4 for a robber, 1.0 for a hunter -- with the scale before the
 goods leave (it runs before the removal); a trader's contribution

@@ -118,7 +118,7 @@ and the safe trade (802), the NPC thieves and hunters (804). Left: the OPEN item
       the client's NPC body lists (0xeedf08+0x294 / +0x2bc; the creatable bodies in id order stand
       in), the original's own-plate refresh after a mid-game wear or alias change.
 - [ ] **Specialty trade OPEN items:** the bargain goods' schedule (`-special-goods` stands in), the
-      0x42404 mode, `FUN_0061aa40`'s rule list, a party's share of a sale, the stock's write-back,
+      0x42404 mode, `FUN_0061aa40`'s rule list, the stock's write-back,
       the goods of a transport released with its dead rider, the safe-trade record a join creates
       (AQ 6). Timed job 7 (0x18d1) is built (round 1267, jobs.md). The CIFSpecialtyDeal calculator's
       OK and the Sell All packets are built (round 1159: `SpecialtyDealBox`,
