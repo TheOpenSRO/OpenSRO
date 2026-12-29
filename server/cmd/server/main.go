@@ -607,9 +607,9 @@ func gmSpecies() []gm.Species {
 // from its own tables, not from these). In this archive every base row is
 // level 110; the _L2/_L3 rows carry the lower levels.
 //
-// DISCLOSED: a unique's attack is monsterStatsForLevel's curve and it carries
-// no attack skill (AttackReuseMs, AttackRange and Skills are left unset, so
-// it answers every blow); its real skills (cols 83..92) are not read here.
+// With -monsters-csv and -nest-db-dir gmUniques gives each unique its
+// characterdata row's skills and tactics (buildUniqueAI/applyUniqueAI); with
+// no nest DB only the skills that carry an attack value are kept (OURS).
 var uniqueSpecs = []monsterSpec{
 	{Name: "Tiger Girl", CodeName: "MOB_CH_TIGERWOMAN", RefObjID: 1954, Rarity: 3, Level: 110, MaxHP: 299360, Defense: 42, BCRadius: 28, WalkSpeed: 20, RunSpeed: 90, Critical: 2},
 	{Name: "Isyutaru", CodeName: "MOB_KK_ISYUTARU", RefObjID: 2002, Rarity: 3, Level: 110, MaxHP: 2162306, Defense: 274, BCRadius: 10, WalkSpeed: 35, RunSpeed: 70, Critical: 2},
@@ -621,19 +621,52 @@ var uniqueSpecs = []monsterSpec{
 
 // gmUniques is uniqueSpecs as the GM console's species, with the stats a
 // roster spawn of the same row would get (gmSpecies' conversion, no place).
-func gmUniques(table *species.Table, lookup species.SkillLookup) []gm.Species {
+func gmUniques(table *species.Table, lookup species.SkillLookup, nestDB *nest.DB) []gm.Species {
 	out := make([]gm.Species, 0, len(uniqueSpecs))
+	var minions *minionCatalog
+	if table != nil && nestDB != nil {
+		minions = &minionCatalog{table: table, lookup: lookup, db: nestDB, byID: map[int64]*combat.MinionSpec{}}
+	}
 	for _, spec := range uniqueSpecs {
-		// Round 1290: with the monster species table, a unique takes its row's
-		// primary attack (cols 83..92 through the skills table), so its AI
-		// has a skill to swing; without it, the disclosed curve stands in.
+		plainName := spec.Name
+		var row species.Row
+		hasRow := false
 		if table != nil {
-			if row, ok := table.ByID(spec.RefObjID); ok {
+			if r, ok := table.ByID(spec.RefObjID); ok {
+				row, hasRow = r, true
 				spec, _ = specFromRow(spec, row, lookup)
+				spec.Name = plainName
 			}
 		}
-		attack, gold := monsterStatsForLevel(spec.Level, spec.Rarity)
-		out = append(out, gm.Species{Species: combatSpeciesOf(spec), MaxHP: spec.MaxHP, Defense: spec.Defense, Attack: attack, Gold: gold})
+		sp := combatSpeciesOf(spec)
+		// With the nest DB the unique's skills are filed the way its
+		// selector does (buildUniqueAI): attacks, summons and triggers in
+		// their own places. Without it the summon skills cannot be told
+		// apart, so only the ones that carry an attack value are kept (OURS).
+		if hasRow && nestDB != nil {
+			if tac := nestDB.OwnTactics(spec.RefObjID); tac != nil {
+				d := &hatchData{spec: spec, species: sp}
+				applyUniqueAI(d, buildUniqueAI(row, tac, nestDB, lookup, minions))
+				sp = d.species
+			}
+		} else if len(sp.Skills) > 0 && hasRow {
+			kept := sp.Skills[:0:0]
+			for _, sk := range sp.Skills {
+				if sk.AttMax > 0 {
+					kept = append(kept, sk)
+				}
+			}
+			if len(kept) > 0 {
+				p := kept[0]
+				sp.Skills = kept
+				sp.AttackReuseMs, sp.AttackRange, sp.AttackMin, sp.AttackMax = p.ReuseMs, p.Range, p.AttMin, p.AttMax
+			} else {
+				sp.Skills = nil
+			}
+		}
+		g := gmSpeciesOf(spec)
+		g.Species = sp
+		out = append(out, g)
 	}
 	return out
 }
@@ -2887,7 +2920,7 @@ func main() {
 		Chars: chars, Inv: inv, Equip: eq, Avatars: avatars, Items: refItems, Skills: skills,
 		Monsters: monsters, World: hub, Mana: manaTracker, Berserk: zerkTracker, Levels: levelTable,
 		Species: gmSpecies(), Zones: gmZones(), Logger: logger,
-		Uniques: gmUniques(speciesTable, speciesSkills), Parties: parties, Guilds: guilds, Silk: silkStore,
+		Uniques: gmUniques(speciesTable, speciesSkills, nestDB), Parties: parties, Guilds: guilds, Silk: silkStore,
 	}
 	if speciesTable != nil {
 		session.SetMaskSpecies(func(id int64) (session.MaskSpecies, bool) {
