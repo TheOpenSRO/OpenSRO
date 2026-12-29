@@ -30,7 +30,8 @@ jobs:
           # Keep generated commits out of dev. Only update when the count changes.
           file="repos/$GITHUB_REPOSITORY/contents/downloads.json"
           current=$(gh api "$file?ref=badges")
-          if [[ $(jq -r '.content | @base64d' <<< "$current") == "$badge" ]]; then
+          previous=$(jq -er '.content' <<< "$current" | base64 --decode)
+          if [[ "$previous" == "$badge" ]]; then
             exit 0
           fi
           gh api --method PUT "$file" --silent \
