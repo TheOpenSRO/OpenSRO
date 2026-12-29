@@ -7483,6 +7483,20 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1289 — A ridden transport's goods go with it when its owner dies (pull request #89 from Zeidev)
+
+**What.** Notes only; the server already behaved this way. When a trader dies riding a transport, the goods
+go with it and aren't laid on the ground.
+
+**READ.** The death `s:0x529b10` takes the ridden transport (`0x4fd7e0`) and calls `0x511f00` with kind 1 and
+operation 2 (`0x529bc2`..`0x529be2`; the twin at `0x52ce52`) -> `0x4fbe20` -> `0x4fa8b0`, whose kind 1
+(`0x4fa9d9`) runs the COS query `0x440120`, operation 1: `_DeleteCharCOS` (`0x440583`). Nothing on that path
+calls the bag drop (`0x4c3f60`); the dismissal does, at `0x511e5c`..`0x511e6b`.
+
+**INFERRED.** That the goods' rows go too: the shard procedure `_Reward_3Job_Related_Item` calls
+`_DeleteCharCOS_NoTX` under a comment that says it deletes the cart and the trade goods. The body of
+`_DeleteCharCOS` was not read.
+
 ## Round 1288 — Walk-in teleports, Capture the Flag's doors and doorway triggers at their own cells
 
 The user: "Let's make this 100% accurate to the game". Round 1286 left these as circles and lines.

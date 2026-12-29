@@ -1406,9 +1406,9 @@ func TradeInfoHandler() gateway.Handler {
 }
 
 // clearTransportBag empties a deleted transport's bag: one released with
-// its record when its owner dies riding it (PC_ReleaseCOS mode 1, no drop
-// call, READ s:0x529b10; what becomes of the goods is OPEN -- they go with
-// the deleted transport here, OURS) leaves no rows behind.
+// its record when its owner dies riding it (READ s:0x529b10 -> 0x511f00
+// kind 1/op 2 -> 0x440583, no drop call; that the goods go too is INFERRED,
+// docs/protocol/jobs.md "Death and dismissal") leaves no rows behind.
 func clearTransportBag(ctx context.Context, o *cosObj) {
 	d := cosWorld.depsNow()
 	if d.bags == nil {
