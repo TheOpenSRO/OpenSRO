@@ -7483,6 +7483,21 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1280 — Why the pickup pet takes nothing
+
+**What.** READ in the current client (0xad7ff0): a pickup pet's icon at the top right is tinted 0x80004b7e and has a help text
+for its state (record +0x40): 0 pickup is off (UIIT_MSG_COSPETERR_ICON_DISABLE2), 2 its bag is full (..._ICON_DISABLE1), 3 its
+owner's is (UIIT_MSG_STRGERR_INVENTORY_FULL), 4 the Specialty Goods Sack is (a bag this game does not have), 1 none. It is 1
+again when a full bag has room (0xdaf7a7, 0xdb22d8). Here the refusals 0x18b4 and 0x18b5 that the server already answers a pet's
+pickup with set 2 and 3. INFERRED: the tint lies over the icon. Also READ: the minimap's world map button has a help text
+(0xbc5c54).
+
+**Checked.** Every help text with a key the current client sets in code was compared with ours: what is left belongs to things this game
+does not have (the second growth pets, the union party, the party map pointer, the location pin, the survival arena, the
+balloon event, the extra block lists, the third alchemy slot).
+
+**Tests.** `hud_cos_test.gd`.
+
 ## Round 1279 — A name is covered letter by letter
 
 **Reported.** Names vanish when their character is a little out of sight; they should stay, behind what stands before them.

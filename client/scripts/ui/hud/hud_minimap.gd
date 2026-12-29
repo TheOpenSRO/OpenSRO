@@ -359,6 +359,9 @@ func setup(layout_data: Variant = null) -> void:
 	# to the world map -- no hotkey had to be invented for it.
 	if _btn_toggle_map != null:
 		_btn_toggle_map.pressed.connect(func() -> void: world_map_requested.emit())
+		# READ in the current client (0xbc5c54): button 8's help.
+		if _ui_builder != null:
+			HelpTips.set_tip(_btn_toggle_map, _ui_builder.resolve_text("UIIT_STT_TOGGLE_WORLD_MAP"))
 
 ## Where the nine tiles are drawn, READ from 0x661ce0 and vslot_013:
 ##

@@ -314,6 +314,8 @@
 		"packs.no_address": "The server's pack {pack} has no download address this client accepts ({reason}).",
 		"packs.no_folder": "Cannot create the folder for the server's packs: {folder}",
 		"packs.no_space": "Not enough free disk space for the server's packs: {need} needed, {free} free.",
+		"pet.bag_full": "Not enough space in pet inventory.",
+		"pet.pickup_off": "Pet pick-up disabled.",
 		"pin.checking": "Checking...",
 		"pin.choose": "Choose a pin code.\nOnly 4 digits allowed.",
 		"pin.confirm": "Enter the same pin code again.",

@@ -81,6 +81,9 @@ class Entry:
 	var command: HudCosCommand
 	## A second guild soldier: kept, but with no slot or strip of its own.
 	var hidden := false
+	## The bag that had no room at the pet's last refused pickup
+	## (HudCosStatus.Pickup), until it has.
+	var full := HudCosStatus.Pickup.FINE
 
 var _builder: UiBuilder
 var providers: Dictionary = {}
@@ -461,8 +464,41 @@ func _refresh_gauges(e: Entry) -> void:
 	var hgp := HudCosWindow.hgp_ratio(e.data.hgp) if e.kind == 3 else 0.0
 	if e.status != null:
 		e.status.set_ratios(hp, hgp)
+		if e.kind == 2:
+			_refresh_pickup(e)
 	if e.kind == 3 and pet_info != null and pet_info.uid == e.data.uid:
 		pet_info.set_ratios(hp, hgp)
+
+## 0x18b4 and 0x18b5: a pickup pet's own bag, or its owner's, had no room.
+func pickup_refused(uid: int, code: int) -> void:
+	var e: Entry = _entries.get(uid)
+	if e != null and (code == 0x18b4 or code == 0x18b5):
+		e.full = HudCosStatus.Pickup.PET_FULL if code == 0x18b4 else HudCosStatus.Pickup.OWNER_FULL
+
+## Round 1280: the icon's state, normal again once the bag has a free slot
+## (READ, 0xdaf7a7 and 0xdb22d8).
+func _refresh_pickup(e: Entry) -> void:
+	match e.full:
+		HudCosStatus.Pickup.PET_FULL:
+			if e.data.items.size() < e.data.inv_size:
+				e.full = HudCosStatus.Pickup.FINE
+		HudCosStatus.Pickup.OWNER_FULL:
+			var room := _p("bag_room")
+			if not room.is_valid() or int(room.call()) > 0:
+				e.full = HudCosStatus.Pickup.FINE
+	var state := e.full if (e.data.pet_option & CosNet.PICK_ON) != 0 else HudCosStatus.Pickup.OFF
+	if state != e.status.pickup:
+		var line := ""
+		# The first two are ..._ICON_DISABLE2 and 1, which older text tables lack
+		# and newer ones have in two languages.
+		match state:
+			HudCosStatus.Pickup.OFF:
+				line = Locale.t("pet.pickup_off")
+			HudCosStatus.Pickup.PET_FULL:
+				line = Locale.t("pet.bag_full")
+			HudCosStatus.Pickup.OWNER_FULL:
+				line = text("UIIT_MSG_STRGERR_INVENTORY_FULL", "The inventory is full.")
+		e.status.set_pickup(state, line)
 
 func _refresh_entry(e: Entry) -> void:
 	if e.command != null:

@@ -314,6 +314,8 @@
 		"packs.no_address": "Das Serverpaket {pack} hat keine Downloadadresse, die dieser Client annimmt ({reason}).",
 		"packs.no_folder": "Der Ordner für die Serverpakete kann nicht erstellt werden: {folder}",
 		"packs.no_space": "Nicht genug freier Speicherplatz für die Serverpakete: {need} nötig, {free} frei.",
+		"pet.bag_full": "Im Inventar des Haustiers ist nicht genug Platz.",
+		"pet.pickup_off": "Das Aufsammeln durch das Haustier ist ausgeschaltet.",
 		"pin.checking": "Wird geprüft...",
 		"pin.choose": "Wähle eine PIN.\nNur 4 Ziffern erlaubt.",
 		"pin.confirm": "Gib dieselbe PIN noch einmal ein.",

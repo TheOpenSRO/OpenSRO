@@ -469,6 +469,34 @@ func _manager_tests() -> void:
 	_check(rabbit.pet_option == 0xc3 and w.edit_flags == 0xc3 and w.radio_choice(HudCosWindow.ID_RADIO_SCOPE) == 1,
 		"0xB420 applies the flags to the record and the page")
 
+	# Round 1280: why the pickup pet takes nothing.
+	var slot := cos.status_of(3)
+	var tip := func() -> String:
+		cos._process(0.0)
+		return HelpTips.tip_text(slot)
+	_check(tip.call() == "" and (slot._tint == null or not slot._tint.visible), "a pet that picks up has a plain icon")
+	cos.setting_applied(3, CosNet.SETTING_PICKUP, 0x43)
+	_check(tip.call() == "Pet pick-up disabled." and slot.pickup == HudCosStatus.Pickup.OFF, "pickup off: the icon says so (got '%s')" % tip.call())
+	cos.setting_applied(3, CosNet.SETTING_PICKUP, 0xc3)
+	var pet_items: Dictionary = rabbit.items
+	var pet_size := rabbit.inv_size
+	rabbit.items = {0: null}
+	rabbit.inv_size = 1
+	cos.pickup_refused(3, 0x18b4)
+	_check(tip.call() == "Not enough space in pet inventory.", "0x18b4: the pet's bag is full (got '%s')" % tip.call())
+	rabbit.items = {}
+	_check(tip.call() == "", "... until it has a free slot")
+	rabbit.items = pet_items
+	rabbit.inv_size = pet_size
+	var room := [0]
+	cos.providers["bag_room"] = func() -> int: return room[0]
+	cos.pickup_refused(3, 0x18b5)
+	_check(tip.call() == "The inventory is full.", "0x18b5: the owner's bag is full (got '%s')" % tip.call())
+	room[0] = 1
+	_check(tip.call() == "" and slot.pickup == HudCosStatus.Pickup.FINE, "... until it has room")
+	cos.pickup_refused(3, 0x1806)
+	_check(tip.call() == "", "another refusal leaves the icon alone")
+
 	# The current COS moves: the window follows, keeping the page where it can.
 	cos.make_current(2)
 	_check(w.cos_uid == 2 and w.page == HudCosWindow.PAGE_INFO and tabs_disabled(w, 1) and tabs_disabled(w, 2),

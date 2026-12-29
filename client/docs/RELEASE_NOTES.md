@@ -1,5 +1,15 @@
 # Release notes
 
+## v0.1.878 (2026-12-28)
+
+Names stand in the world again
+
+- A name no longer disappears when its character is partly out of sight. A post, wall or tree covers only the letters behind it, and the rest stays readable, as in the original.
+- The same goes for titles, guild lines and crests, job and party marks, and the names of dropped items.
+- This works with the Vulkan and Direct3D 12 renderer (Forward+). With the OpenGL one (Compatibility), a name still shows or hides as a whole, but it now stays when any part of it is in the clear, even if the character is hidden.
+- The Auto Run action writes its sentence again instead of "world.auto_run" (since v0.1.875).
+- Only the client changed; no server update is needed.
+
 ## v0.1.877 (2026-12-28)
 
 Appoint a new party master
@@ -187,17 +197,3 @@ Auto-equip keeps higher-degree gear
 - Auto-equip leaves higher-degree items equipped and fills the other slots as usual. This works for both button presses and teleport upgrades.
 - The Auto-equip button disappears once you have the last gear your server offers. Server owners need OpenFilter v0.3.1 for the button change.
 - A successful monster mask or mount summon ends the hide buff. If the game refuses the action, you stay hidden and keep the item. Thanks to Zeidev for #69.
-
-## v0.1.858 (2026-12-27)
-
-NPC shops, bot trading and movement fixes
-
-- Shops and storage now need an open NPC within reach, as in the original game. (Zeidev, #60)
-- The built-in bot opens the NPC's store before it buys or sells. Older versions of the bot cannot trade on an updated server, so please update.
-- Items, potions included, cannot be used while you have an NPC open. Close its window first. (Zeidev, #68)
-- Closing the quest reward window without taking the reward no longer keeps other NPCs from answering.
-- If an NPC is ever left open without a window, the game now closes it for you, so your next potion works.
-- Moving, equipping, buying, selling and storing items now stops your walk, as do quest and event items and opening an NPC. (Zeidev, #62, #63, #64, #65)
-- A dead character can no longer move, equip or trade items. (Zeidev, #66)
-- Opening an NPC ends the hide buff. (Zeidev, #67)
-- Server owners: publish this client to your players before you update the server. Older clients can lose the use of potions until they teleport.

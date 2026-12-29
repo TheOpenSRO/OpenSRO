@@ -314,6 +314,8 @@
 		"packs.no_address": "Sunucunun {pack} paketinde bu istemcinin kabul ettiği bir indirme adresi yok ({reason}).",
 		"packs.no_folder": "Sunucu paketleri için klasör oluşturulamıyor: {folder}",
 		"packs.no_space": "Sunucu paketleri için yeterli disk alanı yok: {need} gerekli, {free} boş.",
+		"pet.bag_full": "Pet envanterinde yeterli alan yok.",
+		"pet.pickup_off": "Pet toplama özelliği devre dışı.",
 		"pin.checking": "Kontrol ediliyor...",
 		"pin.choose": "Bir PIN kodu seç.\nYalnızca 4 rakam.",
 		"pin.confirm": "Aynı PIN kodunu tekrar gir.",

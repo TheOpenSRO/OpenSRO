@@ -25,8 +25,10 @@ class_name HudCosStatus
 ##   a right release does the same and then runs command 0 (vslot_033
 ##   0x7a8af0). The manager acts on the two signals.
 ##
-## OPEN (client_ui.md section 6): the icon's own tooltip (slot type 0x27) and
-## control 0xd7 of the message map (the 0x70C7 sell request) are not built.
+## - Round 1280: a pickup pet that takes nothing has its icon tinted and says
+##   why under the mouse (READ in the current client, 0xad7ff0; set_pickup).
+##
+## OPEN (client_ui.md section 6): control 0xd7 of the message map (the 0x70C7 sell request) is not built.
 
 const LAYOUT := "resinfo\\ifcosstatus.txt"
 
@@ -57,6 +59,13 @@ const CREATE_SIZE := Vector2(44, 56)
 const RIGHT_INSET := 172
 const PITCH := 48
 const TOP := 2
+
+## What keeps a pickup pet from taking anything (0xad7ff0 reads the record's
+## +0x40). State 4, the Specialty Goods Sack, is a bag this
+## game does not have.
+enum Pickup { OFF = 0, FINE = 1, PET_FULL = 2, OWNER_FULL = 3 }
+## 0x80004b7e over the icon.
+const PICKUP_TINT := Color8(0x00, 0x4b, 0x7e, 0x80)
 
 ## A left press on the slot (make current, target it).
 signal pressed_left
@@ -155,6 +164,24 @@ func setup_kind(client_kind: int, icon_path: String) -> void:
 	if icon != null:
 		icon.texture = _builder.load_texture(icon_path) if _builder != null and icon_path != "" else null
 		icon.modulate = Color(1, 1, 1, 1)   # alpha 0xff (READ)
+
+var pickup := Pickup.FINE
+var _tint: ColorRect
+
+## The icon's tint and help for a pickup state; `line` is its text.
+func set_pickup(state: Pickup, line: String) -> void:
+	if state == pickup:
+		return
+	pickup = state
+	HelpTips.set_tip(self, line if state != Pickup.FINE else "")
+	if _tint == null and icon != null:
+		_tint = ColorRect.new()
+		_tint.color = PICKUP_TINT
+		_tint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		icon.add_child(_tint)
+		_tint.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if _tint != null:
+		_tint.visible = state != Pickup.FINE
 
 func _resize_art(n: Control, art: TextureRect, ddj: String, s: Vector2) -> void:
 	if n == null:

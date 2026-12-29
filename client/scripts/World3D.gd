@@ -47679,6 +47679,8 @@ func _on_cos_pick_or_attack_result(d: Dictionary) -> void:
 		CosNet.COMMAND_PICK:
 			if not bool(d.get("ok", false)):
 				_pet_pickup.refused(uid, int(d.get("item", 0)), int(d.get("code", 0)), Time.get_ticks_msec())
+				if _hud_cos != null:
+					_hud_cos.pickup_refused(uid, int(d.get("code", 0)))
 		CosNet.COMMAND_ATTACK:
 			if not bool(d.get("ok", false)):
 				_cos_attack_target.erase(uid)
@@ -47766,6 +47768,7 @@ func _hud_cos_setup() -> void:
 		"screen_height": func() -> int: return int(get_viewport().get_visible_rect().size.y),
 		"item_lookup": func(bag_index: int): return NetClient.last_inventory_instances.get(bag_index),
 		"bag_item": _bag_item_or_stack,
+		"bag_room": func() -> int: return _hud_panels.free_bag_slots() if _hud_panels != null else 1,
 		"pick_up": func(what: Dictionary, icon, source, at) -> bool:
 			return _hud_panels.pick_up_icon(what, icon, source, at) if _hud_panels != null else false,
 		"bubble_tip": func(control, source) -> void:

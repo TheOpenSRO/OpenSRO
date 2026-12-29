@@ -314,6 +314,8 @@
 		"packs.no_address": "El paquete {pack} del servidor no tiene una dirección de descarga que este cliente acepte ({reason}).",
 		"packs.no_folder": "No se puede crear la carpeta para los paquetes del servidor: {folder}",
 		"packs.no_space": "No hay espacio suficiente para los paquetes del servidor: se necesitan {need}, hay {free} libres.",
+		"pet.bag_full": "No hay espacio suficiente en el inventario de la mascota.",
+		"pet.pickup_off": "La recogida de la mascota está desactivada.",
 		"pin.checking": "Comprobando...",
 		"pin.choose": "Elige un PIN.\nSolo se permiten 4 dígitos.",
 		"pin.confirm": "Introduce el mismo PIN otra vez.",
