@@ -4,6 +4,7 @@
   <a href="https://discord.gg/kFeVtDX35"><img alt="Join OpenSRO on Discord" src="https://img.shields.io/badge/Discord-5865F2?style=for-the-badge&amp;logo=discord&amp;logoColor=white"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/License-MIT-257749?style=for-the-badge"></a>
   <a href="https://opensro.org/"><img alt="OpenSRO website" src="https://img.shields.io/badge/Website-B8301F?style=for-the-badge"></a>
+  <a href="https://github.com/TheOpenSRO/OpenSRO/releases"><img alt="Total downloads across all OpenSRO releases" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FTheOpenSRO%2FOpenSRO%2Fbadges%2Fdownloads.json&amp;style=for-the-badge"></a>
 </p>
 
 OpenSRO is an independent, open-source implementation of Silkroad Online, built from scratch.

@@ -1,0 +1,39 @@
+name: Total downloads badge
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  downloads:
+    if: github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Count public release assets and update the badges branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The standard badge only counts the first page of releases.
+          counts=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '.[] | select(.draft == false) | .assets[] | .download_count')
+          total=$(python3 -c 'import sys; print(f"{sum(map(int, sys.stdin)):,}")' <<< "$counts")
+          badge=$(jq -cn --arg total "$total" \
+            '{schemaVersion:1, label:"Total downloads", message:$total, color:"1673B1"}')
+
+          # Keep generated commits out of dev. Only update when the count changes.
+          file="repos/$GITHUB_REPOSITORY/contents/downloads.json"
+          current=$(gh api "$file?ref=badges")
+          if [[ $(jq -r '.content | @base64d' <<< "$current") == "$badge" ]]; then
+            exit 0
+          fi
+          gh api --method PUT "$file" --silent \
+            -f branch=badges -f sha="$(jq -r .sha <<< "$current")" \
+            -f message="Refresh total downloads ($total)" \
+            -f content="$(base64 -w0 <<< "$badge")"
