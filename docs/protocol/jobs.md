@@ -572,8 +572,9 @@ Desc128_4 names (STORE_TD_GATE -> GATE_TD) with option 1.
 or its dismissal (0x70C6, killer 0) lays every stack of its bag on the ground,
 goods with no owner, anything else the killer's; a "_QT_" code name is not
 dropped. Placement round the transport is OURS (the kill drop's ring). A
-transport ridden when its owner dies is released with no drop call (READ);
-what becomes of its goods is OPEN -- OpenSRO deletes them with it.
+transport ridden when its owner dies is released with no drop call (READ
+s:0x4ef380 -> ReleaseCOS(kind 1, COS_OP_DELETE), s:0x4c9b50); its goods are
+deleted with it, not laid on the ground, as OpenSRO does.
 
 **Picking goods up (`FUN_00525dc0`):** a trader only goods bought under his
 own alias (0x1863), a robber only someone else's (0x186f), a hunter none
