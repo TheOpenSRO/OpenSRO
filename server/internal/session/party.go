@@ -89,7 +89,8 @@ func sendParty(sess *gateway.Session, op uint16, data []byte) {
 }
 
 // PartyHandler returns the handler for the party's client messages: 0x7060
-// create, 0x7061 leave, 0x7062 invite, 0x7063 kick and the 0x3080 answer.
+// create, 0x7061 leave, 0x7062 invite, 0x7063 kick, 0x706e appoint and the
+// 0x3080 answer.
 func PartyHandler(d PartyDeps) gateway.Handler {
 	// Round 869 lane W2: a member's record at a hand-off in (clusterparty.go).
 	dd := d
@@ -109,6 +110,8 @@ func PartyHandler(d PartyDeps) gateway.Handler {
 			handlePartyLeave(ctx, sess, d)
 		case party.OpKick:
 			handlePartyKick(ctx, sess, p.Data, d)
+		case party.OpAppoint:
+			handlePartyAppoint(sess, p.Data, d)
 		}
 		return nil
 	}
@@ -528,6 +531,47 @@ func handlePartyKick(ctx context.Context, sess *gateway.Session, data []byte, d 
 	}
 }
 
+// handlePartyAppoint is 0x706e (round 1278): the leader hands the party to
+// another member. The message is READ in the current client; the server's rules
+// are OURS, those of a kick, and every member gets the kind 9 a leader's leave
+// sends. JID 0 asks whether this server appoints at all: an older one does not
+// answer, and the client keeps its button grey.
+func handlePartyAppoint(sess *gateway.Session, data []byte, d PartyDeps) {
+	jid, err := party.DecodeTarget(data)
+	if err != nil || d.Hub == nil {
+		return
+	}
+	if jid == 0 {
+		sendParty(sess, party.OpAppointAck, []byte{1})
+		return
+	}
+	me, ok := d.Hub.EntityBySession(sess.ID())
+	if !ok {
+		return
+	}
+	p, in := d.Parties.Get(me.CharacterID)
+	if !in {
+		return
+	}
+	for _, m := range p.Members {
+		if m.JID() != jid {
+			continue
+		}
+		if after := d.Parties.Appoint(me.CharacterID, m.CharacterID); after != nil {
+			sendLeader(after)
+		}
+		return
+	}
+}
+
+// sendLeader tells p's members who leads it (0x3864 kind 9).
+func sendLeader(p *party.Party) {
+	msg := party.EncodeLeader(p.LeaderJID())
+	for _, m := range p.Members {
+		sendParty(m.Session, party.OpEvent, msg)
+	}
+}
+
 // removeMember takes characterID out of its party and tells the members (READ,
 // SM 0x44f580; GS CMainProcess::FUN_005bc390): a party of two is dissolved,
 // both told by kind 1 with 0x2c0b; otherwise every member, the leaver
@@ -552,10 +596,7 @@ func (d PartyDeps) removeMember(characterID int64, reason uint8) {
 		sendParty(m.Session, party.OpEvent, left)
 	}
 	if r.NewLeader != 0 {
-		msg := party.EncodeLeader(party.JIDOf(r.NewLeader))
-		for _, m := range r.After.Members {
-			sendParty(m.Session, party.OpEvent, msg)
-		}
+		sendLeader(r.After)
 	}
 }
 

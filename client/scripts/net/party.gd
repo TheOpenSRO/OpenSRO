@@ -24,6 +24,8 @@ const OP_LEAVE := 0x7061           ## C->S empty (c:0x81cad0)
 const OP_INVITE := 0x7062          ## C->S u32 target world id (c:0x81c8f0)
 const OP_INVITE_ACK := 0xb062      ## S->C u8 result; 2: u16 code (c:0x8800b0)
 const OP_KICK := 0x7063            ## C->S u32 member JID (c:0x81cb70)
+const OP_APPOINT := 0x706e         ## C->S u32 member JID (READ, the current client's 0xf38ec0); 0 asks whether the server appoints (OURS)
+const OP_APPOINT_ACK := 0xb06e     ## S->C [1]: it does (OURS; an older server is silent)
 const OP_JOIN_ACK := 0xb067        ## S->C u8 result; 1: u32 own JID; 2: u16 code (c:0x880120)
 const OP_PARTY_INFO := 0x3065      ## S->C the whole party (c:0x883cc0)
 const OP_REQUEST := 0x3080         ## S->C invitation; C->S its answer (c:0x88aa60 / c:0x81cc30)
@@ -383,6 +385,10 @@ static func encode_leave() -> PackedByteArray:
 
 ## 0x7063: banish a member (leader only).
 static func encode_kick(member_jid: int) -> PackedByteArray:
+	return Writer.new().u32(member_jid).data
+
+## 0x706e: make a member the leader (leader only).
+static func encode_appoint(member_jid: int) -> PackedByteArray:
 	return Writer.new().u32(member_jid).data
 
 ## 0x3080 answer to a party invitation: yes [1][1], no [2][u16 code] where

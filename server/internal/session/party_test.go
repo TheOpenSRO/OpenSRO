@@ -396,6 +396,41 @@ func TestPartyKickLeaveAndSuccession(t *testing.T) {
 	}
 }
 
+// TestPartyAppoint: only the leader appoints, and only another member; then
+// everybody hears the new leader, who can appoint in turn (round 1278).
+func TestPartyAppoint(t *testing.T) {
+	w := newPartyWorld(t)
+	w.form(t, "Aria", "Bram", party.FlagExpShare)
+	w.join(t, "Aria", "Cato", "Aria", "Bram")
+	refused := func(who string, data []byte) {
+		t.Helper()
+		w.c[who].send(party.OpAppoint, data)
+		w.c["Cato"].none(party.OpEvent)
+		if p, _ := w.parties.Get(w.ids["Aria"]); p.LeaderID != w.ids["Aria"] {
+			t.Fatalf("%s's request made %d the leader", who, p.LeaderID)
+		}
+	}
+	refused("Bram", party.EncodeTarget(w.jid("Cato")))
+	refused("Bram", party.EncodeTarget(w.jid("Bram")))
+	refused("Aria", party.EncodeTarget(w.jid("Aria")))
+	refused("Aria", party.EncodeTarget(w.jid("Dara")))
+	refused("Aria", []byte{1})
+	w.c["Aria"].send(party.OpAppoint, party.EncodeTarget(0))
+	if p := w.c["Aria"].next(party.OpAppointAck); len(p.Data) != 1 || p.Data[0] != 1 {
+		t.Fatalf("asked whether it appoints, the server said % x", p.Data)
+	}
+	for _, step := range [][2]string{{"Aria", "Cato"}, {"Cato", "Bram"}} {
+		w.c[step[0]].send(party.OpAppoint, party.EncodeTarget(w.jid(step[1])))
+		for _, n := range []string{"Aria", "Bram", "Cato"} {
+			if e := expectEvent(t, w.c[n]); e.Kind != party.EventLeader || e.JID != w.jid(step[1]) {
+				t.Fatalf("%s heard %+v, want %s leading", n, e, step[1])
+			}
+		}
+	}
+	w.c["Cato"].send(party.OpKick, party.EncodeTarget(w.jid("Aria")))
+	w.c["Aria"].none(party.OpEvent)
+}
+
 // TestPartyLogoutRemovesWithReasonOne: a member who disconnects is removed
 // with reason 1.
 func TestPartyLogoutRemovesWithReasonOne(t *testing.T) {

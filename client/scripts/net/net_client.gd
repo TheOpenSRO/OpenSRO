@@ -2340,6 +2340,7 @@ func withdraw_mastery(potion_id: int, mastery_id: int, target: int) -> void:
 func _init() -> void:
 	# The invitation's auto-decline (PartyState._on_request) answers without
 	# the player.
+	party.ask_appoint.connect(func() -> void: party_appoint(0))
 	party.send_answer.connect(func(payload: PackedByteArray) -> void: _send(PartyNet.OP_REQUEST, payload))
 	# The quest messages (round 785).
 	quest.send = func(op: int, payload: PackedByteArray) -> void: _send(op, payload)
@@ -2457,6 +2458,10 @@ func party_leave() -> void:
 ## 0x7063: banish a member (the leader's row button, c:0x81cb70).
 func party_kick(member_jid: int) -> void:
 	_send(PartyNet.OP_KICK, PartyNet.encode_kick(member_jid))
+
+## 0x706e: hand the party to a member (round 1278).
+func party_appoint(member_jid: int) -> void:
+	_send(PartyNet.OP_APPOINT, PartyNet.encode_appoint(member_jid))
 
 ## 0x3080: the invitation box's answer (c:0x81cc30 / 0x81cd20 / 0x81ce00 /
 ## 0x81cef0). Nothing is sent when no invitation is showing.
@@ -3908,7 +3913,7 @@ func _dispatch(p: Packet) -> void:
 				skill_moved.emit(sm)
 		PartyNet.OP_CREATE_ACK, PartyNet.OP_INVITE_ACK, PartyNet.OP_JOIN_ACK, \
 				PartyNet.OP_PARTY_INFO, PartyNet.OP_REQUEST, PartyNet.OP_EVENT, \
-				PartyNet.OP_ITEM_NOTICE:
+				PartyNet.OP_ITEM_NOTICE, PartyNet.OP_APPOINT_ACK:
 			# Round 834: 0x3080 kind 1 is the exchange's (c:0x88aa60 case 1).
 			if p.opcode == PartyNet.OP_REQUEST and p.data.size() >= 5 and p.data[0] == ExchangeNet.REQUEST_KIND:
 				exchange_requested.emit(p.data.decode_u32(1))

@@ -216,6 +216,41 @@ func fakeHub() (*Hub, *[]*fakeTimer) {
 	return h, &timers
 }
 
+// Appointing keeps the join order, so a leader who then leaves is followed by
+// the longest-standing member, and the match entry follows each time.
+func TestAppointKeepsTheOrderAndMovesTheEntry(t *testing.T) {
+	h := NewHub()
+	a, b, c := Member{CharacterID: 1}, Member{CharacterID: 2}, Member{CharacterID: 3}
+	p, err := h.Form(a, b, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.Add(p.ID, c); err != nil {
+		t.Fatal(err)
+	}
+	h.SetListing(1, 77, 0)
+	if h.Appoint(2, 3) != nil || h.Appoint(1, 1) != nil || h.Appoint(1, 9) != nil || h.Appoint(9, 1) != nil {
+		t.Fatal("an appointment that must fail did not")
+	}
+	got := h.Appoint(1, 3)
+	if got == nil || got.LeaderID != 3 || got.Leader().CharacterID != 3 || got.Members[0].CharacterID != 1 {
+		t.Fatalf("after the appointment: %+v", got)
+	}
+	if n, _, ok := h.Listing(3); !ok || n != 77 {
+		t.Fatalf("the entry is with %d %v", n, ok)
+	}
+	if _, _, ok := h.Listing(1); ok {
+		t.Fatal("the old leader kept the entry")
+	}
+	r, err := h.Remove(3, ReasonLeave)
+	if err != nil || r.NewLeader != 1 {
+		t.Fatalf("after the leader left: %+v %v", r, err)
+	}
+	if n, _, ok := h.Listing(1); !ok || n != 77 {
+		t.Fatalf("the entry did not come back: %d %v", n, ok)
+	}
+}
+
 func TestInviteTimesOutAfterThirtySeconds(t *testing.T) {
 	h, timers := fakeHub()
 	var timedOut []Invite

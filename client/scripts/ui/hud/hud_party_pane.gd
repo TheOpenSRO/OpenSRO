@@ -50,6 +50,8 @@ signal create_requested(target_world_id: int)
 signal invite_requested(target_world_id: int)
 signal leave_requested
 signal kick_requested(member_jid: int)
+## The leader appoints a member, not yet confirmed (round 1278).
+signal appoint_requested(member_jid: int)
 signal match_requested
 ## Set pressed out of a party: open the settings dialog (child 70, 0x6d61e0).
 signal settings_requested
@@ -82,6 +84,7 @@ func _init(builder: UiBuilder, pane: Control, party: PartyState) -> void:
 	_pane = pane
 	state = party
 	_build_rows()
+	_build_appoint()
 	_wire_buttons()
 	state.changed.connect(refresh)
 	state.member_updated.connect(_on_member_updated)
@@ -140,6 +143,7 @@ func _build_rows() -> void:
 		built.name = "PartySlot"
 		slot.add_child(built)
 		UiBuilder.settle_authored_rects(built)
+		_make_selectable(slot, built, i)
 		var btn := built.get_node_or_null("GDR_PTYSLOT_BTN_EXITFROMPARTY") as BaseButton
 		if btn != null:
 			btn.pressed.connect(_on_row_button.bind(i))
@@ -159,11 +163,96 @@ func _wire_buttons() -> void:
 		# READ in the current client: child 0x6d's help, with the key.
 		HelpTips.set_tip(match_b, func() -> String:
 			return HudUnderbar._with_key(_text("UIIT_STT_TOGGLE_CONTENTS_MENU_PARTYMATCH", "Party Match ( %s )"), "partymatch"))
+	var appoint := node("GDR_PTY_BTN_DELEGATE_BOSS") as BaseButton
+	if appoint != null:
+		appoint.pressed.connect(press_appoint)
 	var dismiss := node("GDR_PTYSLOT_BTN_EXITFROMPARTY") as BaseButton
 	if dismiss != null:
 		dismiss.pressed.connect(press_dismiss)
 		# Create sets its text once (UIIT_STT_PARTY_DISSOLVE, 0x6d70e0..).
 		_set_button_text(dismiss, _text("UIIT_STT_PARTY_DISSOLVE", "Dismiss"))
+
+# --- Appointing a leader (round 1278) ----------------------------------------
+#
+# READ in the current client: the row of buttons is Invite, Set, Party match
+# and Appoint, each 76x24, at x 9, 99, 189 and 278 of the window; the member is
+# the selected row's (0xf38080), whose bar is com_bar01select_ (0xf3bcb0).
+
+const BUTTONS := [["GDR_PTY_BTN_INVITE", 9], ["GDR_PTY_BTN_SETTING", 99],
+	["GDR_PTY_BTN_MATCH", 189], ["GDR_PTY_BTN_DELEGATE_BOSS", 278]]
+const BUTTON_SIZE := Vector2i(76, 24)
+
+## The JID of the row clicked last, 0 for none.
+var selected_jid := 0
+
+func _build_appoint() -> void:
+	var match_b := node("GDR_PTY_BTN_MATCH")
+	if match_b == null or _builder == null:
+		return
+	var holder := match_b.get_parent()
+	for spec: Array in BUTTONS:
+		var old := node(spec[0])
+		var def := UiLayoutParser.ControlDef.new()
+		def.name = spec[0]
+		def.type = "CIFButton"
+		def.rect = Rect2i(Vector2i(spec[1], int(match_b.position.y)), BUTTON_SIZE)
+		def.ddj = "interface\\ifcommon\\com_button.ddj"
+		def.halign = 1
+		def.valign = 1
+		def.text = {"GDR_PTY_BTN_INVITE": "UIIT_CTL_INVITE_PARTY", "GDR_PTY_BTN_SETTING": "UIIT_CTL_PARTY_SETTING",
+			"GDR_PTY_BTN_MATCH": "UIIT_CTL_PARTYMATCH_MAINBUTTEN"}.get(spec[0], "UIIT_CTL_PARTY_APPOINT_MASTER")
+		var b := _builder.build_control(def)
+		if b == null:
+			continue
+		if old != null:
+			old.name = "Old" + String(spec[0])
+			holder.remove_child(old)
+			old.queue_free()
+		b.name = spec[0]
+		holder.add_child(b)
+		b.position = Vector2(def.rect.position)
+		b.size = Vector2(BUTTON_SIZE)
+	var appoint := node("GDR_PTY_BTN_DELEGATE_BOSS")
+	if appoint != null and _builder.resolve_text("UIIT_CTL_PARTY_APPOINT_MASTER") == "UIIT_CTL_PARTY_APPOINT_MASTER":
+		_set_button_text(appoint, "Appoint Party master")
+
+func _make_selectable(slot: Control, built: Control, i: int) -> void:
+	built.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for n in built.get_children():
+		if n is Control and not n is BaseButton:
+			(n as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var before := built.get_child_count()
+	_builder._add_row_bar_from(built, UiBuilder.ROW_BAR_SELECTED_DDJ, slot.size)
+	if built.get_child_count() > before:
+		var bar := built.get_child(before) as Control
+		bar.name = "SelectBar"
+		bar.visible = false
+		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		built.move_child(bar, 0)
+	slot.mouse_filter = Control.MOUSE_FILTER_STOP
+	slot.gui_input.connect(func(e: InputEvent) -> void:
+		var click := e as InputEventMouseButton
+		if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
+			select_row(i))
+
+func select_row(i: int) -> void:
+	var m := state.member_for_row(i) if state.in_party else null
+	selected_jid = m.jid if m != null else 0
+	_draw_selection()
+
+func _draw_selection() -> void:
+	if not state.in_party or state.member(selected_jid) == null:
+		selected_jid = 0
+	for i in ROWS:
+		var m := state.member_for_row(i) if state.in_party else null
+		_shown(row_node(i, "SelectBar"), m != null and m.jid == selected_jid)
+	_enable(node("GDR_PTY_BTN_DELEGATE_BOSS"), state.in_party and state.is_leader() and state.can_appoint)
+
+## Appoint (0xf38080): the leader, for the selected member; nothing when no
+## row is selected. The question is asked by the panels.
+func press_appoint() -> void:
+	if state.in_party and state.is_leader() and state.can_appoint and selected_jid != 0 and selected_jid != state.own_jid:
+		appoint_requested.emit(selected_jid)
 
 # --- The buttons -------------------------------------------------------------
 
@@ -226,6 +315,7 @@ func refresh() -> void:
 		_refresh_in_party()
 	else:
 		_refresh_out_of_party()
+	_draw_selection()
 
 ## The caption and the type line (0x6d5ef0): the type texts come from the
 ## settings block, so a player out of a party sees their own preferences.
@@ -237,6 +327,8 @@ func _refresh_caption() -> void:
 		if state.anyone_invite == 1:
 			text += " (" + _text("UIIT_STT_PARTY_JOIN_ANYONE", "Invitation of party member available") + ")"
 		cap.text = text
+		# READ in the current client: a static 333 wide, so a longer one is cut.
+		LabelPeek.cut(cap, 333.0)
 	_set_text(node("GDR_PTY_OPTION_EXP"),
 		_text("UIIT_STT_PARTY_EXP_SHARE" if state.exp_share == 1 else "UIIT_STT_PARTY_EXP_SELF",
 			"Exp Auto Share" if state.exp_share == 1 else "Exp Free-For-All"))

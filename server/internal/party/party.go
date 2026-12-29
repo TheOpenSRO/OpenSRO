@@ -277,9 +277,9 @@ func (m Member) job() uint8 {
 	return m.Job
 }
 
-// Party is a group of characters. Members[0] is the leader; the rest follow in
-// join order, so the longest-standing member is Members[1] (READ, SM 0x44e1a0
-// sets the leader to members[0] of a join-ordered vector).
+// Party is a group of characters. Members are in join order: the founder first,
+// who leads until it leaves (READ, SM 0x44e1a0 sets the leader to members[0] of
+// a join-ordered vector) or appoints another member (Hub.Appoint).
 type Party struct {
 	ID       uint32
 	LeaderID int64
@@ -289,6 +289,9 @@ type Party struct {
 
 // LeaderJID is the leader's id on the wire (party+0xc).
 func (p *Party) LeaderJID() uint32 { return JIDOf(p.LeaderID) }
+
+// Leader is the leading member.
+func (p *Party) Leader() Member { return p.Members[max(p.index(p.LeaderID), 0)] }
 
 // Full reports whether the party is at its cap.
 func (p *Party) Full() bool { return len(p.Members) >= p.Flags.Cap() }
@@ -477,7 +480,7 @@ func (h *Hub) Add(partyID uint32, m Member) (*Party, error) {
 	if !ok {
 		return nil, refuse(CodeCantFindParty)
 	}
-	if !JobsMatch(p.Members[0].job(), m.job()) {
+	if !JobsMatch(p.Leader().job(), m.job()) {
 		return nil, refuse(CodeUserMismatch)
 	}
 	if _, listed := h.listings[m.CharacterID]; listed {
@@ -517,6 +520,34 @@ func (h *Hub) Remove(characterID int64, reason uint8) (Removal, error) {
 	return r, err
 }
 
+// Appoint makes target the leader of the party leader leads (round 1278). The
+// members keep their order; the party's match entry goes to the new leader, as
+// it does when a leader leaves. It returns the party as it is then, nil when
+// leader leads none or target is not another member of it.
+func (h *Hub) Appoint(leader, target int64) *Party {
+	var snap *Snapshot
+	defer func() { h.notify(snap) }()
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	p, ok := h.parties[h.byChar[leader]]
+	if !ok || p.LeaderID != leader || target == leader || !p.Has(target) {
+		return nil
+	}
+	h.leadLocked(p, target)
+	snap = h.snapLocked(p.ID)
+	return p.clone()
+}
+
+// leadLocked passes p's leadership, and its listing, to characterID.
+func (h *Hub) leadLocked(p *Party, characterID int64) {
+	old := p.LeaderID
+	p.LeaderID = characterID
+	if l, ok := h.listings[old]; ok {
+		h.clearListingLocked(old)
+		h.setListingLocked(characterID, l)
+	}
+}
+
 func (h *Hub) removeLocked(characterID int64) (Removal, error) {
 	pid, in := h.byChar[characterID]
 	if !in {
@@ -539,12 +570,8 @@ func (h *Hub) removeLocked(characterID int64) (Removal, error) {
 	h.forgetLocked(p.Members[i])
 	p.Members = append(p.Members[:i], p.Members[i+1:]...)
 	if p.LeaderID == characterID {
-		p.LeaderID = p.Members[0].CharacterID
+		h.leadLocked(p, p.Members[0].CharacterID)
 		r.NewLeader = p.LeaderID
-		if l, ok := h.listings[characterID]; ok {
-			h.clearListingLocked(characterID)
-			h.setListingLocked(p.LeaderID, l)
-		}
 	}
 	r.After = p.clone()
 	return r, nil

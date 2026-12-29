@@ -40,6 +40,8 @@ const (
 	OpMatchJoin     uint16 = 0x706d // C->S u32 entry; S->C the request shown to the leader
 	OpMatchJoinAck  uint16 = 0xb06d // S->C to the requester
 	OpMatchAnswer   uint16 = 0x306e // C->S the leader's answer
+	OpAppoint       uint16 = 0x706e // C->S u32 member JID (READ, the current client's 0xf38ec0)
+	OpAppointAck    uint16 = 0xb06e // S->C [1], the answer to a 0x706e naming nobody (OURS)
 )
 
 // The 0x3864 kinds (READ, c:0x886b10 and the GS writers).

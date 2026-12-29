@@ -678,6 +678,7 @@ signal party_invite_requested(target_world_id: int)
 signal party_leave_requested
 ## Banish a member (0x7063).
 signal party_kick_requested(member_jid: int)
+signal party_appoint_requested(member_jid: int)
 ## The Party match button: the matching window (lane C2's).
 signal party_match_requested
 ## The invitation box's answer (0x3080).
@@ -720,9 +721,26 @@ func _wire_party_pane(pane: Control) -> void:
 	party_pane.invite_requested.connect(func(t: int) -> void: party_invite_requested.emit(t))
 	party_pane.leave_requested.connect(func() -> void: party_leave_requested.emit())
 	party_pane.kick_requested.connect(func(j: int) -> void: party_kick_requested.emit(j))
+	party_pane.appoint_requested.connect(_ask_party_appoint)
 	party_pane.match_requested.connect(func() -> void: party_match_requested.emit())
 	party_pane.settings_requested.connect(func() -> void: open_party_settings(pane))
 	_apply_party_hooks()
+
+## "Do you really want to appoint party master?" (READ, the current client's
+## 0xf38080); Yes sends the member picked when it was asked.
+func _ask_party_appoint(member_jid: int) -> void:
+	var old := get_node_or_null("AppointQuestion")
+	if old != null:
+		old.name = "OldAppointQuestion"
+		old.queue_free()
+	var box := PartyMatchConfirm.new()
+	if not box.build(_builder, _ui_line("UIIT_STT_PARTY_APPOINT_MASTER_CONFIRM", "Do you really want to appoint party master?")):
+		box.queue_free()
+		return
+	box.name = "AppointQuestion"
+	box.confirmed.connect(func() -> void: party_appoint_requested.emit(member_jid))
+	box.centre_on(get_viewport_rect().size)
+	add_child(box)
 
 ## The settings dialog (0x6d61e0): child 70 of the party pane; one at a time.
 func open_party_settings(pane: Control = null) -> PartySettingsDialog:

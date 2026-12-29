@@ -158,8 +158,8 @@ func _test_geometry(builder: UiBuilder) -> void:
 	var party := PartyState.new()
 	var made := _make_pane(builder, party)
 	var p: HudPartyPane = made[1]
-	for pair in [["GDR_PTY_BTN_INVITE", Vector2(56, 339)], ["GDR_PTY_BTN_SETTING", Vector2(143, 339)],
-			["GDR_PTY_BTN_MATCH", Vector2(230, 339)], ["GDR_PTYSLOT_BTN_EXITFROMPARTY", Vector2(316, 38)],
+	for pair in [["GDR_PTY_BTN_INVITE", Vector2(9, 339)], ["GDR_PTY_BTN_SETTING", Vector2(99, 339)],
+			["GDR_PTY_BTN_MATCH", Vector2(189, 339)], ["GDR_PTY_BTN_DELEGATE_BOSS", Vector2(278, 339)], ["GDR_PTYSLOT_BTN_EXITFROMPARTY", Vector2(316, 38)],
 			["GDR_PTY_PARTYSLOT_0", Vector2(2, 69)], ["GDR_PTY_PARTYSLOT_6", Vector2(2, 267)]]:
 		var n := p.node(pair[0])
 		_check(n != null and n.position == pair[1], "%s at %s (ifparty.txt)" % pair)
@@ -202,6 +202,9 @@ func _test_out_of_party(builder: UiBuilder) -> void:
 	_check(not p.node("GDR_PTY_PARTY_LEADER").visible, "leader flag hidden")
 	_check(not (p.row(0).get_node("PartySlot") as Control).visible, "every row cleared")
 	_check((p.node("GDR_PTY_GAUGE_HPGAUGE") as TextureProgressBar).value == 100.0, "gauges full (on the disabled art)")
+	var heading := UiBuilder.subframe_caption(p.node("GDR_PARTY_FRAMEL"))
+	_check(heading != null and (heading.get_node_or_null(LabelPeek.CUT_NAME) != null) == (LabelPeek.text_width(heading) > 333.0 + LabelPeek.SLACK),
+		"the heading is cut when it is wider than its 333 px (%d)" % (int(LabelPeek.text_width(heading)) if heading != null else -1))
 	# Buttons out of a party.
 	var got: Array = []
 	p.create_requested.connect(func(t: int) -> void: got.append(["create", t]))
@@ -268,6 +271,42 @@ func _test_in_party_leader(builder: UiBuilder) -> void:
 	_check(got.size() == 2, "Set in a party does nothing")
 	p.press_dismiss()
 	_check(got.size() == 3 and got[2] == ["leave"], "Dismiss is leave (0x6d5a00 -> 0x81cad0)")
+	(made[0] as Node).queue_free()
+
+## Round 1278: the leader picks a row and appoints, once the server has said it
+## can.
+func _test_appoint(builder: UiBuilder) -> void:
+	var party := PartyState.new()
+	var asked: Array = []
+	party.ask_appoint.connect(func() -> void: asked.append(1))
+	party.own_jid = 101
+	party.handle(PartyNet.OP_PARTY_INFO, _fx("3065_two_members"))
+	_check(asked.size() == 1, "a leader's client asks the server whether it appoints")
+	var made := _make_pane(builder, party)
+	var p: HudPartyPane = made[1]
+	var got: Array = []
+	p.appoint_requested.connect(func(j: int) -> void: got.append(j))
+	var b := p.node("GDR_PTY_BTN_DELEGATE_BOSS") as BaseButton
+	_check(b != null and b.disabled, "Appoint is grey until the server answers")
+	party.handle(PartyNet.OP_APPOINT_ACK, PackedByteArray([1]))
+	_check(not b.disabled, "... and on after it")
+	b.pressed.emit()
+	_check(got.is_empty(), "with no row selected it does nothing")
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	p.row(1).gui_input.emit(click)
+	_check(p.selected_jid == 0, "an empty row is not selected")
+	p.row(0).gui_input.emit(click)
+	b.pressed.emit()
+	_check(p.selected_jid == 201 and got == [201], "Bram's row selected: Appoint asks for 201")
+	_check(PartyNet.encode_appoint(201) == PackedByteArray([201, 0, 0, 0]), "0x706e carries the member's JID")
+	party.handle(PartyNet.OP_EVENT, PackedByteArray([PartyNet.EVENT_LEADER, 201, 0, 0, 0]))
+	_check(b.disabled and party.leader_jid == 201 and _label_text(p.node("GDR_PTY_STATIC_NAME")) == "Bram",
+		"Bram leads: he is on the leader's row and Appoint is grey")
+	b.pressed.emit()
+	_check(got.size() == 1, "... and does nothing")
+	_check(asked.size() == 1, "a member's client does not ask")
 	(made[0] as Node).queue_free()
 
 func _test_in_party_member(builder: UiBuilder) -> void:
@@ -439,6 +478,7 @@ func _initialize() -> void:
 	_test_geometry(builder)
 	_test_out_of_party(builder)
 	_test_in_party_leader(builder)
+	_test_appoint(builder)
 	_test_in_party_member(builder)
 	_test_job_party(builder)
 	_test_review_fixes(builder)

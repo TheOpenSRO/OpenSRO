@@ -1,5 +1,14 @@
 # Release notes
 
+## v0.1.875 (2026-12-28)
+
+OpenSRO's own texts in German, Spanish and Turkish
+
+- Everything OpenSRO adds to the game now follows your language: the macro window and its settings, the extra options and their explanations, the login, download and update messages, the character PIN, shop and skill messages, the chat commands and most messages from the server.
+- All these texts are in one file for each language (client/locale). Adding a language, or changing any text of the game, only needs an edit there.
+- The help pages, the debug tools and the macro's own log are still in English.
+- Only the client changed; no server update is needed.
+
 ## v0.1.874 (2026-12-28)
 
 Labels and tabs closer to the original
@@ -198,16 +207,3 @@ Level-up quests, combat fixes and faster loading
 - Opening the debug panel with Shift+F3 no longer causes repeated pauses.
 - Fixed two audio bugs at startup and when a sound loops.
 - A rare crash while loading on Windows is still under investigation.
-
-## v0.1.855 (2026-12-26)
-
-A Macro Bot that keeps hunting, and Berserk's own hair
-
-- Places where you hunt for a long time no longer run empty. Monsters that appeared out of your sight used to stand still there; now they wander and come back to you.
-- The Macro Bot no longer stands still for minutes beside a wall or a rock.
-- An open chat line no longer stops the Macro Bot from walking.
-- The Macro Bot gives up sooner on a monster or an item it cannot reach, and leaves uniques alone that your build may not fight.
-- During Berserk your helmet or hat gives way to flowing hair, on you and on other players. It comes back when Berserk ends.
-- The character selection appears sooner after you sign in, most of all on slower PCs.
-- Fewer stutters as the loading screen into the world ends. On slower PCs that screen takes about a second longer for it.
-- Known problem: on one PC the game crashed while loading in 2 of about 510 test runs. We do not know the cause yet.

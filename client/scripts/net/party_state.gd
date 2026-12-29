@@ -44,6 +44,9 @@ signal invitation_closed
 signal item_notice(recipient_jid: int, recipient_name: String, item_id: int, amount: int, is_gold: bool)
 ## An answer to send: 0x3080 with this payload (the auto-decline path).
 signal send_answer(payload: PackedByteArray)
+## The player leads a party and the server has not said yet whether it lets a
+## leader appoint another (0x706e naming nobody, round 1278).
+signal ask_appoint
 
 # --- The settings block (+0x00..+0x08) --------------------------------------
 ## Exp Auto Share (1) or Free-For-All (0). Out of a party these are the
@@ -61,6 +64,8 @@ var anyone_invite := 1
 var in_party := false
 var party_id := 0
 var leader_jid := 0
+## The server lets a leader appoint another (its answer to ask_appoint).
+var can_appoint := false
 ## The player's own JID, from the 0xb060 / 0xb067 OK (`[1][own JID]`). The
 ## id decision (round 710) may also set it at entry; 0 until known.
 var own_jid := 0
@@ -180,6 +185,9 @@ func handle(opcode: int, data: PackedByteArray) -> bool:
 			_on_request(PartyNet.decode_invitation(data))
 		PartyNet.OP_EVENT:
 			_on_event(PartyNet.decode_event(data))
+		PartyNet.OP_APPOINT_ACK:
+			can_appoint = data.size() > 0 and data[0] == 1
+			changed.emit()
 		PartyNet.OP_ITEM_NOTICE:
 			var n := PartyNet.decode_item_notice(data)
 			if n != null:
@@ -232,6 +240,11 @@ func _on_party_info(p: PartyNet.PartyInfo) -> void:
 		members.append(m)
 	_keep_leader_first()
 	changed.emit()
+	_ask_appoint()
+
+func _ask_appoint() -> void:
+	if is_leader() and not can_appoint:
+		ask_appoint.emit()
 
 func _keep_leader_first() -> void:
 	for i in members.size():
@@ -288,6 +301,7 @@ func _apply_event(e: PartyNet.Event) -> void:
 			leader_jid = e.jid
 			_keep_leader_first()
 			changed.emit()
+			_ask_appoint()
 			notice.emit("UIIT_MSG_PARTY_HOST_ROLE_DELEGATED", _name_of(e.jid), 0)
 
 func _on_request(inv: PartyNet.Invitation) -> void:

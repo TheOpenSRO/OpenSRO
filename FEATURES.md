@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.876**, updated 2026-12-28.
+Client **v0.1.877**, updated 2026-12-28.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -239,7 +239,7 @@ Find a party, start a guild or train apprentices.
 | Chat window | ✅ Supported | Switch between five chat tabs or open the combined chat window. A click on a line or in the whisper list starts a whisper. The command list fills in chat commands; party, trade, stall and pet commands can be typed. Lines with blocked words are not sent. |
 | Speech over heads | ✅ Supported | What players, GMs and quest monsters say stands over their heads for ten seconds. |
 | System message filter | ✅ Supported | Choose which kinds of system message are shown. |
-| Party | ✅ Supported | Invite or remove members. Your party survives a disconnect. |
+| Party | ✅ Supported | Invite or remove members, or appoint a new party master. Your party survives a disconnect. |
 | Party EXP and item sharing | ✅ Supported | Choose how your party shares experience and loot. |
 | Party HUD | ✅ Supported | Track party members’ HP, MP and positions on both maps. |
 | Party matching | ✅ Supported | List a party, find a group or respond to join requests. Click a column to sort. |

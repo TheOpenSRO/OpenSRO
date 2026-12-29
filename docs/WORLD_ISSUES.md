@@ -7483,6 +7483,25 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1278 — Appointing a party master
+
+**What.** READ in the current client: the party window's buttons are Invite, Set, Party match and Appoint, 76x24 at x 9,
+99, 189 and 278 (the older layout had three). Appoint (0xf38080) takes the first selected row's member, asks
+UIIT_STT_PARTY_APPOINT_MASTER_CONFIRM, and Yes sends **0x706e** `{u32 member JID}` (0xf38ec0). In a union party it refuses
+with UIIT_STT_UNION_PARTY_CANNOT_MASTER_CHANGE; this game has no union parties. The selected row's bar is
+com_bar01select_ (0xf3bcb0).
+
+**The server's side is OURS**, by the rules of a kick: the sender leads the party and the target is another member of it;
+anything else is ignored. Every member hears 0x3864 kind 9, as when a leader leaves, and the match entry moves to the new
+leader. The members keep their join order, so `Party.Members[0]` is no longer always the leader: use `Party.Leader`.
+
+**Older servers.** OURS: a leader's client sends 0x706e with JID 0, which this server answers with 0xb06e `[1]`; until
+then the button is grey. (A byte at the end of 0x3065 would not do: readers that refuse trailing bytes exist.)
+
+**OPEN.** What the original's server answers to a refused 0x706e, and whether its button is grey for a member.
+
+**Tests.** `TestPartyAppoint`, `TestAppointKeepsTheOrderAndMovesTheEntry`, `hud_party_pane_test.gd` `_test_appoint`.
+
 ## Round 1277 — Long texts whole under the mouse in English too, and missing hover help
 
 **What.** `LabelPeek` left English out, and any number and any overrun up to 8 px. Now every language is cut, numbers
@@ -7498,8 +7517,8 @@ and avatar slots (0xaf1780), the pet window's tabs, the stall's title and greeti
 guild help marks and the macro's Options (0xed0850).
 
 **OPEN.** Not added: why a pet's pickup is off (0xad7ff0), the job equipment's slots and button (0xaf2130, 0xaea180),
-the alchemy catalyst slot, the world map's pin and party pointer, the pet window's bars, the union party tab, and the
-party window's "Appoint Party master" button (0xf38080), which this client does not have.
+the alchemy catalyst slot, the world map's pin and party pointer, the pet window's bars, and the union party tab.
+(The party window's "Appoint Party master" button came in round 1278.)
 
 **Tests.** `label_peek_test.gd`, `equip_slot_names_test.gd`, `hud_party_pane_test.gd`.
 

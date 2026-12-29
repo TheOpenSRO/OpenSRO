@@ -44484,6 +44484,7 @@ func _wire_party_panels() -> void:
 	_hud_panels.party_invite_requested.connect(_on_party_invite_requested)
 	_hud_panels.party_leave_requested.connect(_on_party_leave_requested)
 	_hud_panels.party_kick_requested.connect(_on_party_kick_requested)
+	_hud_panels.party_appoint_requested.connect(NetClient.party_appoint)
 	_hud_panels.party_answer_requested.connect(_on_party_answer_requested)
 	# Party match toggles the matching window, as its key does (0x6d59f0 ->
 	# 0x79c170(1)); the window itself is lane C2's.
