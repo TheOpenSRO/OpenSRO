@@ -7483,6 +7483,39 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1288 — Walk-in teleports, Capture the Flag's doors and doorway triggers at their own cells
+
+The user: "Let's make this 100% accurate to the game". Round 1286 left these as circles and lines.
+
+**What.** The walk tells which event zones it came into and which it left (`session/zonecross.go`), and three things
+listen to it instead of measuring a distance:
+
+- The walk-in teleports. They fire at the portal's own floor cells, coming in and going out, as their marks say.
+- Capture the Flag's two locked doors: at their cells, on both sides, until the key is taken. The lines across the
+  camps' doors are gone; the map's floors let out and never in by themselves.
+- The doorways an instance's script waits for, whose rooms' monsters wake (Zealots Hideout, the temple halls).
+
+A closed dungeon door is now neither entered nor left. A fortress's gates and structures still only keep out.
+
+**READ.** `s:0x9b4cd0`, `s:0x9b5380`: a way to the higher cell number is one in, to the lower one out, each with its own
+mark; the cell left is asked before the one entered. `s:0x4ef480` does not ask which way. `s:0x4aac00`, its first test: a
+zone object that is off refuses, whichever way. `s:0x5f1a70`, `s:0x6460c0`: a flag door refuses until its key is taken,
+and tells the player (0x34b1, 8). `c:0x9e01c0`: the client's side of all three.
+
+**MEASURED** on the real maps. All 68 walk-in zones fire from every way in; the old circle of 15 fired outside the cells at 56 of
+them (the Job Temple's two are 10 x 10). No teleport lands where a straight walk of 45 meets a zone. The flag doors: 52 of 52
+walks held when shut and 52 of 52 through when open, on the server and on the client.
+
+**INFERRED.** Where a mover stopped on its way out of a closed door ends: just inside the edge, as at every other stop.
+
+**OURS.** With an export from before round 1286 the circles and lines stay. The locked door's message at most every 2 s.
+
+**Places nobody can leave.** The new walk (rounds 1282 and 1286) also showed closed pockets, bounded by ground too steep to stand
+on. MEASURED: of 4,172 field spawn points none is in one, so they are the map's own. The old walk let bots through the slopes
+into them. Out of one leads a return scroll, as in the original.
+
+**Server.** Needs the navigation export of round 1286 or later; no new files.
+
 ## Round 1287 — A value limit for a trade transport's goods, off by default (pull request #88 from Zeidev)
 
 **What.** `-trade-cart-limit` (off by default): a buy of trade goods is held to a value the transport may
@@ -7516,7 +7549,7 @@ The recorded walks of round 1282 end as before, all of them.
 
 **Unchanged.** What a gate keeps off in a fight (`gateBetween`) and where a structure is struck from (its footprint).
 
-**OPEN.** Teleport zones are circles, not their cells. Capture the Flag's doors are lines.
+**OPEN, closed in round 1288.** Teleport zones are circles, not their cells. Capture the Flag's doors are lines.
 
 **Server.** Needs a new export (`zones.gob`, the events in `objects.gob` and `dungeons.gob`). With an older one the lines and
 outlines stay.

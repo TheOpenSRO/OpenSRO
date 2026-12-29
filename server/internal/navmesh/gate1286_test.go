@@ -48,7 +48,8 @@ func (w *World) at(shut Shut, x, y, z, tx, tz float64) (float64, float64, bool) 
 func TestAGatesCellsLetNobodyInWhileShut(t *testing.T) {
 	w := gateRoad(0)
 	asked := ""
-	shut := func(n string) bool { asked = n; return n == "gate_1" }
+	shut := func(n string, in bool) bool { asked = n; return in && n == "gate_1" }
+	door := func(n string, _ bool) bool { return n == "gate_1" }
 	for _, c := range []struct {
 		name          string
 		x, y, z       float64
@@ -58,10 +59,13 @@ func TestAGatesCellsLetNobodyInWhileShut(t *testing.T) {
 	}{
 		{"along the road", 850, 5, 850, 950, 850, 900, shut, true},
 		{"back along it", 1050, 5, 860, 950, 860, 1000, shut, true},
-		{"open", 850, 5, 850, 950, 850, 950, func(string) bool { return false }, false},
+		{"open", 850, 5, 850, 950, 850, 950, func(string, bool) bool { return false }, false},
 		{"no gates known", 850, 5, 850, 950, 850, 950, nil, false},
 		{"from inside, out", 950, 5, 850, 1050, 850, 1050, shut, false},
 		{"inside, over its two cells", 910, 5, 890, 990, 810, 990, shut, false},
+		{"from inside a door, out", 950, 5, 850, 1050, 850, 1000, door, true},
+		{"from inside a door, back", 950, 5, 850, 850, 850, 900, door, true},
+		{"inside a door", 910, 5, 890, 990, 810, 990, door, false},
 		{"beside it", 810, 5, 850, 890, 850, 890, shut, false},
 	} {
 		x, _, blocked := w.at(c.shut, c.x, c.y, c.z, c.tx, c.tz)
@@ -80,7 +84,7 @@ func TestAGatesCellsLetNobodyInWhileShut(t *testing.T) {
 // An edge's event stops the way from the lower cell to the higher, not the way
 // back.
 func TestAnEdgesEventStopsOneWay(t *testing.T) {
-	shut := func(string) bool { return true }
+	shut := func(_ string, in bool) bool { return in }
 	for _, c := range []struct {
 		ev      uint8
 		x, tx   float64

@@ -298,10 +298,11 @@ into the tomb -- and 66 inside dungeons (the tomb's floor-to-floor gates, the ca
 
 OpenSRO (server `internal/teleport/walkin.go`, `session/walkin.go`; the export
 `export-refdata -mode teleport ... eventzonedata.txt objectstring.ifo` writes `walkin.csv`):
-- OURS: a zone is a circle of radius 15 about the centre (the three trigger squares MEASURED are
-  28-32 wide) and, in a dungeon only, a height band of 40; tested along each mover's path every
-  mover pass and on each position a client reports; it fires on entering only, so a character that
-  arrives standing in one must walk out first.
+- A zone is the mesh's own cells (round 1288; [the event gates](NAVMESH_MOVEMENT.md)), tested along
+  each mover's path every mover pass and on each position a client reports; it fires coming in and
+  going out, as the cells are marked. Most are 28 x 28, the Job Temple's two 10 x 10 (MEASURED).
+- OURS, with a navigation export from before round 1286 or none: a circle of radius 15 about the
+  centre and, in a dungeon only, a height band of 40, which fires on entering only.
 - OURS: the refusal and the receipt go on OpenSRO's teleport reply (as the NPC teleport's do); no
   0x30bf.
 

@@ -15,14 +15,15 @@ package session
 //
 // OURS, disclosed:
 //
-//   - the zone is a circle and a height band about objectstring's centre
-//     (teleport.WalkInRadius, WalkInHeight), tested along each mover's path
-//     between the mover pass's samples (every moverPassPeriod), so a run
-//     cannot step over one; the height only in a dungeon, whose floors stack
-//     -- a field position's height is the client's frame-anchored one, not
-//     the table's;
-//   - a zone fires on entering it only: a character that arrives standing in
-//     one (a teleport's landing beside the way back) must walk out first;
+//   - a mover's path is tested between the mover pass's samples (every
+//     moverPassPeriod); the zone is the mesh's own cells (zonesCrossed, round
+//     1288), which it sets off as they are marked, coming in and going out;
+//   - with a navigation export from before round 1286, or none, the zone is a
+//     circle and a height band about objectstring's centre
+//     (teleport.WalkInRadius, WalkInHeight), the height only in a dungeon,
+//     whose floors stack -- a field position's height is the client's
+//     frame-anchored one, not the table's --, and it fires on entering only: a
+//     character that arrives standing in one must walk out first;
 //   - the refusal and the receipt go on OpenSRO's teleport reply
 //     (OpTeleportResult, the 0xb05a's stand-in for the NPC teleport too), and
 //     a success is told with the receipt the client already takes as "the
@@ -35,6 +36,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -63,6 +65,26 @@ type walkInZone struct {
 	w       teleport.WalkIn
 	x, y, z float64
 	dungeon bool
+	// event is the zone's name in the meshes, empty where they do not have it.
+	event string
+}
+
+// walkInReach is how far from its centre a zone's cells reach at most
+// (MEASURED: 31, the cave's mouth), with room to spare.
+const walkInReach = 60.0
+
+// met reports whether the walk from a to b sets the zone off at its cells.
+func (z walkInZone) met(bucket string, a, b world.Position) bool {
+	c := world.Position{X: z.x, Y: b.Y, Z: z.z}
+	if !zoneNear(a, b, c, walkInReach) {
+		return false
+	}
+	for _, m := range zonesCrossed(bucket, a, b) {
+		if m.zone == z.event {
+			return true
+		}
+	}
+	return false
 }
 
 // walkInState is what the zones know of one character: where the last sample
@@ -126,6 +148,11 @@ func zonesInLocked(network *teleport.Table, bucket string) []walkInZone {
 			rx, ry := worldmap.RegionXY(w.Region)
 			x, z := worldmap.ToWorld(rx, ry, w.X, w.Z, fx, fy)
 			out = append(out, walkInZone{w: w, x: x, y: w.Y, z: z})
+		}
+	}
+	for i := range out {
+		if zoneWalked(out[i].w.Code) {
+			out[i].event = strings.ToLower(out[i].w.Code)
 		}
 	}
 	walkIns.byBucket[bucket] = out
@@ -251,16 +278,20 @@ func walkInTest(hub *world.Hub, moved []world.Entity, jump float64) {
 			continue
 		}
 		for i, z := range zones {
-			if st.inside[i] {
+			if z.event != "" {
+				if !z.met(e.Zone, from, e.Pos) {
+					continue
+				}
+			} else if st.inside[i] {
 				if !z.within(e.Pos) {
 					delete(st.inside, i)
 				}
 				continue
-			}
-			if !z.crossed(from, e.Pos) {
+			} else if !z.crossed(from, e.Pos) {
 				continue
+			} else {
+				st.inside[i] = true
 			}
-			st.inside[i] = true
 			if !st.firing && e.Life != world.LifeDead {
 				st.firing = true
 				fires = append(fires, fire{e: e, zone: z})

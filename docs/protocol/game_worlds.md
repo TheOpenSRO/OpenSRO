@@ -336,8 +336,9 @@ close (the decompiler drops them).
 37 `POS_STRUCTURE_GOD_*` rows point at the `STRUCTURE_GOD_*` objects (MEASURED). READ: a
 trigger's SWITCH_EVENTZONE (s:0x683d90) finds the layer's `CGObjEventZone` linked to the zone, sets
 state 2 for ON and 1 for OFF, and on a change broadcasts 0x351E (section 7); the state is also in the
-zone object's spawn record. What blocks movement at a closed door on the server is OPEN (no
-navigation-mesh switch was found; INFERRED: the door structure's collision).
+zone object's spawn record. READ (s:0x4aac00, round 1288): a mover that comes into or leaves the zone's
+cells of the navigation mesh is refused while the layer's zone object is in state 1, whoever it is
+([the event gates](NAVMESH_MOVEMENT.md)).
 
 ## 9. The trigger engine
 

@@ -6,6 +6,7 @@ import (
 	"context"
 	"math"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -153,8 +154,10 @@ func (m *ctfMatch) enter(ctx context.Context, id int64) bool {
 	return true
 }
 
-// shutDoors closes both teams' doors: a line across each passage, at the
-// place the data gives the door.
+// shutDoors closes both teams' doors: at the cells the map's floors mark with
+// the door's event zone (READ s:0x5f1a70: until its key is taken it turns
+// everybody back), else, where the export does not have them, at a line across
+// the passage at the place the data gives the door (OURS).
 func (m *ctfMatch) shutDoors() {
 	ref := GameWorlds().Ref()
 	for i, name := range ctfDoors {
@@ -168,7 +171,11 @@ func (m *ctfMatch) shutDoors() {
 		}
 		x, _, z := worldmap.DungeonToWorld(at.X, at.Y, at.Z)
 		m.doors[i] = m.w.AddBarrier(gameworld.DoorBlock{Zone: worldmap.DungeonZone(int(at.Region)), X: x, Z: z,
+			Event: strings.ToLower(name), Walked: zoneWalked(name),
 			Segs: [][4]float64{{x - ctfDoorHalf, z, x + ctfDoorHalf, z}}})
+	}
+	if zoneWalked(ctfDoors[0]) {
+		return // the camps' floors let out and never in, by themselves
 	}
 	for i, x := range ctfCampDoors {
 		out := [2]float64{-1, 0}

@@ -129,3 +129,6 @@ func readZones(dir string) (z Zones, err error) {
 // KnowsZones reports whether the meshes' event zones are known, so that the walk
 // asks for them itself (Shut); false for an export from before round 1286.
 func (w *World) KnowsZones() bool { return w != nil && len(w.zones.Placed) > 0 }
+
+// HasZone reports an event zone, in lower case, that some placed mesh carries.
+func (w *World) HasZone(name string) bool { return w != nil && w.zones.Placed[name] }

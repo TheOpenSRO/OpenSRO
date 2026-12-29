@@ -13,14 +13,8 @@ const MANAGER := "NPC_CH_EVENT_KISAENG1"
 const OBJECT := "NPC_EVENT_FLAGWAR_"
 const WORK_SECONDS := 5
 const REVIVE_SECONDS := 30
-## The doors by their event zone's id: where they stand in the dungeon (world
-## x, z). MEASURED: the passage is 96 wide; the line across it is a little
-## wider, as the server's (session/capflag_match.go).
-static var DOORS := {232: Vector2(619.77, 101.99), 233: Vector2(1299.85, 102.54)}
-const DOOR_HALF := 60.0
-## The camps' doors (MEASURED on the map's floors): x, and the x direction that
-## leads out. They are left and never entered (round 1043).
-static var CAMP_DOORS := [Vector2(1921.3, -1.0), Vector2(-2.0, 1.0)]
+## The doors by their event zone, and its id in the server's news.
+static var DOORS := {"structure_pos_event_gate_blue": 232, "structure_pos_event_gate_red": 233}
 
 var world: Node
 ## So-Ok's byte of the last select, and whether the last request signed up.
@@ -182,26 +176,8 @@ func _own_place() -> Vector3:
 	var p = world.get("player") if world != null else null
 	return (p as Node3D).global_position if p != null and is_instance_valid(p) else Vector3.ZERO
 
-## Where a step from `from` to `to` (dungeon points) ends at a locked door: {}
-## when it crosses none, else {"at"} as DoorBlock.stop gives it.
-func door_stop(from: Vector3, to: Vector3) -> Dictionary:
-	if not doors:
-		return {}
-	var a := Vector2(from.x, from.z)
-	var b := Vector2(to.x, to.z)
-	if a == b:
-		return {}
-	for id in DOORS:
-		if opened.has(id):
-			continue
-		var c: Vector2 = DOORS[id]
-		var t := DoorBlock.crossing(a, b, c - Vector2(DOOR_HALF, 0), c + Vector2(DOOR_HALF, 0))
-		if t >= 0.0:
-			return {"at": from.lerp(to, t - minf(t, DoorBlock.NUDGE / a.distance_to(b)))}
-	for d: Vector2 in CAMP_DOORS:
-		if (b.x - a.x) * d.y > 0.0:
-			continue
-		var t := DoorBlock.crossing(a, b, Vector2(d.x, -DOOR_HALF), Vector2(d.x, DOOR_HALF))
-		if t >= 0.0:
-			return {"at": from.lerp(to, t - minf(t, DoorBlock.NUDGE / a.distance_to(b)))}
-	return {}
+## Whether the event zone of that name lets nobody in (NavWalk.gates; READ
+## c:0x9e01c0): a door whose key nobody has taken yet. The camps' doors are the
+## map's own: its floors let out and never in.
+func shuts(event: String, inward: bool) -> bool:
+	return doors and inward and DOORS.has(event) and not opened.has(DOORS[event])

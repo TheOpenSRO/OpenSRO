@@ -54,9 +54,10 @@ const (
 	crossRounds = 4096 // OURS: a walk that would not end
 )
 
-// Shut reports whether an event zone lets nobody in: a gate or a door that is
+// Shut is asked about every event zone a walk comes into (in) or goes out of,
+// and reports whether it lets nobody through that way: a gate or a door that is
 // closed, or a structure that stands there. The names are in lower case.
-type Shut func(event string) bool
+type Shut func(event string, in bool) bool
 
 // way is one walk's own: what is shut on it, and whether a step taken could end
 // elsewhere than shorter ones (step).
@@ -66,10 +67,15 @@ type way struct {
 }
 
 // stops reports whether the event ev of p ends a step from cell to next (-1:
-// outside). READ s:0x4aac00: only one that comes in is ever stopped.
+// outside). READ s:0x9b4cd0: a way to the higher number is one in, to the lower
+// one out, and the event has a mark for each.
 func (o *way) stops(p *Placed, ev uint8, cell, next int) bool {
-	return ev&eventEnter != 0 && cell < next && o.shut != nil &&
-		int(ev&eventName) < len(p.Events) && o.shut(p.Events[ev&eventName])
+	mark := uint8(eventEnter)
+	if next < cell {
+		mark = eventLeave
+	}
+	return ev&mark != 0 && cell != next && o.shut != nil &&
+		int(ev&eventName) < len(p.Events) && o.shut(p.Events[ev&eventName], cell < next)
 }
 
 // eventOf is cell's event byte, 0 without one.
@@ -238,6 +244,10 @@ func (p *Placed) through(cell int, from, to V2, pass *way) (r uint32, end int, a
 		if e < len(p.EdgeEvents) && pass.stops(p, p.EdgeEvents[e], cell, other) {
 			return r | stepBlocked, cell, nudged(hit, cellCentroid(p, cell)), e
 		}
+		mine, next := p.eventOf(cell), p.eventOf(other)
+		if !sameEvent(mine, next) && pass.stops(p, mine, cell, -1) {
+			return r | stepBlocked, cell, nudged(hit, cellCentroid(p, cell)), e
+		}
 		flags := p.EdgeFlags[e]
 		if flags&edgeTouched != 0 {
 			r |= stepTouched
@@ -246,7 +256,7 @@ func (p *Placed) through(cell int, from, to V2, pass *way) (r uint32, end int, a
 			r |= stepMarked
 		}
 		if flags&edgeInternal != 0 {
-			if ev := p.eventOf(other); !sameEvent(ev, p.eventOf(cell)) && pass.stops(p, ev, -1, other) {
+			if !sameEvent(next, mine) && pass.stops(p, next, -1, other) {
 				return r | stepBlocked, cell, nudged(hit, cellCentroid(p, cell)), e
 			}
 			cf, ct := p.EdgeCellFrom[e], p.EdgeCellTo[e]

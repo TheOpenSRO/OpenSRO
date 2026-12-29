@@ -17157,6 +17157,7 @@ func _wire_flagwar() -> FlagwarUi:
 		_flagwar_ui.name = "FlagwarUi"
 		add_child(_flagwar_ui)
 		_flagwar_ui.setup(self)
+		NavWalk.gates = _zone_shut
 	return _flagwar_ui
 
 func _fortress_map_tip(link: int) -> String:
@@ -20595,13 +20596,6 @@ func _move_on_nav_graph(delta: float) -> bool:
 			step.blocked = true
 			if trace:
 				print("NAV %4d: a closed door at local %.1f, %.1f" % [_qa_tick, at.x, at.z])
-	# Round 1041: and so do Capture the Flag's two, which the map itself draws.
-	if _flagwar_ui != null and _flagwar_ui.doors:
-		var locked := _flagwar_ui.door_stop(player.global_position, group.to_global(step.position))
-		if not locked.is_empty():
-			var held: Vector3 = group.to_local(locked["at"])
-			step.position = Vector3(held.x, step.position.y, held.z)
-			step.blocked = true
 	if _has_move_target and ClickWalk.blocked_ends(step.blocked):
 		_end_blocked_click_walk(graph, step)
 	if trace and OS.get_environment("OPENSRO_QA_NAVTRACE") == "2":
@@ -32815,8 +32809,14 @@ var _structures: StructureWorld = null
 func _structure_world() -> StructureWorld:
 	if _structures == null:
 		_structures = StructureWorld.new(self)
-		NavWalk.gates = _structures.shuts
+		NavWalk.gates = _zone_shut
 	return _structures
+
+## What an event zone lets nobody through for (NavWalk.gates): a gate, a door or
+## a structure, or a locked door of Capture the Flag.
+func _zone_shut(event: String, inward: bool) -> bool:
+	return _structures != null and _structures.shuts(event, inward) \
+			or _flagwar_ui != null and _flagwar_ui.shuts(event, inward)
 
 func _structure_title(uid: int) -> String:
 	return _structure_world().title(uid)

@@ -76,8 +76,12 @@ func _walk(g: NavGraph, from: Vector3, to: Vector2) -> Dictionary:
 			return {"at": at, "blocked": true}
 	return {"at": at, "blocked": false}
 
-func _gate(event: String) -> bool:
+func _gate(event: String, inward: bool) -> bool:
 	_asked = event
+	return event == "gate_1" and inward
+
+## A closed door is neither entered nor left (round 1288).
+func _door(event: String, _inward: bool) -> bool:
 	return event == "gate_1"
 
 ## What keeps everybody out, by its record's state.
@@ -94,12 +98,12 @@ func _states() -> void:
 			[1, 0, true], [2, SiegeStructNet.STATE_BROKEN, true], [4, 0, true], [SiegeStructNet.HEADQUARTERS, 0, true], [SiegeStructNet.FLAG, 0, false]]:
 		rec.kind = StructureSpawnNet.KIND_SIEGE + c[0]
 		rec.siege.state = c[1]
-		_check(sw.shuts("pos_a") == c[2] and not sw.shuts("pos_b"), "kind %d in state %d" % [c[0], c[1]])
+		_check(sw.shuts("pos_a") == c[2] and not sw.shuts("pos_a", false) and not sw.shuts("pos_b"), "kind %d in state %d" % [c[0], c[1]])
 	rec.siege = null
 	rec.kind = StructureSpawnNet.KIND_EVENT
 	rec.zone_id = 6
 	rec.state = StructureSpawnNet.STATE_DRAWN
-	_check(sw.shuts("pos_b") and not sw.shuts("pos_a"), "a door that stands")
+	_check(sw.shuts("pos_b") and sw.shuts("pos_b", false) and not sw.shuts("pos_a"), "a door that stands")
 	rec.state = StructureSpawnNet.STATE_REMOVED
 	_check(not sw.shuts("pos_b"), "a door that is gone")
 
@@ -120,10 +124,15 @@ func _initialize() -> void:
 		["inside, over its two cells", Vector3(910, 5, 890), Vector2(990, 810), 990.0, true, false],
 		["beside it", Vector3(810, 5, 850), Vector2(890, 850), 890.0, true, false],
 	]:
-		NavWalk.gates = _gate if c[4] else func(_n: String) -> bool: return false
+		NavWalk.gates = _gate if c[4] else func(_n: String, _i: bool) -> bool: return false
 		var r := _walk(g, c[1], c[2])
 		_check(r.blocked == c[5] and absf(r.at.x - c[3]) < 1.3, "%s: %s" % [c[0], r])
 	_check(_asked == "gate_1", "asked for %s" % _asked)
+	NavWalk.gates = _door
+	for c in [[Vector3(950, 5, 850), Vector2(1050, 850), 1000.0], [Vector3(950, 5, 850), Vector2(850, 850), 900.0]]:
+		var r := _walk(g, c[0], c[1])
+		_check(r.blocked and absf(r.at.x - c[2]) < 1.3, "out of a closed door: %s" % r)
+	_check(not _walk(g, Vector3(910, 5, 890), Vector2(990, 810)).blocked, "about in a door")
 	NavWalk.gates = _gate
 	var side := _walk(g, Vector3(950, 0, 780), Vector2(950, 850))
 	_check(side.blocked and side.at.z <= 800.0 and side.at.z > 798.0, "from the field over the side: %s" % side)

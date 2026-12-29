@@ -1083,9 +1083,8 @@ In order. Each is checked off here when it ships in a release, with its round in
       traces it on real Jangan in ~10 s. "Floating things in Alexandria": the measured sweep found
       0 floats > 12 in Alexandria, Hotan, Constantinople, Samarkand and the three Jangan regions.
 - [ ] Movement follow-ups from round 213: `_avoid_spawning_under_roof` relocates a QA start
-      without consulting the graph (once onto a shop floor); linked edges (`0x08`, the hand-over
-      between objects) and event gates (fortress/dungeon doors, `0xc0` bits) are documented but
-      not implemented -- no town object uses either.
+      without consulting the graph (once onto a shop floor). (Linked edges and event gates:
+      done, rounds 1282, 1286 and 1288.)
 - [x] Battle stance (round 132, hold duration read in round 218 / v0.1.392): the player HOLDS
       the real STAND_BATTLE clip while recently in combat; the hold is now the server's own
       rule -- BattleState (SetCharacterState type 8) is entered with a 20-tick countdown in the

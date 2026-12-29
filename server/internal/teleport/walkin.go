@@ -17,9 +17,9 @@ package teleport
 // exactly one link, its restrictions are evaluated (FUN_00513a70) with no fee,
 // and the character is moved to the link's destination.
 //
-// OURS, disclosed: the area. OpenSRO's server reads no navmesh, so a zone is
-// a circle about objectstring's centre (WalkInRadius) and a height band
-// (WalkInHeight), not the mesh's own cells.
+// The area is the mesh's own cells where the navigation export has them (round
+// 1288, session/zonecross.go). OURS, disclosed: without them a zone is a circle
+// about objectstring's centre (WalkInRadius) and a height band (WalkInHeight).
 
 import (
 	"io"

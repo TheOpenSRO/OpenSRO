@@ -255,28 +255,33 @@ OURS:
 - A footing without a record (a login, a position from the database) is the point resolve's.
 - A region that isn't loaded has no walls.
 
-### The event gates (round 1286)
+### The event gates (rounds 1286, 1288)
 
 READ. A cell's extra byte and an edge's name an event of the mesh in their low 6 bits; 0x40 sets it off on the way from a
 lower cell number to a higher (the outside is -1), 0x80 on the way back (c:0x44a720). Coming from outside (c:0x44a790) the
 edge's event is asked, then the edge's own blocking, then the cell's event; an event that refuses leaves the mover where
-its step began. Inside (c:0x44add0) the crossed edge's is asked and then the next cell's, unless both cells are of
-the same event; a refusal stops the mover at the crossing, 0.2 back into its cell.
+its step began. Inside (c:0x44add0, s:0x9b5380) the crossed edge's is asked, then the cell's that is left, as a way out, and
+then the next cell's, as a way in, unless both cells are of the same event; a refusal stops the mover at the
+crossing, 0.2 back into its cell.
 
 Which zone (`eventzonedata`) an event is of: a name that ends in `_r` and a number is the zone's without that ending, the
 number its turn in degrees (c:0x412120, c:0x4121e0). Any other event of a placed object that `navmesh\objectstring.ifo`
 has under (region id << 16 | the object's number in its region) is that row's zone (c:0x413ca0, c:0x414820, c:0x411f60): the
 fortresses' gates, barricades and headquarters have meshes that only say `EVENT`. The rest go by their names.
 
-Who is refused (s:0x4aac00): only who comes in; at a zone of type 1 (heart, tower, defensive position, headquarters)
+Who is refused (s:0x4aac00): at a zone whose object in the layer is off (a dungeon's trigger door), everybody, in or out.
+Else only who comes in; at a zone of type 1 (heart, tower, defensive position, headquarters)
 always, of type 2 (barricade) while it is built, of type 3 (gate) while it is shut. Who stands in it walks about and out.
+Capture the Flag's two doors are of no type (0): the event itself refuses, in and out, until the door's key is taken
+(s:0x5f1a70, s:0x6460c0); the client only who comes in (c:0x9e01c0).
+
+What else hears it: a TELEPORT zone, either way (s:0x4ef480, [dungeon.md](dungeon.md)), and a trigger's
+POSITION_EVENTZONE_IN and _OUT.
 
 MEASURED on the real maps: all of the 8 gates, 54 barricades, 26 headquarters, 8 towers and 3 hearts, 47 of the 48
 defensive positions and the 69 doors have such cells. The one without (`STRUCTURE_POS_JA_DEFENSIVE_17`) stops nobody.
 2,762 walks at 196 closed zones from 16 sides: none came in; 6,239 of 6,240 ways out of them end as with the zone open.
 
-`internal/navmesh/zones.go`, `record.go` (`way.stops`), `nav_walk.gd` (`stops`), `NavGraph.zone_of`.
-
-OPEN: the teleport zones (`gate_*`) are still circles about their centres (`teleport/walkin.go`), and Capture the
-Flag's doors are still lines (`capflag_match.go`, `flagwar_ui.gd`).
+`internal/navmesh/zones.go`, `record.go` (`way.stops`), `session/zonecross.go` (`zonesCrossed`), `nav_walk.gd` (`stops`),
+`NavGraph.zone_of`, `World3D._zone_shut`.
 

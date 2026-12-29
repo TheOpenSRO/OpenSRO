@@ -14,6 +14,11 @@ import (
 // gateYard is region 97/168, flat, with a floor of two cells 100 x 40 at local
 // (960, 1000) that is the event zone POS_GATE_1.
 func gateYard() *navmesh.World {
+	return yardOf("POS_Gate_1_r90", worldmap.RegionID(97, 168), navmesh.MapObject{X: 960, Z: 1000})
+}
+
+// yardOf is a flat region at o's height with that floor at o.
+func yardOf(event string, region int, o navmesh.MapObject) *navmesh.World {
 	no := uint16(navmesh.NoCell)
 	floor := &navmesh.CollisionMesh{
 		Vertices: []navmesh.CVertex{{X: 0, Y: 2, Z: 0}, {X: 100, Y: 2, Z: 0}, {X: 100, Y: 2, Z: 40}, {X: 0, Y: 2, Z: 40}},
@@ -22,13 +27,14 @@ func gateYard() *navmesh.World {
 		Outline: []navmesh.CEdge{{V0: 0, V1: 1, CellFrom: 0, CellTo: no}, {V0: 1, V1: 2, CellFrom: 0, CellTo: no},
 			{V0: 2, V1: 3, CellFrom: 1, CellTo: no}, {V0: 3, V1: 0, CellFrom: 1, CellTo: no}},
 		Internal:   []navmesh.CEdge{{V0: 0, V1: 2, CellFrom: 0, CellTo: 1, Flags: 4}},
-		Events:     []string{"POS_Gate_1_r90"},
+		Events:     []string{event},
 		CellEvents: []uint8{0xc0, 0xc0},
 	}
-	r := flatRegion927(0)
-	r.Objects = []navmesh.MapObject{{ResourceID: 1286, X: 960, Z: 1000}}
+	r := flatRegion927(float32(o.Y))
+	o.ResourceID = 1286
+	r.Objects = []navmesh.MapObject{o}
 	r.Cells[0].Objects = []uint16{0}
-	return navmesh.NewWorld(map[uint32]*navmesh.CollisionMesh{1286: floor}, map[int]*navmesh.Region{worldmap.RegionID(97, 168): r})
+	return navmesh.NewWorld(map[uint32]*navmesh.CollisionMesh{1286: floor}, map[int]*navmesh.Region{region: r})
 }
 
 // Round 1286: a structure stops a walk at its zone's own cells, everybody who

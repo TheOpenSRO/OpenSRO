@@ -90,8 +90,11 @@ func shutIn(hub *world.Hub) navmesh.Shut {
 }
 
 // eventShut reports whether a structure at the event zone of that name keeps
-// everybody out (READ s:0x4aac00, above).
-func (f *fortressField) eventShut(name string) bool {
+// everybody out (READ s:0x4aac00, above); whoever is in it may go.
+func (f *fortressField) eventShut(name string, in bool) bool {
+	if !in {
+		return false
+	}
 	for _, s := range f.byEvent[name] {
 		if f.stops(s) {
 			return true

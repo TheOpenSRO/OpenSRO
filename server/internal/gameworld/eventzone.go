@@ -18,8 +18,7 @@ const (
 )
 
 // DoorBlockRadius is how far from a closed door's point a move is refused
-// (OURS, game_worlds.md 14 item 9: what blocks movement at a closed door on
-// the server is OPEN -- no navigation-mesh switch was found).
+// where the navigation export does not have the door's cells (OURS).
 const DoorBlockRadius = 40.0
 
 // zoneUIDSeq numbers the event-zone objects' unique ids (OURS range
@@ -66,6 +65,8 @@ type DoorBlock struct {
 	// Walked: the navigation mesh carries the zone's own cells, so the walk
 	// stops at them (EventShut) and DoorStop leaves the door out.
 	Walked bool
+	// Event is a Barrier's event zone, in lower case.
+	Event string
 }
 
 // Barrier is a door without an object of its own: the map draws it and an
@@ -224,8 +225,15 @@ func (w *World) SwitchEventZone(n string, on bool) {
 // walk's own wall nudge, READ: at most 0.2 back from the crossing).
 const doorNudge = 0.2
 
-// EventShut reports whether the zone of that name, in lower case, is closed.
-func (w *World) EventShut(name string) bool {
+// EventShut reports whether the zone of that name, in lower case, is closed. A
+// closed one is neither entered nor left (READ s:0x4aac00, its first test, and
+// s:0x5f1a70 for Capture the Flag's doors: neither asks which way).
+func (w *World) EventShut(name string, _ bool) bool {
+	for _, b := range w.barriers {
+		if k := &b.block; k.Walked && k.Event == name && !b.open.Load() {
+			return true
+		}
+	}
 	z := w.byEvent[name]
 	return z != nil && z.Closed()
 }
@@ -236,6 +244,11 @@ func (w *World) WalkedDoorNear(zone string, x0, z0, x1, z1, reach float64) bool 
 	for _, z := range w.zones {
 		if b := z.Block; b != nil && b.Walked && z.Closed() && (b.Zone == "" || b.Zone == zone) &&
 			segmentDisc(x0, z0, x1, z1, b.X, b.Z, reach) {
+			return true
+		}
+	}
+	for _, b := range w.barriers {
+		if k := &b.block; k.Walked && !b.open.Load() && k.Zone == zone && segmentDisc(x0, z0, x1, z1, k.X, k.Z, reach) {
 			return true
 		}
 	}
@@ -281,7 +294,7 @@ func (w *World) DoorStop(zone string, x0, z0, x1, z1 float64) (sx, sz float64, b
 		try(b)
 	}
 	for _, b := range w.barriers {
-		if !b.open.Load() {
+		if !b.open.Load() && !b.block.Walked {
 			try(&b.block)
 		}
 	}

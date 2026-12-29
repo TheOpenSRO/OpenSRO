@@ -2,6 +2,7 @@ package session
 
 import (
 	"math"
+	"strings"
 	"sync"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/trigger"
@@ -15,10 +16,10 @@ import (
 // Hideout's rooms name POS_STRUCTURE_JUPITER_HIDE_E1 and its fellows -- so it
 // is heard when a player walks in through the opened door, and the next
 // room's monsters wake then. INFERRED: the walk raises it, as it raises the
-// teleport zones' (walkin.go, s:0x4ef480); the raise itself was not found.
+// teleport zones' (zonesCrossed, s:0x4aac00's event 0x19).
 //
-// OURS: the server reads no mesh triggers, so a zone is a circle about the
-// door's named position, tested along the path between two samples of a walk;
+// OURS: with a navigation export from before round 1286 a zone is a circle about
+// the door's named position, tested along the path between two samples of a walk;
 // and a closed door's zone is not heard, since nobody can stand in its
 // doorway.
 
@@ -83,6 +84,18 @@ func doorZonePass(hub *world.Hub, moved []world.Entity, jump float64) {
 			name := z.Name
 			near := zone == e.Zone && math.Abs(e.Pos.Y-at.Y) <= doorZoneHeight
 			ev := trigger.Event{Kind: trigger.EventPositionZone, User: e.CharacterID, UserLevel: e.Level, Zone: name}
+			if zoneWalked(name) {
+				if zone != e.Zone || !zoneNear(from, e.Pos, at, gateReach) {
+					continue
+				}
+				for _, m := range zonesCrossed(zone, from, e.Pos) {
+					if m.zone == strings.ToLower(name) && (!m.in || !z.Closed()) {
+						ev.In = m.in
+						fires = append(fires, ev)
+					}
+				}
+				continue
+			}
 			if near && !st.in[name] && !z.Closed() && pathNear(from, e.Pos, at) <= doorZoneRadius {
 				st.in[name] = true
 				ev.In = true

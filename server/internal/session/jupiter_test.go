@@ -15,6 +15,7 @@ import (
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gameworld"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/navmesh"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/npcspawn"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/party"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
@@ -208,7 +209,19 @@ func TestJupiterTemple(t *testing.T) {
 	}
 	hall.Post(func() { hall.SwitchEventZone(jupiterTestZone, true) })
 	hall.Sync()
+	// The map's own doorway (round 1288): 100 x 40 about the place, and what is
+	// beside it is not heard.
+	SetNavmesh(yardOf(jupiterTestZone, 32236, navmesh.MapObject{X: 850, Y: 860, Z: 1180}))
+	t.Cleanup(func() { SetNavmesh(nil) })
+	at.X += 55
+	walk(200)
+	walk(-200)
+	at.X -= 55
+	if n := woken(); n != 0 {
+		t.Fatal("a walk beside the doorway was heard")
+	}
 	walk(200) // right across between two samples
+	SetNavmesh(nil)
 	walk(-200)
 	if n := woken(); n != 1 {
 		t.Fatalf("the doorway was heard %d times, want 1", n)

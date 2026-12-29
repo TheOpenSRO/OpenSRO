@@ -612,10 +612,11 @@ func _zone_name(rec: StructureSpawnNet.Record) -> String:
 	zone_object(id)
 	return String(_zone_names.get(id, ""))
 
-## Whether the event zone of that name lets nobody in (NavWalk.gates; READ
-## c:0x9e01c0): a gate that is shut, a barricade, a closed door, and in war and
-## in peace a heart, a tower, a defensive position and a headquarters.
-func shuts(event: String) -> bool:
+## Whether the event zone of that name lets nobody through (NavWalk.gates; READ
+## c:0x9e01c0): a closed door either way; who comes in, a gate that is shut, a
+## barricade, and in war and in peace a heart, a tower, a defensive position and
+## a headquarters.
+func shuts(event: String, inward := true) -> bool:
 	for uid in records:
 		var rec: StructureSpawnNet.Record = records[uid]
 		if rec.siege == null and rec.kind != StructureSpawnNet.KIND_EVENT or _zone_name(rec) != event:
@@ -623,6 +624,8 @@ func shuts(event: String) -> bool:
 		if rec.siege == null:
 			if rec.state == StructureSpawnNet.STATE_DRAWN:
 				return true
+			continue
+		if not inward:
 			continue
 		var kind := rec.kind - StructureSpawnNet.KIND_SIEGE
 		if gate_shut(rec.siege.state) if kind == KIND_FORT_GATE else kind == SiegeStructNet.BARRICADE or GROUND.has(kind):

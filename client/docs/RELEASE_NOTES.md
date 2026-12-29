@@ -1,5 +1,13 @@
 # Release notes
 
+## v0.1.886 (2026-12-29)
+
+A value limit for trade goods, as an option
+
+- For server owners: with the new option -trade-cart-limit, a trade transport carries goods only up to a certain value, as in a special mode of the original. The limit grows with the trader's highest level. A purchase past it is cut to what still fits, or refused when nothing fits. The option is off by default, so nothing changes unless you turn it on.
+- Thanks to Zeidev for #88.
+- Only the server changed. Your v0.1.885 game works with it as it is.
+
 ## v0.1.885 (2026-12-29)
 
 Fortress gates, doors and towers stop you exactly where the original does
@@ -170,15 +178,3 @@ The server keeps up better still when thousands are fighting
 - The server remembers what is in your bag and which costume you wear, and saves skill experience in one step, not five. Items, gold and experience are still saved at once.
 - For server owners: a bag or a costume changed directly in the database is noticed when the character logs in again, or after up to 5 minutes.
 - Only the server changed. Your v0.1.866 game works with it as it is.
-
-## v0.1.866 (2026-12-28)
-
-The server keeps up better when thousands are fighting
-
-- Players no longer wait for each other so much on a full server. Blows, spells, walking and item drops have their own way through now, so one busy moment holds up fewer others.
-- The server asks its database for much less. It remembers what it has just saved, so it need not read it back.
-- All the loot from one monster now reaches you together, and so do the moves of the monsters around you. Nothing is held back for it.
-- Items, gold and experience are saved at once, as before.
-- Attacks no longer pass through a fortress gate, whether it is shut, open or broken, as in the original. Thanks to Zeidev for #83 and #84.
-- For server owners: if you change a character, a worn item, a skill or a guild directly in the database, the server can take up to 5 minutes to notice. It notices a character's own changes sooner if the character logs in again. It was 30 seconds before.
-- Only the server changed. Your v0.1.865 game works with it as it is.

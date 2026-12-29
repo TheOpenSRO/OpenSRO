@@ -75,13 +75,15 @@ const AGAIN: Array[float] = [0.71, 0.43, 0.19]
 
 ## The loaded regions' graphs, by region id (World3D sets it).
 static var loaded := Callable()
-## Whether an event zone lets nobody in, by its name in lower case: a gate or a
-## door that is closed, or a structure that stands there (StructureWorld.shuts).
+## Whether an event zone lets nobody through, by its name in lower case and
+## whether the way goes in: a gate or a door that is closed, or a structure that
+## stands there (World3D._zone_shut).
 static var gates := Callable()
 
 ## What sets an event off, in its byte (READ c:0x44a720): a way from a lower cell
 ## number to a higher, the outside counting as -1; the name's index below it.
 const EVENT_ENTER := 0x40
+const EVENT_LEAVE := 0x80
 const EVENT_NAME := 0x3f
 
 var world: Callable
@@ -208,10 +210,9 @@ var _at := Vector2.ZERO
 var _edge := -1
 
 ## Whether the event ev of p ends a step from `cell` to `next` (-1: outside).
-## READ c:0x9e01c0: only one that comes in is ever stopped.
 static func stops(p: NavGraph.PlacedObject, ev: int, cell: int, next: int) -> bool:
-	return ev & EVENT_ENTER != 0 and cell < next and gates.is_valid() \
-			and (ev & EVENT_NAME) < p.events.size() and bool(gates.call(p.events[ev & EVENT_NAME]))
+	return ev & (EVENT_ENTER if cell < next else EVENT_LEAVE) != 0 and cell != next and gates.is_valid() \
+			and (ev & EVENT_NAME) < p.events.size() and bool(gates.call(p.events[ev & EVENT_NAME], cell < next))
 
 static func _event_of(p: NavGraph.PlacedObject, cell: int) -> int:
 	return p.cell_events[cell] if cell >= 0 and cell < p.cell_events.size() else 0
@@ -317,11 +318,18 @@ func _through(p: NavGraph.PlacedObject, cell: int, from: Vector2, to: Vector2) -
 			r |= TOUCHED
 		if f & EDGE_MARKED:
 			r |= MARKED
-		if e < p.edge_events.size():
-			var other := p.edge_cell_to[e] if p.edge_cell_from[e] == cell else p.edge_cell_from[e]
-			if stops(p, p.edge_events[e], cell, other):
-				_at = nudged(hit, _centre(p, cell))
-				return r | BLOCKED
+		var other := p.edge_cell_to[e] if p.edge_cell_from[e] == cell else p.edge_cell_from[e]
+		if e < p.edge_events.size() and stops(p, p.edge_events[e], cell, other):
+			_at = nudged(hit, _centre(p, cell))
+			return r | BLOCKED
+		# From one cell of an event to another of it sets nothing off (READ
+		# c:0x44add0).
+		var here := _event_of(p, cell)
+		var ev := _event_of(p, other)
+		var same := here != 0 and ev != 0 and here & EVENT_NAME == ev & EVENT_NAME
+		if here != 0 and not same and stops(p, here, cell, -1):
+			_at = nudged(hit, _centre(p, cell))
+			return r | BLOCKED
 		if f & NavGraph.EDGE_INTERNAL:
 			var cf := p.edge_cell_from[e]
 			var ct := p.edge_cell_to[e]
@@ -329,11 +337,7 @@ func _through(p: NavGraph.PlacedObject, cell: int, from: Vector2, to: Vector2) -
 			if (f & NavGraph.EDGE_BLOCKS_FROM_INSIDE and cf == cell) or (f & NavGraph.EDGE_BLOCKS_FROM_OUTSIDE and ct == cell) or next < 0:
 				_at = nudged(hit, _centre(p, cell))
 				return r | BLOCKED
-			# From one cell of an event to another of it sets nothing off (READ
-			# c:0x44add0).
-			var ev := _event_of(p, next)
-			var here := _event_of(p, cell)
-			if ev != 0 and (here == 0 or here & EVENT_NAME != ev & EVENT_NAME) and stops(p, ev, -1, next):
+			if ev != 0 and not same and stops(p, ev, -1, next):
 				_at = nudged(hit, _centre(p, cell))
 				return r | BLOCKED
 			from = nudged(hit, _centre(p, next))
