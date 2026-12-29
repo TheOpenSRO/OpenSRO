@@ -1,6 +1,6 @@
-# OpenSRO
+# ![OpenSRO](docs/images/opensro.jpg)
 
-OpenSRO is an open-source implementation of Silkroad Online, built from scratch.
+OpenSRO is an independent, open-source implementation of Silkroad Online, built from scratch.
 Play on an existing server, host a world for friends, or contribute to the Godot client and Go server.
 
 **[Download](https://github.com/TheOpenSRO/OpenSRO/releases/latest)** ·
