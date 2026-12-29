@@ -674,9 +674,13 @@ func gmUniques(table *species.Table, lookup species.SkillLookup, nestDB *nest.DB
 				}
 			}
 		}
-		if !done && hasRow {
+		if hasRow {
+			// Even the selector's attack list may still hold a zero-damage
+			// skill (a missing skill file files them all there): keep only
+			// the ones that deal damage, or the swing plays and does nothing.
 			filterAttacks()
 		}
+		_ = done
 		g := gmSpeciesOf(spec)
 		g.Species = sp
 		out = append(out, g)
