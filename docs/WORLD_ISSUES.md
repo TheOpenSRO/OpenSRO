@@ -7483,6 +7483,19 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1294 — The gifts for new players are live settings
+
+The user: "make the welcome gift optional and configurable in OpenFilter".
+
+**What (OURS).** Round 1293's three options are the boot values of the settings `new_account_silk`, `new_character_gold` and
+`new_character_items`, with a switch, `new_player_gifts`, on when any of them is given (`internal/settings/gifts.go`,
+`docs/CONTROL_API.md`). The control API changes them while the server runs, for the next registration and the next create; OpenFilter
+v0.3.5 shows them on its Game server page. An item the table does not have is refused there; at the start it is logged
+and left out, as before. The amounts stay while the switch is off.
+
+**Tests.** The names, bounds and switch of the settings; the flags and variables; a registration and a create (over a socket)
+with the switch on and off.
+
 ## Round 1293 — Silk for new accounts, gold and items for new characters, as options
 
 The user: "can we give every new account 100000 silk, and then character ->  1 billion gold, 25k hp and mp pots, 25k vigors,

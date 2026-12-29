@@ -5,19 +5,20 @@ import (
 	"testing"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
 )
 
 // Round 1293: a new character has the operator's gold and items, beside what it
 // chose; without them it starts as before.
 func TestLobbyCreateGivesTheOperatorsStart(t *testing.T) {
+	t.Cleanup(settings.Reset)
 	for _, on := range []bool{false, true} {
-		h := newLobbyHarnessWith(t, testCatalogue(), true, func(d *LobbyDeps) {
-			if on {
-				d.NewGold = 1_000_000_000
-				d.NewItems = []equipment.KitPiece{{ItemID: 3655, Quantity: 600}, {ItemID: 10885, Quantity: 1}}
-			}
-		})
+		h := newLobbyHarness(t, testCatalogue(), true)
+		if _, err := settings.Update(func(s *settings.Settings) {
+			s.NewPlayerGifts, s.NewCharacterGold, s.NewCharacterItems = on, 1_000_000_000, settings.GiftList("3655:600", "10885")
+		}); err != nil {
+			t.Fatal(err)
+		}
 		if r := h.lobby(chinaManCreate("Sword")); !r.OK {
 			t.Fatalf("on %v: refused %#x", on, r.Code)
 		}

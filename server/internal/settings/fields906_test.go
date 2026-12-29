@@ -56,6 +56,9 @@ func TestFieldsCoverSettings(t *testing.T) {
 			raw = `"banner"`
 		case []string:
 			raw = `["7"]` // round 913's lists (no catalog: the form only)
+			if f.name == "new_character_items" {
+				raw = `["7:3"]`
+			}
 		case []Rule:
 			raw = `[{"id":"r","what":{"actions":["pk"]},"where":{}}]` // round 934's scoped rules
 		default:

@@ -717,7 +717,6 @@ func combatSpeciesOf(spec monsterSpec) combat.Species {
 type refItemStore interface {
 	GetItem(ctx context.Context, id int64) (*refdata.Item, error)
 	ListAll(ctx context.Context) ([]*refdata.Item, error)
-	GetItemByCode(ctx context.Context, code string) (*refdata.Item, error)
 	GetMaxStack(ctx context.Context, itemID int64) (int, error)
 	GetSkill(ctx context.Context, id int64) (*refdata.Skill, error)
 	GetSkillByCode(ctx context.Context, code string) (*refdata.Skill, error)
@@ -2319,6 +2318,7 @@ func main() {
 	// limits (operatorrules.go), checked against the reference tables.
 	setRuleCatalog(refItems, logger)
 	applyOperatorRules(logger)
+	newPlayers.apply(logger)
 	applyServerName(*retailOpts.shardName, logger)
 	// Round 923: the control API's route groups turned off (control923.go).
 	applyControlRoutes(logger)
@@ -2396,6 +2396,7 @@ func main() {
 	// Round 844 lane G part 2: the guild stores' GP prices.
 	session.SetGuildGoodsCatalogue(mallCatalogue)
 	silkStore := silkStoreOf(logger, accounts, *startingSilk)
+	giveNewAccountsSilk(accounts, logger)
 	go pruneTakeLog(ctx, logger, mallStore)
 	session.SetItemRecordTypes(func(ref uint32) ([4]int, bool) {
 		it, err := refItems.GetItem(context.Background(), int64(ref))
@@ -3141,11 +3142,9 @@ func main() {
 	}
 
 	// The lobby, shared by OpenSRO's connection and the retail agent.
-	newGold, newItems := newPlayers.apply(ctx, logger, accounts, refItems)
 	lobby := session.LobbyHandler(session.LobbyDeps{
 		Chars: lobbyChars, Catalogue: chargen, Inv: inv, Eq: eq, Avatars: avatars, Guilds: guilds, Mana: manaTracker, Hub: hub, Logger: logger,
 		Defaults: charDefaults, Skills: defaultSkills, Quests: defaultQuests,
-		NewGold: newGold, NewItems: newItems,
 	})
 
 	// The packs every client needs (round 789, lane U): checked, hashed and

@@ -197,6 +197,14 @@ type Settings struct {
 	// Empty by default, and empty changes nothing.
 	Rules Rules
 
+	// What new players start with (round 1294, OURS; gifts.go): the switch, own
+	// silk with a new account, gold (0 keeps the server's own start) and items
+	// with a new character. Off and empty by default.
+	NewPlayerGifts    bool
+	NewAccountSilk    int
+	NewCharacterGold  int
+	NewCharacterItems List
+
 	// ServerName is the server's name (round 936, OURS as a setting): the
 	// shard the retail gateway's server list (0xA101) names, read at every
 	// list, and the control API's default whisper sender. The boot value is
@@ -333,6 +341,7 @@ func (s Settings) Validate() error {
 		rulesOK(s.Rules),
 		s.SeasonalDecorations.validate(), s.MinimapButtons.validate(), s.StackSizes.validate(),
 		serverNameOK(s.ServerName),
+		giftsOK(s),
 	)
 	return errors.Join(errs...)
 }

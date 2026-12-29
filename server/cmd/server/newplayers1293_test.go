@@ -5,11 +5,11 @@ import (
 	"flag"
 	"io"
 	"log/slog"
-	"strings"
 	"testing"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/account"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
 )
 
 func TestNewPlayerFlags(t *testing.T) {
@@ -19,39 +19,46 @@ func TestNewPlayerFlags(t *testing.T) {
 		t.Fatal(err)
 	}
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	start := func(args ...string) (int64, int, int64) {
+	setRuleCatalog(items, logger)
+	t.Cleanup(func() { settings.SetCatalog(nil); settings.Reset() })
+	accounts := account.NewMemStore()
+	giveNewAccountsSilk(accounts, logger)
+	n := 0
+	silkNow := func() int64 {
+		n++
+		a, err := accounts.Register(ctx, string(rune('a'+n)), "pw")
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, _ := accounts.Silk(ctx, a.ID)
+		return b.Own
+	}
+	start := func(args ...string) settings.Settings {
+		settings.Reset()
 		fs := flag.NewFlagSet("t", flag.ContinueOnError)
 		f := registerNewPlayerFlags(fs)
 		if err := fs.Parse(args); err != nil {
 			t.Fatal(err)
 		}
-		accounts := account.NewMemStore()
-		gold, kit := f.apply(ctx, logger, accounts, items)
-		a, err := accounts.Register(ctx, "new", "pw")
-		if err != nil {
-			t.Fatal(err)
-		}
-		silk, _ := accounts.Silk(ctx, a.ID)
-		return gold, len(kit), silk.Own
+		f.apply(logger)
+		return settings.Get()
 	}
-	if gold, kit, silk := start(); gold != 0 || kit != 0 || silk != 0 {
-		t.Errorf("by default: %d gold, %d items, %d silk", gold, kit, silk)
+	if s := start(); s != settings.Default() || silkNow() != 0 {
+		t.Errorf("no flag changes something: %+v", s)
 	}
-	if gold, kit, silk := start("-new-account-silk=700", "-new-character-gold=5000000000", "-new-character-items=ITEM_A:120, ITEM_B"); gold != 5_000_000_000 || kit != 2 || silk != 700 {
-		t.Errorf("set: %d gold, %d items, %d silk", gold, kit, silk)
+	s := start("-new-account-silk=700", "-new-character-gold=5000000000", "-new-character-items=ITEM_A:120, ITEM_NONE:3,ITEM_B")
+	if !s.NewPlayerGifts || s.NewCharacterGold != 5_000_000_000 || s.NewCharacterItems.String() != "ITEM_A:120,ITEM_B:1" || silkNow() != 700 {
+		t.Errorf("set: %+v", s)
 	}
-
+	// The control API's switch counts for the next registration.
+	if _, err := settings.Update(func(s *settings.Settings) { s.NewPlayerGifts = false }); err != nil || silkNow() != 0 {
+		t.Errorf("switched off, silk is given (%v)", err)
+	}
+	if s := start("-new-account-silk=-4"); s.NewPlayerGifts || s.NewAccountSilk != 0 {
+		t.Errorf("a bad amount: %+v", s)
+	}
 	t.Setenv("OPENSRO_NEW_ACCOUNT_SILK", "30")
-	if _, _, silk := start(); silk != 30 {
-		t.Errorf("by the environment: %d silk", silk)
-	}
-	kit, err := newCharacterItems(ctx, items, "ITEM_A:120,ITEM_NONE:3,ITEM_B:0,ITEM_B:x,,ITEM_B")
-	if len(kit) != 2 || kit[0].ItemID != 8 || kit[0].Quantity != 120 || kit[1].ItemID != 9 || kit[1].Quantity != 1 || kit[0].Worn {
-		t.Errorf("the usable entries: %+v", kit)
-	}
-	for _, bad := range []string{"ITEM_NONE", "ITEM_B:0", "ITEM_B:x"} {
-		if err == nil || !strings.Contains(err.Error(), bad) {
-			t.Errorf("%s is not named: %v", bad, err)
-		}
+	if s := start(); !s.NewPlayerGifts || silkNow() != 30 {
+		t.Errorf("by the environment: %+v", s)
 	}
 }

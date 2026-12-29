@@ -68,10 +68,18 @@ func (k SilkKind) valid() bool { return k >= SilkOwn && k <= SilkPoint }
 // and marks nothing, so turning it on later still gives every account it once).
 func (s *SQLStore) SetStartingSilk(n int64) { s.startingSilk = max(n, 0) }
 
-// SetNewAccountSilk sets the own silk an account registered from now on starts
-// with (round 1293, OURS; 0, the default, none). It is that account's starting
-// grant: SetStartingSilk's is not added to it.
-func (s *SQLStore) SetNewAccountSilk(n int64) { s.newAccountSilk = max(n, 0) }
+// SetNewAccountSilk has every registration ask silk for the own silk the new
+// account starts with (round 1293, OURS; nil, the default, or 0: none). It is
+// that account's starting grant: SetStartingSilk's is not added to it. Set it
+// before the store is used.
+func (s *SQLStore) SetNewAccountSilk(silk func() int64) { s.newAccountSilk = silk }
+
+func newAccountSilk(silk func() int64) int64 {
+	if silk == nil {
+		return 0
+	}
+	return max(silk(), 0)
+}
 
 // Silk implements SilkStore.
 func (s *SQLStore) Silk(ctx context.Context, accountID int64) (Silk, error) {
@@ -144,10 +152,10 @@ func (m *MemStore) SetStartingSilk(n int64) {
 }
 
 // SetNewAccountSilk is SQLStore's.
-func (m *MemStore) SetNewAccountSilk(n int64) {
+func (m *MemStore) SetNewAccountSilk(silk func() int64) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.newAccountSilk = max(n, 0)
+	m.newAccountSilk = silk
 }
 
 func (a *Account) silkPtr(k SilkKind) *int64 {

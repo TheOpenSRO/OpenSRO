@@ -177,6 +177,10 @@ var fields = []field{
 	listField("control_disabled_routes", func(s *Settings) *List { return &s.ControlDisabledRoutes }, RouteList),
 	listField("control_enabled_routes", func(s *Settings) *List { return &s.ControlEnabledRoutes }, RouteList),
 	rulesField("rules", func(s *Settings) *Rules { return &s.Rules }),
+	boolField("new_player_gifts", func(s *Settings) *bool { return &s.NewPlayerGifts }),
+	intField("new_account_silk", func(s *Settings) *int { return &s.NewAccountSilk }),
+	intField("new_character_gold", func(s *Settings) *int { return &s.NewCharacterGold }),
+	listField("new_character_items", func(s *Settings) *List { return &s.NewCharacterItems }, GiftList),
 	stringField("server_name", func(s *Settings) *string { return &s.ServerName }),
 }
 

@@ -1,5 +1,13 @@
 # Release notes
 
+## v0.1.889 (2026-12-29)
+
+A welcome gift for new players, as an option for server owners
+
+- Server owners can now give every newly registered account some silk, and every new character gold and items in its bag.
+- All of it is off by default. The new options are -new-account-silk, -new-character-gold and -new-character-items.
+- Only the server changed. Your v0.1.888 game works with it as it is.
+
 ## v0.1.888 (2026-12-29)
 
 Specialty prices survive a restart, and a GM's uniques fight back
@@ -168,11 +176,3 @@ Less work for a crowded server
 - Checking buffs, dimension gates and refused moves is cheaper with many players online.
 - For server owners: new counters show how many messages go out in one write, and why players are told about items on the ground. deploy/observability/README.md lists them.
 - Only the server changed; your game works with it as it is.
-
-## v0.1.869 (2026-12-28)
-
-A shorter way between the server and its proxy
-
-- For server owners: OpenFilter and the server can now talk through a Unix socket when they run on the same machine. On a full server this is much faster than a local network connection. Start the server with -proxy-socket and a path, and give OpenFilter 0.3.4 or later the same path as its upstream. deploy/README.md shows how.
-- The database can be reached the same way with PostgreSQL's own socket. That needs only another connection string.
-- Nothing changes if you don't set it. Only the server changed; your game works with it as it is.

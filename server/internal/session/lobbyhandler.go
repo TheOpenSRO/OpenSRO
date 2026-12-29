@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"math/rand"
 	"sort"
+	"strconv"
 	"sync/atomic"
 	"time"
 
@@ -81,11 +82,6 @@ type LobbyDeps struct {
 	Defaults *refdata.CharDefaults
 	Skills   CharDefaultSkills
 	Quests   CharDefaultQuests
-	// NewGold and NewItems are what the operator gives every new character
-	// (round 1293, OURS): its gold, 0 keeping character.StartingGold, and what
-	// is put into its bag besides the chosen clothes and weapon.
-	NewGold  int64
-	NewItems []equipment.KitPiece
 	// Hub, when set, is how the lobby tells a session already in the world:
 	// every lobby action is refused there (round 682's review).
 	Hub *world.Hub
@@ -376,11 +372,15 @@ func (d *LobbyDeps) create(ctx context.Context, accountID int64, req *LobbyReque
 		return fail(LobbyErrCreateFailed)
 	}
 
+	// What the operator gives every new character (rounds 1293, 1294, OURS;
+	// internal/settings gifts.go): its gold, 0 keeping character.StartingGold,
+	// and what is put into its bag besides what it chose.
+	_, gold, gifts := settings.Get().Gifts()
 	zone, x, y, z := startFor(model.Country, d.pick(3))
 	created, err := d.Chars.CreateCharacter(ctx, accountID, character.NewCharacter{
 		Name: req.Name, RefObjID: model.ID, Scale: int(req.Scale),
 		Gender:    character.GenderFor(model.Country, model.Sex),
-		StartZone: zone, StartX: x, StartY: y, StartZ: z, Gold: d.NewGold,
+		StartZone: zone, StartX: x, StartY: y, StartZ: z, Gold: gold,
 	})
 	switch {
 	case errors.Is(err, character.ErrNameTaken):
@@ -398,9 +398,9 @@ func (d *LobbyDeps) create(ctx context.Context, accountID int64, req *LobbyReque
 	if err := equipment.GiveKit(ctx, d.Inv, d.Eq, created.ID, d.chosenKit(items, model.Country)); err != nil {
 		d.logger().Warn("lobby: character created without all of its chosen items", "character", created.Name, "err", err)
 	}
-	for _, p := range d.NewItems {
-		if err := equipment.GiveKit(ctx, d.Inv, d.Eq, created.ID, []equipment.KitPiece{p}); err != nil {
-			d.logger().Warn("lobby: character created without one of the operator's items", "character", created.Name, "item", p.ItemID, "err", err)
+	for _, g := range gifts {
+		if err := d.Inv.AddItem(ctx, created.ID, giftItem(g.Item), g.Count); err != nil {
+			d.logger().Warn("lobby: character created without one of the operator's items", "character", created.Name, "item", g.Item, "err", err)
 		}
 	}
 	d.giveDefaults(ctx, created, model.Country)
@@ -408,6 +408,16 @@ func (d *LobbyDeps) create(ctx context.Context, accountID int64, req *LobbyReque
 	metrics.CharacterOp("create")
 	d.logger().Info("lobby: character created", "character", created.Name, "character_id", created.ID, "account_id", accountID)
 	return r
+}
+
+// giftItem is the ref id of a gift's item, 0 for none.
+func giftItem(entry string) int64 {
+	if cat, _ := settings.CatalogNow(); cat != nil {
+		it, _ := cat.Item(entry)
+		return it.ID
+	}
+	id, _ := strconv.ParseInt(entry, 10, 64)
+	return id
 }
 
 // giveDefaults is what `_AddNewChar` gives every new character beside its

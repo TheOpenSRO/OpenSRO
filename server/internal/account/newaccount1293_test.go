@@ -10,7 +10,7 @@ import (
 func TestNewAccountSilk(t *testing.T) {
 	type store interface {
 		silkTestStore
-		SetNewAccountSilk(int64)
+		SetNewAccountSilk(func() int64)
 	}
 	for name, open := range map[string]func(*testing.T) store{
 		"mem": func(*testing.T) store { return NewMemStore() },
@@ -34,7 +34,7 @@ func TestNewAccountSilk(t *testing.T) {
 				return b.Own
 			}
 			before := reg("before")
-			s.SetNewAccountSilk(100000)
+			s.SetNewAccountSilk(func() int64 { return 100000 })
 			after := reg("after")
 			if own(before) != 0 || own(after) != 100000 || own(after) != 100000 {
 				t.Errorf("before %d, after %d", own(before), own(after))
