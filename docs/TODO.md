@@ -2486,8 +2486,6 @@ Round 660 (`docs/protocol/monster_ai.md`, "Nests on the map"; WORLD_ISSUES.md, r
   - [ ] **Summon_C** (tactics 0x970e/0x9722) is not modelled: no field unique runs it.
   - [ ] The summon has no cast push: the client sees the minions appear, not the unique cast.
         The periodic trigger's phase alignment (round 260) is simplified.
-  - [ ] `/spawnunique`'s uniques still carry the disclosed attack curve and no skills; a rotation's
-        unique carries its own.
   - [ ] **MOB_SD_APIS** (rarity 8, region 74/73) has no nest of its own in the shard (its spot's
         nest is the shard's DEADWARRIOR at cap 0); not placed until a real nest is known.
   - [ ] **The Pharaoh temple** (worlds 57-59, `INS_PHARAOH_*`, EXTERNAL): its 90 npcpos rows --
@@ -3092,8 +3090,7 @@ What round 639 read and built is in `docs/protocol/system_message.md`.
   (`docs/protocol/unique_notice.md`). Round 661's rotation announces each hatch through the spawn
   hook (live-checked). OPEN: the killer's `vtable +0x53c` (silences a kill) and `+0xec`/`+0xf0` (which
   name); the tie order of the damage list; whether the damage-list credit `0x52a940` is passed the
-  blow clipped to the HP left (ours books it unclipped); a unique spawned by
-  `/spawnunique` carries the disclosed attack curve and no attack skill. A GM-spawned unique's model
+  blow clipped to the HP left (ours books it unclipped). A GM-spawned unique's model
   load stalls the frame (round 657's live check); round 661 measured a rotation's respawn in view
   (see its WORLD_ISSUES entry).
 - **Retail's messages for OpenSRO's refusals.** The server sends English text; retail sends a code

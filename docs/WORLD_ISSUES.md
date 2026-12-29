@@ -7483,6 +7483,22 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1292 — Uniques a GM spawns fight back (pull request #92 from Zeidev)
+
+**What.** A unique a GM puts down with `/spawnunique` fights. Until now it had no attack skill and so no ReuseDelay,
+and a monster without one never swings (`monsterai.go`). It takes its own row's skills now, filed as the
+rotation's uniques have them: attacks, summons and triggers each in their place (`buildUniqueAI`). The names stay
+the plain ones the command is typed with.
+
+**OURS.** Without the nest database, its skill file or a tactics row for the unique, the summon skills can't be told
+apart, so only skills with an attack value are kept. Without `-monsters-csv` it is as before.
+
+**MEASURED.** The six uniques' lists hold 7 to 10 skills, of which 2 or 3 are attacks; taken whole, 180 of Tiger
+Girl's 320 and 280 of Lord Yarkan's 380 draw weight would go to skills that do no damage.
+
+**Tests.** `TestGMUniquesFight1292`: the lists with the database, the three cases without its data, no monster table,
+and `/spawnunique tiger girl` with the monster it puts down.
+
 ## Round 1291 — The specialty NPCs' stock is kept across a restart (pull request #90 from Zeidev)
 
 **What.** The specialty NPCs' stock is kept across a restart. Every ten minutes, after the prices have gone out,
