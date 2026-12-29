@@ -1,5 +1,13 @@
 # Release notes
 
+## v0.1.879 (2026-12-28)
+
+A pickup pet says why it takes nothing
+
+- The icon of a pickup pet turns dark blue when it cannot pick anything up. Hover over it for the reason: pickup is switched off, the pet's inventory is full, or yours is. It turns normal again once there is room or pickup is switched on.
+- The world map button on the minimap has its hover text.
+- Only the client changed; no server update is needed.
+
 ## v0.1.878 (2026-12-28)
 
 Names stand in the world again
@@ -189,11 +197,3 @@ Five storage pages
 - An item above your level is refused with a message, and you keep it. Thanks to Zeidev for #72.
 - An NPC does not open in the middle of an attack. Thanks to Zeidev for #73.
 - Using berserk while it is already active is refused with the original's answer. Thanks to Zeidev for #74.
-
-## v0.1.859 (2026-12-27)
-
-Auto-equip keeps higher-degree gear
-
-- Auto-equip leaves higher-degree items equipped and fills the other slots as usual. This works for both button presses and teleport upgrades.
-- The Auto-equip button disappears once you have the last gear your server offers. Server owners need OpenFilter v0.3.1 for the button change.
-- A successful monster mask or mount summon ends the hide buff. If the game refuses the action, you stay hidden and keep the item. Thanks to Zeidev for #69.

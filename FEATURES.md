@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.879**, updated 2026-12-28.
+Client **v0.1.880**, updated 2026-12-28.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -269,7 +269,7 @@ Run a caravan, guard the route or steal the goods.
 |---|---|---|
 | Trader, hunter, thief jobs | ✅ Supported | Join a job guild, choose an alias and check weekly rankings. |
 | Job suits | ✅ Supported | Show your alias, rank and job title in a suit. Take it off to show your name and guild again. |
-| Trade goods and specialty runs | ✅ Supported | Load a caravan with the trade calculator, travel to another town and sell at changing local prices. Special goods, when the server sells them, have a ten-minute wait between purchases. |
+| Trade goods and specialty runs | ✅ Supported | Load a caravan with the trade calculator, travel to another town and sell at changing local prices. In a party, hunters get a share of a trader's profit and thieves split theirs. Special goods, when the server sells them, have a ten-minute wait between purchases. |
 | Job PvP | ✅ Supported | Defend the caravan as a hunter or trader, or attack it as a thief outside town. |
 | Safe trade | ✅ Supported | Up to eight one-star runs of normal goods per day are protected from player thieves. |
 | NPC thieves and hunters | ✅ Supported | NPC thieves and hunters can appear during trade runs outside town. |
