@@ -211,7 +211,7 @@ func seedHunter(ctx context.Context, db *sql.DB, prefix string, p *huntPlan) (ch
 	frame := fmt.Sprintf("%d/%d", worldmap.WorldOrigin[0], worldmap.WorldOrigin[1])
 	hp := character.MaxHPFor(p.Str, p.Level)
 	auto := autoPotion(p.drinkAt())
-	err = tx.QueryRowContext(ctx, `SELECT id FROM characters WHERE account_id = $1 AND name = $2`, accountID, p.Name).Scan(&charID)
+	err = tx.QueryRowContext(ctx, `SELECT id FROM characters WHERE account_id = $1 AND name = $2 AND purged_at IS NULL`, accountID, p.Name).Scan(&charID)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 		err = tx.QueryRowContext(ctx, `INSERT INTO characters (account_id, name, gold, hp, gender, level, max_level, str, intel, ref_obj_id, scale,

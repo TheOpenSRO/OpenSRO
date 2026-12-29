@@ -2081,10 +2081,9 @@ refresh, DIVISIONINFO / GATEPORT, the agent hand-off, the edit alignment and mas
       charset `[0-9A-Za-z_]` (retail refuses nothing without the file).
 - [x] **Ammunition**. Worn arrow and bolt stacks have quantities as of round 838.
       See `session/ammo.go`.
-- [ ] **The purge removes the characters row only**: the bag, worn items, skills, quests and guild
-      rows of a purged character stay, as `Store.Delete` always left them. Kept on purpose: the
-      rows are the audit trail (maintainer's decision); a setting to erase data on request may
-      come later.
+- [x] **A character deleted for good keeps its rows** (round 1285): its row is marked with
+      `purged_at`, and its bag, worn items, skills and quests stay. They are the audit trail
+      (maintainer's decision); a setting to erase data on request may come later.
 - [ ] **Europe in the world**: bodies are drawn as the China default until lane W (RefObjID + scale on
       the entity wire); death returns and the warp home go to Jangan, not `STORE_EU_GATE`;
       `leveldata.KillExp`'s Europe arm is never selected (the killer's race is not passed); Europe's

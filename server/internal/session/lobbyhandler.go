@@ -726,11 +726,11 @@ func maxI64(a, b int64) int64 {
 	return b
 }
 
-// RunLobbyPurge removes characters whose deletion is DeleteDelay old, once
+// RunLobbyPurge deletes for good the characters whose deletion is DeleteDelay old, once
 // every interval until ctx ends (OURS: the cadence; retail's
-// `_DeleteCharPermanently` runs on a schedule not read). The removed rows'
-// other tables (bag, worn items, skills) are left as Store.Delete always left
-// them: OPEN, recorded in docs/TODO.md.
+// `_DeleteCharPermanently` runs on a schedule not read). Nothing is
+// removed (round 1285, the user's rule: the audit trail): the character's row
+// is marked, and its bag, worn items and skills stay.
 func RunLobbyPurge(ctx context.Context, store character.LobbyStore, interval time.Duration, now func() time.Time, logger *slog.Logger) {
 	if now == nil {
 		now = time.Now

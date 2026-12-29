@@ -277,8 +277,10 @@ So guild class 0 none / 1 member / 2 master, academy 0 none / 1 student / 2 guar
     in case the shard has a bug -- an hour's error is allowed"), one whose `Deleted` is not 1 (-3)
     and one not on the account (-5), then calls `_DeleteCharPermanently_NoTX` (not exported). So
     the 7 days are the ShardManager's timer and the procedure is a guard an hour short of them;
-    the client's text and gauge say 7 days (READ). OpenSRO purges at 7 days (the user's choice,
-    `character.DeleteDelay`): the same.
+    the client's text and gauge say 7 days (READ). OpenSRO's deletion is final at 7 days (the
+    user's choice, `character.DeleteDelay`): the same. OURS (round 1285): the row is never
+    removed, only marked with `purged_at`. Reads by account, name or id leave it out, and the
+    name is free.
   - **Restore** (READ, `_ReviveChar`): refused when the character is not in `_DeletedChar` (-1) or
     its `Deleted` is not 1 (-2); otherwise the `_DeletedChar` row goes and `Deleted` returns to 0.
     No time check: a purged character simply is no longer there. OpenSRO's restore is the same
@@ -1232,7 +1234,7 @@ character/{character,sqlstore,memstore,schema}.go`, `server/internal/equipment/s
 **S3 delete and restore**
 - Soft delete with `deleted_at + delay` (USER DECISION 3), and the refusals for guild and academy.
 - Restore.
-- A purge job that hard-deletes expired rows.
+- A purge job that hard-deletes expired rows (since round 1285 it only marks them).
 - Start refuses a pending character (0x402).
 - Tests: a fake clock for the minutes remaining (at least 1), restore and purge.
 

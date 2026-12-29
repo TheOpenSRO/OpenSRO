@@ -15,8 +15,8 @@ import (
 // Both MemStore and SQLStore implement it.
 type OwnerStore interface {
 	// ByName returns the character named name, compared without case (names
-	// are unique without case, sqlstore.go's characters_name_lower), a
-	// character pending deletion included. ErrNotFound when none.
+	// are unique without case, sqlstore.go's characters_name_living), a
+	// character pending deletion included, one deleted for good not. ErrNotFound when none.
 	ByName(ctx context.Context, name string) (*Character, error)
 }
 
@@ -38,7 +38,7 @@ func (m *MemStore) ByName(_ context.Context, name string) (*Character, error) {
 func (s *SQLStore) ByName(ctx context.Context, name string) (*Character, error) {
 	var c Character
 	err := txn.Conn(ctx, s.db).QueryRowContext(ctx,
-		`SELECT id, account_id, name FROM characters WHERE LOWER(name) = LOWER($1)`, name).Scan(&c.ID, &c.AccountID, &c.Name)
+		`SELECT id, account_id, name FROM characters WHERE LOWER(name) = LOWER($1) AND purged_at IS NULL`, name).Scan(&c.ID, &c.AccountID, &c.Name)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}

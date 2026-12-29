@@ -348,7 +348,7 @@ func (s *SQLStore) pendingUpdate(ctx context.Context, q string, flags, character
 }
 
 // Rename implements ServiceStore. The unique index on LOWER(name)
-// (characters_name_lower) is the uniqueness test against the characters, so
+// (characters_name_living) is the uniqueness test against the characters, so
 // two renames to one name cannot both pass; the retired names are tested
 // under both names' locks (nameLock), which a create takes too. Round 950:
 // the old name is retired for good, as `_RenameCharNameByID` freezes it in
@@ -361,7 +361,7 @@ func (s *SQLStore) Rename(ctx context.Context, characterID int64, name string) e
 	}
 	defer tx.Rollback()
 	var old string
-	err = tx.QueryRowContext(ctx, `SELECT name FROM characters WHERE id = $1`, characterID).Scan(&old)
+	err = tx.QueryRowContext(ctx, `SELECT name FROM characters WHERE id = $1 AND purged_at IS NULL`, characterID).Scan(&old)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrNotFound
 	}
@@ -404,5 +404,5 @@ func (s *SQLStore) Rename(ctx context.Context, characterID int64, name string) e
 }
 
 // SameName reports whether a and b are one name to the uniqueness rule (case
-// ignored, as characters_name_lower and the MemStore's map compare them).
+// ignored, as characters_name_living and the MemStore's map compare them).
 func SameName(a, b string) bool { return strings.EqualFold(a, b) }

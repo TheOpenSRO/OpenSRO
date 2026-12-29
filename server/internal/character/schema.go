@@ -102,7 +102,8 @@ var Mapping = []FieldMapping{
 	{Field: "DeletedAt", Column: "Deleted",
 		Note: "the engine keeps a Deleted flag on the row and the date in " +
 			"_DeleteCharTemporal (its body is OPEN); OpenSRO keeps the time of the " +
-			"deletion, zero when the character is not deleting (round 682)"},
+			"deletion, zero when the character is not deleting (round 682), and beside it " +
+			"purged_at, when the deletion became final (round 1285)"},
 	{Field: "StartZone", Column: "",
 		Note: "DIVERGENCE, OURS. Where a character enters while it has no saved position: " +
 			"its race's start spawn (ShardManager FUN_0042bb20 passes it to _AddNewChar " +

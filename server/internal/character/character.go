@@ -513,8 +513,8 @@ type Character struct {
 	RefObjID int64
 	Scale    int
 	// DeletedAt is when the character was deleted, zero when it is not
-	// pending deletion. It is removed DeleteDelay later and can be restored
-	// until then (round 682; the engine's `_CHAR.Deleted` plus the date
+	// pending deletion. It is gone for good DeleteDelay later (its row stays,
+	// marked: LobbyStore.PurgeDeleted) and can be restored until then (round 682; the engine's `_CHAR.Deleted` plus the date
 	// `_DeleteCharTemporal` stores, charselect.md section 2).
 	DeletedAt time.Time
 	// StartZone and StartX/Y/Z are where the character enters the world while
@@ -749,8 +749,9 @@ type Store interface {
 	// ErrNameTaken or ErrAccountFull as appropriate.
 	Create(ctx context.Context, accountID int64, name string) (*Character, error)
 
-	// Delete removes characterID from accountID. Returns ErrNotFound if it
-	// doesn't exist under that account.
+	// Delete deletes characterID of accountID for good, as PurgeDeleted does:
+	// the record is kept and marked. Returns ErrNotFound if it doesn't exist
+	// under that account.
 	Delete(ctx context.Context, accountID, characterID int64) error
 
 	// AddGold credits amount (must be positive) to characterID's balance.

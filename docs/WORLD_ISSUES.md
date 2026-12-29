@@ -7483,6 +7483,25 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1285 — A character deleted for good keeps its record
+
+The maintainer's rule: player data is never fully deleted, it is the audit trail. The purge, 7 days
+after a delete, removed the `characters` row, and with it the quick slots and saved locations
+(`ON DELETE CASCADE`).
+
+- **OURS:** `characters.purged_at`, set by `PurgeDeleted` and by `Store.Delete`; `deleted_at` stays.
+  No statement of the server removes a character's row any more.
+- To the game the character is gone, as before: the account's list and its limit, the name check,
+  lookups by name and by id, the search, restore, rename and gold all leave a marked row out.
+- The name is free, as before: the unique index covers only rows not marked
+  (`characters_name_living`, in place of `characters_name_lower`; the migration swaps them).
+- **Going back to an older server:** its purge removes the marked rows at its first run, and it can't
+  start once a freed name is used again (its unique index covers every row). Take a database backup
+  before the update, and before such a step back rename or move the marked rows.
+- **Tests** (`kept1285_test.go`): both stores, with and without kept rows in memory; the row, its gold
+  and its quick slot after the purge; the name given to a new character; the index migration. They
+  fail with the old `DELETE`, the old index, or a list without the filter.
+
 ## Round 1284 — Monster skill effects and hit timing
 
 **MEASURED.** Soil Ghost Bug uses attack 1 with a hit at 2,063 ms. Earth Ghost Bug

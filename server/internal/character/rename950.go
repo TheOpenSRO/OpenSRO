@@ -29,7 +29,8 @@ import (
 )
 
 // RetiredNameSchema is the retired names' table (round 950). A character
-// deleted for good leaves its retired names retired (character_id NULL):
+// deleted for good leaves its retired names retired, and since round 1285 its
+// id beside them (NULL for one deleted before):
 // `_DeleteCharPermanently` does not touch `_CharNameList` (READ).
 const RetiredNameSchema = `
 CREATE TABLE IF NOT EXISTS character_retired_names (

@@ -90,7 +90,7 @@ func (m *MemStore) Search(_ context.Context, q string, limit, offset int) ([]Sea
 // is on the same database as the characters (cmd/server opens both stores on
 // one pool); a character whose account row is gone still matches by name.
 const searchWhere = `FROM characters c LEFT JOIN accounts a ON a.id = c.account_id
- WHERE strpos(lower(c.name), lower($1)) > 0 OR strpos(lower(COALESCE(a.username, '')), lower($1)) > 0`
+ WHERE c.purged_at IS NULL AND (strpos(lower(c.name), lower($1)) > 0 OR strpos(lower(COALESCE(a.username, '')), lower($1)) > 0)`
 
 // Search implements Searcher.
 func (s *SQLStore) Search(ctx context.Context, q string, limit, offset int) ([]SearchRow, int, error) {

@@ -14,7 +14,8 @@ import (
 type MemStore struct {
 	mu         sync.RWMutex
 	byID       map[int64]*Character
-	namesTaken map[string]bool // lowercased, for case-insensitive uniqueness
+	namesTaken map[string]bool      // lowercased, for case-insensitive uniqueness
+	purged     map[int64]*Character // deleted for good, kept as the SQL store keeps their rows (round 1285)
 	nextID     int64
 	// invSize is each character's own bag size (InventorySizeStore); a
 	// character with no entry has none stored (0).
@@ -70,6 +71,7 @@ func NewMemStore() *MemStore {
 	return &MemStore{
 		byID:       make(map[int64]*Character),
 		namesTaken: make(map[string]bool),
+		purged:     make(map[int64]*Character),
 	}
 }
 
@@ -145,8 +147,7 @@ func (m *MemStore) Delete(_ context.Context, accountID, characterID int64) error
 	if !ok || c.AccountID != accountID {
 		return ErrNotFound
 	}
-	delete(m.byID, characterID)
-	delete(m.namesTaken, normalizeName(c.Name))
+	m.purgeLocked(c)
 	return nil
 }
 

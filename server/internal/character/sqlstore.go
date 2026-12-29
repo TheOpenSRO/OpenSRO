@@ -15,8 +15,9 @@ import (
 
 // schema creates the characters table if it doesn't already exist. Own
 // schema (see docs/protocol/db_schema.md), not a port of the original. The
-// unique index on lower(name) gives case-insensitive uniqueness, matching
-// MemStore's normalizeName behavior (Postgres has no COLLATE NOCASE).
+// unique index on lower(name) gives case-insensitive uniqueness among the
+// characters not deleted for good, matching MemStore's normalizeName behavior
+// (Postgres has no COLLATE NOCASE).
 // The 'china_man' literal below must match DefaultGender in character.go --
 // SQL can't reference the Go constant directly.
 const schema = `
@@ -84,7 +85,13 @@ ALTER TABLE characters ADD COLUMN IF NOT EXISTS start_z DOUBLE PRECISION NOT NUL
 -- column default above). Only rows still at 0, so a second run changes nothing.
 UPDATE characters SET ref_obj_id = CASE WHEN gender = 'china_woman' THEN 1923 ELSE 1909 END WHERE ref_obj_id = 0;
 CREATE INDEX IF NOT EXISTS characters_deleted_at ON characters (deleted_at) WHERE deleted_at IS NOT NULL;
-CREATE UNIQUE INDEX IF NOT EXISTS characters_name_lower ON characters (LOWER(name));
+-- Round 1285: when the character was deleted for good (OURS). Its rows are
+-- never removed (the user's rule: the audit trail); every read by account,
+-- name or id leaves such a row out, and its name is free, so only the living
+-- characters' names are unique.
+ALTER TABLE characters ADD COLUMN IF NOT EXISTS purged_at TIMESTAMPTZ;
+CREATE UNIQUE INDEX IF NOT EXISTS characters_name_living ON characters (LOWER(name)) WHERE purged_at IS NULL;
+DROP INDEX IF EXISTS characters_name_lower;
 CREATE INDEX IF NOT EXISTS characters_account_id ON characters(account_id);
 -- The designated return point (round 686, RecallStore): the engine's
 -- _CHAR.AppointedTeleport (charData +0xa4), the ref object id of the town gate
@@ -229,7 +236,7 @@ func (s *SQLStore) Close() error {
 // ListByAccount implements Store.
 func (s *SQLStore) ListByAccount(ctx context.Context, accountID int64) ([]*Character, error) {
 	rows, err := txn.Conn(ctx, s.db).QueryContext(ctx,
-		`SELECT `+characterColumns+` FROM characters WHERE account_id = $1 ORDER BY id`, accountID)
+		`SELECT `+characterColumns+` FROM characters WHERE account_id = $1 AND purged_at IS NULL ORDER BY id`, accountID)
 	if err != nil {
 		return nil, fmt.Errorf("character: listing characters: %w", err)
 	}
@@ -251,7 +258,7 @@ func (s *SQLStore) ListByAccount(ctx context.Context, accountID int64) ([]*Chara
 func (s *SQLStore) Create(ctx context.Context, accountID int64, name string) (*Character, error) {
 	var count int
 	if err := txn.Conn(ctx, s.db).QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM characters WHERE account_id = $1`, accountID).Scan(&count); err != nil {
+		`SELECT COUNT(*) FROM characters WHERE account_id = $1 AND purged_at IS NULL`, accountID).Scan(&count); err != nil {
 		return nil, fmt.Errorf("character: counting existing characters: %w", err)
 	}
 	if count >= MaxPerAccount {
@@ -274,11 +281,12 @@ func (s *SQLStore) Create(ctx context.Context, accountID int64, name string) (*C
 		RefObjID: LegacyModelFor(DefaultGender), Scale: DefaultScale}, nil
 }
 
-// Delete implements Store.
+// Delete implements Store: the row stays, marked (round 1285).
 func (s *SQLStore) Delete(ctx context.Context, accountID, characterID int64) error {
 	defer s.rows.Writing(ctx, characterID)()
 	res, err := txn.Conn(ctx, s.db).ExecContext(ctx,
-		`DELETE FROM characters WHERE id = $1 AND account_id = $2`, characterID, accountID)
+		`UPDATE characters SET deleted_at = COALESCE(deleted_at, now()), purged_at = now()
+		 WHERE id = $1 AND account_id = $2 AND purged_at IS NULL`, characterID, accountID)
 	if err != nil {
 		return fmt.Errorf("character: deleting character: %w", err)
 	}
@@ -298,7 +306,7 @@ func (s *SQLStore) AddGold(ctx context.Context, characterID int64, amount int64)
 	done := s.rows.Amend(ctx, characterID)
 	defer func() { done(change) }()
 	res, err := txn.Conn(ctx, s.db).ExecContext(ctx,
-		`UPDATE characters SET gold = gold + $1 WHERE id = $2`, amount, characterID)
+		`UPDATE characters SET gold = gold + $1 WHERE id = $2 AND purged_at IS NULL`, amount, characterID)
 	if err != nil {
 		return fmt.Errorf("character: adding gold: %w", err)
 	}
@@ -318,7 +326,7 @@ func (s *SQLStore) AddGold(ctx context.Context, characterID int64, amount int64)
 func (s *SQLStore) DeductGold(ctx context.Context, characterID int64, amount int64) error {
 	defer s.rows.Writing(ctx, characterID)()
 	res, err := txn.Conn(ctx, s.db).ExecContext(ctx,
-		`UPDATE characters SET gold = gold - $1 WHERE id = $2 AND gold >= $1`, amount, characterID)
+		`UPDATE characters SET gold = gold - $1 WHERE id = $2 AND gold >= $1 AND purged_at IS NULL`, amount, characterID)
 	if err != nil {
 		return fmt.Errorf("character: deducting gold: %w", err)
 	}
@@ -331,7 +339,7 @@ func (s *SQLStore) DeductGold(ctx context.Context, characterID int64, amount int
 		// distinguish so callers get an accurate error.
 		var exists bool
 		if err := txn.Conn(ctx, s.db).QueryRowContext(ctx,
-			`SELECT EXISTS(SELECT 1 FROM characters WHERE id = $1)`, characterID).Scan(&exists); err != nil {
+			`SELECT EXISTS(SELECT 1 FROM characters WHERE id = $1 AND purged_at IS NULL)`, characterID).Scan(&exists); err != nil {
 			return fmt.Errorf("character: checking existence: %w", err)
 		}
 		if !exists {
@@ -394,7 +402,7 @@ func (s *SQLStore) DeductStorageGold(ctx context.Context, characterID int64, amo
 	if n == 0 {
 		var exists bool
 		if err := txn.Conn(ctx, s.db).QueryRowContext(ctx,
-			`SELECT EXISTS(SELECT 1 FROM characters WHERE id = $1)`, characterID).Scan(&exists); err != nil {
+			`SELECT EXISTS(SELECT 1 FROM characters WHERE id = $1 AND purged_at IS NULL)`, characterID).Scan(&exists); err != nil {
 			return fmt.Errorf("character: checking existence: %w", err)
 		}
 		if !exists {
@@ -546,7 +554,7 @@ func (s *SQLStore) GetByID(ctx context.Context, characterID int64) (*Character, 
 		return &kept, nil
 	}
 	c, err := scanCharacter(txn.Conn(ctx, s.db).QueryRowContext(ctx,
-		`SELECT `+characterColumns+` FROM characters WHERE id = $1`, characterID))
+		`SELECT `+characterColumns+` FROM characters WHERE id = $1 AND purged_at IS NULL`, characterID))
 	if err == sql.ErrNoRows {
 		return nil, ErrNotFound
 	}

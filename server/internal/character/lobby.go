@@ -33,8 +33,10 @@ type LobbyStore interface {
 	// Restore ends a pending deletion. ErrNotFound, or ErrNotDeleting when the
 	// character is not pending.
 	Restore(ctx context.Context, accountID, characterID int64) error
-	// PurgeDeleted removes every character whose deletion started at or
-	// before cutoff, returning their ids.
+	// PurgeDeleted deletes for good every character whose deletion started
+	// at or before cutoff, returning their ids, each once. The record is kept
+	// and only marked (round 1285, the user's rule); to every other method
+	// here and in Store the character is gone, and its name is free.
 	PurgeDeleted(ctx context.Context, cutoff time.Time) ([]int64, error)
 }
 
@@ -126,6 +128,14 @@ func (m *MemStore) Restore(_ context.Context, accountID, characterID int64) erro
 	return nil
 }
 
+// purgeLocked deletes c for good: out of the living characters, its name free,
+// its record kept.
+func (m *MemStore) purgeLocked(c *Character) {
+	delete(m.byID, c.ID)
+	delete(m.namesTaken, normalizeName(c.Name))
+	m.purged[c.ID] = c
+}
+
 // PurgeDeleted implements LobbyStore.
 func (m *MemStore) PurgeDeleted(_ context.Context, cutoff time.Time) ([]int64, error) {
 	m.mu.Lock()
@@ -134,8 +144,7 @@ func (m *MemStore) PurgeDeleted(_ context.Context, cutoff time.Time) ([]int64, e
 	for id, c := range m.byID {
 		if !c.DeletedAt.IsZero() && !c.DeletedAt.After(cutoff) {
 			out = append(out, id)
-			delete(m.byID, id)
-			delete(m.namesTaken, normalizeName(c.Name))
+			m.purgeLocked(c)
 		}
 	}
 	return out, nil
@@ -178,7 +187,7 @@ func (s *SQLStore) CreateCharacter(ctx context.Context, accountID int64, nc NewC
 		return nil, fmt.Errorf("character: locking account: %w", err)
 	}
 	var count int
-	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM characters WHERE account_id = $1`, accountID).Scan(&count); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM characters WHERE account_id = $1 AND purged_at IS NULL`, accountID).Scan(&count); err != nil {
 		return nil, fmt.Errorf("character: counting existing characters: %w", err)
 	}
 	if count >= MaxPerAccount {
@@ -222,7 +231,7 @@ func lobbyLockKey(accountID int64) int64 { return 0x6c6f6262<<32 | (accountID & 
 // retired (round 950).
 func (s *SQLStore) NameTaken(ctx context.Context, name string) (bool, error) {
 	var taken bool
-	if err := txn.Conn(ctx, s.db).QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM characters WHERE LOWER(name) = LOWER($1))
+	if err := txn.Conn(ctx, s.db).QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM characters WHERE LOWER(name) = LOWER($1) AND purged_at IS NULL)
 		OR EXISTS(SELECT 1 FROM character_retired_names WHERE LOWER(name) = LOWER($1))`, name).Scan(&taken); err != nil {
 		return false, fmt.Errorf("character: checking name: %w", err)
 	}
@@ -245,7 +254,7 @@ func (s *SQLStore) MarkDeleted(ctx context.Context, accountID, characterID int64
 func (s *SQLStore) Restore(ctx context.Context, accountID, characterID int64) error {
 	defer s.rows.Writing(ctx, characterID)()
 	res, err := txn.Conn(ctx, s.db).ExecContext(ctx,
-		`UPDATE characters SET deleted_at = NULL WHERE id = $1 AND account_id = $2 AND deleted_at IS NOT NULL`,
+		`UPDATE characters SET deleted_at = NULL WHERE id = $1 AND account_id = $2 AND deleted_at IS NOT NULL AND purged_at IS NULL`,
 		characterID, accountID)
 	if err != nil {
 		return fmt.Errorf("character: restoring: %w", err)
@@ -264,7 +273,7 @@ func (s *SQLStore) lobbyOutcome(ctx context.Context, res sql.Result, accountID, 
 		return nil
 	}
 	var exists bool
-	if err := txn.Conn(ctx, s.db).QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM characters WHERE id = $1 AND account_id = $2)`,
+	if err := txn.Conn(ctx, s.db).QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM characters WHERE id = $1 AND account_id = $2 AND purged_at IS NULL)`,
 		characterID, accountID).Scan(&exists); err != nil {
 		return fmt.Errorf("character: checking existence: %w", err)
 	}
@@ -277,7 +286,8 @@ func (s *SQLStore) lobbyOutcome(ctx context.Context, res sql.Result, accountID, 
 // PurgeDeleted implements LobbyStore.
 func (s *SQLStore) PurgeDeleted(ctx context.Context, cutoff time.Time) ([]int64, error) {
 	rows, err := txn.Conn(ctx, s.db).QueryContext(ctx,
-		`DELETE FROM characters WHERE deleted_at IS NOT NULL AND deleted_at <= $1 RETURNING id`, cutoff)
+		`UPDATE characters SET purged_at = now()
+		 WHERE deleted_at IS NOT NULL AND deleted_at <= $1 AND purged_at IS NULL RETURNING id`, cutoff)
 	if err != nil {
 		return nil, fmt.Errorf("character: purging: %w", err)
 	}
