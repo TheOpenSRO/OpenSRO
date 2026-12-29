@@ -91,9 +91,53 @@ func (w *World) Structures() int { return len(w.structures) }
 func NewWorld(objects map[uint32]*CollisionMesh, regions map[int]*Region) *World {
 	w := &World{objects: objects, graphs: map[int]*Graph{}}
 	for id, r := range regions {
-		w.graphs[id] = w.build(r)
+		closeSides(id, r, regions)
+		w.graphs[id] = w.build(id, r)
 	}
 	return w
+}
+
+// closeSides gives a made-up region the open edges every real file has where
+// two of its cells, or a cell and the next region, meet and no edge is named.
+func closeSides(id int, r *Region, regions map[int]*Region) {
+	named := func(ax, az, bx, bz float32) bool {
+		for _, list := range [][]Edge{r.InternalEdges, r.GlobalEdges} {
+			for _, e := range list {
+				if min(e.AX, e.BX) <= ax && max(e.AX, e.BX) >= bx && min(e.AZ, e.BZ) <= az && max(e.AZ, e.BZ) >= bz {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	join := func(i int, a Cell, j int, b Cell, dx, dz float32, to int) {
+		// b as a's region sees it.
+		b.MinX, b.MaxX, b.MinZ, b.MaxZ = b.MinX+dx, b.MaxX+dx, b.MinZ+dz, b.MaxZ+dz
+		x0, x1, z0, z1 := max(a.MinX, b.MinX), min(a.MaxX, b.MaxX), max(a.MinZ, b.MinZ), min(a.MaxZ, b.MaxZ)
+		if x0 > x1 || z0 > z1 || (x0 == x1) == (z0 == z1) || named(x0, z0, x1, z1) {
+			return
+		}
+		e := Edge{AX: x0, AZ: z0, BX: x1, BZ: z1, CellFrom: int16(i), CellTo: int16(j), RegionFrom: -1, RegionTo: -1}
+		if to >= 0 {
+			e.RegionFrom, e.RegionTo = int32(id), int32(to)
+			r.GlobalEdges = append(r.GlobalEdges, e)
+			return
+		}
+		r.InternalEdges = append(r.InternalEdges, e)
+	}
+	for i, a := range r.Cells {
+		for j := i + 1; j < len(r.Cells); j++ {
+			join(i, a, j, r.Cells[j], 0, 0, -1)
+		}
+		for _, d := range [][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}} {
+			to := (id>>8+d[1])<<8 | (id&0xFF + d[0])
+			if n := regions[to]; n != nil {
+				for j, b := range n.Cells {
+					join(i, a, j, b, float32(d[0])*RegionSpan, float32(d[1])*RegionSpan, to)
+				}
+			}
+		}
+	}
 }
 
 // Objects is how many object meshes the export holds.
@@ -110,7 +154,7 @@ func (w *World) Graph(regionID int) *Graph {
 	if w.dir != "" {
 		if data, err := os.ReadFile(filepath.Join(w.dir, NvmSubdir, NvmName(regionID))); err == nil {
 			if r, err := ParseNVM(data); err == nil {
-				g = w.build(r)
+				g = w.build(regionID, r)
 				w.Loaded++
 			}
 		}
@@ -121,7 +165,7 @@ func (w *World) Graph(regionID int) *Graph {
 
 // build places every object the region lists that has a mesh
 // (World3D._prepare_nav_graph).
-func (w *World) build(r *Region) *Graph {
+func (w *World) build(id int, r *Region) *Graph {
 	var placed []*Placed
 	for i, o := range r.Objects {
 		c := w.objects[o.ResourceID]
@@ -130,7 +174,7 @@ func (w *World) build(r *Region) *Graph {
 		}
 		placed = append(placed, Place(c, i, V3{float64(o.X), float64(o.Y), float64(o.Z)}, float64(o.Yaw)))
 	}
-	return Build(r, placed)
+	return buildRegion(id, r, placed)
 }
 
 // The frame conversion. A region's local plan (x, z) is the .nvm's own; the
@@ -153,26 +197,8 @@ func (w *World) Height(ox, oy int, x, z, refY float64) float64 {
 	if math.IsNaN(refY) {
 		return g.LandingHeightAt(lx, lz)
 	}
-	return g.SurfaceAt(lx, lz, refY).Height
-}
-
-// ArrivalHeight resolves a saved or server-named position. SurfaceAt
-// can keep a low reference under a hill while walking. An arrival which
-// resolves to terrain must actually stand on it, even with a stale save.
-func (w *World) ArrivalHeight(ox, oy int, x, z, refY float64) float64 {
-	rid, lx, lz := toLocal(x, z, ox, oy)
-	g := w.Graph(rid)
-	if g == nil {
-		return math.NaN()
-	}
-	if math.IsNaN(refY) {
-		return g.LandingHeightAt(lx, lz)
-	}
-	s := g.SurfaceAt(lx, lz, refY)
-	if s.Object == OnTerrain {
-		return g.Region.TerrainHeight(lx, lz)
-	}
-	return s.Height
+	r, _ := g.Resolve(rid, lx, refY, lz)
+	return r.Y
 }
 
 // WalkResult is where a walk ended.
@@ -183,84 +209,13 @@ type WalkResult struct {
 	// Checked: a region graph covered the whole walk (false: some of it ran
 	// where there is no navigation mesh, which is not tested).
 	Checked bool
+	// On is the footing it ended with: OnTerrain, or an object of the end's
+	// region.
+	On int
+	// Foot is that footing whole, for the walk that goes on from there.
+	Foot Foot
 }
 
-// WalkStep is the longest stretch walked in one StepTracked (OURS): the
-// client walks a frame at a time -- about a unit at the run speed of 50 and
-// 60 frames a second -- re-finding its cell on an object each frame, and the
-// walk over one long segment is not the same walk (MEASURED round 812: from
-// Jangan's cj_luxury at local 1734.87, 240.48 a 69.5-unit segment south
-// stopped at 56.1 where 1-unit steps, as the client takes them, walk on).
+// WalkStep is the longest step a leg takes near anything (OURS; the
+// original's steps are its ticks').
 const WalkStep = 1.0
-
-// regionEps is how far past a region's edge a step is carried so the next
-// is in the next region.
-const regionEps = 0.001
-
-// Walk walks a mover from world (x, y, z) toward (tx, tz) in the frame
-// centred on (ox, oy) with no slide (the walk every order and every server
-// mover uses, READ round 653): the end is the destination, or where the
-// first blocking edge stopped it. It steps WalkStep at a time carrying the
-// footing (terrain or an object) as the client carries it from frame to
-// frame; the footing is settled as the client settles it after a teleport
-// (SurfaceAt) at the start and on each region crossing. y NaN: the landing
-// height.
-func (w *World) Walk(ox, oy int, x, y, z, tx, tz float64) WalkResult {
-	res := WalkResult{X: tx, Y: y, Z: tz, Checked: true}
-	cx, cy, cz := x, y, z
-	var g *Graph
-	rid, on := -1, OnTerrain
-	limit := int(math.Hypot(tx-x, tz-z)/WalkStep) + 64
-	for guard := 0; guard < limit; guard++ {
-		dx, dz := tx-cx, tz-cz
-		dist := math.Hypot(dx, dz)
-		if dist <= 1e-5 {
-			res.X, res.Y, res.Z = cx, cy, cz
-			return res
-		}
-		r, lx, lz := toLocal(cx, cz, ox, oy)
-		if r != rid {
-			rid, g = r, w.Graph(r)
-			if g != nil {
-				if math.IsNaN(cy) {
-					cy = g.LandingHeightAt(lx, lz)
-				}
-				on = g.SurfaceAt(lx, lz, cy).Object
-			}
-		}
-		// The local step toward the destination (a world +Z is a local -Z),
-		// at most WalkStep, clipped just past the region's edge.
-		k := math.Min(1, WalkStep/dist)
-		mx, mz := dx*k, -dz*k
-		t := 1.0
-		if lx+mx < 0 {
-			t = math.Min(t, (0-lx)/mx)
-		} else if lx+mx >= RegionSpan {
-			t = math.Min(t, (RegionSpan-lx)/mx)
-		}
-		if lz+mz < 0 {
-			t = math.Min(t, (0-lz)/mz)
-		} else if lz+mz >= RegionSpan {
-			t = math.Min(t, (RegionSpan-lz)/mz)
-		}
-		if t < 1 {
-			t = math.Min(1, t+regionEps/math.Hypot(mx, mz))
-		}
-		mx, mz = mx*t, mz*t
-		if g == nil {
-			res.Checked = false
-			cx, cz = cx+mx, cz-mz
-			continue
-		}
-		st := g.StepTracked(V3{lx, cy, lz}, V2{mx, mz}, on, false)
-		cx += st.Pos.X - lx
-		cz -= st.Pos.Z - lz
-		cy, on = st.Pos.Y, st.On
-		if st.Blocked {
-			res.X, res.Y, res.Z, res.Blocked = cx, cy, cz, true
-			return res
-		}
-	}
-	res.X, res.Y, res.Z = cx, cy, cz
-	return res
-}

@@ -42,6 +42,9 @@ type CollisionMesh struct {
 	Outline  []CEdge
 	Internal []CEdge
 	Events   []string
+	// Push is each vertex's direction off the walls that meet there, in 1/256
+	// turns; nil in an export from before round 1282.
+	Push []uint8
 }
 
 // ParseCollision reads the collision section a .bms may carry; nil, nil
@@ -84,9 +87,11 @@ func ParseCollision(data []byte) (*CollisionMesh, error) {
 		return nil, err
 	}
 	cm.Vertices = make([]CVertex, nv)
+	cm.Push = make([]uint8, nv)
 	for i := range cm.Vertices {
 		o := off + i*collisionVertexRec
 		cm.Vertices[i] = CVertex{f32(o), f32(o + 4), f32(o + 8)}
+		cm.Push[i] = data[o+12]
 	}
 	off += nv * collisionVertexRec
 	if err := need(4); err != nil {

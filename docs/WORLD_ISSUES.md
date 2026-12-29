@@ -7483,6 +7483,50 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1282 — Every wall, bridge and doorway as the original walks them
+
+The user: "it looks like collision work isn't finished yet? Can you pick that up and get it fully fixed?" and
+"Let's make this 100% accurate to the game".
+
+**What.** The walk is new on both sides: a port of the original's step, in place of our own walk that followed its rules
+only in outline. `docs/protocol/NAVMESH_MOVEMENT.md`, "The step" (READ). What was wrong or missing:
+
+- The record (cell and object) was not carried. Each leg guessed the footing from the height, with several
+  special rules for bridges, buried rocks and roads over bridge ends. These rules are gone.
+- A wall's contact was pushed off along the edge's normal. The original takes the direction of the nearer corner, a
+  byte of each vertex that we skipped.
+- Ground cells were walked over their blocking edges only. The original goes cell by cell over all four sides, checks
+  the new cell's objects, and refuses a step whose short way back from a wall meets an object.
+- The player and pets are walked with those checks, everybody else without. We had one walk for all.
+- Linked edges (one bridge span to the next, also over a region's side) were found by position, not by the link list.
+- Dungeons: the 200-unit cubes that say which rooms are asked, the round rooms, the order in which a point is
+  tried, and an unstitched seam, which is a wall. We let people over seams of up to 1.5.
+- The ground's height came from a smooth blend of a tile's corners. It is two triangles.
+- A point named by the server is walked to from the player's own record, and only else looked up by its height.
+
+**MEASURED.** Recorded results of the original's step, 20,899 walks in the field and 3,217 in dungeons: the server's walk
+ends within 0.01 of every one, with the same footing and the same blocked or not. The client's port: all of the 2,484
+replayed on it.
+
+**Cost of a walled leg of 100 units on the client**: 0.31 to 0.36 ms (field, headless), 0.03 to 0.04 ms in a dungeon.
+
+**Frame gate** (Forward+, 1280x720): jangan, cross, mobs and crowd SAME, fewer hitches with mobs (12 to 2) and in the
+crowd (17 to 10). Cross, 7 pairs: a frame 3.41 to 3.50 ms, slower by about 0.1 in every pair; entry 7.08 to 7.03 s,
+freeze 685 to 677 ms.
+
+**OURS.** The step's length (a leg is cut near objects and at regions' sides; it is taken in one step when that arrives
+and no shorter ones could end elsewhere: one object met at most, inside the ground cell walked, and no floor's corner
+within 1 of the way. MEASURED on 116,066 random legs over the real maps, half of them starting on bridges and floors:
+2 ended elsewhere than by unit steps, against 4 when the unit steps start 0.37 later); after a refused step the server tries
+shorter ones at once, where the original waits for its next tick; regions that aren't loaded have no walls; for a player
+whom the server names twice on the level above, the server is believed (round 1191).
+
+**OPEN.** The event gates in the meshes' cells: places of fortress structures and dungeon doors are still closed with
+lines and footprints of the models.
+
+**Server.** The navigation export must be made again with this version's `export-navmesh` (corners' directions, dungeon
+cubes). An old one still loads, with the edges' normals and all rooms asked.
+
 ## Round 1285 — A character deleted for good keeps its record
 
 The maintainer's rule: player data is never fully deleted, it is the audit trail. The purge, 7 days

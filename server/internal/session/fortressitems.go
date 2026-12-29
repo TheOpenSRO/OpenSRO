@@ -192,7 +192,7 @@ func (u *fortressUse) putDown() (func(context.Context) uint16, uint16) {
 	if groundDistance(u.me.Pos, pos) > float64(u.it.Range) {
 		return nil, siege.ErrUseTooFar
 	}
-	if w, ok := navWalk(bucket, u.me.Pos.X, u.me.Pos.Y, u.me.Pos.Z, pos.X, pos.Z); ok {
+	if w, ok := navWalk(MoverPlayer, bucket, u.me.Pos, pos.X, pos.Z); ok {
 		if w.Blocked {
 			return nil, siege.ErrUseBlocked
 		}
@@ -618,7 +618,7 @@ func (u *fortressUse) bomb(ctx context.Context) (func(context.Context) uint16, u
 	if zone != u.me.Zone || groundDistance(u.me.Pos, pos) > float64(u.it.Range) {
 		return nil, siege.ErrUseTooFar
 	}
-	if w, ok := navWalk(zone, u.me.Pos.X, u.me.Pos.Y, u.me.Pos.Z, pos.X, pos.Z); ok && w.Blocked {
+	if w, ok := navWalk(MoverPlayer, zone, u.me.Pos, pos.X, pos.Z); ok && w.Blocked {
 		return nil, siege.ErrUseWrongThing
 	}
 	row := fortressSkillByCode(u.it.Desc1)

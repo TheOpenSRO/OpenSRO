@@ -357,9 +357,9 @@ func moveByRequest(sess *gateway.Session, data []byte, hub *world.Hub, chars cha
 	// the rider under the bridge (MEASURED, round 822). Standing, the height
 	// is the stored one (a checked claim's walked height).
 	if navWorld.Load() != nil {
-		order.SrcY, order.HasSrcY = e.Pos.Y, true
-		if y, ok := world.LegGround(e); ok {
-			order.SrcY = y
+		order.Src, order.HasSrc = e.Pos, true
+		if at, ok := world.LegGround(e); ok {
+			order.Src = at
 		}
 	}
 	if m.Kind == proto.MovementKindHeading {
@@ -400,14 +400,12 @@ func moveByRequest(sess *gateway.Session, data []byte, hub *world.Hub, chars cha
 		// Round 749's review, F10, and its verification, FP1 (OURS): a
 		// destination's height is bounded as a claim's is, from the last
 		// height the client gave (world.Entity.HeightAllows).
-		if !e.HeightAllows(x, y, z, claimHeight, claimSanity) {
+		// Round 1282: with a navigation mesh the clicked height decides nothing
+		// -- the walk starts from the footing the server has the character on
+		// and ends on the one it reaches (READ, vslot_012 never reads it) -- so
+		// no click is refused for it. A mountainside clicked from its foot was.
+		if navWorld.Load() == nil && !e.HeightAllows(x, y, z, claimHeight, claimSanity) {
 			moveRefused(who, "height", "x", e.Pos.X, "y", e.Pos.Y, "z", e.Pos.Z, "to_x", x, "to_y", y, "to_z", z)
-			// Round 1191 (OURS): a client that stands on another level than
-			// the server has it on clicks at heights that are all refused.
-			// Standing, it is told where the server has it.
-			if e.Move == nil && navWorld.Load() != nil {
-				return sess.Send(&proto.Packet{Opcode: OpMovementStop, Data: encodeMoveStop(e)})
-			}
 			return nil
 		}
 		order.Asked = order.Dest
@@ -416,18 +414,18 @@ func moveByRequest(sess *gateway.Session, data []byte, hub *world.Hub, chars cha
 		// stops the mover and sends 0xB023). The echo still names the
 		// client's destination, as retail's does; the server's leg ends at
 		// the wall (world.MoveOrder.Wall).
-		fromY := e.Pos.Y
-		if order.HasSrcY {
-			fromY = order.SrcY
+		start := e.Pos
+		if order.HasSrc {
+			start = order.Src
 		}
-		if walked, ok := navWalk(e.Zone, e.Pos.X, fromY, e.Pos.Z, x, z); ok {
+		if walked, ok := navWalk(MoverPlayer, e.Zone, start, x, z); ok {
 			// A field server with navigation must have checked the entire
 			// route. Even a clear path ends on the server's chosen floor.
 			if !walked.Checked || math.IsNaN(walked.Y) {
 				correctMover(sess, hub, "unmapped")
 				return nil
 			}
-			order.Dest.Y = walked.Y
+			order.Dest.Y, order.Dest.Foot = walked.Y, walked.Foot
 			if walked.Blocked {
 				order.Dest.X, order.Dest.Z, order.Wall = walked.X, walked.Z, true
 			}
@@ -446,21 +444,21 @@ func moveByRequest(sess *gateway.Session, data []byte, hub *world.Hub, chars cha
 		// Round 1058: or at a fortress's gate.
 		if sx, sz, blocked := doorStop(hub, e, e.Pos.X, e.Pos.Z, order.Dest.X, order.Dest.Z); blocked {
 			order.Dest = world.Position{X: sx, Y: e.Pos.Y, Z: sz}
-			if wy, _, ok := navGround(e.Zone, world.Position{X: e.Pos.X, Y: fromY, Z: e.Pos.Z}, sx, sz); ok {
-				order.Dest.Y = wy
+			if at, _, ok := navGround(e.Zone, start, sx, sz); ok {
+				order.Dest.Y, order.Dest.Foot = at.Y, at.Foot
 			}
 			order.Wall = true
 			if m := ctfMatchOf(e.CharacterID); m != nil { // round 1041
 				m.lockedDoor(e.CharacterID)
 			}
 		}
-		traceMove("move: leg", "character_id", e.CharacterID, "from_x", e.Pos.X, "from_y", fromY, "from_z", e.Pos.Z,
+		traceMove("move: leg", "character_id", e.CharacterID, "from_x", e.Pos.X, "from_y", start.Y, "from_z", e.Pos.Z,
 			"to_x", x, "to_z", z, "wall", order.Wall, "end_x", order.Dest.X, "end_z", order.Dest.Z)
 		// Round 878: a leg the server's own walk cuts short at a wall is
 		// logged -- the client walks the same mesh and should stop there too;
 		// where it did not, this line and the stop that follows are the trace.
 		if order.Wall {
-			moveLog("move: leg cut at a wall", who, "wall", "from_x", e.Pos.X, "from_y", fromY, "from_z", e.Pos.Z,
+			moveLog("move: leg cut at a wall", who, "wall", "from_x", e.Pos.X, "from_y", start.Y, "from_z", e.Pos.Z,
 				"to_x", x, "to_z", z, "end_x", order.Dest.X, "end_y", order.Dest.Y, "end_z", order.Dest.Z,
 				"cut", math.Hypot(x-order.Dest.X, z-order.Dest.Z))
 		}

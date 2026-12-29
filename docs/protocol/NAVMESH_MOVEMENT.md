@@ -3,7 +3,7 @@
 Recovered 2026-09-19 from `sro_client.exe`'s own code (the decompiled dump on the render box,
 `/var/tmp/decomp_client`, plus `objdump` where the decompiler dropped a register), and measured
 against every object navigation mesh the object index names. This is the rule
-`client/scripts/nav/nav_graph.gd` implements; the formats themselves are in
+`client/scripts/nav/nav_walk.gd` implements; the formats themselves are in
 [NVM_FORMAT.md](NVM_FORMAT.md) (terrain) and [BMS_FORMAT.md](BMS_FORMAT.md) (objects).
 
 ## The functions
@@ -32,8 +32,8 @@ that edge:
 if (flags & 0x80)  result |= 0x80  (+0x100 if the object's +0x98 has bit 3); the hit point is
                                     recorded in a global -- not a movement effect
 if (flags & 0x20)  result |= 0x08
-if (flags & 0x01 && collide_mode)   -> BLOCKED: position = the crossing pushed 0.01 along the
-                                       edge normal; result |= 1; stay on the terrain cell
+if (flags & 0x01 && collide_mode)   -> BLOCKED: position = the crossing pushed 0.01 along its
+                                       nearer corner's direction; result |= 1; stay on the terrain cell
 else                                -> ENTER: position = the crossing; result |= 4;
                                        the object's cell becomes the current cell
 ```
@@ -200,31 +200,62 @@ pairs where an edge that is not one of the cell's own slots crosses the cell's i
 and would have stopped (phantom wall) or unseated (phantom exit) a mover there under the
 pre-644 all-edges rule. See WORLD_ISSUES.md's six-hundred-and-forty-fourth round for the counts.
 
-## What is not implemented
+## The step (round 1282, READ)
 
-- The mover's cell is not carried from step to step; `NavGraph._start_cells` infers it from the
-  position and height (the cells under the point at the mover's own level, `LEVEL_REACH` 1.0;
-  when none, the nearest cells of that level in plan). A walk that ends outside the cell it
-  reached without crossing an edge -- a mover a hair outside a sealed edge after a slide, measured
-  on `cj_etc`, `cj_luxury` and the 105/80 tent -- is retried from the next candidate cell of the
-  same level, or stopped. The client keeps a cell pointer in the position instead.
-- `.cpd` compound objects (the loader's 'd' case, `MapLoader::FUN_0042bc00`) get no navigation
-  mesh: 105 entries of the navigation index.
-- Linked edges (`0x08`) are not followed through the `.nvm` link table; the mover exits the one
-  span and the neighbouring span's own coincident edge (also `0x08`, so enterable) takes it,
-  with a same-height hand-off covering the exactly-coincident case.
-- The event gates (`0xc0` bits of the wide-record byte) are not read; no fortress or dungeon
-  door is dynamic here yet. `BmsReader` still discards that byte as padding.
-- A terrain mover already inside an outline (a teleport, a gap in an outline) is let back out
-  through a wall; the client's entry test has no notion of sides and would refuse. A disclosed
-  choice against traps in states the game itself cannot reach.
+One call of the region manager's slot 12 (c:0x412660, s:0x98b300) moves a record in a straight line. The
+record is `{cell, object, region, x, y, z}`, all coordinates 32-bit floats, region-local.
 
+**On the ground** (c:0x4047a0, s:0x9a0710), up to 7 cells a step:
 
-## The server's copy (round 812)
+1. Every object the cell lists is asked first (the entry test), for the part of the way inside the cell. The
+   nearest crossing wins. An object that lets the mover on takes over the record there.
+2. An object that stops the step: for the careful mover (the player's own character and pets) the ground is walked
+   up to the contact first, and anything it meets there refuses the step. Everybody else takes the contact.
+3. Then the cell's own four sides, in the order highest z, highest x, lowest z, lowest x; several edges can lie
+   on a side. A blocking one stops the step at the crossing, moved up to 0.2 toward the cell's centre. When an object
+   is met on that short way, the step is refused.
+4. An open side leads into the next cell, for the careful mover after the same check of the new cell's objects.
+5. The end's height is the ground's there: of the two triangles of its 20-unit tile.
 
-`server/internal/navmesh` ports the client's `NavGraph` field walk (this file's rules) to Go for
-the server, which the original also walks every mover on (`docs/protocol/opcodes/movement.md`).
-The data comes from `server/cmd/export-navmesh`; `-navmesh-dir` turns it on. The walk is the
-no-slide one, a unit at a time (`navmesh.WalkStep`, OURS), the footing settled per leg and per
-region crossing (`SurfaceAt`) -- retail's carried cell is not modelled on either side. Parity with
-the client is measured by `TestClientWalkParity` against `client/tools/walk_probe.gd --sweep`.
+**The contact with an object's edge** is the crossing plus 0.01 along the direction the edge's nearer corner carries (the
+byte behind each vertex: an angle of 1/256 turn; x its cosine, z minus its sine), not along the edge's normal.
+
+**On an object** (c:0x44add0) the walk goes from cell to cell through the edges of the cell it is in. Off an open
+outline edge it is back on the ground, or, over a linked one (`0x08`), on the object the region's link list
+names. A link across a region's side finds the object by its uid and home region in the next region's list;
+one that is not there, or more than 1 away in height, refuses the step.
+
+**Over a region's side** the coordinates move by 1920 and the walk goes on in the next region's cell.
+
+**In a dungeon** (c:0x43f390) the walk starts in the record's room, goes through stitched edges
+([dungeon.md](dungeon.md)), and asks the rooms of the 200-unit cube around the point.
+
+**Refused or blocked.** A refused step (`0x10000000`) leaves the mover where it was. A blocked one (bit 0) ends at the
+contact. The client ends the movement on both (c:0x9e0fff); the server's mover tries again on its next tick
+after a refused one (s:0x485740).
+
+**Placing a named point** (c:0x9e11e0): a mover with a record walks there in one step. If a wall is between, the point
+resolve takes the surface nearest the named height (c:0x403dd0).
+
+## OpenSRO's walk
+
+`server/internal/navmesh` (`Step`, `WalkFrom`) and `client/scripts/nav/nav_walk.gd` are the same port of the
+step above, field and dungeon. The record is carried from step to step on both sides. The data for the server comes
+from `server/cmd/export-navmesh`.
+
+MEASURED with recorded results of the step above (`navstuck -replay`): all of 20,899 walks in the field and all of
+3,217 in dungeons end within 0.01 of them, blocked or not as recorded, on the same footing. The client's port gives the
+same for the samples replayed on it (`client/tools/walk_replay.gd`).
+
+OURS:
+
+- A leg is cut into steps at the regions' sides and where an object is near. The original's steps are as long as the tick.
+- After a refused step the server's walk tries shorter ones (0.71, 0.43 and 0.19 of a unit) in place of
+  the original's next tick.
+- A footing without a record (a login, a position from the database) is the point resolve's.
+- A region that isn't loaded has no walls.
+
+OPEN: the event gates (the `0xc0` bits above). 113 meshes carry them (MEASURED), all at places of fortress structures,
+dungeon doors, tournament starts and region events. OpenSRO closes those places with lines
+and footprints of the structures' models (`fortressgates.go`, `StructureWorld`), not with the cells.
+

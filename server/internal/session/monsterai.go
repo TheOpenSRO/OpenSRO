@@ -455,7 +455,10 @@ type brain struct {
 	// pass did not see is dead, or with sleep on asleep.
 	seenTick uint64
 	m        combat.Monster // as of this tick, refreshed after every move
-	machine  *ai.Machine
+	// legFrom and legTo are its last leg's ends, on the footing the walk had
+	// there (standing).
+	legFrom, legTo world.Position
+	machine        *ai.Machine
 	// heading is the unit heading the engine keeps at the owner's
 	// +0x24/+0x2c, in radians from +x toward +z: the one the monster hatched
 	// facing at first (combat.Monster.Heading, Nest_Hatch's ai.SpawnHeading
@@ -2555,9 +2558,9 @@ func (a *monsterAI) enterIdle(b *brain) {
 func (a *monsterAI) enterWander(b *brain) {
 	b.target = 0
 	b.threat.Clear() // SetTarget(0)
-	m0 := b.m
+	at := b.standing()
 	destX, destZ, _, ok := ai.PickWanderLeg(a.rng, b.m.X, b.m.Z, b.heading, b.m.RunSpeed, func(tx, tz float64) bool {
-		return navBlocked(m0.Zone, m0.X, m0.Y, m0.Z, tx, tz)
+		return navBlocked(b.m.Zone, at, tx, tz)
 	})
 	if !ok {
 		b.dwellMs = ai.WanderNoLegTimeoutMs
@@ -2637,6 +2640,33 @@ func (a *monsterAI) leaveBattle(b *brain) {
 	}
 }
 
+// standing is where b's monster stands, on the footing its walk has it on
+// (round 1282; READ, the mover's record carries its cell from step to step): the
+// last leg's end once it is there, and on the way the leg walked again up to
+// here. Its stored height is the leg's end's already, which on the way can be
+// another surface's -- the ground under a bridge. A monster put elsewhere
+// stands on what is nearest its height.
+func (b *brain) standing() world.Position {
+	at := world.Position{X: b.m.X, Y: b.m.Y, Z: b.m.Z}
+	from, to := b.legFrom, b.legTo
+	if to == (world.Position{}) {
+		return at
+	}
+	if math.Hypot(at.X-to.X, at.Z-to.Z) < 1e-3 {
+		return to
+	}
+	dx, dz := to.X-from.X, to.Z-from.Z
+	l := math.Hypot(dx, dz)
+	px, pz := at.X-from.X, at.Z-from.Z
+	if l == 0 || math.Abs(px*dz-pz*dx) > 0.01*l || px*dx+pz*dz < 0 || px*dx+pz*dz > l*l {
+		return at
+	}
+	if r, ok := navWalk(MoverMonster, b.m.Zone, from, at.X, at.Z); ok && r.Checked && !r.Blocked {
+		at.Y, at.Foot = r.Y, r.Foot
+	}
+	return at
+}
+
 // startLeg starts a leg to (destX, destZ) in clip mode (0 walk, 1 run) and
 // queues its push. The speed follows the mode: the walk speed for 0, the run
 // speed for 1 -- an inference (docs/protocol/monster_ai.md, "OpenSRO's own
@@ -2660,24 +2690,25 @@ func (a *monsterAI) startLeg(b *brain, destX, destZ float64, mode uint8, what st
 	// Round 812: the leg ends where the navigation mesh stops it (READ: the
 	// server steps its mover on its own navmesh and stops it at a blocking
 	// edge, CGObjMoverByDest; navWalk). A wall right ahead leaves no leg.
-	cx, cz, endY, clipped := navLegEnd(b.m.Zone, b.m.X, b.m.Y, b.m.Z, destX, destZ)
+	from := b.standing()
+	end, clipped := navLegEnd(b.m.Zone, from, destX, destZ)
 	if clipped {
-		if math.Hypot(cx-b.m.X, cz-b.m.Z) < navMinLeg {
+		if math.Hypot(end.X-b.m.X, end.Z-b.m.Z) < navMinLeg {
 			a.tracef("ai: monster %d %s to (%.0f,%.0f) blocked at once", b.id, what, destX, destZ)
 			return
 		}
-		a.tracef("ai: monster %d %s to (%.0f,%.0f) stops at a wall at (%.1f,%.1f)", b.id, what, destX, destZ, cx, cz)
-		destX, destZ = cx, cz
+		a.tracef("ai: monster %d %s to (%.0f,%.0f) stops at a wall at (%.1f,%.1f)", b.id, what, destX, destZ, end.X, end.Z)
+		destX, destZ = end.X, end.Z
 	}
 	// A shut gate or door stops a monster as it stops a player and a COS
 	// (READ s:0x4aac00: CGObjMob's leg runs the same gate test).
-	if gx, gz, blocked := doorStop(a.world, world.Entity{Zone: b.m.Zone, Pos: world.Position{X: b.m.X, Y: b.m.Y, Z: b.m.Z}}, b.m.X, b.m.Z, destX, destZ); blocked {
+	if gx, gz, blocked := doorStop(a.world, world.Entity{Zone: b.m.Zone, Pos: from}, b.m.X, b.m.Z, destX, destZ); blocked {
 		if math.Hypot(gx-b.m.X, gz-b.m.Z) < navMinLeg {
 			a.tracef("ai: monster %d %s to (%.0f,%.0f) meets a shut gate at once", b.id, what, destX, destZ)
 			return
 		}
-		if !math.IsNaN(endY) { // the height where it stops, not beyond the gate
-			_, _, endY, _ = navLegEnd(b.m.Zone, b.m.X, b.m.Y, b.m.Z, gx, gz)
+		if !math.IsNaN(end.Y) { // the height where it stops, not beyond the gate
+			end, _ = navLegEnd(b.m.Zone, from, gx, gz)
 		}
 		a.tracef("ai: monster %d %s to (%.0f,%.0f) stops at a shut gate at (%.1f,%.1f)", b.id, what, destX, destZ, gx, gz)
 		destX, destZ = gx, gz
@@ -2691,8 +2722,12 @@ func (a *monsterAI) startLeg(b *brain, destX, destZ float64, mode uint8, what st
 	// the leg names the surface it stands on there (the mover carries its
 	// cell, CGObjMoverByDest). The push names no height; the client carries
 	// the body's own footing while it walks.
-	if m.HasHeight && !math.IsNaN(endY) && a.monsters.SetY(b.id, endY) {
-		m.Y = endY
+	if m.HasHeight && !math.IsNaN(end.Y) && a.monsters.SetY(b.id, end.Y) {
+		m.Y = end.Y
+	}
+	b.legFrom, b.legTo = world.Position{}, world.Position{}
+	if !math.IsNaN(end.Y) {
+		b.legFrom, b.legTo = from, world.Position{X: destX, Y: end.Y, Z: destZ, Foot: end.Foot}
 	}
 	if dx, dz := destX-m.X, destZ-m.Z; dx != 0 || dz != 0 {
 		b.heading = math.Atan2(dz, dx)

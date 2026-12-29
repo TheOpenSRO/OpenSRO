@@ -47,6 +47,7 @@ func _trunk() -> BmsReader.CollisionMesh:
 	for p in [Vector3(-2, 0, -2), Vector3(2, 0, -2), Vector3(2, 0, 2), Vector3(-2, 0, 2)]:
 		var v := BmsReader.CollisionVertex.new()
 		v.position = p
+		v.flags = [96, 32, 224, 160][cm.vertices.size()] # off the corner (NavGraph.normals)
 		cm.vertices.append(v)
 	for tri in [[0, 1, 2], [0, 2, 3]]:
 		var c := BmsReader.CollisionCell.new()
@@ -102,12 +103,12 @@ func _initialize() -> void:
 	_check(int(BodyWalk.plan(graph, Transform3D.IDENTITY, Vector3(1900, 0, 110), Vector2(1990, 110))["kind"]) == BodyWalk.FRAMES, "an end beyond the region: walked a frame at a time")
 
 	# Another player (or a rider: its root walks its mount's legs) into the
-	# trunk: the leg ends at its face, CONTACT_PUSH short, and is over.
+	# trunk: the leg ends at its face, a hundredth short along the corner's push, and is over.
 	var leg := OtherWalk.to_point(Vector3(130, 0, 100), 50.0)
 	var r := _walk(leg, Vector3(80, 0, 100), graph, 600)
 	var at: Vector3 = r[0]
 	_check(bool(r[1]), "a leg into the trunk is ended by it")
-	_check(absf(at.x - (100.0 - NavGraph.CONTACT_PUSH)) < 0.001 and absf(at.z - 100.0) < 1e-4,
+	_check(absf(at.x - (100.0 - NavWalk.WALL_PUSH * sqrt(0.5))) < 0.001 and absf(at.z - 100.0) < 0.01,
 		"it stands at the trunk's face (%.4f, %.4f)" % [at.x, at.z])
 	# Round 846's catch-up walks into the same face, sooner.
 	var fast := OtherWalk.to_point(Vector3(130, 0, 100), 50.0, OtherWalk.CATCH_UP_MAX)
@@ -150,7 +151,7 @@ func _initialize() -> void:
 	var heading := OtherWalk.on_heading(0, 50.0)
 	heading["dir"] = Vector2(1, 0)
 	var rh := _walk(heading, Vector3(80, 0, 100), graph, 600)
-	_check(bool(rh[1]) and absf((rh[0] as Vector3).x - (100.0 - NavGraph.CONTACT_PUSH)) < 0.001, "a heading run into the trunk ends at its face")
+	_check(bool(rh[1]) and absf((rh[0] as Vector3).x - (100.0 - NavWalk.WALL_PUSH * sqrt(0.5))) < 0.001, "a heading run into the trunk ends at its face")
 
 	# No graph: the straight step, through where the trunk would be.
 	var bare := OtherWalk.to_point(Vector3(130, 0, 100), 50.0)
@@ -166,7 +167,7 @@ func _initialize() -> void:
 		p = MonsterMotion.step(p, mob_dest, 50.0, 1.0 / 60.0)
 		if p == mob_dest:
 			break
-	_check(absf(p.x - at.x) < 0.001 and absf(p.y - 100.0) < 1e-4, "a monster's leg stops at the same face")
+	_check(absf(p.x - at.x) < 0.001 and absf(p.y - 100.0) < 0.01, "a monster's leg stops at the same face")
 
 	# NEGATIVE: the straight step alone (OtherWalk before round 852, every
 	# observer's body) runs through the trunk.

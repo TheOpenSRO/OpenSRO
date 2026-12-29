@@ -9,6 +9,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/metrics"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/navmesh"
 )
 
 // Moving by destination (round 749, docs/protocol/crowd_scale.md C3).
@@ -75,7 +76,9 @@ type Mover struct {
 	walked bool
 	clear  float64
 	clearY float64
-	wallAt float64
+	// clearFoot is the footing there.
+	clearFoot navmesh.Foot
+	wallAt    float64
 }
 
 // asked is the destination the client asked for (Asked when a wall clipped
@@ -135,14 +138,14 @@ func (m *Mover) headingSpan(now time.Time) (d float64, atWall bool) {
 	return d, false
 }
 
-// GroundFunc is the height a mover walking from `from` straight to world
+// GroundFunc is the height (and footing) a mover walking from `from` straight to world
 // (x, z) in zone arrives at on the server's navigation mesh, carrying its
 // footing (a deck, the terrain under it) as the client's walk does; ok false
 // where none was walked (round 822, OURS: session.SetNavmesh installs it).
 //
 // clear says that no wall stopped the walk (round 1249): it can be taken up
 // again at (x, z), at height y.
-type GroundFunc func(zone string, from Position, x, z float64) (y float64, clear, ok bool)
+type GroundFunc func(zone string, from Position, x, z float64) (at Position, clear, ok bool)
 
 // legMark is the furthest point of a leg LegGround has walked to, at its
 // walked height. OURS, round 1249: everyone who comes to see a walker asks
@@ -198,7 +201,7 @@ func SetGroundFunc(f GroundFunc) {
 	groundFunc.Store(&f)
 }
 
-// LegGround is the height e's leg has it at now, walked from the leg's origin
+// LegGround is where e's leg has it now, at the height and on the footing walked from the leg's origin
 // to e.Pos (GroundFunc); ok false with no leg or no GroundFunc. e is a copy
 // the hub handed out (its Pos the leg's point now). Round 822: Mover.At's
 // height is a guess -- a heading run keeps its start's height for the whole
@@ -206,20 +209,23 @@ func SetGroundFunc(f GroundFunc) {
 // guess more than SurfaceReachUp under a bridge deck seeded the server's walk
 // on the river bed under it (MEASURED: Jangan west, 97/165's bridge), whose
 // wall stop then put the player there.
-func LegGround(e Entity) (float64, bool) {
+func LegGround(e Entity) (Position, bool) {
 	f := groundFunc.Load()
 	if f == nil || e.Move == nil {
-		return 0, false
+		return e.Pos, false
 	}
 	from := e.Move.Origin
 	if from == (Position{}) {
 		from = e.Move.Src
 	}
-	y, clear, ok := (*f)(e.Zone, e.Move.ground.from(from, e.Pos.X, e.Pos.Z), e.Pos.X, e.Pos.Z)
+	at, clear, ok := (*f)(e.Zone, e.Move.ground.from(from, e.Pos.X, e.Pos.Z), e.Pos.X, e.Pos.Z)
 	if ok && clear {
-		e.Move.ground.reached(from, Position{X: e.Pos.X, Y: y, Z: e.Pos.Z})
+		e.Move.ground.reached(from, at)
 	}
-	return y, ok
+	if !ok {
+		return e.Pos, false
+	}
+	return at, true
 }
 
 // At is the position the leg gives at now: Src plus the travel direction times
@@ -318,11 +324,11 @@ type MoveOrder struct {
 	Command        byte
 	WireAngle      uint16
 	Speed          float64
-	// SrcY, with HasSrcY, is the height the leg starts at (round 822: the
+	// Src, with HasSrc, has the height and footing the leg starts at (round 822: the
 	// walked height, LegGround, in place of the guess the leg in progress or
 	// the trusted point carries).
-	SrcY    float64
-	HasSrcY bool
+	Src    Position
+	HasSrc bool
 	// Wall: Dest is where the server's navigation mesh stops the walk short
 	// of the client's destination (round 812, session.navWalk): its arrival
 	// ends the leg with a 0xB023 to the window, as the original server's
@@ -502,8 +508,8 @@ func (h *Hub) startMoveLocked(sess *gateway.Session, o MoveOrder) (r MoveResult,
 	if e.Move == nil {
 		e.Pos = e.Trusted
 	}
-	if o.HasSrcY {
-		e.Pos.Y = o.SrcY
+	if o.HasSrc {
+		e.Pos.Y, e.Pos.Foot = o.Src.Y, o.Src.Foot
 	}
 	m := &Mover{Src: e.Pos, Origin: e.Pos, ground: &legMark{}, Start: now, Speed: o.Speed}
 	if o.Heading {
@@ -771,7 +777,7 @@ func (h *Hub) Halt(sess *gateway.Session) (r MoveResult, moved, ok bool) {
 	if o := h.routed(sess); o != nil {
 		return o.Halt(sess)
 	}
-	leg, y, walked := h.walkedNow(sess)
+	leg, at, walked := h.walkedNow(sess)
 	h.mu.Lock()
 	defer h.unlockAndWatch(&r)
 	now := h.clock()
@@ -784,7 +790,8 @@ func (h *Hub) Halt(sess *gateway.Session) (r MoveResult, moved, ok bool) {
 	h.settleLocked(e, now)
 	h.endMoveLocked(e)
 	if same {
-		e.Pos.Y, e.Trusted.Y = y, y
+		e.Pos.Y, e.Pos.Foot = at.Y, at.Foot
+		e.Trusted.Y, e.Trusted.Foot = at.Y, at.Foot
 	}
 	h.refileLocked(e, now, &r)
 	r.Entity = *e
@@ -796,16 +803,16 @@ func (h *Hub) Halt(sess *gateway.Session) (r MoveResult, moved, ok bool) {
 // now (LegGround), walked outside the hub's lock; walked false with no leg or
 // no GroundFunc. A caller applies the height only while the leg is still that
 // one (a Mover is replaced, never changed, so the pointer says).
-func (h *Hub) walkedNow(sess *gateway.Session) (leg *Mover, y float64, walked bool) {
+func (h *Hub) walkedNow(sess *gateway.Session) (leg *Mover, at Position, walked bool) {
 	if groundFunc.Load() == nil {
-		return nil, 0, false
+		return nil, Position{}, false
 	}
 	c, exists := h.pub.read(&h.pub.sessions, sess.ID())
 	if !exists || c.Move == nil {
-		return nil, 0, false
+		return nil, Position{}, false
 	}
-	y, walked = LegGround(c)
-	return c.Move, y, walked
+	at, walked = LegGround(c)
+	return c.Move, at, walked
 }
 
 // Turn sets sess's character's heading -- an arrow key's 0x7024 (round 808;
@@ -819,7 +826,7 @@ func (h *Hub) Turn(sess *gateway.Session, heading float64, wire uint16) (e Entit
 	if o := h.routed(sess); o != nil {
 		return o.Turn(sess, heading, wire)
 	}
-	leg, y, walked := h.walkedNow(sess)
+	leg, at, walked := h.walkedNow(sess)
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	now := h.clock()
@@ -833,7 +840,7 @@ func (h *Hub) Turn(sess *gateway.Session, heading float64, wire uint16) (e Entit
 	if m := ent.Move; m != nil && m.Heading {
 		// Round 822: the run goes on from its walked height (LegGround).
 		if same {
-			ent.Pos.Y = y
+			ent.Pos.Y, ent.Pos.Foot = at.Y, at.Foot
 		}
 		n := *m
 		n.Src, n.Origin, n.Start = ent.Pos, ent.Pos, now
@@ -878,7 +885,7 @@ func (m *Mover) startWalk() {
 	if wallFunc.Load() == nil {
 		return
 	}
-	m.walked, m.clear, m.clearY, m.wallAt, m.Wall = true, 0, m.Src.Y, math.Inf(1), false
+	m.walked, m.clear, m.clearY, m.clearFoot, m.wallAt, m.Wall = true, 0, m.Src.Y, m.Src.Foot, math.Inf(1), false
 }
 
 // headingAhead is how far ahead of the run one walk reaches at speed.
@@ -937,7 +944,7 @@ func (h *Hub) walkRuns(only func(e *Entity) bool) {
 			if m.clear-m.Travelled(now) >= ahead/2 {
 				continue
 			}
-			from := Position{X: m.Src.X + m.DirX*m.clear, Y: m.clearY, Z: m.Src.Z + m.DirZ*m.clear}
+			from := Position{X: m.Src.X + m.DirX*m.clear, Y: m.clearY, Z: m.Src.Z + m.DirZ*m.clear, Foot: m.clearFoot}
 			todo = append(todo, runWalk{e.Session, m, e.Zone, from, ahead})
 		}
 		h.mu.RUnlock()
@@ -968,7 +975,7 @@ func (h *Hub) walkRuns(only func(e *Entity) bool) {
 					n.Dest, n.Wall = end, true
 				default:
 					n.clear += w.length
-					n.clearY = end.Y
+					n.clearY, n.clearFoot = end.Y, end.Foot
 				}
 				e.Move = &n
 				publishLocked(e)

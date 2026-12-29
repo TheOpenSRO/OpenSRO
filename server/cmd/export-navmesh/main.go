@@ -192,7 +192,7 @@ func exportDungeons(data *assetfs.View, out string) {
 		}
 		return b
 	}
-	set := navmesh.DungeonSet{Rooms: map[int][]navmesh.DungeonRoom{}, Meshes: map[string]*navmesh.CollisionMesh{}}
+	set := navmesh.DungeonSet{Rooms: map[int][]navmesh.DungeonRoom{}, Grids: map[int]navmesh.DungeonGrid{}, Meshes: map[string]*navmesh.CollisionMesh{}}
 	rooms, bare := 0, 0
 	for rid, path := range navmesh.ParseDungeonInfo(decodeText(info)) {
 		b := read(path)
@@ -204,6 +204,9 @@ func exportDungeons(data *assetfs.View, out string) {
 		if err != nil {
 			log.Printf("dungeon %#x %s: %v", rid, path, err)
 			continue
+		}
+		if set.Grids[rid], err = navmesh.ParseDOFGrid(b); err != nil {
+			log.Fatalf("%s: %v", path, err)
 		}
 		set.Rooms[rid] = list
 		for _, r := range list {

@@ -414,6 +414,7 @@ func _flat_region(height: float) -> NvmReader.ParsedRegion:
 	var cell := NvmReader.Cell.new()
 	cell.rect_min = Vector2.ZERO
 	cell.rect_max = Vector2(1920.0, 1920.0)
+	cell.object_indices = [0]
 	r.cells.append(cell)
 	for _i in range(NvmReader.TILE_COUNT):
 		var t := NvmReader.Tile.new()

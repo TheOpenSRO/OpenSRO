@@ -31,7 +31,9 @@ import (
 //   - The height is bounded from the last height the client itself gave
 //     (Entity.HeightAllows: Bound.Height plus the ground distance from where
 //     it gave it, a 45-degree slope), never from a height the server guesses
-//     (round 749's verification, FP1-FP3), and always by Bound.Sanity.
+//     (round 749's verification, FP1-FP3), and always by Bound.Sanity. A
+//     claim the server's own walk reached (its Foot known, round 1282) has
+//     the height of that walk and is not judged by it.
 //
 // So no chain of stops, placements or click-and-stop pairs moves a character
 // faster than its run speed, beyond one slack and one banked second.
@@ -171,7 +173,7 @@ func (h *Hub) Claim(sess *gateway.Session, pos Position, kind MoveKind, heading 
 		trusted, v.Rule = pos, "trust"
 	case b.Unreached:
 		v.Rule = "unreached"
-	case !outLocked(e, now).HeightAllows(pos.X, pos.Y, pos.Z, b.Height, b.Sanity):
+	case !pos.Foot.Known && !outLocked(e, now).HeightAllows(pos.X, pos.Y, pos.Z, b.Height, b.Sanity):
 		v.Rule = "height"
 	default:
 		switch need := d - b.Slack; {
@@ -199,7 +201,7 @@ func (h *Hub) Claim(sess *gateway.Session, pos Position, kind MoveKind, heading 
 	// walked floor on mapped routes) rather than the anchor's,
 	// which is the leg's straight-line guess: a stop on a bridge deck kept a
 	// height under it, and the next leg started there.
-	trusted.Y = pos.Y
+	trusted.Y, trusted.Foot = pos.Y, pos.Foot
 	e.Trusted = trusted
 	e.noteClientY(pos.X, pos.Y, pos.Z)
 	r.Entity = *e

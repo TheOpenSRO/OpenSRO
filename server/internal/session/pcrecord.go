@@ -264,8 +264,8 @@ func playerRecord(d viewDeps, e world.Entity, now time.Time) []byte {
 	}
 	// A new observer can arrive halfway across a bridge. The straight
 	// interpolation between the leg endpoints isn't the walked floor.
-	if y, ok := world.LegGround(e); ok {
-		e.Pos.Y = y
+	if at, ok := world.LegGround(e); ok {
+		e.Pos.Y = at.Y
 	}
 	r := pcspawn.Record{
 		// Round 838 (titlescroll.go): the title byte, _CHAR.HwanLevel (READ:

@@ -113,15 +113,12 @@ func _graph() -> NavGraph:
 
 func _test_no_slide() -> void:
 	var g := _graph()
-	# A move at 45 degrees into the wall: sliding runs on along it; the skill
-	# move stops where the line meets it, moved toward the centre of the
+	# A move at 45 degrees into the wall: the walk stops where the line meets it, moved toward the centre of the
 	# mover's cell (50, 960) by 0.2 (FUN_009c1050, the review follow-up).
-	var slid = g.callv("step_tracked", [Vector3(50, TERRAIN_Y, 200), Vector2(100, 100), NavGraph.ON_TERRAIN])
-	var stopped = g.callv("step_tracked", [Vector3(50, TERRAIN_Y, 200), Vector2(100, 100), NavGraph.ON_TERRAIN, false])
-	_check(slid != null and slid.position.z > 290.0, "a walk into the wall slides along it (z %s)" % (str(slid.position.z) if slid != null else "-"))
+	var stopped = g.callv("step_tracked", [Vector3(50, TERRAIN_Y, 200), Vector2(100, 100), NavGraph.ON_TERRAIN])
 	var want := Vector2(100, 250) + (Vector2(50, 960) - Vector2(100, 250)).normalized() * 0.2
 	_check(stopped != null and stopped.blocked and Vector2(stopped.position.x, stopped.position.z).distance_to(want) < 0.001,
-		"step_tracked(..., slide false) stops at the wall's crossing moved 0.2 toward the cell centre, %s (got %s)" % [
+		"a step stops at the wall's crossing moved 0.2 toward the cell centre, %s (got %s)" % [
 			str(want), str(stopped.position) if stopped != null else "no such argument"])
 
 func _test_catalog_tele() -> void:

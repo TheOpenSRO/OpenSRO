@@ -13,7 +13,7 @@ class_name GhostWalk
 ##   destination at caster + unit(offset) * D -- a 3-D clamp along the line.
 ## - It then calls CRegionManagerBody::vslot_012 (0x98b300) from the caster to
 ##   that destination; the call WRITES the destination (a walk on the navmesh
-##   that stops at the first wall -- NavGraph.step_tracked(..., false) says
+##   that stops at the first wall -- NavGraph.walk_to says
 ##   exactly where) and the move record is filled from what it wrote. A
 ##   blocked path is not refused. Only bit 0x10000000 refuses the cast: a
 ##   destination more than a region span away, over six mesh hand-overs, a
@@ -43,11 +43,6 @@ class_name GhostWalk
 ##   height carries the landing past D, the walk is repeated to a point on
 ##   the same line shorter by the overshoot plus a unit (OURS).
 
-## A region's span in its own coordinates (AGENTS.md: local [0, 1920)).
-const REGION_SPAN := 1920.0
-## How many regions one move may cross. OURS: the longest tele (215) crosses
-## at most two borders.
-const MAX_REGIONS := 4
 const SQRT2 := 1.4142136
 ## Retries when the ground carries the landing out of reach. OURS.
 const REACH_TRIES := 4
@@ -70,8 +65,6 @@ class Landing:
 	var clamped: Vector3
 	## A wall stopped the walk short of `clamped`.
 	var blocked: bool = false
-	## The terrain wall's cell check put the walk back to its source point.
-	var cancelled: bool = false
 	## No navmesh covered the start: nothing was walked; `position` and
 	## `sent` are the clamped point.
 	var unchecked: bool = false
@@ -137,12 +130,11 @@ static func resolve(from: Vector3, pick: Vector3, reach: float, footing: int,
 	out.footing = done["footing"]
 	out.graph = done["graph"]
 	out.blocked = done["blocked"]
-	out.cancelled = done["cancelled"]
 	out.truncated = done["truncated"]
 	return out
 
-## One walk from `from` toward `target` (world), region by region, then the
-## truncation. {position, sent, footing, graph, blocked, cancelled}.
+## One walk from `from` toward `target` (world), over the regions' sides, then the
+## truncation. {position, sent, footing, graph, blocked}.
 static func _land(from: Vector3, target: Vector3, footing: int, footing_graph: NavGraph,
 		lookup: Callable) -> Dictionary:
 	var pair: Array = lookup.call(from)
@@ -154,46 +146,26 @@ static func _land(from: Vector3, target: Vector3, footing: int, footing_graph: N
 	if graph != footing_graph or on == -2:
 		on = graph.surface_at(local.x, local.z, local.y).object_index
 	var blocked := false
-	var cancelled := false
 	# The caster's own height from its cell first, so a caster standing a
 	# hair off the graph lands on it even for a zero-length move.
-	var start := graph.step_tracked(local, Vector2.ZERO, on, false)
+	var start := graph.walk_to(local, Vector2.ZERO, on)
 	local = start.position
 	on = start.standing_on
-	for _r in range(MAX_REGIONS):
-		var aim := group.to_local(target)
-		var motion := Vector2(aim.x - local.x, aim.z - local.z)
-		# Cut the step at the region's edge.
-		var t := 1.0
-		# A dungeon has no regions, and its coordinates run below 0 and past
-		# a region's span: cut there, the step went the other way (round 1042).
-		for axis in ([] if graph.dungeon else [0, 2]):
-			var d: float = motion.x if axis == 0 else motion.y
-			var p: float = local[axis]
-			if d > 0.0 and p + d > REGION_SPAN:
-				t = minf(t, (REGION_SPAN - p) / d)
-			elif d < 0.0 and p + d < 0.0:
-				t = minf(t, -p / d)
-		var step := graph.step_tracked(local, motion * t, on, false)
-		local = step.position
-		on = step.standing_on
-		if step.blocked:
-			blocked = true
-			cancelled = step.cancelled
-			break
-		if t >= 1.0:
-			break
-		# Over the edge: the next region's graph, its footing from the height
-		# (click-to-move's re-settle at a region change).
-		var here := group.to_global(local)
-		var dir := Vector3(motion.x, 0.0, motion.y).normalized()
-		var next: Array = lookup.call(here + group.global_transform.basis * dir * 0.05)
-		if next.is_empty() or next[0] == graph:
-			break
-		graph = next[0]
-		group = next[1]
-		local = group.to_local(here)
-		on = graph.surface_at(local.x, local.z, local.y).object_index
+	var aim := group.to_local(target)
+	var step := graph.walk_to(local, Vector2(aim.x - local.x, aim.z - local.z), on)
+	local = step.position
+	on = step.standing_on
+	blocked = step.blocked
+	if step.graph != graph:
+		# Over the region's side: the place is that region's.
+		var there := group.to_global(local)
+		var over: Array = lookup.call(there)
+		if over.is_empty() or over[0] != step.graph:
+			on = NavGraph.ON_TERRAIN
+		else:
+			graph = over[0]
+			group = over[1]
+			local = group.to_local(there)
 	# The record's integers: x and z truncated, the player stood at the
 	# cell's height there; the sent y truncated as well. Truncation moves the
 	# point up to a unit toward the region's origin, which can carry it over
@@ -215,13 +187,13 @@ static func _land(from: Vector3, target: Vector3, footing: int, footing_graph: N
 		var at := local
 		var standing := on
 		if back > 0.0:
-			var drawn := graph.step_tracked(local, -way * (1.0 - k), on, false)
+			var drawn := graph.walk_to(local, -way * (1.0 - k), on)
 			if drawn.blocked:
 				break
 			at = drawn.position
 			standing = drawn.standing_on
 		var cut := Vector2(_trunc(at.x), _trunc(at.z))
-		var over := graph.step_tracked(at, cut - Vector2(at.x, at.z), standing, false)
+		var over := graph.walk_to(at, cut - Vector2(at.x, at.z), standing)
 		if not over.blocked and over.entered == -1 and over.exited == -1 and over.standing_on == standing:
 			local = at
 			on = standing
@@ -249,5 +221,4 @@ static func _land(from: Vector3, target: Vector3, footing: int, footing_graph: N
 		"footing": on,
 		"graph": graph,
 		"blocked": blocked,
-		"cancelled": cancelled,
 	}

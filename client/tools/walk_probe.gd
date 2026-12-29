@@ -460,9 +460,9 @@ func _init() -> void:
 		var roi := int(rp2[0])
 		var xyz := rp2[1].split(",")
 		var ro: NavGraph.PlacedObject = graph.objects[roi]
-		var start_cells := NavGraph._cells_under(ro, float(xyz[0]), float(xyz[1]), float(xyz[2]))
-		var seen_c := {start_cells[0]: true}
-		var q: Array[int] = [start_cells[0]]
+		var start_cell := NavWalk.under(ro, Vector2(float(xyz[0]), float(xyz[1])), float(xyz[2]))
+		var seen_c := {start_cell: true}
+		var q: Array[int] = [start_cell]
 		var exits := []
 		while not q.is_empty():
 			var c: int = q.pop_front()
@@ -481,7 +481,7 @@ func _init() -> void:
 				if n >= 0 and not seen_c.has(n):
 					seen_c[n] = true
 					q.append(n)
-		print("reach %s from cell %d: %d of %d cells reachable, exits %s" % [_name(names, roi), start_cells[0], seen_c.size(), ro.cells.size() / 3, exits])
+		print("reach %s from cell %d: %d of %d cells reachable, exits %s" % [_name(names, roi), start_cell, seen_c.size(), ro.cells.size() / 3, exits])
 
 	var traverse := _arg("--traverse", "")
 	if traverse != "":
@@ -795,7 +795,7 @@ func _check_approach(key: int, graph: NavGraph, start: Vector2, d: Vector2) -> v
 		var dest := pos + 4 * d
 		if not _inside_region(dest):
 			break
-		var r := graph.step_tracked(own, dest - pos, on, false)
+		var r := graph.step_tracked(own, dest - pos, on)
 		if r.blocked or r.cancelled:
 			break
 		var drawn := dest

@@ -1,9 +1,7 @@
 package navmesh
 
 import (
-	"math"
 	"math/rand"
-	"reflect"
 	"testing"
 )
 
@@ -40,14 +38,12 @@ func TestCellGridFindsWhatTheWholeMeshHas(t *testing.T) {
 	hits := 0
 	for i := 0; i < 4000; i++ {
 		x, z, y := 500+rnd.Float64()*500-250, -700+rnd.Float64()*500-250, rnd.Float64()*100
-		a, b := surfaceNear(plain, x, z, y), surfaceNear(grid, x, z, y)
-		if a != b && !(math.IsNaN(a) && math.IsNaN(b)) {
-			t.Fatalf("(%v, %v) at %v: %v and %v", x, z, y, a, b)
+		a, ha := plain.under(V2{x, z}, y)
+		b, hb := grid.under(V2{x, z}, y)
+		if a != b || (a >= 0 && ha != hb) {
+			t.Fatalf("(%v, %v) at %v: cell %v at %v and %v at %v", x, z, y, a, ha, b, hb)
 		}
-		if u, v := cellsUnder(plain, x, z, y), cellsUnder(grid, x, z, y); !reflect.DeepEqual(u, v) {
-			t.Fatalf("(%v, %v) at %v: cells %v and %v", x, z, y, u, v)
-		}
-		if !math.IsNaN(a) {
+		if a >= 0 {
 			hits++
 		}
 	}

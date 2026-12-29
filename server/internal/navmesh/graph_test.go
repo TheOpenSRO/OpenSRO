@@ -35,27 +35,38 @@ func flatRegion(h float32, split int, walls ...[4]float32) *Region {
 	return r
 }
 
+// oneRegion is a world of one region, and its id.
+func oneRegion(r *Region, placed ...*Placed) (*World, int) {
+	id := worldmap.RegionID(97, 168)
+	return &World{graphs: map[int]*Graph{id: buildRegion(id, r, placed)}}, id
+}
+
+// stepFrom steps a player named at (x, y, z) by (dx, dz).
+func stepFrom(t *testing.T, w *World, id int, at V3, dx, dz float64) (Record, bool, bool) {
+	t.Helper()
+	r, ok := w.Record(id, at.X, at.Y, at.Z)
+	if !ok {
+		t.Fatalf("nothing to stand on at %+v", at)
+	}
+	return w.Step(true, r, at.X+dx, at.Z+dz)
+}
+
 func TestTerrainWallStopsTheNoSlideWalk(t *testing.T) {
 	// A wall along x = 100 between cell 0 (x < 100) and cell 1.
-	g := Build(flatRegion(5, 5, [4]float32{100, 0, 100, 1920}), nil)
-	r := g.StepTracked(V3{50, 5, 500}, V2{100, 0}, OnTerrain, false)
-	if !r.Blocked {
+	w, id := oneRegion(flatRegion(5, 5, [4]float32{100, 0, 100, 1920}))
+	r, blocked, refused := stepFrom(t, w, id, V3{50, 5, 500}, 100, 0)
+	if !blocked || refused {
 		t.Fatalf("the walk through a terrain wall was not blocked: %+v", r)
 	}
-	// READ (FUN_009c1050): the crossing moved at most 0.2 toward the centre
-	// of the cell the mover is in, cell 0's (50, 960).
-	toward := V2{50 - 100, 960 - 500}.Norm().Mul(TerrainBlockNudge)
-	want := V2{100, 500}.Add(toward)
-	if got := r.Pos.Plan(); got.Dist(want) > 1e-6 || r.Pos.Y != 5 {
-		t.Errorf("stopped at %+v, want %+v at height 5", r.Pos, want)
+	// READ (c:0x4047a0, its nudge c:0xe1b850): the crossing moved at most 0.2
+	// toward the centre of the cell the mover is in, cell 0's (50, 960).
+	want := V2{100, 500}.Add(V2{50 - 100, 960 - 500}.Norm().Mul(0.2))
+	if (V2{r.X, r.Z}).Dist(want) > 1e-3 || r.Y != 5 || r.Object != OnTerrain || r.Cell != 0 {
+		t.Errorf("stopped at %+v, want %+v at height 5", r, want)
 	}
 	// A walk that stays on its side is not.
-	if r := g.StepTracked(V3{50, 5, 500}, V2{-20, 30}, OnTerrain, false); r.Blocked || r.Pos.Plan().Dist(V2{30, 530}) > 1e-9 {
+	if r, blocked, refused := stepFrom(t, w, id, V3{50, 5, 500}, -20, 30); blocked || refused || r.X != 30 || r.Z != 530 {
 		t.Errorf("a clear walk: %+v", r)
-	}
-	// The slide walk follows the wall instead.
-	if r := g.StepTracked(V3{50, 5, 500}, V2{100, 100}, OnTerrain, true); !r.Blocked || r.Pos.Z <= 500 || r.Pos.X >= 100 {
-		t.Errorf("the slide walk along the wall: %+v", r)
 	}
 }
 
@@ -75,35 +86,31 @@ func boxObject() *CollisionMesh {
 	}
 }
 
-func boxGraph() *Graph {
-	r := flatRegion(0, 48)
-	// The object listed by the cell under it, as a real .nvm lists it.
-	r.Objects = []MapObject{{ResourceID: 7, X: 500, Z: 500}}
-	r.Cells[0].Objects = []uint16{0}
-	return Build(r, []*Placed{Place(boxObject(), 0, V3{500, 0, 500}, 0)})
-}
-
 func TestObjectWallsAndDoorway(t *testing.T) {
-	g := boxGraph()
+	g := flatRegion(0, 48)
+	// The object listed by the cell under it, as a real .nvm lists it.
+	g.Objects = []MapObject{{ResourceID: 7, X: 500, Z: 500}}
+	g.Cells[0].Objects = []uint16{0}
+	w, id := oneRegion(g, Place(boxObject(), 0, V3{500, 0, 500}, 0))
 	// From the west, into a wall (0x03): blocked, on the terrain.
-	r := g.StepTracked(V3{480, 0, 500}, V2{20, 0}, OnTerrain, false)
-	if !r.Blocked || r.On != OnTerrain || r.Pos.X >= 490 {
-		t.Fatalf("into the west wall: %+v", r)
+	r, blocked, _ := stepFrom(t, w, id, V3{480, 0, 500.5}, 20, 0)
+	if !blocked || r.Object != OnTerrain || r.X >= 490 {
+		t.Fatalf("into the west wall: %+v %v", r, blocked)
 	}
 	// From the south through the doorway (flag 0): onto the box, at its 3.
-	r = g.StepTracked(V3{500, 0, 480}, V2{0, 15}, OnTerrain, false)
-	if r.Blocked || r.On != 0 || r.Entered != 0 || math.Abs(r.Pos.Y-3) > 1e-9 {
+	r, blocked, refused := stepFrom(t, w, id, V3{500.5, 0, 480}, 0, 15)
+	if blocked || refused || r.Object != 0 || math.Abs(r.Y-3) > 1e-9 {
 		t.Fatalf("through the doorway: %+v", r)
 	}
 	// On it, walking north into its own wall: blocked inside (0x02).
-	r = g.StepTracked(r.Pos, V2{0, 20}, r.On, false)
-	if !r.Blocked || r.On != 0 || r.Pos.Z >= 510 {
+	r, blocked, _ = w.Step(true, r, r.X, r.Z+20)
+	if !blocked || r.Object != 0 || r.Z >= 510 {
 		t.Fatalf("into the north wall from inside: %+v", r)
 	}
 	// And back out of the doorway: off the box.
-	r = g.StepTracked(V3{500, 3, 500}, V2{0, -20}, 0, false)
-	if r.Blocked || r.On != OnTerrain || r.Exited != 0 || r.Pos.Y != 0 {
-		t.Fatalf("out of the doorway: %+v", r)
+	r, blocked, refused = stepFrom(t, w, id, V3{500.5, 3, 500}, 0, -20)
+	if blocked || refused || r.Object != OnTerrain || r.Y != 0 || r.Z != 480 {
+		t.Fatalf("out of the doorway: %+v %v %v", r, blocked, refused)
 	}
 	// The yaw turns the mesh the game's way: local +X to (cos, 0, sin).
 	p := Place(boxObject(), 0, V3{0, 0, 0}, math.Pi/2)
@@ -151,5 +158,86 @@ func TestParseNVMRoundTripsAndRejectsTruncation(t *testing.T) {
 	}
 	if c, err := ParseCollision([]byte("JMXVBMS 0110")); c != nil || err != nil {
 		t.Errorf("a .bms with no section: %v %v", c, err)
+	}
+}
+
+// strips is two open-ended strips of one object: an upper walk along z at
+// height 640 and a road along x under it (round 962's shape, Karakoram).
+func strips() *Region {
+	r := flatRegion(0, 48)
+	r.Objects = []MapObject{{ResourceID: 1}}
+	r.Cells[0].Objects = []uint16{0}
+	return r
+}
+
+func stripsMesh(road float32) *Placed {
+	return Place(&CollisionMesh{
+		Vertices: []CVertex{
+			{100, 640, 200}, {130, 640, 200}, {130, 640, 300}, {100, 640, 300},
+			{90, road, 240}, {140, road, 240}, {140, road, 260}, {90, road, 260},
+		},
+		Cells: []CCell{{0, 1, 2}, {0, 2, 3}, {4, 5, 6}, {4, 6, 7}},
+		Outline: []CEdge{
+			{0, 1, 0, NoCell, 0}, {1, 2, 0, NoCell, 3}, {2, 3, 1, NoCell, 0}, {3, 0, 1, NoCell, 3},
+			{4, 5, 2, NoCell, 3}, {5, 6, 2, NoCell, 0}, {6, 7, 3, NoCell, 3}, {7, 4, 3, NoCell, 0},
+		},
+		Internal: []CEdge{{0, 2, 0, 1, 4}, {4, 6, 2, 3, 4}},
+	}, 0, V3{}, 0)
+}
+
+// Whoever walks on a road under a walk stays on it from step to step, whatever
+// lies over it: the record names the cell (round 1282; round 962's and round
+// 1191's places, which settled every leg by its height).
+func TestARoadUnderAWalkIsWalkedByItsCell(t *testing.T) {
+	for _, road := range []float32{17, 2, -3} {
+		w, id := oneRegion(strips(), stripsMesh(road))
+		r, ok := w.Record(id, 92, float64(road), 250.5)
+		if !ok || r.Object != 0 {
+			t.Fatalf("on the road at %v: %+v", road, r)
+		}
+		for i := 0; i < 40; i++ {
+			next, blocked, refused := w.Step(true, r, r.X+1, r.Z)
+			if blocked || refused || next.Object != 0 || next.Y != float64(road) {
+				t.Fatalf("road at %v, step %d from %+v: %+v %v %v", road, i, r, next, blocked, refused)
+			}
+			r = next
+		}
+		// Its side wall stops them.
+		if r, blocked, _ := w.Step(true, r, r.X, r.Z+15); !blocked || r.Y != float64(road) {
+			t.Errorf("the side wall: %+v %v", r, blocked)
+		}
+	}
+}
+
+// The end of a bridge that lies a little under or over its road: whoever came
+// onto it goes on over it, in legs as in one go (round 1191).
+func TestABridgeEndUnderItsRoadIsTheBridge(t *testing.T) {
+	for _, road := range []float32{2, -0.5, -8} {
+		r := flatRegion(road, 48)
+		r.Objects = []MapObject{{ResourceID: 1}}
+		r.Cells[0].Objects = []uint16{0}
+		side := int(math.Sqrt(float64(len(r.Heights))))
+		for i := range r.Heights {
+			if i%side > 16 {
+				r.Heights[i] = -200
+			}
+		}
+		w, _ := oneRegion(r, Place(&CollisionMesh{
+			Vertices: []CVertex{{273, 0, 200}, {500, 0, 200}, {500, 0, 300}, {273, 0, 300}},
+			Cells:    []CCell{{0, 1, 2}, {0, 2, 3}},
+			Outline:  []CEdge{{0, 1, 0, NoCell, 3}, {1, 2, 0, NoCell, 0}, {2, 3, 1, NoCell, 3}, {3, 0, 1, NoCell, 0}},
+			Internal: []CEdge{{0, 2, 0, 1, 4}},
+		}, 0, V3{}, 0))
+		world := func(x, z float64) (float64, float64) { return worldmap.ToWorld(97, 168, x, z, 97, 168) }
+		x, z := world(255, 250.5)
+		f, y := Foot{}, float64(road)
+		for _, to := range []float64{274, 275, 290, 319, 450} {
+			tx, tz := world(to, 250.5)
+			got := w.WalkFrom(97, 168, f, true, x, y, z, tx, tz)
+			if got.Blocked || got.On != 0 || got.Y != 0 {
+				t.Fatalf("road at %v, to %v: %+v", road, to, got)
+			}
+			x, y, z, f = got.X, got.Y, got.Z, got.Foot
+		}
 	}
 }

@@ -277,7 +277,7 @@ const gateAhead = 50.0
 // no-mesh case).
 func gatePlace(e world.Entity) world.Position {
 	tx, tz := e.Pos.X+math.Sin(e.Heading)*gateAhead, e.Pos.Z+math.Cos(e.Heading)*gateAhead
-	r, ok := navWalk(e.Zone, e.Pos.X, e.Pos.Y, e.Pos.Z, tx, tz)
+	r, ok := navWalk(MoverPlayer, e.Zone, e.Pos, tx, tz)
 	if !ok || !r.Checked || r.Blocked || math.IsNaN(r.Y) {
 		return e.Pos
 	}

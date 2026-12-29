@@ -19,7 +19,7 @@ func TestEveryMoverStopsAtADungeonWall(t *testing.T) {
 			t.Errorf("%s ends at (%.2f, %.2f), want the wall at x 120", what, x, z)
 		}
 	}
-	r, ok := navWalk(zone, in.X, in.Y, in.Z, out.X, out.Z)
+	r, ok := navWalk(MoverPlayer, zone, in, out.X, out.Z)
 	if !ok || !r.Checked || !r.Blocked {
 		t.Fatalf("a player's leg: %+v, %v", r, ok)
 	}
@@ -29,12 +29,13 @@ func TestEveryMoverStopsAtADungeonWall(t *testing.T) {
 		t.Errorf("a pet's leg: %+v", leg)
 	}
 	atWall("a pet's leg", leg.End.X, leg.End.Z)
-	x, z, y, clipped := navLegEnd(zone, in.X, in.Y, in.Z, out.X, out.Z)
+	end, clipped := navLegEnd(zone, in, out.X, out.Z)
+	x, y, z := end.X, end.Y, end.Z
 	if !clipped || y != 0 {
 		t.Errorf("a monster's leg: clipped %v, height %v", clipped, y)
 	}
 	atWall("a monster's leg", x, z)
-	if !navBlocked(zone, 110, 0, 100, 140, 100) || navBlocked(zone, 110, 0, 100, 90, 100) {
+	if !navBlocked(zone, world.Position{X: 110, Z: 100}, 140, 100) || navBlocked(zone, world.Position{X: 110, Z: 100}, 90, 100) {
 		t.Error("the wander's probe: toward the wall blocked, away from it clear")
 	}
 	end, blocked, ok := navRunWall(zone, in, 1, 0, 100)
@@ -56,7 +57,7 @@ func TestEveryMoverStopsAtADungeonWall(t *testing.T) {
 	if p, ok := resolveClaim(e, out); !ok || p != out {
 		t.Errorf("a claim from off the floor: %+v, %v", p, ok)
 	}
-	if _, ok := navWalk(zone, 300, 0, 300, 200, 100); ok {
+	if _, ok := navWalk(MoverPlayer, zone, world.Position{X: 300, Z: 300}, 200, 100); ok {
 		t.Error("a walk from off the floor counts as walked")
 	}
 }

@@ -20,12 +20,17 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/combine"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/navmesh"
 )
 
 // Position is a point in 3D space. Units are arbitrary at this stage — no
 // real map data exists yet to calibrate against.
 type Position struct {
 	X, Y, Z float64
+	// Foot is what the point stands on, as the walk that ended there left it
+	// (round 1282, navmesh.World.WalkFrom); the zero value: not known, and a
+	// walk from here finds it by the height.
+	Foot navmesh.Foot
 }
 
 // LifeState is the engine's life-state byte as OpenSRO keeps it: chardata[0],

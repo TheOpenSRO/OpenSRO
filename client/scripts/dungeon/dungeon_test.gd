@@ -239,7 +239,7 @@ func _graph() -> void:
 	placed.append(NavGraph.place(_room(_square(-5000, 0), [3, 8, 3, 3]), 0, Vector3.ZERO, 0.0))
 	placed.append(NavGraph.place(_room(_square(-4900, 0), [3, 3, 3, 8]), 1, Vector3.ZERO, 0.0))
 	placed.append(NavGraph.place(_room(_square(-5000, 200), [3, 3, 3, 3]), 2, Vector3.ZERO, 0.0))
-	var g := NavGraph.build_dungeon(placed)
+	var g := NavGraph.build_dungeon(placed, {0: PackedInt32Array([1]), 1: PackedInt32Array([0]), 2: PackedInt32Array()})
 	_check(g.dungeon and g.objects_at(-4950, 50).has(0) and g.objects_at(-4850, 50).has(1), "rooms are found by their footprint outside [0, 1920)")
 	_check(g.objects_at(30000, 30000).is_empty(), "nothing where no room is")
 	_check(is_equal_approx(g.landing_height_at(-4950, 50), 200.0), "no reference: the highest floor")
@@ -249,24 +249,24 @@ func _graph() -> void:
 		"off every room: the reference, or 0 -- never NAN")
 	var s := g.surface_at(-4950, 50, 3.0)
 	_check(not s.is_terrain and s.object_index == 0, "surface_at finds the room under the mover's own height")
-	var walk := g.step_tracked(Vector3(-4950, 0, 50), Vector2(100, 0), 0, true)
+	var walk := g.step_tracked(Vector3(-4950, 0, 50), Vector2(100, 0), 0)
 	_check(walk.standing_on == 1 and is_equal_approx(walk.position.x, -4850.0) and is_equal_approx(walk.position.y, 0.0),
 		"a walk across the linked edge lands on the next room")
-	var wall := g.step_tracked(Vector3(-4850, 0, 50), Vector2(100, 0), 1, false)
+	var wall := g.step_tracked(Vector3(-4850, 0, 50), Vector2(100, 0), 1)
 	_check(wall.blocked and wall.standing_on == 1 and wall.position.x < -4800.0, "a room's wall stops the walk")
 	# An open outline edge (0) with no room beyond is the dungeon's edge: a wall.
 	var lone: Array[NavGraph.PlacedObject] = []
 	lone.append(NavGraph.place(_room(_square(-5000, 0), [3, 3, 3, 0]), 0, Vector3.ZERO, 0.0))
 	var g2 := NavGraph.build_dungeon(lone)
-	var out := g2.step_tracked(Vector3(-4950, 0, 50), Vector2(-100, 0), 0, false)
+	var out := g2.step_tracked(Vector3(-4950, 0, 50), Vector2(-100, 0), 0)
 	_check(out.blocked and out.standing_on == 0 and out.position.x > -5000.0 and is_equal_approx(out.position.y, 0.0),
 		"an open edge with no room beyond does not drop the mover off the rooms")
-	var lost := g2.step_tracked(Vector3(30000, 42, 30000), Vector2(10, 0), NavGraph.ON_TERRAIN, true)
+	var lost := g2.step_tracked(Vector3(30000, 42, 30000), Vector2(10, 0), NavGraph.ON_TERRAIN)
 	_check(is_equal_approx(lost.position.y, 42.0), "off every room the mover keeps its height (no terrain at 0)")
 
 ## Round 778: two rooms whose linked edges do not quite meet -- the next
 ## room starts 0.04 past the first's edge (MEASURED: most of the tomb B3
-## seams that stopped the player, tools/dungeon_wall_census.gd) -- and a pair
+## seams that stopped the player) -- and a pair
 ## 6 apart, beyond the stitch reach. READ FUN_0043ed30 / FUN_0045ec80: ends
 ## within 5.0 pair the edges; the walk hands the mover to the partner's cell.
 func _stitch() -> void:
@@ -277,12 +277,12 @@ func _stitch() -> void:
 	var g := NavGraph.build_dungeon(placed, {0: PackedInt32Array([1]), 1: PackedInt32Array([0])})
 	_check(g.dungeon_links.get(Vector2i(0, 1)) == Vector2i(1, 3) and g.dungeon_links.get(Vector2i(1, 3)) == Vector2i(0, 1),
 		"each linked edge is stitched to its neighbour's (either way round)")
-	var walk := g.step_tracked(Vector3(-4910, 0, 50), Vector2(20, 0), 0, false)
+	var walk := g.step_tracked(Vector3(-4910, 0, 50), Vector2(20, 0), 0)
 	# The hand-off nudges the mover up to 0.2 toward the partner cell's
 	# centre (READ FUN_0045dc60), so the end point moves by at most that.
 	_check(not walk.blocked and walk.standing_on == 1 and Vector2(walk.position.x, walk.position.z).distance_to(Vector2(-4890, 50)) <= 0.21,
 		"a walk over the stitched seam lands on the next room (%s on %d)" % [walk.position, walk.standing_on])
-	var back := g.step_tracked(Vector3(-4890, 0, 50), Vector2(-20, 0), 1, false)
+	var back := g.step_tracked(Vector3(-4890, 0, 50), Vector2(-20, 0), 1)
 	_check(not back.blocked and back.standing_on == 0 and Vector2(back.position.x, back.position.z).distance_to(Vector2(-4910, 50)) <= 0.21,
 		"and back (%s on %d)" % [back.position, back.standing_on])
 	# Not a neighbour: no stitch (the list is the client's +0x108).
@@ -295,14 +295,8 @@ func _stitch() -> void:
 	far.append(NavGraph.place(_room(_square(-4894, 0), [3, 3, 3, 8]), 1, Vector3.ZERO, 0.0))
 	var gf := NavGraph.build_dungeon(far, {0: PackedInt32Array([1]), 1: PackedInt32Array([0])})
 	_check(gf.dungeon_links.is_empty(), "edges whose ends are 6 apart are not stitched")
-	var wall := gf.step_tracked(Vector3(-4910, 0, 50), Vector2(30, 0), 0, false)
+	var wall := gf.step_tracked(Vector3(-4910, 0, 50), Vector2(30, 0), 0)
 	_check(wall.blocked and wall.standing_on == 0, "and a 6-unit gap stays a wall")
-	var near: Array[NavGraph.PlacedObject] = []
-	near.append(NavGraph.place(_room(_square(-5000, 0), [3, 8, 3, 3]), 0, Vector3.ZERO, 0.0))
-	near.append(NavGraph.place(_room(_square(-4899.5, 0), [3, 3, 3, 8]), 1, Vector3.ZERO, 0.0))
-	var gn := NavGraph.build_dungeon(near)
-	var over := gn.step_tracked(Vector3(-4910, 0, 50), Vector2(20, 0), 0, false)
-	_check(not over.blocked and over.standing_on == 1, "an unstitched linked edge hands over to floor within DUNGEON_SEAM_REACH")
 
 ## Round 1042: a ground cast in a dungeon goes the way it was aimed wherever
 ## the room lies (a region's span no longer cuts it), its whole-unit landing is

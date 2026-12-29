@@ -288,17 +288,18 @@ func landPlayerKnock(hub *world.Hub, e world.Entity, from world.Position, kind u
 	dest := pushAlong(from, e.Pos, dist)
 	// OURS: a push cannot cross a wall or closed instance door. OPEN whether
 	// the engine clips the same way. Use the walk's actual ground on slopes.
-	if y, ok := world.LegGround(e); ok {
-		dest.Y = y
+	start := e.Pos
+	if at, ok := world.LegGround(e); ok {
+		start, dest.Y = at, at.Y
 	}
-	if w, ok := navWalk(e.Zone, e.Pos.X, dest.Y, e.Pos.Z, dest.X, dest.Z); ok && w.Blocked {
-		dest = world.Position{X: w.X, Y: w.Y, Z: w.Z}
+	if w, ok := navWalk(MoverPlayer, e.Zone, start, dest.X, dest.Z); ok && w.Blocked {
+		dest = walkEnd(w)
 	}
 	if x, z, blocked := doorStop(hub, e, e.Pos.X, e.Pos.Z, dest.X, dest.Z); blocked {
 		dest.X, dest.Z = x, z
 	}
-	if y, _, ok := navGround(e.Zone, e.Pos, dest.X, dest.Z); ok {
-		dest.Y = y
+	if at, _, ok := navGround(e.Zone, start, dest.X, dest.Z); ok {
+		dest.Y, dest.Foot = at.Y, at.Foot
 	}
 	landing, region, ix, iy, iz := truncatedLanding(e.Zone, dest)
 	r, ok := hub.Relocate(e.Session, landing, world.MoveRelocate, 0)

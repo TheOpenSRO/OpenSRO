@@ -29,12 +29,39 @@ func _region(height: float) -> NvmReader.ParsedRegion:
 		r.tiles.append(t)
 	return r
 
+## The same region in two cells that meet at x = `at` (a multiple of 20), as a
+## real .nvm has them: their side carries `flags` up to z = `until` and is open
+## past it.
+func _split(height: float, at: float, flags: int, until: float) -> NvmReader.ParsedRegion:
+	var r := _region(height)
+	r.cells[0].rect_max.x = at
+	var east := NvmReader.Cell.new()
+	east.rect_min = Vector2(at, 0.0)
+	east.rect_max = Vector2(1920.0, 1920.0)
+	r.cells.append(east)
+	for i in r.tiles.size():
+		r.tiles[i].cell_index = 1 if i % NvmReader.TILE_MAP_SIDE >= int(at / 20.0) else 0
+	r.internal_edges = [_edge(flags, Vector2(at, 0.0), Vector2(at, until)), _edge(4, Vector2(at, until), Vector2(at, 1920.0))]
+	return r
+
 func _edge(flags: int, a: Vector2, b: Vector2) -> NvmReader.Edge:
 	var e := NvmReader.Edge.new()
 	e.flags = flags
 	e.line_min = a
 	e.line_max = b
+	e.assoc_cell_index_from = 0
+	e.assoc_cell_index_to = 1
+	e.assoc_region_id_from = -1
+	e.assoc_region_id_to = -1
 	return e
+
+## One step of a mover whose footing is what its height says.
+func _stepped(g: NavGraph, from: Vector3, motion: Vector2) -> Vector3:
+	return g.step_tracked(from, motion, g.surface_at(from.x, from.z, from.y).object_index).position
+
+## The corners' directions off a quad's walls (READ c:0x428970: the angle b x 2
+## pi / 256, x its cosine, z minus its sine), as a real mesh carries them.
+const OUTWARD: Array[int] = [96, 32, 224, 160]
 
 func _cedge(v0: int, v1: int, cell_from: int, cell_to: int, flags: int) -> BmsReader.CollisionEdge:
 	var e := BmsReader.CollisionEdge.new()
@@ -54,6 +81,7 @@ func _quad(points: Array, outline_flags: Array, diagonal_flags: int = 4) -> BmsR
 	for p in points:
 		var v := BmsReader.CollisionVertex.new()
 		v.position = p
+		v.flags = OUTWARD[cm.vertices.size() % 4]
 		cm.vertices.append(v)
 	for tri in [[0, 1, 2], [0, 2, 3]]:
 		var c := BmsReader.CollisionCell.new()
@@ -92,6 +120,7 @@ func _deck_over_pier() -> BmsReader.CollisionMesh:
 	]:
 		var v := BmsReader.CollisionVertex.new()
 		v.position = p
+		v.flags = OUTWARD[cm.vertices.size() % 4]
 		cm.vertices.append(v)
 	for tri in [[0, 1, 2], [0, 2, 3], [4, 5, 6], [4, 6, 7]]:
 		var c := BmsReader.CollisionCell.new()
@@ -124,20 +153,18 @@ func _arch_crossing(region: NvmReader.ParsedRegion) -> void:
 	mesh.outline_edges[5].flags = 0
 	mesh.outline_edges[7].flags = 0
 	var g := NavGraph.build(region, _placed_list(NavGraph.place(mesh, 0, Vector3(100, 0, 200), 0)))
-	_check(g.body_height_at(115, 250, 0) == 17 and g.body_height_at(115, 250, 640) == 640,
+	_check(g.body_height_at(115, 250, 17) == 17 and g.body_height_at(115, 250, 640) == 640,
 		"remote bodies keep the low through road and the upper walk distinct")
-	var s := g.correction_surface(134, 250, 0, Vector3(134, 0, 250))
-	_check(s.object_index == 0 and s.height == 17, "recover the road from a terrain correction")
+	var s := g.correction_surface(134, 250, 17)
+	_check(s.object_index == 0 and s.height == 17, "a correction on the road is on the road")
 	for x in [96, 134]:
-		var pos := Vector3(x, 0, 250)
-		var step := g.step_tracked(pos, Vector2(230 - 2 * x, 0), s.object_index, false)
+		var pos := Vector3(x, 17, 250)
+		var step := g.step_tracked(pos, Vector2(230 - 2 * x, 0), s.object_index)
 		_check(not step.blocked and step.position.y == 17 and step.position.x == 230 - x,
 			"a fresh order crosses under the arch from x=%d" % x)
-	var stale := g.step_tracked(Vector3(134, 0, 250), Vector2(-8, 0), NavGraph.ON_TERRAIN, false)
-	_check(not stale.blocked and stale.position.y == 17, "recover stale terrain on the first step")
-	var upper := g.step_tracked(Vector3(115, 640, 250), Vector2(25, 0), 0, false)
+	var upper := g.step_tracked(Vector3(115, 640, 250), Vector2(25, 0), 0)
 	_check(upper.blocked and upper.position.y == 640, "the high walk keeps its wall")
-	var side := g.step_tracked(Vector3(115, 17, 250), Vector2(0, 20), 0, false)
+	var side := g.step_tracked(Vector3(115, 17, 250), Vector2(0, 20), 0)
 	_check(side.blocked and side.position.y == 17, "the lower road keeps its side wall")
 	_check(g.surface_at(115, 239.999, 0).is_terrain, "no pickup outside the lower wall")
 	_check(g.surface_at(115, 220, 0).is_terrain, "no pickup onto the high span alone")
@@ -168,7 +195,7 @@ func _bridge_over_its_own_pier(region: NvmReader.ParsedRegion) -> void:
 		"the pier's outline is no wall to someone on the deck above it")
 
 	# The deck's own walls still hold: off its side through a 0x10 edge.
-	var side := g.step_tracked(Vector3(115.0, 40.0, 220.0), Vector2(30.0, 0.0), 0, false)
+	var side := g.step_tracked(Vector3(115.0, 40.0, 220.0), Vector2(30.0, 0.0), 0)
 	_check(side.blocked and side.standing_on == 0 and side.position.x < 130.0,
 		"the deck's 0x10 side still stops someone on it (x %.2f)" % side.position.x)
 	# And off its far end, open, back onto the terrain.
@@ -215,29 +242,21 @@ func _correction_on_a_deck(region: NvmReader.ParsedRegion) -> void:
 	var g := NavGraph.build(region, _placed_list(NavGraph.place(_deck_over_pier(), 0, Vector3(100.0, 0.0, 200.0), 0.0)))
 	var at := Vector2(115.0, 220.0)
 	var below := -NavGraph.SURFACE_REACH_UP - 3.0
-	var spawn := g.surface_at(at.x, at.y, below, true)
+	var spawn := g.surface_at(at.x, at.y, below)
 	_check(spawn.is_terrain and is_zero_approx(spawn.height),
 		"a monster below terrain lands on the ground under an overhead deck")
-	_check(is_equal_approx(g.surface_at(at.x, at.y, below).height, below),
-		"ordinary movement still respects the step limit")
-	var drop := g.surface_at(at.x, at.y, 40.0, true)
+	var drop := g.surface_at(at.x, at.y, 40.0)
 	_check(drop.object_index == 0 and is_equal_approx(drop.height, 40.0),
 		"a drop at deck height stays on its deck")
-	var on_deck := g.correction_surface(at.x, at.y, 0.0, Vector3(115.0, 40.0, 215.0))
-	_check(on_deck.object_index == 0 and absf(on_deck.height - 40.0) < 0.01,
-		"a correction near a rider on the deck, with the server's height under it, stays on the deck (y %.2f, on %d)" % [on_deck.height, on_deck.object_index])
-	var old_way := g.surface_at(at.x, at.y, 0.0)
-	_check(old_way.object_index == NavGraph.ON_TERRAIN and absf(old_way.height) < 0.01,
-		"the server's height alone picks the ground under the deck (the round 822 bug; y %.2f)" % old_way.height)
-	var far := g.correction_surface(at.x, at.y, 0.0, Vector3(115.0 + NavGraph.CORRECTION_OWN_REACH + 1.0, 40.0, 220.0))
-	_check(far.object_index == NavGraph.ON_TERRAIN,
-		"a correction farther than CORRECTION_OWN_REACH from the player takes the server's height (on %d)" % far.object_index)
-	var none := g.correction_surface(at.x, at.y, 0.0, Vector3(NAN, NAN, NAN))
-	_check(none.object_index == NavGraph.ON_TERRAIN, "with no own position, the server's height (on %d)" % none.object_index)
-	var under := g.correction_surface(at.x, at.y, 40.0, Vector3(115.0, 0.0, 215.0))
-	_check(under.object_index == NavGraph.ON_TERRAIN and absf(under.height) < 0.01,
-		"someone on the ground under the deck stays on the ground whatever the server's height (y %.2f)" % under.height)
-	var low := g.correction_surface(300.0, 500.0, -50.0, Vector3(NAN, NAN, NAN))
+	var on_deck := g.step_tracked(Vector3(115.0, 40.0, 215.0), Vector2(0.0, 5.0), 0)
+	_check(not on_deck.blocked and on_deck.standing_on == 0 and absf(on_deck.position.y - 40.0) < 0.01,
+		"a correction near a rider on the deck, whatever the server's height, is walked to on the deck (y %.2f, on %d)" % [on_deck.position.y, on_deck.standing_on])
+	var none := g.correction_surface(at.x, at.y, 0.0)
+	_check(none.object_index == NavGraph.ON_TERRAIN, "with no walk to it, the server's height (on %d)" % none.object_index)
+	var under := g.step_tracked(Vector3(115.0, 0.0, 215.0), Vector2(0.0, 5.0), NavGraph.ON_TERRAIN)
+	_check(under.standing_on == NavGraph.ON_TERRAIN and absf(under.position.y) < 0.01,
+		"someone on the ground under the deck stays on the ground whatever the server's height (y %.2f)" % under.position.y)
+	var low := g.correction_surface(300.0, 500.0, -50.0)
 	_check(absf(low.height) < 0.01, "a server height under the terrain is measured from the terrain (y %.2f)" % low.height)
 
 ## Round 1191: a deck at 0 from x 273 to 500 whose end lies under a road at 2;
@@ -245,6 +264,7 @@ func _correction_on_a_deck(region: NvmReader.ParsedRegion) -> void:
 ## the flags of its two end edges.
 func _bank_bridge(ends: int, road := 2.0) -> NavGraph:
 	var region := _region(road)
+	region.cells[0].object_indices = [0]
 	for i in range(region.heights.size()):
 		if i % 97 > 16:
 			region.heights[i] = -200.0
@@ -257,16 +277,15 @@ func _a_bridge_end_under_its_road() -> void:
 		"the road lies over the bridge's end and the bank under the bridge")
 	var good := true
 	for x in [275.0, 290.0, 310.0, 319.0]:
-		for y in [0.0, 2.0]:
-			var s := g.surface_at(x, 250, y)
-			var end := g.step_tracked(Vector3(x, s.height, 250), Vector2(450.0 - x, 0), s.object_index, false)
-			good = good and s.object_index == 0 and end.standing_on == 0 and end.position.y == 0.0 and not end.blocked
+		var s := g.surface_at(x, 250, 0.0)
+		var end := g.step_tracked(Vector3(x, s.height, 250), Vector2(450.0 - x, 0), s.object_index)
+		good = good and s.object_index == 0 and end.standing_on == 0 and end.position.y == 0.0 and not end.blocked
 	_check(good, "whoever stopped on the bridge's end walks on over it, not under it")
 	for road in [-0.5, -8.0]:
-		var over := _bank_bridge(0, road).surface_at(300, 250, road)
+		var over := _bank_bridge(0, road).surface_at(300, 250, 0.0)
 		_check(over.object_index == 0 and over.height == 0.0, "so on an end a little over its road (%.1f under)" % -road)
-	var put := g.correction_surface(300, 250, 0.0, Vector3(299, 0, 250))
-	_check(put.object_index == 0 and put.height == 0.0, "a correction on the bridge's end leaves the player on the bridge (on %d)" % put.object_index)
+	var put := g.step_tracked(Vector3(299, 0, 250), Vector2(1, 0), 0)
+	_check(put.standing_on == 0 and put.position.y == 0.0, "a correction on the bridge's end leaves the player on the bridge (on %d)" % put.standing_on)
 	_check(g.surface_at(400, 250, -200).is_terrain, "under the bridge, out of a step's reach, is the ground")
 	_check(g.surface_at(260, 250, 2).is_terrain, "before the bridge is the road")
 	var sealed := _bank_bridge(3).surface_at(300, 250, 2)
@@ -279,65 +298,37 @@ func _a_bridge_end_under_its_road() -> void:
 	_check(not g.level_disputed(400, 250, -200.0, Vector3(400, 0, 250)), "the player above the server's point: no dispute")
 	_check(not g.level_disputed(400, 250, 0.0, Vector3(NAN, NAN, NAN)), "no position of its own: no dispute")
 
-## Round 644 review: the inferred-cell walk's guards, each pinned by a case
-## that fails without it (the FAIL lines are quoted in WORLD_ISSUES.md).
-func _inferred_cell_guards(region: NvmReader.ParsedRegion) -> void:
-	# 1. A mover a hair OUTSIDE its cell's sealed outline edge -- inside
-	# _triangle_height's tolerance, so still "on" the object -- walking on
-	# out. A slide along an 0x03 edge left real movers there (97/168 cj_etc
-	# and cj_luxury, the 105/80 tent: margins -0.000006 .. -0.000001); the
-	# walk from that cell crosses nothing, and without the guard that makes a
-	# walk end inside its cell they walked out through the wall. This sets up
-	# the state the slide left them in; the slide itself did not reproduce
-	# on synthetic sealed shapes (120 convex heptagons at region-scale
-	# coordinates, 72 headings each: no escape even without the guard).
+## Nobody inside walls gets out through them, in short steps or long ones, with
+## the walk's record carried from step to step and with the footing told anew
+## at each (after a correction).
+func _inside_stays_inside(region: NvmReader.ParsedRegion) -> void:
 	var box := NavGraph.place(_quad([
 		Vector3(0.0, 0.0, 0.0), Vector3(8.0, 0.0, 0.0), Vector3(8.0, 0.0, 8.0), Vector3(0.0, 0.0, 8.0),
-	], [3, 3, 3, 3]), 0, Vector3(100.0, 0.0, 200.0), 0.0)
-	var g_box := NavGraph.build(region, _placed_list(box))
-	var hair := g_box.step_tracked(Vector3(104.0, 0.0, 199.9995), Vector2(0.0, -1.0), 0)
-	_check(hair.blocked and hair.standing_on == 0 and hair.position.z > 199.99,
-		"a mover a hair outside a sealed edge of its cell is stopped, not let out through it (z %.4f, on %d, blocked %s)" % [hair.position.z, hair.standing_on, hair.blocked])
+	], [3, 3, 3, 3]), 0, Vector3(100.0, 0.0, 200.0), 0.3)
+	var g := NavGraph.build(region, _placed_list(box))
+	var out := 0
+	for carried in [true, false]:
+		for pace in [0.8, 5.0]:
+			for k in 72:
+				var way: Vector2 = Vector2.from_angle(TAU * k / 72.0) * pace
+				var at := g.landing_height_at(101.0, 204.0)
+				var s := g.step_tracked(Vector3(101.0, at, 204.0), Vector2.ZERO, 0)
+				for _i in 20:
+					s = g.step_tracked(s.position, way, s.standing_on, s.rec if carried else null)
+				if s.standing_on != 0:
+					out += 1
+	_check(out == 0, "nobody walks out of a sealed box, 72 headings, short and long steps (%d did)" % out)
 
-	# 2. A mover on the LOWER part of a mesh whose parts overlap: on the
-	# pier, under the deck. Its walk must start from the pier's cell, at its
-	# own height, not the deck's above it, so the pier's sealed side stops it.
-	var placed := NavGraph.place(_deck_over_pier(), 0, Vector3(100.0, 0.0, 200.0), 0.0)
-	var g := NavGraph.build(region, _placed_list(placed))
-	var pos := Vector3(115.0, 0.0, 250.0)
-	var on_pier := 0
+	# On the lower part of a mesh whose parts overlap -- on the pier, under the
+	# deck -- the pier's own side stops the walk, at the pier's height.
+	var g2 := NavGraph.build(region, _placed_list(NavGraph.place(_deck_over_pier(), 0, Vector3(100.0, 0.0, 200.0), 0.0)))
+	var s := g2.step_tracked(Vector3(115.0, 0.0, 250.0), Vector2.ZERO, 0)
 	var walls := 0
 	for _i in range(20):
-		var r := g.step_tracked(pos, Vector2(0.0, 1.0), on_pier)
-		if r.blocked:
-			walls += 1
-		pos = r.position
-		on_pier = r.standing_on
-	_check(walls > 0 and on_pier == 0 and pos.z < 260.0 and absf(pos.y) < 0.01,
-		"a mover on a pier under a deck is stopped by the pier's own sealed side (z %.3f, y %.2f, walls %d)" % [pos.z, pos.y, walls])
-
-	# 3. The "not explained" fallback stays at the mover's level: a mover on
-	# the pier a hair outside its sealed side, under the deck. The deck's cell
-	# above would "explain" the move (it ends inside it); trying it would let
-	# the mover out of the pier and up 40 onto the deck.
-	var under := g.step_tracked(Vector3(115.0, 0.0, 260.0005), Vector2(0.0, 1.0), 0)
-	_check(under.blocked and under.position.z < 260.01 and absf(under.position.y) < 0.01,
-		"a mover a hair outside the pier's side is stopped there, not walked out and up onto the deck (z %.4f, y %.2f)" % [under.position.z, under.position.y])
-
-	# 4. An entry whose push lands a hair outside every cell -- a grazing
-	# approach to the open side of a box, a hair from its corner with a sealed
-	# side -- must not leave the rest of the step unchecked. The push lands
-	# past the corner; without the nearest-cell start, the walk found no cell
-	# and let the whole 5-unit step through, as a Ghost Walk's single long
-	# step would be.
-	var door := NavGraph.place(_quad([
-		Vector3(0.0, 0.0, 0.0), Vector3(10.0, 0.0, 0.0), Vector3(10.0, 0.0, 10.0), Vector3(0.0, 0.0, 10.0),
-	], [0, 3, 3, 3]), 0, Vector3(100.0, 0.0, 200.0), 0.0)
-	var g_door := NavGraph.build(region, _placed_list(door))
-	for slide in [true, false]:
-		var graze := g_door.step_tracked(Vector3(102.002, 0.0, 199.9), Vector2(-5.0, 0.25), NavGraph.ON_TERRAIN, slide)
-		_check(graze.entered == 0 and graze.blocked and graze.position.x > 99.9,
-			"a step whose entry lands a hair outside every cell is still walked, and stopped at the corner (slide %s: x %.3f, z %.4f, entered %d, blocked %s)" % [slide, graze.position.x, graze.position.z, graze.entered, graze.blocked])
+		s = g2.step_tracked(s.position, Vector2(0.0, 1.0), s.standing_on, s.rec)
+		walls += 1 if s.blocked else 0
+	_check(walls > 0 and s.standing_on == 0 and s.position.z < 260.0 and absf(s.position.y) < 0.01,
+		"a mover on a pier under a deck is stopped by the pier's own sealed side (z %.3f, y %.2f, walls %d)" % [s.position.z, s.position.y, walls])
 
 ## Round 857: a footprint buried under the ground (Tarim's
 ## oas_tarim_rock_l_03, MEASURED with server/cmd/navstuck: flat cells 9 under
@@ -353,18 +344,21 @@ func _buried_footprint(region: NvmReader.ParsedRegion) -> void:
 		Vector3(0.0, 0.0, -170.0), Vector3(170.0, 0.0, 0.0),
 		Vector3(0.0, 0.0, 170.0), Vector3(-170.0, 0.0, 0.0),
 	], [3, 3, 3, 3])
+	# This quad's corners point along the axes, not between them.
+	for v in 4:
+		rock.vertices[v].flags = [64, 0, 192, 128][v]
 	var g := NavGraph.build(region, _placed_list(NavGraph.place(rock, 0, Vector3(960.0, -9.0, 960.0), 0.0)))
 	# From the west, along z 950: the edge between (790, 960) and (960, 790).
-	var into := g.step_tracked(Vector3(700.0, 0.0, 950.0), Vector2(200.0, 0.0), NavGraph.ON_TERRAIN, false)
+	var into := g.step_tracked(Vector3(700.0, 0.0, 950.0), Vector2(200.0, 0.0), NavGraph.ON_TERRAIN)
 	_check(into.blocked and into.standing_on == NavGraph.ON_TERRAIN and absf(into.position.y) < 0.001,
 		"a walk into a buried footprint stops on the ground (x %.3f, y %.2f, on %d)" % [into.position.x, into.position.y, into.standing_on])
 	var settled := g.surface_at(into.position.x, into.position.z, into.position.y)
 	_check(settled.is_terrain and absf(settled.height) < 0.001,
 		"the stop settles on the ground, not the footprint 9 under it (y %.2f, on %d)" % [settled.height, settled.object_index])
-	var back := g.step_tracked(into.position, Vector2(-30.0, 0.0), settled.object_index, false)
+	var back := g.step_tracked(into.position, Vector2(-30.0, 0.0), settled.object_index)
 	_check(not back.blocked and absf(back.position.x - (into.position.x - 30.0)) < 0.001,
 		"from the stop the walk back out is open (x %.3f)" % back.position.x)
-	var again := g.step_tracked(into.position, Vector2(30.0, 0.0), settled.object_index, false)
+	var again := g.step_tracked(into.position, Vector2(30.0, 0.0), settled.object_index)
 	_check(again.blocked and again.position.x <= into.position.x + 0.001,
 		"and the walk in again is blocked (x %.3f)" % again.position.x)
 	var at_rock := g.surface_at(960.0, 960.0, -9.0)
@@ -408,8 +402,7 @@ func _walk_on_the_ice() -> void:
 
 func _initialize() -> void:
 	# --- terrain only -------------------------------------------------
-	var flat := _region(10.0)
-	flat.internal_edges = [_edge(2, Vector2(100.0, 0.0), Vector2(100.0, 200.0))]
+	var flat := _split(10.0, 100.0, 2, 200.0)
 	var graph := NavGraph.build(flat, [] as Array[NavGraph.PlacedObject])
 	_check(absf(graph.height_at(50.0, 50.0, 10.0) - 10.0) < 0.001, "flat terrain height")
 	_check(graph.cell_index_at(50.0, 50.0) == 0, "tile index resolves to the real cell")
@@ -424,11 +417,9 @@ func _initialize() -> void:
 
 	# A passable edge must never block, and a global edge is how you leave a
 	# region -- both are the real polarity NvmCollision establishes.
-	var passable := _region(0.0)
-	passable.internal_edges = [_edge(4, Vector2(100.0, 0.0), Vector2(100.0, 200.0))]
-	passable.global_edges = [_edge(8, Vector2(150.0, 0.0), Vector2(150.0, 200.0))]
+	var passable := _split(0.0, 100.0, 8, 200.0)
 	var g2 := NavGraph.build(passable, [] as Array[NavGraph.PlacedObject])
-	_check(not g2.blocked(Vector2(90.0, 100.0), Vector2(160.0, 100.0)),
+	_check(not g2.blocked(Vector2(90.0, 100.0), Vector2(160.0, 100.0)) and not g2.blocked(Vector2(90.0, 300.0), Vector2(160.0, 300.0)),
 		"real flag-4 and flag-8 edges do not block")
 
 	# --- an object placed on the terrain -------------------------------
@@ -518,13 +509,13 @@ func _initialize() -> void:
 
 	# Terrain's own blocking edges apply on the terrain, and not to someone
 	# on an object (the real walk consults only that object's mesh).
-	var tw := _region(0.0)
+	var tw := _split(0.0, 120.0, 2, 400.0)
 	tw.cells[0].object_indices = [0]
-	tw.internal_edges = [_edge(2, Vector2(110.0, 0.0), Vector2(110.0, 400.0))]
+	tw.cells[1].object_indices = [0]
 	var gtw := NavGraph.build(tw, _placed_list(NavGraph.place(_ramp(0.0, 40.0, 30.0), 0, Vector3(100.0, 0.0, 200.0), 0.0)))
-	_check(gtw.blocked(Vector2(105.0, 100.0), Vector2(115.0, 100.0), NavGraph.ON_TERRAIN),
+	_check(gtw.blocked(Vector2(115.0, 100.0), Vector2(125.0, 100.0), NavGraph.ON_TERRAIN),
 		"a real terrain blocking edge stops someone on terrain")
-	_check(not gtw.blocked(Vector2(105.0, 220.0), Vector2(115.0, 220.0), 0),
+	_check(not gtw.blocked(Vector2(115.0, 220.0), Vector2(125.0, 220.0), 0),
 		"and not someone standing on an object that crosses it")
 
 	# An edge marked 0x10 is passed beneath by someone on the terrain and is a
@@ -602,7 +593,8 @@ func _initialize() -> void:
 	var walk := _region(0.0)
 	walk.cells[0].object_indices = [0]
 	var gw := NavGraph.build(walk, _placed_list(NavGraph.place(_ramp(20.0, 40.0, 30.0), 0, Vector3(100.0, 0.0, 200.0), 0.0)))
-	var pos := Vector3(115.0, 0.0, 201.0)
+	# (Off the half units: a step that ends right on an edge is refused.)
+	var pos := Vector3(115.0, 0.0, 201.1)
 	# Placed on the ramp (round 857: a mover at the ground's height there is on
 	# the ground -- the settle takes the surface nearest its height, READ
 	# c:0x403dd0 -- and walks on under the ramp, inside its outline).
@@ -615,7 +607,7 @@ func _initialize() -> void:
 	var last_y := start_y
 	for _i in range(76):
 		var before := pos
-		pos = gw.step(pos, Vector2(0.0, 0.5))
+		pos = _stepped(gw, pos, Vector2(0.0, 0.5))
 		if not before.is_equal_approx(pos):
 			moved += 1
 		if pos.y < last_y - 0.001:
@@ -629,14 +621,14 @@ func _initialize() -> void:
 
 	# Continuing past the top must land on terrain, not drop through the world.
 	for _i in range(60):
-		pos = gw.step(pos, Vector2(0.0, 0.5))
+		pos = _stepped(gw, pos, Vector2(0.0, 0.5))
 	_check(absf(pos.y) < 0.001, "walking off the top lands on terrain (got %s)" % pos.y)
 
 	# The same walk with the footing tracked the way the client tracks it:
 	# from the terrain in front of the foot, through the open foot edge (on),
 	# up, and out through the open head edge (off).
 	var tracked := NavGraph.StepResult.new()
-	tracked.position = Vector3(115.0, 0.0, 195.0)
+	tracked.position = Vector3(115.0, 0.0, 195.1)
 	tracked.standing_on = NavGraph.ON_TERRAIN
 	var entered_at := -1.0
 	var exited_at := -1.0
@@ -655,25 +647,22 @@ func _initialize() -> void:
 		"and is back on the terrain (on %d, y %.2f)" % [tracked.standing_on, tracked.position.y])
 
 	# A real blocking edge stops a move rather than being walked through.
-	var wall := _region(0.0)
-	wall.internal_edges = [_edge(2, Vector2(200.0, 0.0), Vector2(200.0, 400.0))]
+	var wall := _split(0.0, 200.0, 2, 400.0)
 	var gwall := NavGraph.build(wall, [] as Array[NavGraph.PlacedObject])
 	var at := Vector3(190.0, 0.0, 100.0)
 	for _i in range(60):
-		at = gwall.step(at, Vector2(1.0, 0.0))
+		at = _stepped(gwall, at, Vector2(1.0, 0.0))
 	_check(at.x < 200.0, "a real blocking edge is never crossed (stopped at x=%s)" % at.x)
 
-	# ...but the player slides along it instead of sticking to it. Sticking is
-	# what the reverted collision-shape approach did.
-	var slide := Vector3(190.0, 0.0, 100.0)
-	for _i in range(60):
-		slide = gwall.step(slide, Vector2(1.0, 1.0))
-	_check(slide.x < 200.0, "sliding still never crosses the edge (x=%s)" % slide.x)
-	_check(slide.z > 130.0, "and the move slides along the wall rather than sticking (z=%s)" % slide.z)
+	# ...and nobody slides along it: the original's walk has no slide (READ
+	# c:0x9e0fff: the stop ends the movement).
+	var along := gwall.step_tracked(Vector3(199.5, 0.0, 100.0), Vector2(1.0, 1.0), NavGraph.ON_TERRAIN)
+	_check(along.blocked and along.position.x < 200.0 and Vector2(along.position.x, along.position.z).distance_to(Vector2(200.0, 100.5)) < 0.201,
+		"a slanted step ends at the wall, 0.2 inside (%s)" % along.position)
 
 	# A move that starts and ends on the same spot must not fall through.
 	var still := Vector3(500.0, 0.0, 500.0)
-	var still_after := gwall.step(still, Vector2.ZERO)
+	var still_after := _stepped(gwall, still, Vector2.ZERO)
 	_check(absf(still_after.y - still.y) < 0.001, "standing still keeps its height")
 
 	# --- the building trap, as measured in Alexandria (round 162) ---------
@@ -700,21 +689,31 @@ func _initialize() -> void:
 	_check(back_out.exited == 0 and back_out.standing_on == NavGraph.ON_TERRAIN and absf(back_out.position.y) < 0.001,
 		"and the doorway leads back out onto the ground (y %.2f, on %d)" % [back_out.position.y, back_out.standing_on])
 
-	# Two decks sharing an open edge: stepping off one lands on the other,
-	# not on the terrain between them for a frame.
+	# Two decks whose shared edges are linked (0x08), as a real bridge's spans
+	# are: stepping off one lands on the other. Without the link the step is
+	# off the deck, on the ground (READ c:0x404060).
 	var seam := _region(0.0)
 	seam.cells[0].object_indices = [0, 1]
-	var deck_a := NavGraph.place(_quad([
-		Vector3(0.0, 10.0, 0.0), Vector3(40.0, 10.0, 0.0), Vector3(40.0, 10.0, 40.0), Vector3(0.0, 10.0, 40.0),
-	], [3, 0, 3, 3]), 0, Vector3(100.0, 0.0, 200.0), 0.0)
-	var deck_b := NavGraph.place(_quad([
-		Vector3(0.0, 10.0, 0.0), Vector3(40.0, 10.0, 0.0), Vector3(40.0, 10.0, 40.0), Vector3(0.0, 10.0, 40.0),
-	], [3, 3, 3, 0]), 1, Vector3(140.0, 0.0, 200.0), 0.0)
-	var decks: Array[NavGraph.PlacedObject] = [deck_a, deck_b]
-	var g_seam := NavGraph.build(seam, decks)
-	var across := g_seam.step_tracked(Vector3(130.0, 10.0, 220.0), Vector2(20.0, 0.0), 0)
-	_check(across.standing_on == 1 and absf(across.position.y - 10.0) < 0.01,
-		"stepping across a shared edge hands the footing to the next deck (on %d, y %.2f)" % [across.standing_on, across.position.y])
+	for i in 2:
+		var o := NvmReader.MapObject.new()
+		var l := NvmReader.LinkedEdge.new()
+		l.other_object_index = 1 - i
+		l.edge_index = 1 if i == 0 else 3
+		l.other_edge_index = 3 if i == 0 else 1
+		o.linked_edges = [l]
+		seam.objects.append(o)
+	for linked in [true, false]:
+		var open := 8 if linked else 0
+		var deck_a := NavGraph.place(_quad([
+			Vector3(0.0, 10.0, 0.0), Vector3(40.0, 10.0, 0.0), Vector3(40.0, 10.0, 40.0), Vector3(0.0, 10.0, 40.0),
+		], [3, open, 3, 3]), 0, Vector3(100.0, 0.0, 200.0), 0.0)
+		var deck_b := NavGraph.place(_quad([
+			Vector3(0.0, 10.0, 0.0), Vector3(40.0, 10.0, 0.0), Vector3(40.0, 10.0, 40.0), Vector3(0.0, 10.0, 40.0),
+		], [3, 3, 3, open]), 1, Vector3(140.0, 0.0, 200.0), 0.0)
+		var decks: Array[NavGraph.PlacedObject] = [deck_a, deck_b]
+		var across := NavGraph.build(seam, decks).step_tracked(Vector3(139.5, 10.0, 220.0), Vector2(1.0, 0.0), 0)
+		_check(across.standing_on == (1 if linked else NavGraph.ON_TERRAIN) and absf(across.position.y - (10.0 if linked else 0.0)) < 0.01,
+			"off a deck's edge, linked %s: on %d, y %.2f" % [linked, across.standing_on, across.position.y])
 
 	# Landing is a different question from walking. A deck just over
 	# SURFACE_REACH_UP above the terrain is correctly refused by height_at
@@ -770,7 +769,7 @@ func _initialize() -> void:
 	_correction_on_a_deck(region)
 	_a_bridge_end_under_its_road()
 	_buried_footprint(region)
-	_inferred_cell_guards(region)
+	_inside_stays_inside(region)
 	_walk_on_the_ice()
 
 	if _failures == 0:

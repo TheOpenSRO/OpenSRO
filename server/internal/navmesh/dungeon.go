@@ -25,13 +25,34 @@ type DungeonRoom struct {
 	X, Y, Z    float32
 	Yaw        float32
 	Neighbours []int32
+	Circles    []RoomCircle
 }
 
 // DungeonSet is what DungeonsFile holds: the rooms by dungeon region id and
 // their navigation meshes by model path (lower case).
 type DungeonSet struct {
 	Rooms  map[int][]DungeonRoom
+	Grids  map[int]DungeonGrid // nil in an export from before round 1282
 	Meshes map[string]*CollisionMesh
+}
+
+// DungeonGrid is a .dof's own list of the rooms in each 200-unit cube
+// (section P2; round 1282, READ c:0x446290).
+type DungeonGrid struct {
+	Min   [3]float32
+	Rooms map[uint32][]uint16
+}
+
+// dungeonCube is that cube's side (READ the double at c:0xe1b8b8).
+const dungeonCube = 200.0
+
+// at is the rooms listed for a point.
+func (g DungeonGrid) at(x, y, z float64) []uint16 {
+	x, y, z = x-float64(g.Min[0]), y-float64(g.Min[1]), z-float64(g.Min[2])
+	if x < 0 || y < 0 || z < 0 {
+		return nil
+	}
+	return g.Rooms[(uint32(y/dungeonCube)<<10|uint32(z/dungeonCube))<<10|uint32(x/dungeonCube)]
 }
 
 const (
@@ -41,9 +62,6 @@ const (
 	// dungeonStitchReach: the ends of two rooms' linked edges that are one
 	// passage lie within it (READ: the float 5.0 at c:0xe1b86c).
 	dungeonStitchReach = 5.0
-	// dungeonSeamReach: how far past a linked edge without a partner a floor
-	// is still taken (OURS, as the client's).
-	dungeonSeamReach = 1.5
 )
 
 type dofReader struct {
@@ -120,9 +138,14 @@ func ParseDOF(data []byte) ([]DungeonRoom, error) {
 		for ; objects > 0 && !r.bad; objects-- {
 			r.str()
 			r.str()
-			r.skip(36)
+			c := RoomCircle{X: r.f(), Y: r.f(), Z: r.f()}
+			r.skip(24)
 			flags := r.u32()
-			r.skip(8)
+			r.skip(4)
+			c.R2 = r.f()
+			if flags&2 != 0 {
+				room.Circles = append(room.Circles, c)
+			}
 			if flags&4 != 0 {
 				r.skip(4)
 			}
@@ -137,6 +160,30 @@ func ParseDOF(data []byte) ([]DungeonRoom, error) {
 		return nil, fmt.Errorf("dof: ends inside its rooms")
 	}
 	return rooms, nil
+}
+
+// ParseDOFGrid reads a .dof's grid.
+func ParseDOFGrid(data []byte) (DungeonGrid, error) {
+	g := DungeonGrid{Rooms: map[uint32][]uint16{}}
+	if len(data) < 0x2c || string(data[:12]) != dofMagic {
+		return g, fmt.Errorf("dof: not a %s", dofMagic)
+	}
+	r := &dofReader{b: data, o: int(binary.LittleEndian.Uint32(data[12+7*4:]))}
+	g.Min = [3]float32{r.f(), r.f(), r.f()}
+	if r.o = int(binary.LittleEndian.Uint32(data[12+2*4:])); r.o > len(data) {
+		r.bad = true
+	}
+	r.skip(12) // the cubes along x, y, z
+	for n := r.u32(); n > 0 && !r.bad; n-- {
+		k := r.u32()
+		for m := r.u32(); m > 0 && !r.bad; m-- {
+			g.Rooms[k] = append(g.Rooms[k], uint16(r.u32()))
+		}
+	}
+	if r.bad {
+		return g, fmt.Errorf("dof: ends inside its grid")
+	}
+	return g, nil
 }
 
 // ParseDungeonInfo is dungeoninfo.txt's enabled rows: the .dof by region id
@@ -201,7 +248,10 @@ func (w *World) Dungeon(rid int) *DungeonGraph {
 	}
 	var d *DungeonGraph
 	if rooms := w.dungeonSet.Rooms[rid]; len(rooms) > 0 {
-		d = BuildDungeon(rooms, w.dungeonSet.Meshes)
+		d = BuildDungeon(rid, rooms, w.dungeonSet.Meshes)
+		if g, ok := w.dungeonSet.Grids[rid]; ok {
+			d.grid = &g
+		}
 	}
 	w.dungeons[rid] = d
 	return d
@@ -212,20 +262,30 @@ type edgeRef struct{ room, edge int }
 // DungeonGraph is a dungeon's rooms and the links between them, in dungeon
 // space. It is not changed after BuildDungeon.
 type DungeonGraph struct {
-	g     Graph
-	order []int
-	links map[edgeRef]edgeRef
+	g      Graph
+	region int32
+	order  []int
+	links  map[edgeRef]edgeRef
+	// circles are each room's, in its own space: x, z and the radius squared.
+	circles map[int32][]V3
+	grid    *DungeonGrid
 }
 
 // BuildDungeon places the rooms and pairs their linked edges (READ
 // c:0x43ed30: the first edge of a neighbour whose two ends each lie within
-// 5.0 of the edge's own, either way round).
-func BuildDungeon(rooms []DungeonRoom, meshes map[string]*CollisionMesh) *DungeonGraph {
-	d := &DungeonGraph{g: Graph{Objects: map[int]*Placed{}}, links: map[edgeRef]edgeRef{}}
+// 5.0 of the edge's own, either way round, c:0x45ec80).
+func BuildDungeon(rid int, rooms []DungeonRoom, meshes map[string]*CollisionMesh) *DungeonGraph {
+	d := &DungeonGraph{g: Graph{Objects: map[int]*Placed{}}, region: int32(rid), links: map[edgeRef]edgeRef{}, circles: map[int32][]V3{}}
+	d.g.list = make([]*Placed, len(rooms))
 	for i, r := range rooms {
 		if c := meshes[strings.ToLower(r.Path)]; c != nil && len(c.Cells) > 0 {
 			d.g.Objects[i] = Place(c, i, V3{float64(r.X), float64(r.Y), float64(r.Z)}, float64(r.Yaw))
 			d.g.Objects[i].buildGrid()
+			d.g.list[i] = d.g.Objects[i]
+			for _, k := range r.Circles {
+				at := d.g.list[i].inside(V2{float64(k.X), float64(k.Z)})
+				d.circles[int32(i)] = append(d.circles[int32(i)], V3{at.X, at.Y, float64(k.R2)})
+			}
 			d.order = append(d.order, i)
 		}
 	}
@@ -249,7 +309,12 @@ func BuildDungeon(rooms []DungeonRoom, meshes map[string]*CollisionMesh) *Dungeo
 						continue
 					}
 					b0, b1 := o.Vertices[o.EdgeV0[f]], o.Vertices[o.EdgeV1[f]]
-					if (near(a0, b0) && near(a1, b1)) || (near(a0, b1) && near(a1, b0)) {
+					if near(a0, b0) {
+						b0, b1 = b1, b0
+					} else if !near(a0, b1) {
+						continue
+					}
+					if near(a1, b0) {
 						d.links[edgeRef{i, e}] = edgeRef{int(nb), f}
 						break search
 					}
@@ -258,147 +323,4 @@ func BuildDungeon(rooms []DungeonRoom, meshes map[string]*CollisionMesh) *Dungeo
 		}
 	}
 	return d
-}
-
-// room is the room whose floor at (x, z) is nearest height y, within a
-// step's reach, and that floor's height; -1 with none.
-func (d *DungeonGraph) room(x, z, y float64, except int) (int, float64) {
-	best, bestY := -1, math.NaN()
-	for _, i := range d.order {
-		p := d.g.Objects[i]
-		if i == except || x < p.Min.X || x > p.Max.X || z < p.Min.Y || z > p.Max.Y {
-			continue
-		}
-		h := surfaceNear(p, x, z, y)
-		if math.IsNaN(h) || math.Abs(h-y) > SurfaceReachUp {
-			continue
-		}
-		if best < 0 || math.Abs(h-y) < math.Abs(bestY-y) {
-			best, bestY = i, h
-		}
-	}
-	return best, bestY
-}
-
-// Height is the floor an arrival at (x, z) stands on: the one nearest refY
-// that is not out of a step's reach above it (SurfaceAt's rule), else the
-// nearest of all -- a dungeon's floors stack. NaN where there is none.
-func (d *DungeonGraph) Height(x, z, refY float64) float64 {
-	best, bestIn := math.NaN(), false
-	for _, i := range d.order {
-		p := d.g.Objects[i]
-		if x < p.Min.X || x > p.Max.X || z < p.Min.Y || z > p.Max.Y {
-			continue
-		}
-		list, n := p.near(x, z)
-		for i := 0; i < n; i++ {
-			c := i
-			if list != nil {
-				c = int(list[i])
-			}
-			v0, v1, v2 := p.tri(c)
-			h := triangleHeight(v0, v1, v2, x, z)
-			if math.IsNaN(h) {
-				continue
-			}
-			in := h <= refY+SurfaceReachUp
-			if math.IsNaN(best) || (in && !bestIn) || (in == bestIn && math.Abs(h-refY) < math.Abs(best-refY)) {
-				best, bestIn = h, in
-			}
-		}
-	}
-	return best
-}
-
-// Walk walks from (x, y, z) toward (tx, tz), dungeon space, with no slide:
-// to the destination or the first wall. Checked is false, and the point is
-// where it started, when no floor lies there.
-func (d *DungeonGraph) Walk(x, y, z, tx, tz float64) WalkResult {
-	at := V2{x, z}
-	on, h := d.room(x, z, y, -1)
-	if on < 0 {
-		return WalkResult{X: x, Y: y, Z: z, Blocked: true}
-	}
-	y = h
-	to := V2{tx, tz}
-	end := func(blocked bool) WalkResult {
-		return WalkResult{X: at.X, Y: y, Z: at.Y, Blocked: blocked, Checked: true}
-	}
-	for guard := int(at.Dist(to)/WalkStep)*2 + 64; guard > 0; guard-- {
-		rest := to.Sub(at)
-		if rest.Len() <= 1e-5 {
-			return end(false)
-		}
-		dir := rest.Norm()
-		next := to
-		if rest.Len() > WalkStep {
-			next = at.Add(dir.Mul(WalkStep))
-		}
-		p := d.g.Objects[on]
-		ev, hit := d.g.objectWalk(on, at, next, y)
-		if !hit {
-			h := surfaceNear(p, next.X, next.Y, y)
-			if math.IsNaN(h) {
-				return end(true)
-			}
-			at, y = next, h
-			continue
-		}
-		stop := at.Add(dir.Mul(math.Max(at.Dist(ev.point)-ContactPush, 0)))
-		if ev.kind == 'b' {
-			if h := surfaceNear(p, stop.X, stop.Y, y); !math.IsNaN(h) {
-				at, y = stop, h
-			}
-			return end(true)
-		}
-		landed := ev.point.Add(dir.Mul(ContactPush))
-		if partner, ok := d.links[edgeRef{on, ev.edge}]; ok {
-			on = partner.room
-			at, y = handOff(d.g.Objects[on], partner.edge, landed, y)
-			continue
-		}
-		reach, h := d.room(landed.X, landed.Y, y, on)
-		if reach < 0 && ev.edge >= 0 && p.EdgeFlags[ev.edge]&EdgeLinked != 0 {
-			for s := 0.05; s <= dungeonSeamReach && reach < 0; s += 0.05 {
-				landed = ev.point.Add(dir.Mul(s))
-				reach, h = d.room(landed.X, landed.Y, y, on)
-			}
-		}
-		if reach < 0 { // no room beyond: the dungeon's edge
-			if h := surfaceNear(p, stop.X, stop.Y, y); !math.IsNaN(h) {
-				at, y = stop, h
-			}
-			return end(true)
-		}
-		at, y, on = landed, h, reach
-	}
-	return end(true)
-}
-
-// handOff is the point and height a mover crossing a linked edge has in the
-// partner edge's cell (READ c:0x43f390, c:0x45dc60: moved at most 0.2 toward
-// the cell's centre when outside it; a wider seam goes to the cell's nearest
-// point, OURS, as the client's).
-func handOff(p *Placed, edge int, at V2, y float64) (V2, float64) {
-	cell := p.EdgeCellFrom[edge]
-	if cell < 0 {
-		cell = p.EdgeCellTo[edge]
-	}
-	if cell < 0 {
-		return at, y
-	}
-	if !inCell(p, cell, at) {
-		centre := cellCentroid(p, cell)
-		way := centre.Sub(at)
-		if way.Len() > TerrainBlockNudge {
-			way = way.Norm().Mul(TerrainBlockNudge)
-		}
-		at = at.Add(way)
-		if !inCell(p, cell, at) {
-			a, b, c := p.tri(cell)
-			q := closestInTriangle(a.Plan(), b.Plan(), c.Plan(), at)
-			at = q.Add(centre.Sub(q).Norm().Mul(math.Min(ContactPush, q.Dist(centre))))
-		}
-	}
-	return at, cellHeightAt(p, cell, at)
 }

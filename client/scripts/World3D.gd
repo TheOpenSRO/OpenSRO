@@ -2275,6 +2275,7 @@ func _ready() -> void:
 	# Round 786: the bodies here move on physics ticks, so the effects on them
 	# are placed once a tick (EfpEffect.tick_gate, its _process).
 	EfpEffect.gate_ticks(true)
+	NavWalk.loaded = _nav_graph_of
 	_setup_efp_pass()
 	var snapshot: WorldEnvironmentNet = NetClient.environment
 	snapshot.weather_changed.connect(_apply_weather)
@@ -5189,7 +5190,8 @@ static func _prepare_nav_graph(job: Dictionary) -> void:
 				if entry != null and entry.path != "":
 					placed_object.set_meta("model", entry.path.get_file().get_basename())
 				placed.append(placed_object)
-	var graph := NavGraph.build(region, placed)
+	var where: Dictionary = job["coords"]
+	var graph := NavGraph.build(region, placed, -1 if where.is_empty() else int(where["x"]) << 8 | int(where["y"]))
 	job["nav_graph"] = graph
 	lines.append(["out", "World3D: real walkable graph for %s -- %d/%d real objects placed, %d real terrain blocking edges" % [
 		mapm_path, placed.size(), region.objects.size(), graph.terrain_blocking.size() / 2]])
@@ -5295,6 +5297,11 @@ func _nav_graph_for(world_position: Vector3) -> Array:
 ## region the player is not standing in.
 func _nav_graph_for_region(region_x: int, region_y: int) -> Array:
 	return _grid.nav_graph_for_region(region_x, region_y)
+
+## The loaded graph of a region id (NavWalk.loaded: a walk over a region's side).
+func _nav_graph_of(id: int) -> NavGraph:
+	var pair := _grid.nav_graph_for_region(id >> 8 & 0xFF, id & 0xFF)
+	return pair[0] if not pair.is_empty() else null
 
 ##
 ## Two halves since round 565: `_prepare_navmesh_walls` builds the triangles
@@ -9287,6 +9294,7 @@ func _load_object_template(model_path: String) -> Node3D:
 ##   the next one entered in the same process.
 ## Also called on quit, where all of it is harmless.
 func _exit_tree() -> void:
+	NavWalk.loaded = Callable()
 	# Round 866 (lane AX, the guardian's crash): the flows this world made cut
 	# their connections to NetClient's stores, which outlive it; a flow left
 	# connected was kept alive by its own lambdas and, after a re-entry, called
@@ -18797,7 +18805,7 @@ func _resolve_ground_landing(skill_id: int, point: Vector3) -> GhostWalk.Landing
 	else:
 		print("GROUND LANDING: skill %d reach %.0f: clamped (%.1f, %.1f, %.1f) -> walked to (%.2f, %.2f, %.2f) on %s%s, %.2f from the player" % [
 			skill_id, reach, c.x, c.y, c.z, p.x, p.y, p.z, _nav_footing_name(landing.graph, landing.footing),
-			(" -- stopped at a wall" + (", sent back by the cell's objects" if landing.cancelled else "")) if landing.blocked else "",
+			(" -- stopped at a wall") if landing.blocked else "",
 			player.global_position.distance_to(p)])
 	_ground_landing = landing
 	return landing
@@ -20534,7 +20542,8 @@ func _move_on_nav_graph(delta: float) -> bool:
 
 	# The move is expressed in the region's own space, via the terrain group's
 	# own transform, so the world mirror cannot skew it -- and the decision
-	# itself lives in NavGraph.step_tracked, where it can be unit tested.
+	# itself is NavWalk's, the original's own (round 1282), where it can be
+	# unit tested.
 	var world_step := Vector3(player.velocity.x, 0.0, player.velocity.z) * delta
 	var local := group.to_local(player.global_position)
 	var target := group.to_local(player.global_position + world_step)
@@ -20550,6 +20559,7 @@ func _move_on_nav_graph(delta: float) -> bool:
 	if graph != _nav_footing_graph or player.global_position.distance_to(_nav_footing_pos) > NAV_FOOTING_RESETTLE_DISTANCE:
 		_nav_footing = graph.surface_at(local.x, local.z, local.y).object_index
 		_nav_footing_graph = graph
+		_nav_rec = null
 		if trace:
 			print("NAV %4d: footing settled on %s at local %.1f, %.1f (y %.1f)" % [
 				_qa_tick, _nav_footing_name(graph, _nav_footing), local.x, local.z, local.y])
@@ -20560,11 +20570,10 @@ func _move_on_nav_graph(delta: float) -> bool:
 	# blocking edge with the crossing point, nudged at most 0.2 toward the
 	# cell centre, and bit 0, which ends the mover's movement, for every
 	# movement kind). An attack's or friendly cast's approach is re-issued on
-	# the next tick by _step_move_order. Only the QA walk (OPENSRO_QA_WALK, a
-	# measurement path with no order) still slides.
-	var slide := _qa_walk != "" and not _has_move_target
+	# the next tick by _step_move_order.
 	var nt := Time.get_ticks_usec() if FrameSplit.on else 0
-	var step := graph.step_tracked(local, asked, _nav_footing, slide)
+	var step := graph.step_tracked(local, asked, _nav_footing, _nav_rec)
+	var walked := step.position
 	if FrameSplit.on:
 		FrameSplit.add("pp_navstep", Time.get_ticks_usec() - nt)
 	# Round 879: a closed trigger door stops the walk at its outline, as a
@@ -20589,7 +20598,7 @@ func _move_on_nav_graph(delta: float) -> bool:
 	if trace and OS.get_environment("OPENSRO_QA_NAVTRACE") == "2":
 		print("NAV %4d: %.2f, %.2f -> %.2f, %.2f (y %.2f) on %s" % [
 			_qa_tick, local.x, local.z, step.position.x, step.position.z, step.position.y,
-			_nav_footing_name(graph, step.standing_on)])
+			_nav_footing_name(step.graph, step.standing_on)])
 	if trace:
 		if step.entered != -1:
 			print("NAV %4d: onto %s at local %.1f, %.1f (y %.1f)" % [
@@ -20602,6 +20611,9 @@ func _move_on_nav_graph(delta: float) -> bool:
 				_qa_tick, step.position.x, step.position.z, _nav_footing_name(graph, step.standing_on)])
 		_nav_blocked_last_frame = step.blocked
 	_nav_footing = step.standing_on
+	# Over a region's side the footing is the next region's (round 1282).
+	_nav_footing_graph = step.graph
+	_nav_rec = step.rec if step.position == walked else null
 	var ns := Time.get_ticks_usec() if FrameSplit.on else 0
 	player.global_position = group.to_global(step.position)
 	_nav_footing_pos = player.global_position
@@ -20815,6 +20827,9 @@ const APPROACH_BLOCKED_HOLD := 0.5
 ## object index into the current graph's region. See _move_on_nav_graph.
 var _nav_footing: int = NavGraph.ON_TERRAIN
 var _nav_footing_graph: NavGraph = null
+## The walk's own record (round 1282, NavWalk: the cell the last step ended on);
+## null where something else put the player, whose footing then finds the cell.
+var _nav_rec: NavWalk.Rec = null
 ## Where the walk left the player last frame; a player found elsewhere was
 ## moved by something else, and the footing is re-settled from the height.
 var _nav_footing_pos := Vector3.INF
@@ -27819,7 +27834,7 @@ func _walk_blocked_to(to: Vector3) -> bool:
 	if Vector2(dest.x - from.x, dest.z - from.z).length() < 0.01:
 		return false
 	var on := _nav_footing if graph == _nav_footing_graph else NavGraph.ON_TERRAIN
-	return graph.blocked(Vector2(from.x, from.z), Vector2(dest.x, dest.z), on, from.y)
+	return graph.walk_to(from, Vector2(dest.x - from.x, dest.z - from.z), on, _nav_rec).blocked
 
 ## A placement (relocated OpMove, round 637's review follow-up): the server
 ## has the player here, with no leg.
@@ -30014,6 +30029,7 @@ func _plan_body_leg(leg: Dictionary, from: Vector3) -> void:
 	leg.erase("on")
 	leg.erase("graph")
 	leg.erase("floor_y")
+	leg.erase("rec")
 	if bool(leg.get("run", false)):
 		leg["walled"] = true
 		leg.erase("plan")
@@ -30031,7 +30047,8 @@ func _plan_body_leg(leg: Dictionary, from: Vector3) -> void:
 	var dest: Vector3 = leg["dest"]
 	var pair := _nav_graph_for(from)
 	var p := BodyWalk.plan(null if pair.is_empty() else pair[0],
-		Transform3D.IDENTITY if pair.is_empty() else (pair[1] as Node3D).global_transform, from, Vector2(dest.x, dest.z))
+		Transform3D.IDENTITY if pair.is_empty() else (pair[1] as Node3D).global_transform, from, Vector2(dest.x, dest.z),
+		bool(leg.get("own", false)))
 	var kind := int(p["kind"])
 	leg["walled"] = kind == BodyWalk.FRAMES
 	if p.has("on"):
@@ -30054,6 +30071,7 @@ func _plan_body_leg(leg: Dictionary, from: Vector3) -> void:
 ## Round 852: one frame of a walled leg, from `from` (the body's drawn place)
 ## to `next` (x, z), walked on the graph under the body with no slide
 ## (BodyWalk.step, READ c:0x9e0fca: every mover's step meets the walls).
+## leg["own"]: the player's own animal (BodyWalk).
 ## leg["blocked"] is true when a wall ended it.
 func _body_walk_step(leg: Dictionary, from: Vector3, next: Vector2) -> Vector2:
 	var pair := _nav_graph_for(from)
@@ -30224,13 +30242,11 @@ func _apply_own_correction(at: Vector3, heading: float) -> void:
 	if answer:
 		_send_stop()
 
-## A point the server named (its correction, its /unstuck), stood on the ground
-## the walk stands on: the walkable graph's surface at its (x, z) under its
-## height -- or, near the player, under the player's own (round 822,
-## NavGraph.correction_surface: the server's height is a guess, and a guess
-## under a bridge deck put a rider crossing it on the river bed) -- the walk's
-## footing settled there as a skill move's is; else the terrain ray, else the
-## point as it is.
+## Where a point the server names for this player (its 0xB023, a wall that ended
+## its leg) is stood on. READ c:0x9e11e0: the player's own record walks there,
+## in one step; when a wall is between, or there is no record, it is the surface
+## nearest the server's height. OURS, round 1191: a server that says twice, for
+## the same place, that the player is on the level above is believed.
 func _ground_on_walk_surface(at: Vector3) -> Vector3:
 	var pair := _nav_graph_for(at)
 	if pair.is_empty():
@@ -30241,27 +30257,35 @@ func _ground_on_walk_surface(at: Vector3) -> Vector3:
 	var graph: NavGraph = pair[0]
 	var group: Node3D = pair[1]
 	var local := group.to_local(at)
-	# The player's own position in the same graph's space, when the walk left
-	# it there (a player moved by something else, or off this graph, has none
-	# to keep: the server's height decides).
-	var own := Vector3(NAN, NAN, NAN)
-	if _nav_footing_graph == graph and player.global_position.distance_to(_nav_footing_pos) <= NAV_FOOTING_RESETTLE_DISTANCE:
-		own = group.to_local(player.global_position)
-	# Round 1191: a server that says twice, for the same place, that the player
-	# is on the level above is believed (its height is walked since round 822;
-	# once can still be a guess).
-	if graph.level_disputed(local.x, local.z, local.y, own):
-		if _level_dispute.distance_to(at) <= LEVEL_DISPUTE_NEAR:
-			own = Vector3(NAN, NAN, NAN)
+	var from := _nav_graph_for(player.global_position)
+	var walked: NavGraph.StepResult = null
+	if not from.is_empty() and from[0] == _nav_footing_graph \
+			and player.global_position.distance_to(_nav_footing_pos) <= NAV_FOOTING_RESETTLE_DISTANCE:
+		var own := group.to_local(player.global_position)
+		if graph.level_disputed(local.x, local.z, local.y, own) and _level_dispute.distance_to(at) <= LEVEL_DISPUTE_NEAR:
 			_level_dispute = Vector3.INF
 		else:
-			_level_dispute = at
+			_level_dispute = at if graph.level_disputed(local.x, local.z, local.y, own) else Vector3.INF
+			var home: Node3D = from[1]
+			var start := home.to_local(player.global_position)
+			var to := home.to_local(at)
+			walked = _nav_footing_graph.step_tracked(start, Vector2(to.x - start.x, to.z - start.z), _nav_footing, _nav_rec)
+			if walked.blocked or walked.rec == null:
+				walked = null
+	if walked != null and walked.graph != graph:
+		walked = null # on the regions' very side: another region's place
+	var height: float
+	if walked != null:
+		height = walked.position.y
+		_nav_footing = walked.standing_on
+		_nav_rec = walked.rec
 	else:
-		_level_dispute = Vector3.INF
-	var surface := graph.correction_surface(local.x, local.z, local.y, own)
-	_nav_footing = surface.object_index
+		var surface := graph.correction_surface(local.x, local.z, local.y)
+		height = surface.height
+		_nav_footing = surface.object_index
+		_nav_rec = null
 	_nav_footing_graph = graph
-	var spot := group.to_global(Vector3(local.x, surface.height, local.z))
+	var spot := group.to_global(Vector3(local.x, height, local.z))
 	_nav_footing_pos = spot
 	return spot
 
@@ -35460,7 +35484,7 @@ func _navmesh_surface_near(pos: Vector3, ref_y: float) -> float:
 	var group: Node3D = pair[1]
 	var local := group.to_local(Vector3(pos.x, ref_y, pos.z))
 	# A stale server height can be below a hillside (Lord Yarkan).
-	var surface := (pair[0] as NavGraph).surface_at(local.x, local.z, local.y, true)
+	var surface := (pair[0] as NavGraph).surface_at(local.x, local.z, local.y)
 	return group.to_global(Vector3(local.x, surface.height, local.z)).y
 
 ## Round 879: the height a monster's body is drawn at, NAN for a miss. A
@@ -42429,6 +42453,7 @@ func _settle_skill_move_footing(to: Vector3) -> Dictionary:
 		_nav_footing = surface.object_index
 		to.y = group.to_global(Vector3(local.x, surface.height, local.z)).y
 	_nav_footing_graph = graph
+	_nav_rec = null
 	_nav_footing_pos = to
 	return {"to": to, "footing": _nav_footing_name(graph, _nav_footing)}
 
@@ -46853,6 +46878,7 @@ func _cos_start_leg(uid: int, dest: Vector3, speed: float, mult: float = 1.0) ->
 	var was: Dictionary = _cos_motion.get(uid, {})
 	var leg := OtherWalk.to_point(dest, maxf(speed, 1.0), mult)
 	leg["moving"] = true
+	leg["own"] = NetClient.cos_own.has(uid)
 	_plan_body_leg(leg, body.position)
 	_cos_motion[uid] = leg
 	var dir := Vector2(dest.x - body.position.x, dest.z - body.position.z)

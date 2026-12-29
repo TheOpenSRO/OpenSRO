@@ -17,9 +17,6 @@ import (
 	"fmt"
 	"log"
 	"math"
-	"os"
-	"path/filepath"
-	"sort"
 	"strconv"
 	"strings"
 
@@ -77,6 +74,11 @@ func main() {
 	mapPath := flag.String("map", "", "Map.pk2 (its object.ifo names the objects)")
 	region := flag.String("region", "", "region x/y")
 	at := flag.String("at", "", "lx,lz[,y]: a region-local point")
+	replay := flag.String("replay", "", "walk every line of a file of recorded walks and list the differences")
+	rstep := flag.Float64("rstep", -1, "with -replay: the record walk, this many units a step (0: one piece)")
+	careful := flag.Bool("careful", true, "with -rstep: a player's walk, not a monster's")
+	show := flag.Int("show", 2, "examples of each kind of difference (-replay)")
+	audit := flag.Int("audit", 0, "walk the whole world and list the N commonest places where a walk ends wrong")
 	near := flag.Float64("near", 30, "list edges within this distance")
 	flag.Parse()
 	w, err := navmesh.Open(*dir)
@@ -103,8 +105,16 @@ func main() {
 			return fmt.Sprintf("type %d", id)
 		}
 	}
-	if census {
-		runCensus(w, *dir)
+	if *replay != "" {
+		if *rstep >= 0 {
+			runSteps(w, *replay, *rstep, *careful, *show)
+			return
+		}
+		runReplay(w, *replay, *careful, *show)
+		return
+	}
+	if *audit > 0 {
+		runAudit(w, *dir, *audit)
 		return
 	}
 	rx, ry, ok := worldmap.ParseRegionLabel(*region)
@@ -213,163 +223,7 @@ func init() {
 var (
 	dumpObject = -1
 	gridSpec   []float64
-	census     bool
-	newInShown int
 )
-
-func init() {
-	flag.BoolVar(&census, "census", false, "every region of the export: the placements whose footprint lies under the terrain and the wall stops round them the pre-857 settle put on them")
-}
-
-// oldSurfaceObject is the pre-round-857 SurfaceAt's footing: the highest
-// object cell under the point no more than SurfaceReachUp above refY, which
-// beat the terrain however far below it lay; OnTerrain for none.
-func oldSurfaceObject(g *navmesh.Graph, x, z, refY float64) int {
-	best, bestH := navmesh.OnTerrain, math.Inf(-1)
-	for _, oi := range g.ObjectsAt(x, z) {
-		h := navmesh.SurfaceHeightOf(g.Objects[oi], x, z)
-		if math.IsNaN(h) || h > refY+navmesh.SurfaceReachUp {
-			continue
-		}
-		if h > bestH {
-			best, bestH = oi, h
-		}
-	}
-	return best
-}
-
-// runCensus walks at every buried footprint (most of its cells' middles 1 or
-// more under the terrain, its outline blocking both ways) from 16 directions
-// and counts the stops the old settle put on it, and the new one.
-func runCensus(w *navmesh.World, dir string) {
-	entries, err := os.ReadDir(filepath.Join(dir, navmesh.NvmSubdir))
-	if err != nil {
-		log.Fatal(err)
-	}
-	type kind struct{ placed, walled, buried, trapped, stops, oldIn, oldUnder, newIn, newOff int }
-	kinds := map[string]*kind{}
-	regions, placements := 0, 0
-	for _, e := range entries {
-		var id int
-		if _, err := fmt.Sscanf(e.Name(), "nv_%x.nvm", &id); err != nil {
-			continue
-		}
-		rx, ry := id>>8, id&0xff
-		g := w.Graph(id)
-		if g == nil {
-			continue
-		}
-		regions++
-		for oi, o := range g.Region.Objects {
-			pl := g.Objects[oi]
-			if pl == nil || len(pl.Cells) == 0 {
-				continue
-			}
-			placements++
-			name := nameOf(o.ResourceID)
-			k := kinds[name]
-			if k == nil {
-				k = &kind{}
-				kinds[name] = k
-			}
-			k.placed++
-			under, cells, both := 0, len(pl.Cells)/3, 0
-			for c := 0; c < cells; c++ {
-				a, b, cc := pl.Vertices[pl.Cells[c*3]], pl.Vertices[pl.Cells[c*3+1]], pl.Vertices[pl.Cells[c*3+2]]
-				mx, mz := (a.X+b.X+cc.X)/3, (a.Z+b.Z+cc.Z)/3
-				if mx < 0 || mz < 0 || mx >= navmesh.RegionSpan || mz >= navmesh.RegionSpan {
-					continue
-				}
-				if g.Region.TerrainHeight(mx, mz)-(a.Y+b.Y+cc.Y)/3 >= 1 {
-					under++
-				}
-			}
-			for e := range pl.EdgeFlags {
-				if pl.EdgeOutline[e] && pl.EdgeFlags[e]&3 == 3 {
-					both++
-				}
-			}
-			if both == 0 {
-				continue
-			}
-			k.walled++
-			if under*2 >= cells {
-				k.buried++
-			}
-			cx, cz := float64(o.X), float64(o.Z)
-			r := 0.0
-			for _, v := range pl.Vertices {
-				r = math.Max(r, math.Hypot(v.X-cx, v.Z-cz))
-			}
-			trapped := false
-			for a := 0; a < 16; a++ {
-				ang := float64(a) * math.Pi / 8
-				fx, fz := cx+math.Cos(ang)*(r+10), cz+math.Sin(ang)*(r+10)
-				if fx < 0 || fz < 0 || fx >= navmesh.RegionSpan || fz >= navmesh.RegionSpan {
-					continue
-				}
-				if g.SurfaceAt(fx, fz, g.Region.TerrainHeight(fx, fz)).Object != navmesh.OnTerrain {
-					continue
-				}
-				x0, z0 := worldmap.ToWorld(rx, ry, fx, fz, rx, ry)
-				x1, z1 := worldmap.ToWorld(rx, ry, cx, cz, rx, ry)
-				res := w.Walk(rx, ry, x0, math.NaN(), z0, x1, z1)
-				if !res.Blocked {
-					continue
-				}
-				_, _, lx, lz := worldmap.FromWorld(res.X, res.Z, rx, ry)
-				k.stops++
-				if oldSurfaceObject(g, lx, lz, res.Y) == oi {
-					k.oldIn++
-					if navmesh.SurfaceHeightOf(pl, lx, lz) < res.Y {
-						k.oldUnder++
-					}
-					trapped = true
-				}
-				if s := g.SurfaceAt(lx, lz, res.Y); s.Object == oi {
-					k.newIn++
-					if math.Abs(g.Region.TerrainHeight(lx, lz)-res.Y) > 0.01 {
-						k.newOff++
-					}
-					if tot := newInShown; tot < 12 {
-						newInShown++
-						fmt.Printf("  new settle inside: %d/%d object %d %s stop (%.3f, %.3f) y %.3f terrain %.3f surface %.3f\n",
-							rx, ry, oi, name, lx, lz, res.Y, g.Region.TerrainHeight(lx, lz), s.Height)
-					}
-				}
-			}
-			if trapped {
-				k.trapped++
-			}
-		}
-	}
-	names := make([]string, 0, len(kinds))
-	tot := kind{}
-	for n, k := range kinds {
-		if k.walled > 0 {
-			names = append(names, n)
-		}
-		tot.walled += k.walled
-		tot.oldUnder += k.oldUnder
-		tot.placed += k.placed
-		tot.buried += k.buried
-		tot.trapped += k.trapped
-		tot.stops += k.stops
-		tot.oldIn += k.oldIn
-		tot.newIn += k.newIn
-		tot.newOff += k.newOff
-	}
-	sort.Slice(names, func(i, j int) bool { return kinds[names[i]].trapped > kinds[names[j]].trapped })
-	for i, n := range names {
-		if i >= 40 {
-			break
-		}
-		k := kinds[n]
-		fmt.Printf("%-64s placed %5d walled %5d buried %5d trapping %5d wall stops %6d settled inside: old %6d (%d under the ground) new %d\n", n, k.placed, k.walled, k.buried, k.trapped, k.stops, k.oldIn, k.oldUnder, k.newIn)
-	}
-	fmt.Printf("census: %d regions, %d placements with a mesh; %d walled both ways (%d kinds; %d of them mostly under the ground), %d trapping under the old settle; %d wall stops, %d settled inside by the old settle (%d on a footprint under the ground, %d above it), %d by the new (%d of them stops whose own height is off the ground: the walk was on that object)\n",
-		regions, placements, tot.walled, len(names), tot.buried, tot.trapped, tot.stops, tot.oldIn, tot.oldUnder, tot.oldIn-tot.oldUnder, tot.newIn, tot.newOff)
-}
 
 func dumpAndGrid(g *navmesh.Graph) {
 	if pl := g.Objects[dumpObject]; pl != nil {

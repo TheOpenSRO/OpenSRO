@@ -12,17 +12,17 @@ func TestLegGroundGoesOnFromTheLastPoint(t *testing.T) {
 	defer SetGroundFunc(nil)
 	var froms []Position
 	wallAt := math.Inf(1)
-	SetGroundFunc(func(_ string, from Position, x, z float64) (float64, bool, bool) {
+	SetGroundFunc(func(_ string, from Position, x, z float64) (Position, bool, bool) {
 		froms = append(froms, from)
-		return x / 10, x < wallAt, true
+		return Position{X: x, Y: x / 10, Z: z}, x < wallAt, true
 	})
 	origin := Position{X: 100, Y: 10, Z: 50}
 	e := Entity{Zone: "z", Move: &Mover{Src: origin, Origin: origin, ground: &legMark{}}}
 	ask := func(x, z float64) Position {
 		t.Helper()
 		e.Pos = Position{X: x, Z: z}
-		if y, ok := LegGround(e); !ok || y != x/10 {
-			t.Fatalf("at %v: height %v, %v", x, y, ok)
+		if at, ok := LegGround(e); !ok || at.Y != x/10 {
+			t.Fatalf("at %v: height %v, %v", x, at, ok)
 		}
 		return froms[len(froms)-1]
 	}

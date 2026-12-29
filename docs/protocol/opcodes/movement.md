@@ -563,8 +563,7 @@ The heading form's byte was "not read" above. It is now:
   0.2 (`FUN_004472d0`, `0xe1b850`), and **returns 1**.
 - Bit 0 ends the movement after the step is taken (`+0x84 = 0`, `+0x80 = 0`). The body therefore
   **stops at the wall**. There is no component along the wall in that branch, so it does not
-  slide. This is the same terrain walk `NavGraph.step_tracked`'s no-slide mode already follows
-  (rounds 616–618).
+  slide. `NavWalk` walks so (round 1282).
 - Bit `0x10000000` (a refused step) also ends the movement, with the body where it was.
 - The tick does not clear `+0xac` (the order) on either path.
 - **What plays:** the movement ends, so the body is no longer moving. Nothing in the tick plays a
@@ -609,7 +608,6 @@ not retail's 0x7021 requests that the server steps. So:
     facing the target instead of stepping into the wall again. Each no-slide stop nudges the body
     up to 0.2 toward its cell's centre, and at 60 re-issues a second that crept it along the wall
     by 22.7 units in 2 s (MEASURED, `click_walk_test.gd`).
-  - Only the QA walk (`OPENSRO_QA_WALK`, no order) still slides.
 
 ## The arrow keys: `0x7023`, `0x7024`, `0xB024` (round 808)
 
@@ -761,8 +759,8 @@ on the render box), MEASURED, INFERRED, OURS, OPEN.
 **So (READ):** a player on foot, a horse, a trade transport and a pet -- ridden or following -- are
 stopped by exactly the same edges at exactly the same points, with no slide. Monsters and NPCs
 differ only in the flag's three re-checks; INFERRED to change a stop only where a terrain wall and
-an object wall fall within one step of each other (OPEN against the original running; OpenSRO walks
-every kind with the same walk).
+an object wall fall within one step of each other (round 1282: both sides give the flag, `careful`,
+to the walk).
 
 **Why a transport sticks (INFERRED from the READ rules).** Not its collision: a following COS walks
 a straight leg toward its owner's side (`cosai.go`'s FOLLOW, READ round 796) and its mover stops at
@@ -815,8 +813,7 @@ stop; a heading run, a leg off its region or with no graph yet, and a terrain wa
 walked a frame at a time (`BodyWalk.step`). OURS: the one walk for the frame-by-frame one (MEASURED,
 `tools/walk_probe.gd --bench-legs=3000` on 97/168: 397 of 400 walled legs' stops within 0.01 of the
 frame-by-frame walk's, the worst 0.052; a plan 140 us at the median, a frame step 97 us); a frame's
-plans capped at 1.5 ms (`BODY_PLAN_BUDGET_USEC`, the rest planned on later frames); the flag's three
-re-checks not modelled.
+plans capped at 1.5 ms (`BODY_PLAN_BUDGET_USEC`, the rest planned on later frames).
 
 ## Where a mover stands, and how it was let into a rock (round 857)
 
@@ -844,6 +841,8 @@ blocked (`FUN_00403940` bit 0) is no record (`+0 = 0`). No reach above the heigh
 own COS, `+0x38` 1); `param_3 == 0` (0xB021's source, 0xB023): a refused or blocked walk falls back
 to the point resolve (slot 11) at the named point; `param_3 != 0`: a refused walk leaves the mover,
 a blocked one stands it at the wall. Without a record it is resolved directly (`FUN_009e0d50`).
+
+**Since round 1282** both sides carry this record and resolve points this way (NAVMESH_MOVEMENT.md, "The step").
 
 **How OpenSRO let movers in (MEASURED).** OpenSRO's settle (`NavGraph.surface_at`, the server's
 `Graph.SurfaceAt`) took the first object cell under the point over the terrain however far below it

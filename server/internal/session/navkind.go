@@ -3,7 +3,6 @@ package session
 import (
 	"math"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/navmesh"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
 
@@ -44,9 +43,7 @@ import (
 // straight line to its owner's side and stops at whatever is in the way.
 // Monsters and NPCs differ only in the flag: their walk takes an object's
 // stop without walking the terrain up to it and skips the re-checks at cell
-// and region crossings. INFERRED to change a stop only where a terrain wall
-// and an object wall fall within one step of each other; not modelled (every
-// kind walks navWalk), OPEN against the original running.
+// and region crossings (modelled since round 1282, navmesh.World.Step).
 
 // MoverKind is what moves, for the collision query (READ s:0x485740).
 type MoverKind int
@@ -90,17 +87,6 @@ func (k MoverKind) String() string {
 	return "unknown"
 }
 
-// navWalkKind walks a mover of kind k from (x, y, z) toward (tx, tz) in
-// zone's frame, with the original's collision for its kind: the no-slide
-// walk to the first blocking edge (navWalk). Every kind is blocked by the
-// same edges (see the note above); the kind is carried so a leg says what
-// it walks, and so the profile is in one place. ok false: no navigation mesh
-// or no frame for the zone, and the caller keeps its straight
-// leg. y NaN: the landing height at (x, z).
-func navWalkKind(k MoverKind, zone string, x, y, z, tx, tz float64) (navmesh.WalkResult, bool) {
-	return navWalk(zone, x, y, z, tx, tz)
-}
-
 // MoverLeg is where a leg of a mover ends on the navigation mesh.
 type MoverLeg struct {
 	// End is the destination, or where the first blocking edge stops the
@@ -124,19 +110,19 @@ type MoverLeg struct {
 // transport stops at the first wall or tree in its way, as a player on foot
 // does). from.Y is the mover's height (NaN: the landing height).
 func moverLeg(k MoverKind, zone string, from, to world.Position) MoverLeg {
-	r, ok := navWalkKind(k, zone, from.X, from.Y, from.Z, to.X, to.Z)
+	r, ok := navWalk(k, zone, from, to.X, to.Z)
 	if !ok {
 		return MoverLeg{End: to}
 	}
 	leg := MoverLeg{End: to, Walked: true}
 	if r.Checked && !math.IsNaN(r.Y) {
-		leg.End.Y = r.Y
+		leg.End.Y, leg.End.Foot = r.Y, r.Foot
 	}
 	if !r.Blocked {
 		return leg
 	}
 	leg.Wall = true
-	leg.End = world.Position{X: r.X, Y: r.Y, Z: r.Z}
+	leg.End = walkEnd(r)
 	if math.IsNaN(leg.End.Y) {
 		leg.End.Y = from.Y
 	}

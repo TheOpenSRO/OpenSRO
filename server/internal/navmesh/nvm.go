@@ -230,22 +230,34 @@ func parseEdges(data []byte, off int, global bool) ([]Edge, int, error) {
 	return out, off, nil
 }
 
-// SampleHeight is NvmCollision.sample_height: the height grid bilinearly
-// interpolated, clamped to the region.
+// SampleHeight is NvmCollision.sample_height: the height grid at (x, z),
+// clamped to the region. Each tile is two flat triangles, and which diagonal
+// parts them alternates like a chessboard (round 1282, READ c:0x4051b0): from
+// (0, 0) to (1, 1) where the tile's column and row are both even or both odd,
+// the other one elsewhere. Rounds 812-1281 took the bilinear surface, up to
+// several units off a slope's own face.
 func (r *Region) SampleHeight(x, z float64) float64 {
 	if len(r.Heights) < HeightCount {
 		return 0
 	}
-	last := float64(HeightMapSide - 1)
-	fx := clamp(x/TileSize, 0, last)
-	fz := clamp(z/TileSize, 0, last)
-	c0, r0 := int(math.Floor(fx)), int(math.Floor(fz))
-	c1, r1 := min(c0+1, HeightMapSide-1), min(r0+1, HeightMapSide-1)
-	tx, tz := fx-float64(c0), fz-float64(r0)
-	h := func(row, col int) float64 { return float64(r.Heights[row*HeightMapSide+col]) }
-	a := lerp(h(r0, c0), h(r0, c1), tx)
-	b := lerp(h(r1, c0), h(r1, c1), tx)
-	return lerp(a, b, tz)
+	const last = HeightMapSide - 2
+	fx := clamp(x/TileSize, 0, HeightMapSide-1)
+	fz := clamp(z/TileSize, 0, HeightMapSide-1)
+	c, w := min(int(fx), last), min(int(fz), last)
+	tx, tz := fx-float64(c), fz-float64(w)
+	i := w*HeightMapSide + c
+	h00, h10 := float64(r.Heights[i]), float64(r.Heights[i+1])
+	h01, h11 := float64(r.Heights[i+HeightMapSide]), float64(r.Heights[i+HeightMapSide+1])
+	if (c^w)&1 == 0 {
+		if tz < tx {
+			return h10 + (h11-h10)*tz + (h00-h10)*(1-tx)
+		}
+		return h00 + (h01-h00)*tz + (h11-h01)*tx
+	}
+	if 1-tz < tx {
+		return h10 + (h01-h11)*(1-tx) + (h11-h10)*tz
+	}
+	return h10 + (h00-h10)*(1-tx) + (h01-h00)*tz
 }
 
 // SolidPlaneHeight is NvmCollision.solid_plane_height: a plane block with
@@ -274,4 +286,3 @@ func (r *Region) TerrainHeight(x, z float64) float64 {
 }
 
 func clamp(v, lo, hi float64) float64 { return math.Max(lo, math.Min(hi, v)) }
-func lerp(a, b, t float64) float64    { return a + (b-a)*t }

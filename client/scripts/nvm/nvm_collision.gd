@@ -63,17 +63,22 @@ static func sample_height(region: NvmReader.ParsedRegion, x: float, z: float) ->
 	var last := float(side - 1)
 	var fx := clampf(x / TILE_SIZE, 0.0, last)
 	var fz := clampf(z / TILE_SIZE, 0.0, last)
-	var c0 := int(floorf(fx))
-	var r0 := int(floorf(fz))
-	var c1 := mini(c0 + 1, side - 1)
-	var r1 := mini(r0 + 1, side - 1)
+	var c0 := mini(int(fx), side - 2)
+	var r0 := mini(int(fz), side - 2)
 	var tx := fx - float(c0)
 	var tz := fz - float(r0)
-	var h00 := region.heights[r0 * side + c0]
-	var h10 := region.heights[r0 * side + c1]
-	var h01 := region.heights[r1 * side + c0]
-	var h11 := region.heights[r1 * side + c1]
-	return lerpf(lerpf(h00, h10, tx), lerpf(h01, h11, tx), tz)
+	var i := r0 * side + c0
+	var h00 := region.heights[i]
+	var h10 := region.heights[i + 1]
+	var h01 := region.heights[i + side]
+	var h11 := region.heights[i + side + 1]
+	if (c0 ^ r0) & 1 == 0:
+		if tz < tx:
+			return h10 + (h11 - h10) * tz + (h00 - h10) * (1.0 - tx)
+		return h00 + (h01 - h00) * tz + (h11 - h01) * tx
+	if 1.0 - tz < tx:
+		return h10 + (h01 - h11) * (1.0 - tx) + (h11 - h10) * tz
+	return h10 + (h00 - h10) * (1.0 - tx) + (h01 - h00) * tz
 
 ## The bit of a `.nvm` PlaneTypeMap entry that makes the block's plane a
 ## surface to stand on (round 744, READ). The client's terrain height query,

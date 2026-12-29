@@ -43,8 +43,8 @@ func buriedRockWorld() (*World, int, int) {
 	r.Cells[0].Objects = []uint16{0}
 	r.Cells[1].Objects = []uint16{0}
 	ox, oy := 97, 168
-	w := &World{graphs: map[int]*Graph{}}
-	w.graphs[worldmap.RegionID(ox, oy)] = Build(r, []*Placed{Place(buriedRock(), 0, V3{960, -9, 960}, math.Pi/4)})
+	id := worldmap.RegionID(ox, oy)
+	w := &World{graphs: map[int]*Graph{id: buildRegion(id, r, []*Placed{Place(buriedRock(), 0, V3{960, -9, 960}, math.Pi/4)})}}
 	return w, ox, oy
 }
 

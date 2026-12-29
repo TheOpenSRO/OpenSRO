@@ -10,7 +10,7 @@ import (
 )
 
 // Round 1249: a walk taken in stages, each from where the last one ended at
-// the height it ended at, ends where the walk in one go does. On the user's
+// the footing it ended on, ends where the walk in one go does. On the user's
 // own data (NAVMESH_DIR=<export dir>), over towns and fields.
 func TestAWalkInStagesEndsAtTheSameHeight(t *testing.T) {
 	dir := os.Getenv("NAVMESH_DIR")
@@ -46,16 +46,16 @@ func TestAWalkInStagesEndsAtTheSameHeight(t *testing.T) {
 				blocked++
 				continue
 			}
-			sx, sy, sz := x, y, z
+			sx, sy, sz, foot := x, y, z, Foot{}
 			stages, ok := 2+rng.Intn(5), true
 			for s := 1; s <= stages; s++ {
 				f := float64(s) / float64(stages)
-				r := w.Walk(ox, oy, sx, sy, sz, x+(tx-x)*f, z+(tz-z)*f)
+				r := w.WalkFrom(ox, oy, foot, true, sx, sy, sz, x+(tx-x)*f, z+(tz-z)*f)
 				if r.Blocked {
 					ok = false
 					break
 				}
-				sx, sy, sz = x+(tx-x)*f, r.Y, z+(tz-z)*f
+				sx, sy, sz, foot = x+(tx-x)*f, r.Y, z+(tz-z)*f, r.Foot
 			}
 			walks++
 			if !ok || math.Abs(sy-whole.Y) > 0.01 {

@@ -111,6 +111,9 @@ class Dof:
 	var links: Array = []
 	var room_names := PackedStringArray()
 	var floor_names := PackedStringArray()
+	## The blocks in each 200-unit cube from aabb's corner, by y << 20 | z << 10
+	## | x (section P2; round 1282, READ c:0x446290).
+	var cubes := {}
 
 	## The block containing a dungeon-space point (the nearest centre when
 	## several do), or -1. OURS: the file's own grid (P2) is not used.
@@ -275,6 +278,14 @@ static func parse(data: PackedByteArray) -> Dof:
 			d.links.append(r.ints())
 		if r.bad or not _ends_at(r.o, p, 1, data.size()):
 			return null
+	if p[2] != 0:
+		r.o = p[2]
+		r.v3() # the cubes along x, y, z
+		for i in r.u32():
+			var key := r.u32()
+			d.cubes[key] = r.ints()
+			if r.bad:
+				return null
 	if p[4] != 0:
 		r.o = p[4]
 		for t in 2:

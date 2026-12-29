@@ -55,7 +55,7 @@ static func segment_hit_in_graph(graph: NavGraph, lf: Vector3, lt: Vector3) -> D
 	var t2 := Vector2(lt.x, lt.z)
 	var lo := Vector2(minf(f2.x, t2.x), minf(f2.y, t2.y))
 	var hi := Vector2(maxf(f2.x, t2.x), maxf(f2.y, t2.y))
-	var candidates: Array[int] = graph._candidate_objects(f2, t2)
+	var candidates: Array[int] = _objects_along(graph, f2, t2)
 	for oi in candidates:
 		if not graph.objects.has(oi):
 			continue
@@ -136,3 +136,16 @@ static func nearest(from: Vector3, terrain: Dictionary, cells: Dictionary, still
 		if dw < best_d:
 			best = still
 	return best
+
+## The objects of `graph` whose ground the line from `from` to `to` passes.
+static func _objects_along(graph: NavGraph, from: Vector2, to: Vector2) -> Array[int]:
+	var seen := {}
+	var out: Array[int] = []
+	var steps := maxi(1, ceili(from.distance_to(to) / (NavGraph.DUNGEON_TILE if graph.dungeon else NavGraph.TILE_SIZE)) + 1)
+	for s in steps + 1:
+		var p := from.lerp(to, float(s) / steps)
+		for oi in graph.objects_at(p.x, p.y):
+			if not seen.has(oi):
+				seen[oi] = true
+				out.append(oi)
+	return out

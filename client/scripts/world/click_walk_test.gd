@@ -195,13 +195,15 @@ func _walled_graph(door: bool = false) -> NavGraph:
 		var t := NvmReader.Tile.new()
 		t.cell_index = 1 if (i % NvmReader.TILE_MAP_SIDE) * NavGraph.TILE_SIZE >= 100.0 else 0
 		r.tiles.append(t)
-	var spans := [[0.0, 100.0], [120.0, 400.0]] if door else [[0.0, 200.0]]
+	# [from z, to z, flags]: the walls, and the open sides between and past them.
+	var spans := [[0.0, 100.0, 2], [100.0, 120.0, 4], [120.0, 400.0, 2], [400.0, 1920.0, 4]] if door else [[0.0, 200.0, 2], [200.0, 1920.0, 4]]
 	r.internal_edges = []
 	for span in spans:
 		var e := NvmReader.Edge.new()
-		e.flags = 2
+		e.flags = span[2]
 		e.line_min = Vector2(100.0, span[0])
 		e.line_max = Vector2(100.0, span[1])
+		e.assoc_cell_index_to = 1
 		r.internal_edges.append(e)
 	return NavGraph.build(r, [] as Array[NavGraph.PlacedObject])
 

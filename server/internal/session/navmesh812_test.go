@@ -6,6 +6,7 @@ import (
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/ai"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/navmesh"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/worldmap"
 )
 
@@ -63,12 +64,12 @@ func TestRound812ChaseStopsAtAWall(t *testing.T) {
 		t.Fatalf("the chase leg ends at (%.2f, %.2f), want the wall at x 30.2", moves[0].DestX, moves[0].DestZ)
 	}
 	// The wander's probe: a wall within 30 ahead is blocked.
-	if !navBlocked("jangan", 60, 0, 0, 10, 0) || navBlocked("jangan", 60, 0, 0, 90, 0) {
+	if !navBlocked("jangan", world.Position{X: 60}, 10, 0) || navBlocked("jangan", world.Position{X: 60}, 90, 0) {
 		t.Error("the probe: toward the wall blocked, away from it clear")
 	}
 	// No mesh: nothing is clipped.
 	SetNavmesh(nil)
-	if _, _, _, clipped := navLegEnd("jangan", 60, 0, 0, 10, 0); clipped {
+	if _, clipped := navLegEnd("jangan", world.Position{X: 60}, 10, 0); clipped {
 		t.Error("clipped with no navigation mesh")
 	}
 }

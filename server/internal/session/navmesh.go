@@ -52,7 +52,7 @@ func SetNavmesh(w *navmesh.World) {
 // wall, and its stop (0x7023's 0xB023) put the mover where the line had it --
 // inside or beyond a building.
 func navRunWall(zone string, from world.Position, dirX, dirZ, length float64) (world.Position, bool, bool) {
-	r, ok := navWalk(zone, from.X, from.Y, from.Z, from.X+dirX*length, from.Z+dirZ*length)
+	r, ok := navWalk(MoverPlayer, zone, from, from.X+dirX*length, from.Z+dirZ*length)
 	if !ok {
 		return world.Position{}, false, false
 	}
@@ -60,7 +60,7 @@ func navRunWall(zone string, from world.Position, dirX, dirZ, length float64) (w
 		// Never grant an unverified stretch of a heading run.
 		return from, true, true
 	}
-	return world.Position{X: r.X, Y: r.Y, Z: r.Z}, r.Blocked, true
+	return walkEnd(r), r.Blocked, true
 }
 
 // groundWalkLimit is the longest stretch navGround walks (OURS): about 17 ms
@@ -76,33 +76,37 @@ const groundWalkLimit = 10000.0
 // heading run the server does not clip) answers the surface at (x, z) under
 // the wall's height. ok false with no mesh there, a dungeon, or past
 // groundWalkLimit. clear says no wall stopped the walk.
-func navGround(zone string, from world.Position, x, z float64) (y float64, clear, ok bool) {
+func navGround(zone string, from world.Position, x, z float64) (at world.Position, clear, ok bool) {
+	at = world.Position{X: x, Y: from.Y, Z: z}
 	if math.Hypot(x-from.X, z-from.Z) > groundWalkLimit {
-		return 0, false, false
+		return at, false, false
 	}
 	w := navWorld.Load()
 	if w == nil {
-		return 0, false, false
+		return at, false, false
 	}
-	r, ok := navWalk(zone, from.X, from.Y, from.Z, x, z)
+	r, ok := navWalk(MoverPlayer, zone, from, x, z)
 	if !ok || !r.Checked || math.IsNaN(r.Y) {
-		return 0, false, false
+		return at, false, false
 	}
+	at.Y = r.Y
 	if !r.Blocked {
-		return r.Y, true, true
+		at.Foot = r.Foot
+		return at, true, true
 	}
 	if rid, dungeon := dungeonOf(zone); dungeon {
-		y, ok := dungeonFloor(w, rid, x, r.Y, z)
-		return y, false, ok
+		at.Y, ok = dungeonFloor(w, rid, x, r.Y, z)
+		return at, false, ok
 	}
 	ox, oy, ok := entityFrame(zone)
 	if !ok {
-		return 0, false, false
+		return at, false, false
 	}
 	if y := w.Height(ox, oy, x, z, r.Y); !math.IsNaN(y) {
-		return y, false, true
+		at.Y = y
+		return at, false, true
 	}
-	return 0, false, false
+	return at, false, false
 }
 
 // navArrivalHeight is the height an arrival at pos in zone stands at: the
@@ -124,7 +128,7 @@ func navArrivalHeight(zone string, pos world.Position) (float64, bool) {
 	if !ok {
 		return 0, false
 	}
-	y := w.ArrivalHeight(ox, oy, pos.X, pos.Z, pos.Y)
+	y := w.Height(ox, oy, pos.X, pos.Z, pos.Y)
 	if math.IsNaN(y) {
 		return 0, false
 	}
@@ -207,13 +211,18 @@ func navRestoredHeight(zone string, pos world.Position) world.Position {
 	return pos
 }
 
-// navWalk walks from (x, y, z) toward (tx, tz) in zone's frame with no
+// walkEnd is where r ended, on its footing.
+func walkEnd(r navmesh.WalkResult) world.Position {
+	return world.Position{X: r.X, Y: r.Y, Z: r.Z, Foot: r.Foot}
+}
+
+// navWalk walks a mover of kind k from `from` toward (tx, tz) in zone's frame with no
 // slide (the walk every mover uses, READ round 653), in a dungeon over its
 // rooms (round 1045). ok is false without a navigation mesh or a frame for
 // the zone, and in a dungeon from a point over none of its floors (OURS; no
 // spawn or arrival of the data stands so, MEASURED): the caller keeps its
 // straight leg.
-func navWalk(zone string, x, y, z, tx, tz float64) (navmesh.WalkResult, bool) {
+func navWalk(k MoverKind, zone string, from world.Position, tx, tz float64) (navmesh.WalkResult, bool) {
 	w := navWorld.Load()
 	if w == nil {
 		return navmesh.WalkResult{}, false
@@ -223,9 +232,9 @@ func navWalk(zone string, x, y, z, tx, tz float64) (navmesh.WalkResult, bool) {
 		if d == nil {
 			return navmesh.WalkResult{}, false
 		}
-		x, y, z = worldmap.WorldToDungeon(x, y, z)
+		x, y, z := worldmap.WorldToDungeon(from.X, from.Y, from.Z)
 		tx, _, tz = worldmap.WorldToDungeon(tx, 0, tz)
-		r := d.Walk(x, y, z, tx, tz)
+		r := d.Walk(from.Foot, x, y, z, tx, tz)
 		r.X, r.Y, r.Z = worldmap.DungeonToWorld(r.X, r.Y, r.Z)
 		return r, r.Checked
 	}
@@ -233,7 +242,7 @@ func navWalk(zone string, x, y, z, tx, tz float64) (navmesh.WalkResult, bool) {
 	if !ok {
 		return navmesh.WalkResult{}, false
 	}
-	return w.Walk(ox, oy, x, y, z, tx, tz), true
+	return w.WalkFrom(ox, oy, from.Foot, k.Collider().RecheckObjects, from.X, from.Y, from.Z, tx, tz), true
 }
 
 // claimReachSlack is how far short of a client's claimed point the server's
@@ -256,19 +265,19 @@ func resolveClaim(e world.Entity, pos world.Position) (world.Position, bool) {
 		return pos, true
 	}
 	from := e.Pos
-	if wy, ok := world.LegGround(e); ok {
-		from.Y = wy
+	if at, ok := world.LegGround(e); ok {
+		from = at
 	}
 	if _, dungeon := dungeonOf(e.Zone); dungeon {
-		if _, ok := navWalk(e.Zone, from.X, from.Y, from.Z, from.X, from.Z); !ok {
+		if _, ok := navWalk(MoverPlayer, e.Zone, from, from.X, from.Z); !ok {
 			return pos, true
 		}
 	}
 	if math.Hypot(pos.X-from.X, pos.Z-from.Z) <= claimWalkLimit {
-		r, ok := navWalk(e.Zone, from.X, from.Y, from.Z, pos.X, pos.Z)
+		r, ok := navWalk(MoverPlayer, e.Zone, from, pos.X, pos.Z)
 		if ok && r.Checked && !math.IsNaN(r.Y) {
 			if !r.Blocked || math.Hypot(r.X-pos.X, r.Z-pos.Z) <= claimReachSlack {
-				return world.Position{X: r.X, Y: r.Y, Z: r.Z}, true
+				return walkEnd(r), true
 			}
 		}
 	}
@@ -287,9 +296,9 @@ func claimThroughDoor(hub *world.Hub, e world.Entity, pos world.Position) bool {
 
 // navBlocked is the wander's probe (READ, ai.PickWanderLeg's note: the
 // world's slot 12 walk from the position to 30 ahead, blocked on bit 0):
-// whether a walk from (x, z) to (tx, tz) meets a wall.
-func navBlocked(zone string, x, y, z, tx, tz float64) bool {
-	r, ok := navWalk(zone, x, y, z, tx, tz)
+// whether a monster's walk from `from` to (tx, tz) meets a wall.
+func navBlocked(zone string, from world.Position, tx, tz float64) bool {
+	r, ok := navWalk(MoverMonster, zone, from, tx, tz)
 	return ok && r.Blocked
 }
 
@@ -312,7 +321,7 @@ func FieldNestHeight(zone string, x, y, z float64) (float64, bool) {
 // uses (navWalk). Without a mesh there the
 // nest's own height is kept.
 func HatchFooting(zone string, x, y, z, tx, tz float64) (ty float64, blocked bool) {
-	r, ok := navWalk(zone, x, y, z, tx, tz)
+	r, ok := navWalk(MoverMonster, zone, world.Position{X: x, Y: y, Z: z}, tx, tz)
 	if !ok || !r.Checked || math.IsNaN(r.Y) {
 		return y, false
 	}
@@ -335,16 +344,18 @@ func SurfaceNear(zone string, x, y, z float64) float64 {
 
 // navLegEnd is a leg's end after the walk (round 812: where the first wall
 // stops it, or the destination) and the height the walk ends at (round 879,
-// for a monster that carries its height): NaN when no mesh walked it.
-func navLegEnd(zone string, x, y, z, tx, tz float64) (ex, ez, ey float64, clipped bool) {
-	r, ok := navWalk(zone, x, y, z, tx, tz)
+// for a monster that carries its height), with its footing: NaN when no mesh
+// walked it.
+func navLegEnd(zone string, from world.Position, tx, tz float64) (end world.Position, clipped bool) {
+	r, ok := navWalk(MoverMonster, zone, from, tx, tz)
 	if !ok || !r.Checked {
-		return tx, tz, math.NaN(), false
+		return world.Position{X: tx, Y: math.NaN(), Z: tz}, false
 	}
+	end = walkEnd(r)
 	if !r.Blocked {
-		return tx, tz, r.Y, false
+		end.X, end.Z = tx, tz
 	}
-	return r.X, r.Z, r.Y, true
+	return end, r.Blocked
 }
 
 // navMinLeg is the shortest clipped leg worth walking (OURS): a wall closer

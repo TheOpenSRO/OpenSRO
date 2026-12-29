@@ -603,7 +603,8 @@ func (h *questHost) place(code string) (zone string, at world.Position, ok bool)
 			d += r.First
 		}
 		tx, tz := at.X+d*math.Cos(a), at.Z+d*math.Sin(a)
-		x, z, y, clipped := navLegEnd(zone, at.X, at.Y, at.Z, tx, tz)
+		end, clipped := navLegEnd(zone, at, tx, tz)
+		x, y, z := end.X, end.Y, end.Z
 		if math.IsNaN(y) { // no mesh here: a wall could stand anywhere
 			if from != nil {
 				return zone, at, true

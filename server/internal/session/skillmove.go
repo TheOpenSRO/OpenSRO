@@ -155,15 +155,15 @@ func sprintLandingOnSurface(zone string, p world.Position) world.Position {
 // is kept, and a caster off every floor stays where it is.
 func skillMoveStop(hub *world.Hub, caster world.Entity, dest world.Position) world.Position {
 	from := caster.Pos
-	if y, ok := world.LegGround(caster); ok {
-		from.Y = y
+	if at, ok := world.LegGround(caster); ok {
+		from = at
 	}
 	limit := dest
 	doored := false
 	if x, z, blocked := doorStop(hub, caster, from.X, from.Z, dest.X, dest.Z); blocked {
 		limit.X, limit.Z, doored = x, z, true
 	}
-	walk, ok := navWalk(caster.Zone, from.X, from.Y, from.Z, limit.X, limit.Z)
+	walk, ok := navWalk(MoverPlayer, caster.Zone, from, limit.X, limit.Z)
 	if !ok && !walk.Blocked { // no mesh there; Blocked: off every floor of a dungeon
 		return limit
 	}
@@ -173,20 +173,20 @@ func skillMoveStop(hub *world.Hub, caster world.Entity, dest world.Position) wor
 	if !walk.Blocked && !doored {
 		return dest
 	}
-	stop := world.Position{X: walk.X, Y: walk.Y, Z: walk.Z}
+	stop := walkEnd(walk)
 	length := math.Hypot(stop.X-from.X, stop.Z-from.Z)
 	for back := 0.0; back < length; back += 0.5 {
 		k := (length - back) / length
-		at, ok := navWalk(caster.Zone, from.X, from.Y, from.Z, from.X+(stop.X-from.X)*k, from.Z+(stop.Z-from.Z)*k)
+		at, ok := navWalk(MoverPlayer, caster.Zone, from, from.X+(stop.X-from.X)*k, from.Z+(stop.Z-from.Z)*k)
 		if !ok || !at.Checked {
 			break
 		}
-		p := world.Position{X: at.X, Y: at.Y, Z: at.Z}
+		p := walkEnd(at)
 		whole, _, _, _, _ := truncatedLanding(caster.Zone, p)
 		if _, _, blocked := doorStop(hub, caster, from.X, from.Z, whole.X, whole.Z); blocked {
 			continue
 		}
-		if w, ok := navWalk(caster.Zone, p.X, p.Y, p.Z, whole.X, whole.Z); ok && w.Checked && !w.Blocked {
+		if w, ok := navWalk(MoverPlayer, caster.Zone, p, whole.X, whole.Z); ok && w.Checked && !w.Blocked {
 			return p
 		}
 	}

@@ -57,9 +57,10 @@ func TestRound851TreeStopsEveryKindAlike(t *testing.T) {
 		if !leg.Walked || !leg.Wall || leg.Stuck {
 			t.Fatalf("%v: %+v, want walked and stopped by the trunk", k, leg)
 		}
-		// The trunk's west face is world x 38; the stop is ContactPush short.
-		if math.Abs(leg.End.X-(38-navmesh.ContactPush)) > 1e-6 || math.Abs(leg.End.Z) > 1e-9 {
-			t.Fatalf("%v stops at (%.4f, %.4f), want (%.4f, 0)", k, leg.End.X, leg.End.Z, 38-navmesh.ContactPush)
+		// The trunk's west face is world x 38; the stop is ContactPush off it,
+		// along its nearer corner's direction (round 1282).
+		if d := math.Hypot(leg.End.X-38, leg.End.Z); leg.End.X >= 38 || math.Abs(d-navmesh.ContactPush) > 1e-4 {
+			t.Fatalf("%v stops at (%.4f, %.4f), %.4f off the trunk's face at 38", k, leg.End.X, leg.End.Z, d)
 		}
 		ends = append(ends, leg.End)
 	}

@@ -162,13 +162,12 @@ func _group(at: Vector3) -> Node3D:
 
 func _test_terrain_stop() -> void:
 	var g := _graph(_region(true), [])
-	var r = g.callv("step_tracked", [Vector3(50, TERRAIN_Y, 200), Vector2(100, 0), NavGraph.ON_TERRAIN, false])
+	var r = g.callv("step_tracked", [Vector3(50, TERRAIN_Y, 200), Vector2(100, 0), NavGraph.ON_TERRAIN])
 	# The crossing (100, 200), 0.2 toward cell 0's centre (50, 960).
 	var want := Vector2(100, 200) + (Vector2(50, 960) - Vector2(100, 200)).normalized() * 0.2
 	_check(r != null and Vector2(r.position.x, r.position.z).distance_to(want) < 0.0005,
 		"a terrain wall stops the no-slide walk at the crossing moved 0.2 toward the cell centre, %s (got %s)" % [
 			str(want), str(r.position) if r != null else "-"])
-	_check(r != null and "cancelled" in r and not bool(r.get("cancelled")), "and nothing sends it back")
 
 func _test_cell_object_cancel() -> void:
 	# A sliver object in cell 0 whose left edge lies across the 0.2 move
@@ -176,9 +175,8 @@ func _test_cell_object_cancel() -> void:
 	# cell check (FUN_009a05a0) puts the walk back to its source.
 	var region := _region(true)
 	var g := _graph(region, [_deck(99.9, 99.95, 250.1, 251.0, TERRAIN_Y, 3)])
-	var r = g.callv("step_tracked", [Vector3(50, TERRAIN_Y, 200), Vector2(100, 100), NavGraph.ON_TERRAIN, false])
-	_check(r != null and "cancelled" in r and bool(r.get("cancelled")),
-		"a stop whose move toward the centre meets one of the cell's objects is cancelled")
+	var r = g.callv("step_tracked", [Vector3(50, TERRAIN_Y, 200), Vector2(100, 100), NavGraph.ON_TERRAIN])
+	_check(r != null and r.blocked, "a stop whose move toward the centre meets one of the cell's objects is a stop")
 	_check(r != null and Vector2(r.position.x, r.position.z).distance_to(Vector2(50, 200)) < 0.001,
 		"and the walker is put back at its source point (50, 200) (got %s)" % (str(r.position) if r != null else "-"))
 
@@ -233,10 +231,27 @@ func _test_truncation_over_an_edge() -> void:
 		"a truncation that would cross the wall it stopped at is drawn back to 101 (sent %s)" % (str(landing.sent) if landing != null else "-"))
 	group.free()
 
+func _border(x: float, from: int, to: int) -> NvmReader.Edge:
+	var e := NvmReader.Edge.new()
+	e.flags = 8
+	e.line_min = Vector2(x, 0)
+	e.line_max = Vector2(x, SPAN)
+	e.assoc_region_id_from = from
+	e.assoc_region_id_to = to
+	return e
+
 func _test_region_crossing() -> void:
 	var gw := _ghost()
-	var a := _graph(_region(false), [])
-	var b := _graph(_region(false), [])
+	# Two regions next to each other, their common side open on both (a global edge
+	# in each file, as the real ones have).
+	var ra := _region(false)
+	var rb := _region(false)
+	ra.global_edges = [_border(SPAN, 1, 2)]
+	rb.global_edges = [_border(0.0, 1, 2)]
+	var none: Array[NavGraph.PlacedObject] = []
+	var a := NavGraph.build(ra, none, 1)
+	var b := NavGraph.build(rb, none, 2)
+	NavWalk.loaded = func(id: int) -> NavGraph: return b if id == 2 else (a if id == 1 else null)
 	var ga := _group(Vector3.ZERO)
 	var gb := _group(Vector3(SPAN, 0, 0))
 	var landing = gw.call("resolve", Vector3(1900, TERRAIN_Y, 600), Vector3(1960.6, TERRAIN_Y, 600), 100.0, -2, null,
@@ -244,6 +259,7 @@ func _test_region_crossing() -> void:
 	_check(landing != null and landing.graph == b, "a walk over the region border lands in the next region's graph")
 	_check(landing != null and landing.sent.distance_to(Vector3(1960, 10, 600)) < 0.001,
 		"at (1960, 10, 600): truncated in THAT region's coordinates, local 40 (got %s)" % (str(landing.sent) if landing != null else "-"))
+	NavWalk.loaded = Callable()
 	ga.free()
 	gb.free()
 
@@ -252,8 +268,22 @@ func _test_straddling_deck() -> void:
 	# each region's graph places its own copy, as each region's file lists
 	# the objects over its cells.
 	var gw := _ghost()
-	var a := _graph(_region(false), [_deck(1850, 1990, 550, 650, 30, 0)])
-	var b := _graph(_region(false), [_deck(-70, 70, 550, 650, 30, 0)])
+	# The two entries name one object (its uid and home region).
+	var graphs: Array[NavGraph] = []
+	for i in 2:
+		var r := _region(false)
+		r.global_edges = [_border(SPAN if i == 0 else 0.0, 1, 2)]
+		r.cells[0].object_indices = [0]
+		var o := NvmReader.MapObject.new()
+		o.uid = 7
+		o.region_id = 1
+		r.objects.append(o)
+		var x0 := 1850.0 if i == 0 else -70.0
+		var placed: Array[NavGraph.PlacedObject] = [NavGraph.place(_deck(x0, x0 + 140.0, 550, 650, 30, 0), 0, Vector3.ZERO, 0.0)]
+		graphs.append(NavGraph.build(r, placed, i + 1))
+	var a := graphs[0]
+	var b := graphs[1]
+	NavWalk.loaded = func(id: int) -> NavGraph: return b if id == 2 else (a if id == 1 else null)
 	var ga := _group(Vector3.ZERO)
 	var gb := _group(Vector3(SPAN, 0, 0))
 	var landing = gw.call("resolve", Vector3(1880, 30, 600), Vector3(1960, 30, 600), 100.0, -2, null,
@@ -261,6 +291,7 @@ func _test_straddling_deck() -> void:
 	_check(landing != null and landing.graph == b and landing.footing == 0,
 		"a walk on a deck over the border stays on the deck in the next region (footing %s)" % (str(landing.footing) if landing != null else "-"))
 	_check(landing != null and is_equal_approx(landing.position.y, 30.0), "at the deck's height, 30 (got %s)" % (str(landing.position) if landing != null else "-"))
+	NavWalk.loaded = Callable()
 	ga.free()
 	gb.free()
 

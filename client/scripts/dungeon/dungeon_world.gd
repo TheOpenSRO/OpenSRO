@@ -186,7 +186,7 @@ static func build(data: Pk2Reader, rid: int, instance: Callable = Callable(), wi
 			nav_cache[key] = NavObjectSource.load_collision(data, b.path)
 		var coll: BmsReader.CollisionMesh = nav_cache[key]
 		if coll != null:
-			var po := NavGraph.place(coll, i, b.position, b.yaw)
+			var po := place_room(b, coll, i)
 			po.set_meta("model", "%s (room %d)" % [b.path.get_file(), i])
 			placed.append(po)
 		else:
@@ -229,10 +229,22 @@ static func build(data: Pk2Reader, rid: int, instance: Callable = Callable(), wi
 	var neighbours := {}
 	for i in dof.blocks.size():
 		neighbours[i] = (dof.blocks[i] as DofReader.Block).neighbours
-	built.graph = NavGraph.build_dungeon(placed, neighbours)
+	built.graph = NavGraph.build_dungeon(placed, neighbours, -1, dof)
 	if progress.is_valid():
 		progress.call(1.0)
 	return built
+
+## A room's navigation mesh in its place, with the circles nobody walks into:
+## its objects of flag 2 (round 1282, READ c:0x43d220: the point and the radius
+## squared).
+static func place_room(b: DofReader.Block, coll: BmsReader.CollisionMesh, index: int) -> NavGraph.PlacedObject:
+	var po := NavGraph.place(coll, index, b.position, b.yaw)
+	for o in b.objects:
+		var ob: DofReader.Obj = o
+		if ob.flags & 2:
+			var at := po.inside(Vector2(ob.position.x, ob.position.z))
+			po.circles.append(Vector3(at.x, at.y, ob.radius))
+	return po
 
 ## Qin-Shi's flag-4 sheets have zero UVs. Project the animation onto
 ## world X/Z at the field scale. OURS: the green sheet word is identical

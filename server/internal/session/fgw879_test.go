@@ -7,6 +7,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/grounditem"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/navmesh"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/worldmap"
 )
 
@@ -70,8 +71,8 @@ func TestHatchFootingOnTheDeck(t *testing.T) {
 		t.Fatalf("off the deck: %.2f, want the sea floor -1800", h)
 	}
 	// A monster's leg on the deck ends on it: the height a list then names.
-	if _, _, ey, clipped := navLegEnd("jangan", 0, -842, 0, 50, 50); clipped || math.Abs(ey+842) > 1e-6 {
-		t.Fatalf("leg end height %.2f clipped %v", ey, clipped)
+	if end, clipped := navLegEnd("jangan", world.Position{Y: -842}, 50, 50); clipped || math.Abs(end.Y+842) > 1e-6 {
+		t.Fatalf("leg end height %.2f clipped %v", end.Y, clipped)
 	}
 	SetNavmesh(nil)
 	if y, blocked := HatchFooting("jangan", 0, -800, 0, 60, -40); blocked || y != -800 {

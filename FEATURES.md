@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.883**, updated 2026-12-29.
+Client **v0.1.884**, updated 2026-12-29.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -9,7 +9,7 @@ Client **v0.1.883**, updated 2026-12-29.
 | Area | ✅ | 🟡 | 🔧 | ❌ | Total |
 |---|--:|--:|--:|--:|--:|
 | [Account & login](#account--login) | 17 |  |  |  | 17 |
-| [World & movement](#world--movement) | 23 | 1 |  |  | 24 |
+| [World & movement](#world--movement) | 24 |  |  |  | 24 |
 | [NPCs](#npcs) | 10 | 1 |  |  | 11 |
 | [Monsters](#monsters) | 17 |  |  |  | 17 |
 | [Combat](#combat) | 18 |  |  |  | 18 |
@@ -28,7 +28,7 @@ Client **v0.1.883**, updated 2026-12-29.
 | [Plugins & customization](#plugins--customization) | 4 | 1 |  | 3 | 8 |
 | [Bots](#bots) | 7 |  |  |  | 7 |
 | [Client platforms](#client-platforms) | 9 |  |  |  | 9 |
-| **All** | 262 | 7 | 1 | 4 | 274 |
+| **All** | 263 | 6 | 1 | 4 | 274 |
 
 ## Biggest gaps
 
@@ -78,7 +78,7 @@ Explore the world on foot, by mount or through teleport gates.
 | Trace (follow a player) | ✅ Supported | Follow a player from the right-click menu, Actions or a hotbar. Your current attack finishes first. |
 | Walk/run toggle and sitting | ✅ Supported | Switch between running, walking and sitting. |
 | Movement animation | ✅ Supported | Walk and run animations ease into each other. |
-| Collision | 🟡 Partial | Walls and buildings block movement, but some routes still have collision issues. |
+| Collision | ✅ Supported | Walls, buildings, bridges, stairs, doorways and dungeon rooms stop or carry players, pets and monsters as in the original. |
 | Dungeons: Donwhang Cave and Qin-Shi Tomb | ✅ Supported | Use minimaps in both dungeons. Take the Snake Gate on B4 to reach B5. |
 | Qin-Shi Tomb event: Medusa | ✅ Supported | The Snake Gate opens for ten minutes at 10:59 and 13:59 server time. Fight through B5 and B6 to reach Medusa. |
 | Instanced dungeons | ✅ Supported | Forgotten World, Medusa, Roc Mountain, the Jupiter temple and the job temple are open. Forgotten World has private instances. |

@@ -27,24 +27,18 @@ extends RefCounted
 ## 0xB023. The server side is the same rule (round 851, s:0x485740).
 ##
 ## OURS, disclosed:
-##   - The flag's three re-checks are not modelled (every kind walks
-##     NavGraph.step_tracked with no slide; round 851 found the same for the
-##     server). INFERRED to differ only where a terrain wall and an object wall
-##     fall within one step of each other.
 ##   - A straight leg is walked once, when it starts (plan): a leg the walk
 ##     finds clear is the straight step, and one it finds walled ends at the
-##     walk's stop. A no-slide walk frame by frame along the same line crosses
-##     the same edges and stops at the same point -- an object wall
-##     CONTACT_PUSH short, a terrain wall at its nudged crossing -- so only
-##     what the one walk cannot answer is walked a frame at a time (step): no
-##     graph under the body yet, an end outside its region, a terrain wall
-##     whose cell's objects send the mover back (the send-back point is the
-##     walk's source, which a frame's walk moves), and a heading run (no end).
-##     Frame by frame for every walker cost about 0.1 ms a body a frame in
-##     GDScript (MEASURED, tools/walk_probe.gd --bench-legs).
-##   - The footing (terrain or an object) is settled from the height at the
-##     first step and carried from frame to frame, as the own player's walk
-##     carries it (World3D._move_on_nav_graph); the original carries a cell.
+##     walk's stop. That walk is NavGraph.walk_to, cut into the steps the server
+##     cuts it into and trying a refused one again as the server does, so the
+##     body stops where the server's leg ends; a frame's own step (step) ends the
+##     leg on a refusal, as the original's does. What the one walk cannot answer
+##     is walked a frame at a time: no graph under the body yet, an end outside
+##     its region, a leg onto or off an object (its height changes on the way),
+##     and a heading run (no end).
+##   - The footing is settled from the height at the first step and carried from
+##     frame to frame as the walk's own record (round 1282: the cell, as the
+##     original's mover carries it).
 
 ## Region-local extent of a field graph (World3D.REGION_SPAN).
 const REGION_SPAN := 1920.0
@@ -58,8 +52,8 @@ const FRAMES := 2
 
 ## The straight leg from `from` (world; its drawn height) to `dest` (world x,
 ## z) walked once on `graph` (whose terrain group's global transform is `xf`)
-## with no slide: {"kind": CLEAR | STOP | FRAMES, "stop": Vector2 for STOP}.
-static func plan(graph: NavGraph, xf: Transform3D, from: Vector3, dest: Vector2) -> Dictionary:
+## with no slide, `own` for one of the own player's animals (above): {"kind": CLEAR | STOP | FRAMES, "stop": Vector2 for STOP}.
+static func plan(graph: NavGraph, xf: Transform3D, from: Vector3, dest: Vector2, own := false) -> Dictionary:
 	if graph == null:
 		return {"kind": FRAMES}
 	var inv := xf.affine_inverse()
@@ -71,10 +65,10 @@ static func plan(graph: NavGraph, xf: Transform3D, from: Vector3, dest: Vector2)
 	if motion.length_squared() <= 1.0e-10:
 		return {"kind": CLEAR}
 	var on := graph.surface_at(lf.x, lf.z, lf.y).object_index
-	var r := graph.step_tracked(lf, motion, on, false)
+	var r := graph.walk_to(lf, motion, on, null, own)
 	# A single surface can be sampled cheaply. Entering or leaving any
 	# object needs the walk's actual transitions, even on a clear leg.
-	if r.cancelled or r.entered >= 0 or r.exited >= 0 or r.standing_on != on:
+	if r.graph != graph or r.entered >= 0 or r.exited >= 0 or r.standing_on != on:
 		return {"kind": FRAMES}
 	if not r.blocked:
 		return {"kind": CLEAR, "on": on}
@@ -106,6 +100,7 @@ static func step(track: Dictionary, graph: NavGraph, xf: Transform3D, from: Vect
 	var inv := xf.affine_inverse()
 	var lf := inv * from
 	var on := NavGraph.ON_TERRAIN
+	var rec: NavWalk.Rec = null
 	if track.has("on") and track.get("graph") == graph:
 		on = int(track["on"])
 		# The walk's own height where it left the body (the drawn height is
@@ -113,15 +108,17 @@ static func step(track: Dictionary, graph: NavGraph, xf: Transform3D, from: Vect
 		var last: Vector3 = track.get("at", Vector3.INF)
 		if last.x == from.x and last.z == from.z:
 			lf = inv * last
+			rec = track.get("rec")
 	else:
 		on = graph.surface_at(lf.x, lf.z, lf.y).object_index
 	var ln := inv * Vector3(next.x, from.y, next.y)
-	var r := graph.step_tracked(lf, Vector2(ln.x - lf.x, ln.z - lf.z), on, false)
+	var r := graph.step_tracked(lf, Vector2(ln.x - lf.x, ln.z - lf.z), on, rec, bool(track.get("own", false)))
 	track["on"] = r.standing_on
-	track["graph"] = graph
+	track["graph"] = r.graph
+	track["rec"] = r.rec
 	var w := xf * r.position
 	track["at"] = w
-	if graph.dungeon or (r.position.x >= 0 and r.position.z >= 0 and r.position.x <= REGION_SPAN and r.position.z <= REGION_SPAN):
+	if r.rec != null:
 		track["floor_y"] = w.y
 	if r.blocked:
 		track["blocked"] = true

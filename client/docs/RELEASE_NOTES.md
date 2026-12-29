@@ -1,5 +1,13 @@
 # Release notes
 
+## v0.1.883 (2026-12-29)
+
+A deleted character's record is kept
+
+- When a character's seven days after deletion are over, the server marks its record as deleted for good and no longer removes it. For players nothing changes: the character is gone, can't be restored, and its name is free again.
+- For server owners: take a database backup before this update. An older server started on the updated database removes the marked records again.
+- Only the server changed. Your v0.1.882 game works with it as it is.
+
 ## v0.1.882 (2026-12-28)
 
 The camera matches the original, and infinite zoom
@@ -175,11 +183,3 @@ Potions and health keep up when thousands are fighting
 - After a level up or a full heal, your health is no longer one point above its maximum in some cases.
 - If the server itself crashes, health and skill cooldowns can go back by up to two seconds. Items, gold and experience are saved at once, as before.
 - Only the server changed. Your v0.1.862 or v0.1.863 game works with it as it is.
-
-## v0.1.863 (2026-12-28)
-
-Thousands of players can log in without stalling the server
-
-- When many players logged in or returned to town at once, the server could fall behind for minutes: monsters stood still, potions came late and characters died. That no longer happens for this reason.
-- Walking past places with a lot of loot on the ground costs the server far less.
-- Only the server changed. Your v0.1.862 game works with it as it is.

@@ -28,6 +28,7 @@ func _graph() -> NavGraph:
 		r.heights[i] = ROAD if i % 97 <= 16 else BANK
 	var cell := NvmReader.Cell.new()
 	cell.rect_max = Vector2(1920.0, 1920.0)
+	cell.object_indices = [0]
 	r.cells.append(cell)
 	for _i in range(NvmReader.TILE_COUNT):
 		var t := NvmReader.Tile.new()
