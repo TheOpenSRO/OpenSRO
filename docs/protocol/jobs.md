@@ -592,6 +592,18 @@ Service <> 0`: `0xB4D4 {u16 n, n x {u32 ref item, u16 percent}}`, percent =
 `trunc(Price x q2) x 100 / Price` -- the NPC's sale price as a percent of the
 good's Price. OURS: the live stock stands in for the DB row's.
 
+### The transport's value limit (round 1287)
+
+READ, behind the byte `CMainProcess+0x42404` (OpenSRO: `-trade-cart-limit`, off by
+default), in a buy of goods after the free slot (`s:0x617b7a`):
+
+	value = sum of each item's Price x count on the transport (s:0x4d2910)
+	limit = trunc(Unit(levelgold min at GetMaxLevel) x (T[3] / 348) x 348 x 40.0 / S)
+	        (s:0x60c360; T[3] / 348 is an integer division, S as in the trade scale)
+
+One unit more than the limit allows is 0x1893. A count that passes it is cut to
+`(limit - value) / Price`, at most 0x7FFF. The buy's tax does not count.
+
 ### The trade calculator (CIFSpecialtyDeal, round 1159)
 
 READ in sro_client.exe. `GDR_SPECIALTY_DEAL` (registry id 0x43, 241 x 298 on
@@ -642,8 +654,9 @@ press of it (its handlers, c:0xd71470); it is hidden on a transport.
 
 ### Still OPEN
 
-The bargain goods' schedule; the 0x42404 mode; the
-`FUN_0061aa40` rule list; the option
+The bargain goods' schedule; the 0x42404 mode's other effects (PK refused 0x3025,
+`s:0x529503`; which NPCs offer Magic POP, `s:0x4c6494`; the Magic POP card refused at a
+shop, `s:0x618325`); the `FUN_0061aa40` rule list; the option
 (`0x4f9ca0()+0x12a`) with which the calculator lists three stars instead of
 five; the order of the quotation rows; when the stock is written back; what a
 released transport's goods become.

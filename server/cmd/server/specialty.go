@@ -17,7 +17,7 @@ import (
 // them (session.SetSpecialtyDeps), starting the quotations' ten-minute
 // recovery. It returns the stores' goods, which the NPC set needs for id 0xc.
 func loadSpecialty(ctx context.Context, logger *slog.Logger, shopsCSV, quotesCSV, scale string, specialGoods bool,
-	timed timedjob.Store, items session.ItemLookup, chars character.Store) specialty.Shops {
+	tradeCartLimit bool, timed timedjob.Store, items session.ItemLookup, chars character.Store) specialty.Shops {
 	var shops specialty.Shops
 	if shopsCSV != "" {
 		s, err := specialty.LoadShops(shopsCSV)
@@ -61,7 +61,7 @@ func loadSpecialty(ctx context.Context, logger *slog.Logger, shopsCSV, quotesCSV
 		os.Exit(1)
 	}
 	session.SetSpecialtyDeps(session.SpecialtyDeps{Board: board, Shops: shops, Thresholds: th,
-		SpecialGoods: specialGoods, Timed: timed, Items: items, Chars: chars, Logger: logger})
+		SpecialGoods: specialGoods, TradeCartLimit: tradeCartLimit, Timed: timed, Items: items, Chars: chars, Logger: logger})
 	if board != nil {
 		go session.RunQuotationTick(ctx)
 	}

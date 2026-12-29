@@ -73,6 +73,7 @@ Thank you to everyone whose work is part of OpenSRO.
   - A fortress's upgrade times start again when its owner changes ([#85](https://github.com/TheOpenSRO/OpenSRO/pull/85))
   - Ten minutes without bargain goods after a trader bought some ([#86](https://github.com/TheOpenSRO/OpenSRO/pull/86))
   - A party shares the profit and job exp of a trade run ([#87](https://github.com/TheOpenSRO/OpenSRO/pull/87))
+  - A value limit for a trade transport's goods, off by default ([#88](https://github.com/TheOpenSRO/OpenSRO/pull/88))
   - The cursor notices a window opening under a still mouse ([#15](https://github.com/TheOpenSRO/OpenSRO/pull/15))
   - The minimap's signs over its frame ([#14](https://github.com/TheOpenSRO/OpenSRO/pull/14))
   - The exchange trusts the union's allied guilds ([#16](https://github.com/TheOpenSRO/OpenSRO/pull/16))

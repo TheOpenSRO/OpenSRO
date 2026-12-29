@@ -7483,6 +7483,23 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1287 — A value limit for a trade transport's goods, off by default (pull request #88 from Zeidev)
+
+**What.** `-trade-cart-limit` (off by default): a buy of trade goods is held to a value the transport may
+carry. A buy that would pass it is cut to what still fits; when not even one unit fits, it is refused with
+0x1893.
+
+**READ.** `s:0x617b7a`..`0x617cc9`, behind the byte `CMainProcess+0x42404`, after the free slot. The value on
+board `s:0x4d2910`: each item's price times its count. The limit `s:0x60c360`:
+`Unit(levelgold minimum at GetMaxLevel) x (T[3] / 348) x 348 x 40 / S`, `T[3] / 348` an integer.
+
+**OPEN.** What else the byte does: it refuses PK (0x3025, `s:0x529503`), changes which NPCs offer Magic POP
+(`s:0x4c6494`) and refuses the Magic POP card at a shop (2, `s:0x618325`). The option builds the limit only.
+
+**Tests.** The limit for both transport rarities; over a socket: a buy cut to the limit (count, gold, reply),
+one unit more refused with the gold unchanged, a buy that ends exactly at it, the highest level counting and
+not the present one, and the same buy with the option off.
+
 ## Round 1286 — Gates, doors, towers and barricades stop you at their own shape
 
 The user: "Let's make this 100% accurate to the game". Round 1282 left open that these places were closed with a line
