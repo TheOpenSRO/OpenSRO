@@ -209,6 +209,9 @@ type Board struct {
 	// trade-info query reads (`WHERE AssocNPC=%d and Service <> 0`).
 	rows  map[int64][]QuoteRow
 	price func(item int64) int64
+	// persist is called with the board's current stock after a change
+	// (Sell, RecoverAll), when SetPersist set one.
+	persist func([]StockRecord)
 }
 
 // NewBoard builds the board from the rows, as FUN_004c8220 does per NPC: a
@@ -304,12 +307,14 @@ func (b *Board) Sell(npc, item int64, count int) (gold, profit int64, changed, o
 		return 0, 0, false, false
 	}
 	b.mu.Lock()
-	defer b.mu.Unlock()
 	q, found := b.npcs[npc][item]
 	if !found {
+		b.mu.Unlock()
 		return 0, 0, false, false
 	}
 	gold, profit, changed = q.Sell(count)
+	b.mu.Unlock()
+	b.save()
 	return gold, profit, changed, true
 }
 
@@ -321,7 +326,6 @@ func (b *Board) RecoverAll() map[int64][]UnitPrice {
 		return nil
 	}
 	b.mu.Lock()
-	defer b.mu.Unlock()
 	out := make(map[int64][]UnitPrice, len(b.npcs))
 	for npc, m := range b.npcs {
 		for _, q := range m {
@@ -329,7 +333,84 @@ func (b *Board) RecoverAll() map[int64][]UnitPrice {
 		}
 		out[npc] = pricesLocked(m)
 	}
+	b.mu.Unlock()
+	b.save()
 	return out
+}
+
+// StockRecord is one row's persisted stock (CurStockAmount).
+type StockRecord struct {
+	ID       int64 `json:"id"`
+	NPC      int64 `json:"npc"`
+	Item     int64 `json:"item"`
+	CurStock int   `json:"cur_stock"`
+}
+
+// StockSnapshot is every row's current stock, in NPC and item order.
+func (b *Board) StockSnapshot() []StockRecord {
+	if b == nil {
+		return nil
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.stockLocked()
+}
+
+func (b *Board) stockLocked() []StockRecord {
+	var out []StockRecord
+	for npc, m := range b.npcs {
+		for item, q := range m {
+			out = append(out, StockRecord{ID: q.Row.ID, NPC: npc, Item: item, CurStock: q.Row.CurStock})
+		}
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].NPC != out[j].NPC {
+			return out[i].NPC < out[j].NPC
+		}
+		return out[i].Item < out[j].Item
+	})
+	return out
+}
+
+// ApplyStock restores the saved stock over the loaded rows (rows whose
+// NPC/item have no quotation entry are ignored).
+func (b *Board) ApplyStock(recs []StockRecord) {
+	if b == nil {
+		return
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	for _, r := range recs {
+		if q, ok := b.npcs[r.NPC][r.Item]; ok && r.CurStock >= 0 {
+			q.Row.CurStock = r.CurStock
+			q.Recompute()
+		}
+	}
+}
+
+// SetPersist installs the stock write-back (nil disables it).
+func (b *Board) SetPersist(f func([]StockRecord)) {
+	if b == nil {
+		return
+	}
+	b.mu.Lock()
+	b.persist = f
+	b.mu.Unlock()
+}
+
+// persistLocked calls the write-back with the current stock. Caller holds
+// b.mu; f is called after releasing it.
+func (b *Board) save() {
+	b.mu.Lock()
+	f := b.persist
+	var snap []StockRecord
+	if f != nil {
+		snap = b.stockLocked()
+	}
+	b.mu.Unlock()
+	if f != nil {
+		f(snap)
+	}
 }
 
 // ItemPercent is one 0xB4D4 row: a good and its sale price as a percent of
