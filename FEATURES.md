@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.881**, updated 2026-12-29.
+Client **v0.1.882**, updated 2026-12-29.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -21,14 +21,14 @@ Client **v0.1.881**, updated 2026-12-29.
 | [Pets & mounts](#pets--mounts) | 5 |  |  |  | 5 |
 | [Events / special](#events--special) | 7 | 3 |  |  | 10 |
 | [UI / HUD](#ui--hud) | 25 |  |  |  | 25 |
-| [Graphics & effects](#graphics--effects) | 15 |  |  |  | 15 |
+| [Graphics & effects](#graphics--effects) | 16 |  |  |  | 16 |
 | [Audio](#audio) | 5 |  |  |  | 5 |
 | [OpenFilter](#openfilter) | 13 |  |  |  | 13 |
 | [Server / ops](#server--ops) | 13 |  | 1 | 1 | 15 |
 | [Plugins & customization](#plugins--customization) | 4 | 1 |  | 3 | 8 |
 | [Bots](#bots) | 7 |  |  |  | 7 |
 | [Client platforms](#client-platforms) | 9 |  |  |  | 9 |
-| **All** | 261 | 7 | 1 | 4 | 273 |
+| **All** | 262 | 7 | 1 | 4 | 274 |
 
 ## Biggest gaps
 
@@ -328,7 +328,7 @@ Scale the HUD for high-DPI displays, customize hotbars and track quests, buffs a
 | Option window: Key Map | ✅ Supported | Select an action and press a new key to rebind it. |
 | Option window: Setting (Game) tab | ✅ Supported | Hide names, refuse whispers and requests, show state bars and more. |
 | Collection book | ✅ Supported | Collect the Forgotten World’s 32 talismans, read their stories and finish their quests. |
-| Option window: Extra Settings | ✅ Supported | Toggle the ping and FPS display, trade portraits and exchange log. The display stays over the pet icons. |
+| Option window: Extra Settings | ✅ Supported | Toggle the ping and FPS display, trade portraits and exchange log, and infinite camera zoom. The display stays over the pet icons. |
 | Keybinds | ✅ Supported | Customize 33 shortcuts and the stall network key. Settings stay on your PC. |
 | Escape menu and Help window | ✅ Supported | Open settings, browse help and the quests for your level, return to login or exit the game. |
 | New player's guide | ✅ Supported | Short pages on the first login, step, fight, level and more. Read them again in the Help window. |
@@ -351,6 +351,7 @@ Adjust lighting, animations and spell effects.
 | Placed object effects | ✅ Supported | See fountain spray, waterfall mist and other effects across the world. |
 | Fade-in of characters | ✅ Supported | Players, monsters, pets and NPCs fade in over two seconds, and out when they leave your view. |
 | Berserk look | ✅ Supported | Your character grows and its hair flares up in place of your helmet or hat. Your name and guild rise with it. |
+| Camera | ✅ Supported | It starts, turns, zooms and rides along as in the original. |
 | Camera shake | ✅ Supported | Heavy skills can shake the camera on impact. |
 | Cloth and hair (Dynamic Animation) | ✅ Supported | Turn on animated hair, robes, wings, capes and flags in Video settings. |
 | Worn item effects | ✅ Supported | See glowing talismans, spinning ornaments and moving wings. |

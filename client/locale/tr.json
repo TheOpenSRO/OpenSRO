@@ -304,6 +304,7 @@
 		"options.bot_bridge": "Bot programına izin ver (bot bridge)",
 		"options.exchange_portraits": "Takasta portreleri göster",
 		"options.extra": "Ek ayarlar",
+		"options.infinite_zoom": "Sınırsız kamera uzaklığı",
 		"options.ping_fps": "Ping ve FPS göster",
 		"packs.bad_list": "Sunucunun paket listesi okunamıyor ({reason}).",
 		"packs.checking": "Sunucu paketleri kontrol ediliyor...",

@@ -44,6 +44,8 @@ func _archive() -> void:
 	await process_frame
 	var box := win.extra_box("bot_bridge")
 	_check(box != null, "the bot bridge row is built: the Extra tab has a slot for it")
+	var zoom := win.extra_box("infinite_zoom")
+	_check(zoom != null and not bool(OptionWindow.EXTRA_DEFAULTS.get("infinite_zoom", false)), "the infinite zoom has a row, off by default")
 	if box != null:
 		_check(box.button_pressed == BotBridge.setting_on() and win.extra_value("bot_bridge") == BotBridge.setting_on(), "the box shows the stored setting")
 		var got := {}

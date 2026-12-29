@@ -304,6 +304,7 @@
 		"options.bot_bridge": "Permitir programa bot (bot bridge)",
 		"options.exchange_portraits": "Mostrar retratos al intercambiar",
 		"options.extra": "Ajustes extra",
+		"options.infinite_zoom": "Zoom de cámara sin límite",
 		"options.ping_fps": "Mostrar Ping y FPS",
 		"packs.bad_list": "No se puede leer la lista de paquetes del servidor ({reason}).",
 		"packs.checking": "Comprobando los paquetes del servidor...",

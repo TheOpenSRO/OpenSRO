@@ -21,6 +21,9 @@ Three views (the names the original's own Option window uses):
 - **Third Person** — the camera turns with your character.
 - **Quarter Angle** — a fixed downward pitch; you turn it left and right.
 
+The wheel zooms out to the original's limit. To zoom out as far as you like, tick
+**Infinite camera zoom** under Escape -> System -> **Option** -> **Extra Settings**.
+
 **F9** switches to the next view (free, third person, quarter, then free
 again), as the original's F9 does. `/cam free` and `/cam orbit` switch from
 chat.

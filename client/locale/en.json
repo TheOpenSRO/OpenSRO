@@ -304,6 +304,7 @@
 		"options.bot_bridge": "Let a bot program on this PC attach (bot bridge)",
 		"options.exchange_portraits": "Show portraits and a log in the exchange window",
 		"options.extra": "Extra Settings",
+		"options.infinite_zoom": "Infinite camera zoom",
 		"options.ping_fps": "Show the Ping / FPS counter",
 		"packs.bad_list": "The server's pack list cannot be read ({reason}).",
 		"packs.checking": "Checking the server's packs...",

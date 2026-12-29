@@ -100,6 +100,12 @@ static func set_value(section: String, key: String, value: Variant) -> bool:
 static func ping_fps_shown() -> bool:
 	return bool(get_value(SECTION_EXTRA, KEY_PING_FPS, false))
 
+## Round 1283 (OURS): the camera zooms out without a limit.
+const KEY_INFINITE_ZOOM := "infinite_zoom"
+
+static func infinite_zoom() -> bool:
+	return bool(get_value(SECTION_EXTRA, KEY_INFINITE_ZOOM, false))
+
 static func exchange_portraits_shown() -> bool:
 	return bool(get_value(SECTION_EXTRA, KEY_EXCHANGE_PORTRAITS, true))
 

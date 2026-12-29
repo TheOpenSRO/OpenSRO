@@ -7527,6 +7527,36 @@ same resource warnings on exit.
 | Before | 1.59 | 7,459 | 933 | 2 |
 | After | 1.31 | 6,746 | 687 | 2 |
 
+## Round 1283 — The camera starts and rides as the original's, and an infinite zoom
+
+The user: "seems like the camera is slightly off compared to the original. Can we match it
+perfectly? Also can we add an extra setting that allows infinite zoom?"
+
+Round 778 had the camera's rules but left three things open. READ now:
+
+- **The entry view.** The interface's creation (c:0x78c910) calls c:0x986fc0: field of view 60, pitch
+  0.19 rad (10.89 degrees down), yaw 3.14, distance 40. Ours was 42 degrees down and 45 away (OURS).
+  Only a creation does it, and that is an entry from character select: a teleport keeps the view.
+- **The spots.** `config\cameradata.txt` (c:0x8a85b0, two rows) is asked each time the own character
+  enters (c:0x8ab3da): within a row's radius of its point (a 3D distance, same region) the view is
+  the row's pitch, yaw and distance.
+- **A rider's look-at point** (c:0x78dcbc, c:0x78dde0): the mount's height less 13 over its feet, plus
+  the walker's rule with 0.25 x the rider's height for its near end. Ours looked at a walker's height.
+
+Checked again and unchanged: the turn a pixel, the pitch and zoom limits, the look-up limit, the
+collision ray, the field of view.
+
+**Infinite zoom (OURS, off by default).** The original has the switch itself: with the interface's byte
++0x3cf clear the 150 ceiling is not applied (a console command, c:0x53a99f). Past 150 a notch is a tenth of the
+distance, and the fog's planes, the far plane and the click's reach move out by the distance past
+150, or the character would sink in the fog. A dungeon keeps its own fog. The world still ends where
+its loaded regions do.
+
+**Frame time, MEASURED** (Jangan's centre after entry, Forward+, one run each): 1.40 ms before, 3.57 ms now.
+The code costs nothing: the same new client looking from the old angle takes 1.34 ms. The original's flatter
+view shows more of the town than the old look down did. Entry 7.1 s before, 7.4 s now; the longest freeze
+0.72 s and 0.74 s.
+
 ## Round 1281 — A party shares the profit and job exp of a trade run (pull request #87 from Zeidev)
 
 **What.** A trade good sold at a profit in a party is shared as in the original. Those who take part are alive, in

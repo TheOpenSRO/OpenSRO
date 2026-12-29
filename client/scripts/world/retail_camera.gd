@@ -56,6 +56,18 @@ const ZOOM_MAX := 150.0
 const WHEEL_DIVISOR := 20.0
 const WHEEL_DELTA := 120.0
 const ZOOM_STEP := WHEEL_DELTA / WHEEL_DIVISOR
+## Past ZOOM_MAX a notch is this part of the distance (OURS; only with the
+## Extra tab's infinite zoom, which leaves the ceiling away as the original's
+## own console command does).
+const FAR_STEP := 0.1
+
+## The camera a world is entered with from character select (round 1283, READ
+## c:0x986fc0, called by the interface's own creation c:0x78c98d): 0.19 rad
+## down, yaw 3.14 -- on the north side, looking south -- and 40 away. The
+## interface lives on through a teleport, so that keeps the view.
+const ENTRY_PITCH := 0.19
+const ENTRY_YAW := 3.14
+const ENTRY_DISTANCE := 40.0
 
 ## Looking up pulls the camera in (UI_SILKMALL::FUN_0078dc50, the per-frame
 ## camera placer, 0x78dd21..0x78ddc3). While the retail pitch is below 0 the
@@ -76,9 +88,8 @@ const HALF_PI_READ := 1.5707963705062866
 ## 0xd83078 = 3.8), d the distance in force (the collided one while the ray
 ## is cut short) and h the player's +0x228 (FUN_009c7730). So 14.2 at 150
 ## and h - 3.8 at d = 10. Mounted it is 0.25 x h over (mount y + mount h - 13)
-## instead (0xd83070 = 0.25, 0xdb9808 = 13) -- this client has no mounts, so
-## that branch is recorded, not built. A camera shake adds +0x418/+0x41c
-## (CGInterface::vslot_005's timer; not built).
+## instead (0xd83070 = 0.25, 0xdb9808 = 13; mounted_target_height). A camera
+## shake adds +0x418/+0x41c (CameraShake).
 const TARGET_HEIGHT_FAR := 14.2
 const TARGET_SPAN := 140.0
 const TARGET_FAR := 150.0
@@ -137,7 +148,9 @@ static func drag_pitch(pitch: float, dy: float) -> float:
 
 ## The distance after `notches` wheel notches (positive: forward, zoom in),
 ## from the distance in force.
-static func wheel(distance: float, notches: float) -> float:
+static func wheel(distance: float, notches: float, infinite := false) -> float:
+	if infinite and (distance > ZOOM_MAX or (distance == ZOOM_MAX and notches < 0.0)):
+		return maxf(distance * pow(1.0 + FAR_STEP, -notches), ZOOM_MIN)
 	return clampf(distance - notches * WHEEL_DELTA / WHEEL_DIVISOR, ZOOM_MIN, ZOOM_MAX)
 
 ## The farthest the camera may be at retail pitch `pitch` (no limit at or
@@ -165,6 +178,48 @@ static func settle(current: float, wanted: float, pitch: float) -> float:
 ## distance `d` and the character's `h`.
 static func target_height(d: float, h: float = PLAYER_SIZE_HEIGHT) -> float:
 	return TARGET_HEIGHT_FAR + (d - TARGET_FAR) * (TARGET_HEIGHT_FAR - (h - TARGET_NEAR_DROP)) / TARGET_SPAN
+
+## The same for a rider, over the mount's feet (round 1283, READ c:0x78dcbc,
+## c:0x78dde0): the mount's height less 13, plus the rule above with a quarter
+## of the rider's height for its near end.
+const MOUNT_DROP := 13.0
+const RIDER_PART := 0.25
+static func mounted_target_height(d: float, mount_h: float, h: float = PLAYER_SIZE_HEIGHT) -> float:
+	return mount_h - MOUNT_DROP + TARGET_HEIGHT_FAR + (d - TARGET_FAR) * (TARGET_HEIGHT_FAR - RIDER_PART * h) / TARGET_SPAN
+
+## The arm's yaw for a retail yaw: this world's z runs the other way.
+static func arm_yaw(yaw: float) -> float:
+	return -yaw
+
+## `config\cameradata.txt` (round 1283, READ c:0x8a85b0): rows of region (its
+## column, its row), x, y, z, radius, pitch, yaw (degrees), distance. An arrival
+## within the radius of a row's point takes its view (c:0x8ab3da, every time the
+## own character enters).
+class Spot:
+	var region_x := 0
+	var region_y := 0
+	var at := Vector3.ZERO
+	var radius := 0.0
+	var pitch := 0.0
+	var yaw := 0.0
+	var distance := 0.0
+
+static func parse_spots(text: String) -> Array[Spot]:
+	var out: Array[Spot] = []
+	for line in text.split("\n"):
+		var c := line.strip_edges().split("\t")
+		if c.size() < 9 or int(c[0]) < 0:
+			continue
+		var s := Spot.new()
+		s.region_y = int(c[0])
+		s.region_x = int(c[1])
+		s.at = Vector3(float(c[2]), float(c[3]), float(c[4]))
+		s.radius = float(c[5])
+		s.pitch = deg_to_rad(int(c[6]))
+		s.yaw = deg_to_rad(int(c[7]))
+		s.distance = float(c[8])
+		out.append(s)
+	return out
 
 ## The camera's distance when the ray from COLLISION_SKIP out hits something
 ## `hit` units from the target.

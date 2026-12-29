@@ -320,11 +320,9 @@ const CAMERA_ZOOM_MAX := RetailCamera.ZOOM_MAX
 ## Camera3D.fov under KEEP_HEIGHT. Godot's default was 75 until then, so the
 ## same spot drew everything about 1.3 times smaller than the original.
 const CAMERA_FOV_DEG := 60.0
-## The scene's own authored entry pitch (World3D.tscn's CameraArm; OURS --
-## the original keeps whatever camera the scene before left, and its
-## config\cameradata.txt names a pitch and distance for only two spots,
-## round 778). Nothing resets the camera to it any more.
-const DEFAULT_CAMERA_PITCH_DEGREES := -42.0
+## The entry pitch, as World3D.tscn's CameraArm has it (READ, round 1283:
+## RetailCamera.ENTRY_PITCH; -42 at a distance of 45, OURS, until then).
+const DEFAULT_CAMERA_PITCH_DEGREES := -10.886198
 ## **Corrected 2026-08-31** (see docs/WORLD_ISSUES.md's thirty-first round):
 ## was 0.0, matching the scene's old CameraArm yaw -- both were real,
 ## confirmed wrong. rotation.y = atan2(dir.x, dir.z) (this file's own
@@ -367,8 +365,8 @@ var _camera_pivot: Node3D = null
 ## the arm's spring_length as this code last set it -- a write by anything
 ## else (a QA hook) is taken as a new zoom. The arm's own spring and
 ## collision are off: the camera is placed here (_place_camera).
-var _camera_wanted := 45.0
-var _camera_current := 45.0
+var _camera_wanted := RetailCamera.ENTRY_DISTANCE
+var _camera_current := RetailCamera.ENTRY_DISTANCE
 var _camera_hit := -1.0
 var _camera_spring_seen := NAN
 ## The own character's fade when the camera looks up (RetailCamera.Ramp),
@@ -659,7 +657,7 @@ func _apply_fog() -> void:
 		return
 	var o := video_options()
 	var view := VideoOptions.view_distance(o.value(VideoOptions.SCENERY))
-	var fog_planes := WorldFog.planes(_fog_channel_near, _fog_channel_far, view)
+	var fog_planes := WorldFog.planes(_fog_channel_near, _fog_channel_far, view) + Vector2(_far_zoom, _far_zoom)
 	_fog_near_real = fog_planes.x
 	_fog_far_real = fog_planes.y
 	# Round 886: the front-end backdrops -- the intros, character select and
@@ -901,6 +899,7 @@ func _camera_hold(on: bool) -> void:
 
 func _on_extra_options_applied(values: Dictionary) -> void:
 	_apply_ping_fps_counter(bool(values.get("ping_fps", false)))
+	set_infinite_zoom(bool(values.get("infinite_zoom", false)))
 	# Round 910 (OURS): the bot bridge starts or stops with its row, at once.
 	BotBridge.apply(NetClient)
 
@@ -1002,7 +1001,8 @@ func _place_camera(delta: float) -> void:
 		_camera_spring_seen = camera_arm.spring_length
 	var pitch := RetailCamera.retail_pitch(camera_arm.rotation_degrees.x)
 	_camera_current = RetailCamera.settle(_camera_current, _camera_wanted, pitch)
-	camera_arm.position = Vector3(0.0, RetailCamera.target_height(_camera_hit if _camera_hit >= 0.0 else _camera_current), 0.0)
+	_step_far_zoom()
+	camera_arm.position = Vector3(0.0, _look_at_height(_camera_hit if _camera_hit >= 0.0 else _camera_current), 0.0)
 	var dist := _camera_current
 	_camera_hit = -1.0
 	if camera_arm.collision_mask != 0 and _camera_current > RetailCamera.COLLISION_SKIP and is_inside_tree():
@@ -1032,10 +1032,74 @@ func _camera_report(shot: String) -> String:
 ## A wheel step of `notches` (positive: forward, in), from the distance in
 ## force (CGInterface::vslot_036): both distances take the new one.
 func _camera_wheel(notches: float) -> void:
-	_camera_current = RetailCamera.wheel(_camera_current, notches)
-	_camera_wanted = _camera_current
-	camera_arm.spring_length = _camera_current
-	_camera_spring_seen = _camera_current
+	_set_camera_distance(RetailCamera.wheel(_camera_current, notches, _infinite_zoom))
+
+func _set_camera_distance(d: float) -> void:
+	_camera_current = d
+	_camera_wanted = d
+	camera_arm.spring_length = d
+	_camera_spring_seen = camera_arm.spring_length
+
+## Round 1283 (the user's setting, OURS; off): no farthest distance.
+var _infinite_zoom := false
+## How far past the original's range the camera is. The fog, the far plane and
+## the click's reach move out by it, or the character would sink in the fog.
+var _far_zoom := 0.0
+
+func set_infinite_zoom(on: bool) -> void:
+	_infinite_zoom = on
+	if not on and _camera_wanted > CAMERA_ZOOM_MAX:
+		_set_camera_distance(CAMERA_ZOOM_MAX)
+
+func _step_far_zoom() -> void:
+	var past := maxf(_camera_current - CAMERA_ZOOM_MAX, 0.0)
+	if past == _far_zoom:
+		return
+	_far_zoom = past
+	_apply_camera_far_plane()
+	if _dungeon == null:
+		_apply_fog()
+
+## The look-at point over the feet: a rider's by the mount's height (READ,
+## RetailCamera.mounted_target_height).
+func _look_at_height(d: float) -> float:
+	var h := _own_mount_height()
+	return RetailCamera.target_height(d) if h <= 0.0 else RetailCamera.mounted_target_height(d, h)
+
+## The own mount's +0x228 (20 x half its characterInfo size x its scale), 0 on
+## foot.
+func _own_mount_height() -> float:
+	if _riders.is_empty():
+		return 0.0
+	var uid := int(_riders.get(_own_id(), 0))
+	var rec: CosSpawnNet.Record = _cos_recs.get(uid)
+	if rec == null or not is_instance_valid(_cos_bodies.get(uid)):
+		return 0.0
+	if _mount_height_uid != uid:
+		var row := _cos_table.row(rec.ref_id) if _cos_table != null else null
+		var svc := AudioService.instance()
+		var info: SoundTable.CharacterInfo = svc.character_record(row.code, row.org) if row != null and svc != null else null
+		_mount_height_uid = uid
+		_mount_height = 0.0 if info == null else RetailCamera.PLAYER_SIZE_HEIGHT * info.size * 0.5 * row.scale / 100.0
+	return _mount_height
+var _mount_height_uid := 0
+var _mount_height := 0.0
+
+## An arrival at one of cameradata.txt's spots takes its view.
+var _camera_spots: Array[RetailCamera.Spot] = []
+func _load_camera_spots() -> void:
+	var entry := ObjectLoader.find_file(_media_pk2, "config\\cameradata.txt") if _media_pk2 != null else null
+	if entry != null:
+		_camera_spots = RetailCamera.parse_spots(_media_pk2.read_file(entry).get_string_from_ascii())
+
+func _camera_at_arrival() -> void:
+	for s in _camera_spots:
+		var pair := _nav_graph_for_region(s.region_x, s.region_y)
+		if pair.is_empty() or (pair[1] as Node3D).to_local(player.global_position).distance_to(s.at) > s.radius:
+			continue
+		camera_arm.rotation = Vector3(deg_to_rad(RetailCamera.arm_pitch_degrees(s.pitch)), RetailCamera.arm_yaw(s.yaw), 0.0)
+		_set_camera_distance(s.distance)
+		return
 ## How close player must get to a click-to-move target before it's
 ## considered reached and cleared (OURS; the attack approach, CombatNet.
 ## approach_aim, is built on it). It did NOT stop the walk oscillating on its
@@ -2741,6 +2805,7 @@ func _try_initialize_pk2_ui() -> void:
 	if text_entry != null:
 		var text_bytes := _media_pk2.read_file(text_entry)
 		_ui_text_table = UiTextTable.parse(text_bytes)
+	_load_camera_spots()
 	# Round 824: the crests' palette, silk.dat at Media.pk2's root (READ
 	# Client_LoadAllRefData 0x845fa1).
 	var silk_entry := ObjectLoader.find_file(_media_pk2, CrestNet.PALETTE_PATH)
@@ -3861,6 +3926,7 @@ func _set_up_dev_tools() -> void:
 	_camera_current = _camera_wanted
 	_camera_spring_seen = camera_arm.spring_length
 	set_camera_view(ClientSettings.camera_view())
+	set_infinite_zoom(ClientSettings.infinite_zoom())
 
 ## Pushes the camera's far clipping plane out far enough to actually see
 ## the real terrain this scene streams in.
@@ -3882,7 +3948,7 @@ func _set_up_dev_tools() -> void:
 func _apply_camera_far_plane() -> void:
 	# Round 694: times the Background Sight Range's factor (1 at the default;
 	# _apply_view_distance).
-	camera_3d.far = REGION_SPAN * (_region_load_radius() + 1) * 2.0 * _far_scale
+	camera_3d.far = REGION_SPAN * (_region_load_radius() + 1) * 2.0 * _far_scale + _far_zoom
 	camera_3d.near = CameraPlanes.near()
 	_apply_fx_reach()
 
@@ -8211,6 +8277,8 @@ var _open_market_asked := false
 func _report_loading_done() -> void:
 	var left := _cells_left()
 	var why := _ready_report.why
+	if _ready_report.armed:
+		_camera_at_arrival()
 	if _ready_report.loading_done(_loading_screen != null, left):
 		print("World3D: loading done (%s) -- 0x3012 sent at frame %d, %d ms" % [
 			why, Engine.get_frames_drawn(), Time.get_ticks_msec()])
@@ -35108,6 +35176,7 @@ func _qa_pick_sweep(shot: String) -> void:
 ## Retail's pick (GroundPick, round 781): the terrain alone by physics, the
 ## placed objects by their walkable cells; the nearer within `length`.
 func _walk_pick(from: Vector3, dir: Vector3, space: PhysicsDirectSpaceState3D, length: float = SkyRun.PICK_LENGTH) -> Dictionary:
+	length += _far_zoom
 	var q := SkyRun.pick_query(from, dir, TERRAIN_ONLY_COLLISION_MASK, [player.get_rid()])
 	q.to = from + dir.normalized() * length
 	var terrain := space.intersect_ray(q)

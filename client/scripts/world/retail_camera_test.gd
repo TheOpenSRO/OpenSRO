@@ -35,6 +35,7 @@ func _initialize() -> void:
 	if rc != null:
 		_test_constants()
 		_test_rules()
+		_test_1283()
 		_test_ramp()
 		_test_model_fade()
 	var world := _make_world()
@@ -44,6 +45,7 @@ func _initialize() -> void:
 		var mask: int = world.get("camera_arm").collision_mask
 		_test_world(world)
 		await _test_scenery(world, mask)
+		_test_world_1283(world)
 		world.queue_free()
 	if _failures == 0:
 		print("ALL PASS")
@@ -97,6 +99,42 @@ func _test_rules() -> void:
 	_check(RetailCamera.fades(-0.91) and not RetailCamera.fades(-0.9) and not RetailCamera.fades(0.5), "the model fades below -0.9 only")
 	_check(_near(RetailCamera.retail_pitch(-42.0), deg_to_rad(42.0)) and _near(RetailCamera.arm_pitch_degrees(deg_to_rad(42.0)), -42.0),
 		"an arm pitch of -42 (above, looking down) is a retail pitch of +0.733")
+
+## Round 1283: the entry view, a rider's look-at point, cameradata.txt's spots
+## and the infinite zoom.
+func _test_1283() -> void:
+	_check(RetailCamera.ENTRY_PITCH == 0.19 and RetailCamera.ENTRY_YAW == 3.14 and RetailCamera.ENTRY_DISTANCE == 40.0, "the entry view is 0.19 rad down, yaw 3.14, 40 away (c:0x986fc0)")
+	_check(_near(RetailCamera.mounted_target_height(150.0, 30.0), 31.2) and _near(RetailCamera.mounted_target_height(10.0, 30.0), 22.0),
+		"a rider's look-at point: 31.2 over the feet of a mount 30 high at 150, 22 at 10")
+	var spots := RetailCamera.parse_spots("-1\r\n12\t34\t100\t5\t200\t30\t10\t270\t50\r\n")
+	_check(spots.size() == 1, "one spot is read, the -1 row is none")
+	if spots.size() == 1:
+		var s := spots[0]
+		_check(s.region_y == 12 and s.region_x == 34 and s.at == Vector3(100, 5, 200) and s.radius == 30.0 and s.distance == 50.0
+			and _near(s.pitch, deg_to_rad(10)) and _near(s.yaw, deg_to_rad(270)), "... with its region, point, radius and view")
+	_check(RetailCamera.wheel(150.0, -1.0) == 150.0 and _near(RetailCamera.wheel(150.0, -1.0, true), 165.0)
+		and _near(RetailCamera.wheel(1500.0, -1.0, true), 1650.0), "only the infinite zoom goes past 150, a tenth a notch")
+	_check(_near(RetailCamera.wheel(165.0, 1.0, true), 150.0) and RetailCamera.wheel(150.0, 1.0, true) == 144.0
+		and RetailCamera.wheel(12.0, 1.0, true) == 10.0, "... and back in as ever")
+
+func _test_world_1283(world: Node) -> void:
+	var arm: SpringArm3D = world.get("camera_arm")
+	arm.collision_mask = 0
+	world.call("set_infinite_zoom", false)
+	world.call("_set_camera_distance", 150.0)
+	world.call("_camera_wheel", -5.0)
+	_check(float(world.get("_camera_wanted")) == 150.0, "World3D stops at 150 with the setting off")
+	world.call("set_infinite_zoom", true)
+	var far: float = (world.get("camera_3d") as Camera3D).far
+	world.call("_camera_wheel", -20.0)
+	arm.rotation_degrees.x = -40.0
+	_steps(world, 1)
+	var d: float = world.get("_camera_current")
+	_check(d > 900.0 and _near(float(world.get("_far_zoom")), d - 150.0, 0.01), "... and goes on with it on (%.0f after 20 notches)" % d)
+	_check((world.get("camera_3d") as Camera3D).far > far, "... the far plane with it")
+	world.call("set_infinite_zoom", false)
+	_steps(world, 1)
+	_check(float(world.get("_camera_current")) == 150.0 and float(world.get("_far_zoom")) == 0.0, "switched off it is back at 150")
 
 func _test_ramp() -> void:
 	var r := RetailCamera.Ramp.new()
@@ -153,6 +191,9 @@ func _make_world() -> Node:
 	if not sub.can_instantiate() or scene == null:
 		return null
 	var world: Node = scene.instantiate()
+	var arm := world.get_node("Player/CameraArm") as SpringArm3D
+	_check(_near(arm.rotation.x, -RetailCamera.ENTRY_PITCH, 1e-4) and _near(angle_difference(arm.rotation.y, RetailCamera.arm_yaw(RetailCamera.ENTRY_YAW)), 0.0, 1e-4)
+		and arm.spring_length == RetailCamera.ENTRY_DISTANCE, "the scene starts on the entry view (it was 42 degrees down, 45 away)")
 	world.set_script(sub)
 	root.add_child(world)
 	var ground := StaticBody3D.new()

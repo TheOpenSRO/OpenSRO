@@ -91,6 +91,7 @@ const EXTRA_ROWS := [
 	["exchange_portraits", "options.exchange_portraits"],
 	# Round 910 (OURS): the bot bridge (BotBridge; docs/protocol/bot_bridge.md).
 	["bot_bridge", "options.bot_bridge"],
+	["infinite_zoom", "options.infinite_zoom"],
 ]
 const ID_PANE_AUDIO := 269
 const ID_FRAME_BGM := 250
@@ -402,6 +403,8 @@ static func extra_saved(key: String) -> bool:
 			return ClientSettings.exchange_portraits_shown()
 		"bot_bridge":
 			return BotBridge.setting_on()
+		"infinite_zoom":
+			return ClientSettings.infinite_zoom()
 	return false
 
 ## Sets an Extra row's check box (and its edit value).
@@ -427,6 +430,8 @@ func store_extra() -> void:
 	# never turns the bridge off by itself.
 	if _extra_edit.has("bot_bridge"):
 		ClientSettings.set_value(BotBridge.SECTION, BotBridge.KEY_ON, extra_value("bot_bridge"))
+	if _extra_edit.has("infinite_zoom"):
+		ClientSettings.set_value(ClientSettings.SECTION_EXTRA, ClientSettings.KEY_INFINITE_ZOOM, extra_value("infinite_zoom"))
 	extra_applied.emit(_extra_edit.duplicate())
 
 # --- the buttons ------------------------------------------------------------------

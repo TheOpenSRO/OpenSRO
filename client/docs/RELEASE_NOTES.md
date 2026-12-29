@@ -1,5 +1,13 @@
 # Release notes
 
+## v0.1.881 (2026-12-29)
+
+Monster attacks show their skill effects
+
+- Earth Ghost Bug now shows both hits of its attack. Soil Ghost Bug shows its single hit.
+- Monsters play their windup and impact effects. Damage numbers follow each hit, including when a projectile reaches you.
+- Update the client only. No server update is needed.
+
 ## v0.1.880 (2026-12-28)
 
 A party shares the profit of a trade run
@@ -176,20 +184,3 @@ Windows stay on top of the pet icons
 - A window you open while the world map is up now comes out in front of the map.
 - An item dropped on the pet window goes to the pet, also where the pet window covers your inventory.
 - Only the client changed. Servers on v0.1.861 can stay as they are.
-
-## v0.1.861 (2026-12-28)
-
-Repairs at the smith and a faster server
-
-- Repairs need the shop of a smith or an armour seller open and close by, as in the original. Before, the server repaired from anywhere. Thanks to Zeidev for #79.
-- The built-in bot goes to a smith or an armour seller when the gear it wears is damaged, and when an item breaks.
-- The built-in bot is now oBot 0.2.16. A bot that stands idle is no longer disconnected by a proxy in front of the server.
-- Server operators: bots that run without the game client need oBot 0.2.15 or newer before you update the server; 0.2.16 is the current one. Older ones have every repair refused.
-- "Energy of life" scrolls need a title of the right level, as in the original. Without it you see a message and keep the scroll. Thanks to Zeidev for #76.
-- You cannot mount during an attack, or for 20 seconds after you hit something or are hit. Thanks to Zeidev for #77.
-- The server needs less than half the processor time for 1,000 hunting players: 1.0 core instead of 2.2 in our test. Monsters, potions, healing and skills all take less work.
-- A large fortress war no longer holds up every monster on the server.
-- The limit of 300 characters per fortress is now kept when many enter at once, give or take a few. Before, hundreds too many could get in.
-- In a crowd, the server sends what you see around you in small bundles, up to 20 milliseconds later than before. This saves a lot of network traffic in a full town.
-- Server operators: a server that runs as one process now keeps character, skill and guild data in memory. A change you make in the database by hand shows when the character next enters the game, or within 30 seconds. `OPENSRO_ROW_CACHE=0` turns this off, and `OPENSRO_AI_LANES` sets how many cores the monsters may use.
-- Thanks to Zeidev for #75, a test that NPCs stay closed while the open market is open.
