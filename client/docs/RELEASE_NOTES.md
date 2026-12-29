@@ -1,5 +1,14 @@
 # Release notes
 
+## v0.1.887 (2026-12-29)
+
+Portals and locked doors react exactly where the original's do
+
+- Portals you walk into, like the Qin-Shi Tomb's and the Donwhang cave's, now take you when you step onto their own spot. Before, most reacted a little too early, and the Job Temple's two much too early.
+- Capture the Flag's locked doors now stop you at the door's own shape, from both sides.
+- In places like the Zealots Hideout, a room's monsters now wake when you walk through its doorway, not already when you come near it.
+- The server has the same rules. It needs an update to use them.
+
 ## v0.1.886 (2026-12-29)
 
 A value limit for trade goods, as an option
@@ -167,14 +176,3 @@ A conquered fortress and a trader's special goods have their waiting times
 - For server owners: special goods are only on sale when the server runs with `-special-goods`, which is off by default.
 - Thanks to Zeidev for #85 and #86.
 - Only the server changed. Your v0.1.867 game works with it as it is.
-
-## v0.1.867 (2026-12-28)
-
-The server keeps up better still when thousands are fighting
-
-- A blow or a spell that changes nothing about a buff or an abnormal state no longer holds up the others. That is nearly every one.
-- When many players start to walk or strike at the same moment, the server handles them together. Nobody waits longer for it.
-- Players logging in no longer slow down the monsters' moves for everybody else.
-- The server remembers what is in your bag and which costume you wear, and saves skill experience in one step, not five. Items, gold and experience are still saved at once.
-- For server owners: a bag or a costume changed directly in the database is noticed when the character logs in again, or after up to 5 minutes.
-- Only the server changed. Your v0.1.866 game works with it as it is.
