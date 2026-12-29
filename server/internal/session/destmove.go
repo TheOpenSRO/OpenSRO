@@ -442,7 +442,9 @@ func moveByRequest(sess *gateway.Session, data []byte, hub *world.Hub, chars cha
 		// a wall (gameworld.DoorStop; the door model's own navigation mesh
 		// where the export has it, a 40-unit disc at its point otherwise).
 		// Round 1058: or at a fortress's gate.
-		if sx, sz, blocked := doorStop(hub, e, e.Pos.X, e.Pos.Z, order.Dest.X, order.Dest.Z); blocked {
+		mover := e
+		mover.Pos = start
+		if sx, sz, blocked := doorStop(hub, mover, start.X, start.Z, order.Dest.X, order.Dest.Z); blocked {
 			order.Dest = world.Position{X: sx, Y: e.Pos.Y, Z: sz}
 			if at, _, ok := navGround(e.Zone, start, sx, sz); ok {
 				order.Dest.Y, order.Dest.Foot = at.Y, at.Foot

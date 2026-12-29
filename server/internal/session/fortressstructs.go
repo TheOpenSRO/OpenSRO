@@ -2,6 +2,7 @@ package session
 
 import (
 	"log/slog"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -38,6 +39,7 @@ type fortressStruct struct {
 	place    gameworld.ZonePlace
 	codeName string
 	post     string     // its event zone
+	event    string     // that in lower case, as the meshes name it
 	line     [4]float64 // where a gate or a barricade shuts the way
 	foot     *combat.Footprint
 	made     time.Time // of its last upgrade
@@ -71,6 +73,7 @@ type fortressField struct {
 	hub      *world.Hub
 	monsters *combat.Hub
 	structs  []*fortressStruct
+	byEvent  map[string][]*fortressStruct // them by their event zone (fortressStruct.event)
 	objects  map[string]gameworld.FortressObject
 	// worlds are the fortresses' worlds, whose regions are their ground.
 	worlds map[int64]*gameworld.WorldRef
@@ -111,7 +114,7 @@ var fortressStanding atomic.Pointer[fortressField]
 // StandFortresses stands every fortress's structures at their first level. A
 // barricade's place is known, and stays empty until one is built.
 func StandFortresses(hub *world.Hub, monsters *combat.Hub, ref *gameworld.Ref, logger *slog.Logger) {
-	f := &fortressField{hub: hub, monsters: monsters, objects: ref.FortressObjects, battles: map[int64]*siege.Battle{}, guards: map[int64]*fortressGuard{}, worlds: map[int64]*gameworld.WorldRef{}, rewards: ref.FortressRewards, forge: ref.FortressForge,
+	f := &fortressField{hub: hub, monsters: monsters, byEvent: map[string][]*fortressStruct{}, objects: ref.FortressObjects, battles: map[int64]*siege.Battle{}, guards: map[int64]*fortressGuard{}, worlds: map[int64]*gameworld.WorldRef{}, rewards: ref.FortressRewards, forge: ref.FortressForge,
 		blessings: map[int64]siege.Blessing{}, caves: map[int64]siege.Cave{}}
 	for _, b := range ref.FortressBlessings {
 		f.blessings[b.ID] = siege.Blessing(b)
@@ -145,10 +148,11 @@ func StandFortresses(hub *world.Hub, monsters *combat.Hub, ref *gameworld.Ref, l
 			if o.MaxHP == 0 {
 				level = 0
 			}
-			s := &fortressStruct{fortress: d.ID, uid: fortressUIDBase + uint32(z.ID), refID: o.ID, codeName: o.Code, post: z.Zone,
+			s := &fortressStruct{fortress: d.ID, uid: fortressUIDBase + uint32(z.ID), refID: o.ID, codeName: o.Code, post: z.Zone, event: strings.ToLower(z.Zone),
 				zone: bucket, pos: pos, place: z.Place, line: gateLine(bucket, z.Place), foot: footprintOf(bucket, z.Place, kind, o.Code),
 				Struct: siege.Struct{ID: z.ID, Kind: kind, Level: level, HP: o.MaxHP, MaxHP: o.MaxHP}}
 			f.structs = append(f.structs, s)
+			f.byEvent[s.event] = append(f.byEvent[s.event], s)
 			if kind == siege.Barricade {
 				s.gone, s.Level, s.line = true, structLevel(o.Code), barricadeLine(bucket, z.Place, o.Code)
 				continue

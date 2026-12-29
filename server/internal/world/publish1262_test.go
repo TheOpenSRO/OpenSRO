@@ -75,7 +75,7 @@ func checkPublished(t *testing.T, h *Hub, after string) {
 func TestPublishedIsWhatTheLockHolds(t *testing.T) {
 	old := wallFunc.Load()
 	defer wallFunc.Store(old)
-	SetWallFunc(func(_ string, from Position, dx, dz, l float64) (Position, bool, bool) {
+	SetWallFunc(func(_ *Hub, _ string, from Position, dx, dz, l float64) (Position, bool, bool) {
 		return Position{X: from.X + dx*l, Y: from.Y + 1, Z: from.Z + dz*l}, l > 50, true
 	})
 	r := rand.New(rand.NewSource(1262))

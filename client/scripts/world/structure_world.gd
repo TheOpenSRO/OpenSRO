@@ -47,6 +47,8 @@ var _buildings: Dictionary = {}
 var _buildings_read := false
 ## eventzonedata: zone id -> object codename.
 var _zones: Dictionary = {}
+## eventzonedata: zone id -> its name in lower case, as the meshes have it.
+var _zone_names: Dictionary = {}
 var _zones_read := false
 ## characterdata codename -> RefObjID (from World3D's _npc_codes).
 var _ids_by_code: Dictionary = {}
@@ -118,6 +120,8 @@ func zone_object(zone_id: int) -> String:
 		_zones_read = true
 		for line in TextDecode.utf16(_read_media(EVENTZONE_TABLE)).split("\n"):
 			var cols := line.strip_edges(false, true).split("\t")
+			if cols.size() > 9 and cols[1].strip_edges().is_valid_int():
+				_zone_names[int(cols[1].strip_edges())] = cols[2].strip_edges().to_lower()
 			if cols.size() > 9 and cols[1].strip_edges().is_valid_int() and cols[3].strip_edges() == "OBJECT":
 				_zones[int(cols[1].strip_edges())] = cols[9].strip_edges()
 	return String(_zones.get(zone_id, ""))
@@ -603,6 +607,30 @@ func model_instance(model: String) -> Node3D:
 
 ## Sets what stops a walker at `from`: the line of a gate or a barricade, or a
 ## structure's outline for who is not on it already.
+func _zone_name(rec: StructureSpawnNet.Record) -> String:
+	var id := rec.siege.struct_id if rec.siege != null else rec.zone_id
+	zone_object(id)
+	return String(_zone_names.get(id, ""))
+
+## Whether the event zone of that name lets nobody in (NavWalk.gates; READ
+## c:0x9e01c0): a gate that is shut, a barricade, a closed door, and in war and
+## in peace a heart, a tower, a defensive position and a headquarters.
+func shuts(event: String) -> bool:
+	for uid in records:
+		var rec: StructureSpawnNet.Record = records[uid]
+		if rec.siege == null and rec.kind != StructureSpawnNet.KIND_EVENT or _zone_name(rec) != event:
+			continue
+		if rec.siege == null:
+			if rec.state == StructureSpawnNet.STATE_DRAWN:
+				return true
+			continue
+		var kind := rec.kind - StructureSpawnNet.KIND_SIEGE
+		if gate_shut(rec.siege.state) if kind == KIND_FORT_GATE else kind == SiegeStructNet.BARRICADE or GROUND.has(kind):
+			return true
+	return false
+
+## The lines a shut gate, a door and a structure stop the walk at where the
+## meshes' own cells are not known (NavGraph.knows_zones).
 func _shut_gates(from: Vector3) -> void:
 	for uid in holders:
 		var h = holders[uid]

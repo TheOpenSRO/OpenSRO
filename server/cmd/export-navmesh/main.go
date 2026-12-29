@@ -15,6 +15,7 @@ package main
 
 import (
 	"encoding/gob"
+	"errors"
 	"flag"
 	"fmt"
 	"log"
@@ -172,7 +173,8 @@ func main() {
 	}
 	fmt.Printf("export-navmesh: %d .nvm files (%d MB), %d of %d objects with a navigation mesh from %s (%d without, %d unreadable) -> %s\n",
 		nvm, bytes>>20, len(objs), len(table.Entries), source, none, bad, *out)
-	exportDungeons(data, *out)
+	rooms := exportDungeons(data, *out)
+	exportZones(data, objs, rooms, *out)
 	if media != nil {
 		exportStructures(media, read, *out)
 	}
@@ -180,7 +182,7 @@ func main() {
 
 // exportDungeons writes dungeons.gob (round 1042): the rooms of every dungeon
 // dungeoninfo.txt names and their models' navigation meshes.
-func exportDungeons(data *assetfs.View, out string) {
+func exportDungeons(data *assetfs.View, out string) map[string]*navmesh.CollisionMesh {
 	info, err := data.ReadFile(`Dungeon\dungeoninfo.txt`)
 	if err != nil {
 		log.Fatal(err)
@@ -235,6 +237,42 @@ func exportDungeons(data *assetfs.View, out string) {
 		log.Fatal(err)
 	}
 	fmt.Printf("export-navmesh: %d dungeons, %d rooms, %d room meshes (%d models without) -> %s\n", len(set.Rooms), rooms, len(set.Meshes), bare, navmesh.DungeonsFile)
+	return set.Meshes
+}
+
+// exportZones writes zones.gob (round 1286): which placed objects are an event
+// zone's, and every zone a placed mesh carries.
+func exportZones(data *assetfs.View, objs map[uint32]*navmesh.CollisionMesh, rooms map[string]*navmesh.CollisionMesh, out string) {
+	table, err := data.ReadFile(navmesh.ObjectStringPath)
+	if err != nil {
+		log.Fatal(err)
+	}
+	z := navmesh.Zones{Placed: map[string]bool{}}
+	if z.ByObject, err = navmesh.ParseObjectString(table); err != nil {
+		log.Fatalf("%s: %v", navmesh.ObjectStringPath, err)
+	}
+	files, err := filepath.Glob(filepath.Join(out, navmesh.NvmSubdir, "*.nvm"))
+	if err != nil {
+		log.Fatal(err)
+	}
+	for _, f := range files {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			log.Fatal(err)
+		}
+		if r, err := navmesh.ParseNVM(b); err == nil {
+			z.PlacedZones(r, objs)
+		}
+	}
+	z.PlacedRooms(rooms)
+	f, err := os.Create(filepath.Join(out, navmesh.ZonesFile))
+	if err != nil {
+		log.Fatal(err)
+	}
+	if err := errors.Join(gob.NewEncoder(f).Encode(z), f.Close()); err != nil {
+		log.Fatal(err)
+	}
+	fmt.Printf("export-navmesh: %d event zones on placed meshes, %d objects named -> %s\n", len(z.Placed), len(z.ByObject), navmesh.ZonesFile)
 }
 
 // characterDataIndex is the client's characterdata part list (Media.pk2).

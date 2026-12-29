@@ -54,13 +54,13 @@ func kept(circles []V3, from, to V2) (uint32, V2) {
 }
 
 // cross takes a step from f toward t in f's room.
-func (d *DungeonGraph) cross(f, t Record) (uint32, Record) {
+func (d *DungeonGraph) cross(f, t Record, pass *way) (uint32, Record) {
 	p := d.g.at(int(f.Object))
 	if p == nil || f.Cell < 0 || int(f.Cell) >= p.cellCount() {
 		return stepRefused, f
 	}
 	from := V2{f.X, f.Z}
-	r, cell, at, edge := p.through(int(f.Cell), from, V2{t.X, t.Z}, new(bool))
+	r, cell, at, edge := p.through(int(f.Cell), from, V2{t.X, t.Z}, pass)
 	if r&stepRefused != 0 {
 		return stepRefused, f
 	}
@@ -70,7 +70,7 @@ func (d *DungeonGraph) cross(f, t Record) (uint32, Record) {
 			return stepRefused, f
 		}
 		if k != 0 {
-			r, cell, at, edge = p.through(int(f.Cell), from, p.outside(to), new(bool))
+			r, cell, at, edge = p.through(int(f.Cell), from, p.outside(to), pass)
 			r |= stepBlocked
 		}
 	}
@@ -98,6 +98,10 @@ func (d *DungeonGraph) cross(f, t Record) (uint32, Record) {
 
 // Step is World.Step in a dungeon (READ c:0x412660).
 func (d *DungeonGraph) Step(from Record, x, z float64) (to Record, blocked, refused bool) {
+	return d.step(from, x, z, &way{})
+}
+
+func (d *DungeonGraph) step(from Record, x, z float64, pass *way) (to Record, blocked, refused bool) {
 	x, z = rounded(x), rounded(z)
 	if x == from.X && z == from.Z {
 		return from, false, false
@@ -106,7 +110,7 @@ func (d *DungeonGraph) Step(from Record, x, z float64) (to Record, blocked, refu
 	for n := 0; n < stepRounds; n++ {
 		t := at
 		t.X, t.Z = x, z
-		r, out := d.cross(at, t)
+		r, out := d.cross(at, t, pass)
 		if r&stepRefused != 0 {
 			return from, false, true
 		}
@@ -180,6 +184,12 @@ func (d *DungeonGraph) stand(f Foot, x, y, z float64) (Record, bool) {
 // Walk is World.WalkFrom in a dungeon, dungeon space. Checked is false, and
 // the point is where it started, over none of its floors.
 func (d *DungeonGraph) Walk(f Foot, x, y, z, tx, tz float64) WalkResult {
+	return d.WalkGated(nil, f, x, y, z, tx, tz)
+}
+
+// WalkGated is Walk with what is shut on the way.
+func (d *DungeonGraph) WalkGated(shut Shut, f Foot, x, y, z, tx, tz float64) WalkResult {
+	pass := &way{shut: shut}
 	at, ok := d.stand(f, x, y, z)
 	if !ok {
 		return WalkResult{X: x, Y: y, Z: z, Blocked: true}
@@ -194,9 +204,9 @@ func (d *DungeonGraph) Walk(f Foot, x, y, z, tx, tz float64) WalkResult {
 		if n > WalkStep {
 			dx, dz = dx*WalkStep/n, dz*WalkStep/n
 		}
-		next, blocked, refused := d.Step(at, at.X+dx, at.Z+dz)
+		next, blocked, refused := d.step(at, at.X+dx, at.Z+dz, pass)
 		for i := 0; refused && i < len(again); i++ {
-			next, blocked, refused = d.Step(at, at.X+dx*again[i], at.Z+dz*again[i])
+			next, blocked, refused = d.step(at, at.X+dx*again[i], at.Z+dz*again[i], pass)
 		}
 		at = next
 		if blocked || refused || guard <= 0 {

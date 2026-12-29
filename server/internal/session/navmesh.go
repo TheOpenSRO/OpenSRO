@@ -51,8 +51,8 @@ func SetNavmesh(w *navmesh.World) {
 // run (round 812's list): an arrow-key or sky-click run went through every
 // wall, and its stop (0x7023's 0xB023) put the mover where the line had it --
 // inside or beyond a building.
-func navRunWall(zone string, from world.Position, dirX, dirZ, length float64) (world.Position, bool, bool) {
-	r, ok := navWalk(MoverPlayer, zone, from, from.X+dirX*length, from.Z+dirZ*length)
+func navRunWall(hub *world.Hub, zone string, from world.Position, dirX, dirZ, length float64) (world.Position, bool, bool) {
+	r, ok := navWalkGated(shutIn(hub), MoverPlayer, zone, from, from.X+dirX*length, from.Z+dirZ*length)
 	if !ok {
 		return world.Position{}, false, false
 	}
@@ -223,6 +223,11 @@ func walkEnd(r navmesh.WalkResult) world.Position {
 // spawn or arrival of the data stands so, MEASURED): the caller keeps its
 // straight leg.
 func navWalk(k MoverKind, zone string, from world.Position, tx, tz float64) (navmesh.WalkResult, bool) {
+	return navWalkGated(nil, k, zone, from, tx, tz)
+}
+
+// navWalkGated is navWalk with the gates and doors of a world (shutIn).
+func navWalkGated(shut navmesh.Shut, k MoverKind, zone string, from world.Position, tx, tz float64) (navmesh.WalkResult, bool) {
 	w := navWorld.Load()
 	if w == nil {
 		return navmesh.WalkResult{}, false
@@ -234,7 +239,7 @@ func navWalk(k MoverKind, zone string, from world.Position, tx, tz float64) (nav
 		}
 		x, y, z := worldmap.WorldToDungeon(from.X, from.Y, from.Z)
 		tx, _, tz = worldmap.WorldToDungeon(tx, 0, tz)
-		r := d.Walk(from.Foot, x, y, z, tx, tz)
+		r := d.WalkGated(shut, from.Foot, x, y, z, tx, tz)
 		r.X, r.Y, r.Z = worldmap.DungeonToWorld(r.X, r.Y, r.Z)
 		return r, r.Checked
 	}
@@ -242,7 +247,7 @@ func navWalk(k MoverKind, zone string, from world.Position, tx, tz float64) (nav
 	if !ok {
 		return navmesh.WalkResult{}, false
 	}
-	return w.WalkFrom(ox, oy, from.Foot, k.Collider().RecheckObjects, from.X, from.Y, from.Z, tx, tz), true
+	return w.WalkGated(shut, ox, oy, from.Foot, k.Collider().RecheckObjects, from.X, from.Y, from.Z, tx, tz), true
 }
 
 // claimReachSlack is how far short of a client's claimed point the server's

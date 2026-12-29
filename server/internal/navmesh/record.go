@@ -54,6 +54,38 @@ const (
 	crossRounds = 4096 // OURS: a walk that would not end
 )
 
+// Shut reports whether an event zone lets nobody in: a gate or a door that is
+// closed, or a structure that stands there. The names are in lower case.
+type Shut func(event string) bool
+
+// way is one walk's own: what is shut on it, and whether a step taken could end
+// elsewhere than shorter ones (step).
+type way struct {
+	shut   Shut
+	unsure bool
+}
+
+// stops reports whether the event ev of p ends a step from cell to next (-1:
+// outside). READ s:0x4aac00: only one that comes in is ever stopped.
+func (o *way) stops(p *Placed, ev uint8, cell, next int) bool {
+	return ev&eventEnter != 0 && cell < next && o.shut != nil &&
+		int(ev&eventName) < len(p.Events) && o.shut(p.Events[ev&eventName])
+}
+
+// eventOf is cell's event byte, 0 without one.
+func (p *Placed) eventOf(cell int) uint8 {
+	if cell < 0 || cell >= len(p.CellEvents) {
+		return 0
+	}
+	return p.CellEvents[cell]
+}
+
+// sameEvent: from one cell of an event to another of it sets nothing off (READ
+// c:0x44add0).
+func sameEvent(a, b uint8) bool {
+	return a == 0 || b != 0 && a&eventName == b&eventName
+}
+
 // cornerNear2 is how near a floor's corner, squared, a step's way may cross an
 // edge before a shorter one could pass the corner on its other side.
 const cornerNear2 = 1.0
@@ -99,7 +131,7 @@ func (p *Placed) off(e int, at V2) V2 {
 // enter is the test of a mover that is not on p (READ c:0x44a790): the
 // nearest outline edge its step crosses, seen from either side, stops it or
 // takes it onto the object. Edges marked 0x10 are not seen.
-func (p *Placed) enter(from, to V2) (r uint32, cell int, at V2) {
+func (p *Placed) enter(from, to V2, pass *way) (r uint32, cell int, at V2) {
 	if max(from.X, to.X) < p.Min.X || min(from.X, to.X) > p.Max.X || max(from.Y, to.Y) < p.Min.Y || min(from.Y, to.Y) > p.Max.Y {
 		return 0, -1, to
 	}
@@ -121,6 +153,13 @@ func (p *Placed) enter(from, to V2) (r uint32, cell int, at V2) {
 	if best < 0 {
 		return 0, -1, to
 	}
+	cell = p.EdgeCellFrom[best]
+	if cell < 0 || cell >= p.cellCount() {
+		cell = p.EdgeCellTo[best]
+	}
+	if best < len(p.EdgeEvents) && pass.stops(p, p.EdgeEvents[best], -1, cell) {
+		return stepBlocked, -1, from
+	}
 	flags := p.EdgeFlags[best]
 	if flags&edgeTouched != 0 {
 		r |= stepTouched
@@ -131,9 +170,8 @@ func (p *Placed) enter(from, to V2) (r uint32, cell int, at V2) {
 	if flags&EdgeBlocksFromOutside != 0 {
 		return r | stepBlocked, -1, p.off(best, hit)
 	}
-	cell = p.EdgeCellFrom[best]
-	if cell < 0 || cell >= p.cellCount() {
-		cell = p.EdgeCellTo[best]
+	if cell < len(p.CellEvents) && pass.stops(p, p.CellEvents[cell], -1, cell) {
+		return r | stepBlocked, -1, from
 	}
 	return r | stepEntered, cell, nudged(hit, cellCentroid(p, cell))
 }
@@ -166,7 +204,7 @@ func (p *Placed) settle(cell int, at V2) V2 {
 
 // through walks a mover on p from cell to cell (READ c:0x44b500, c:0x44add0).
 // cell is -1 when it left the object; edge is the outline edge it met last.
-func (p *Placed) through(cell int, from, to V2, unsure *bool) (r uint32, end int, at V2, edge int) {
+func (p *Placed) through(cell int, from, to V2, pass *way) (r uint32, end int, at V2, edge int) {
 	from = p.settle(cell, from)
 	came := -1
 	for n := 0; n < crossRounds; n++ {
@@ -188,7 +226,17 @@ func (p *Placed) through(cell int, from, to V2, unsure *bool) (r uint32, end int
 			return r, cell, to, -1
 		}
 		if hit.Dist2(p.Edges[e*2]) < cornerNear2 || hit.Dist2(p.Edges[e*2+1]) < cornerNear2 {
-			*unsure = true
+			pass.unsure = true
+		}
+		other := p.EdgeCellFrom[e]
+		if other == cell {
+			other = p.EdgeCellTo[e]
+		}
+		if other >= p.cellCount() {
+			other = -1
+		}
+		if e < len(p.EdgeEvents) && pass.stops(p, p.EdgeEvents[e], cell, other) {
+			return r | stepBlocked, cell, nudged(hit, cellCentroid(p, cell)), e
 		}
 		flags := p.EdgeFlags[e]
 		if flags&edgeTouched != 0 {
@@ -198,6 +246,9 @@ func (p *Placed) through(cell int, from, to V2, unsure *bool) (r uint32, end int
 			r |= stepMarked
 		}
 		if flags&edgeInternal != 0 {
+			if ev := p.eventOf(other); !sameEvent(ev, p.eventOf(cell)) && pass.stops(p, ev, -1, other) {
+				return r | stepBlocked, cell, nudged(hit, cellCentroid(p, cell)), e
+			}
 			cf, ct := p.EdgeCellFrom[e], p.EdgeCellTo[e]
 			if flags&EdgeBlocksFromInside != 0 && cf == cell || flags&EdgeBlocksFromOutside != 0 && ct == cell {
 				return r | stepBlocked, cell, nudged(hit, cellCentroid(p, cell)), e
@@ -323,7 +374,7 @@ func (g *Graph) at(object int) *Placed {
 
 // test takes a step from f to t against one object (READ c:0x404060). own:
 // the mover stands on it. The zero answer leaves the step to the others.
-func (w *World) test(g *Graph, object int, own bool, f Record, t Record, unsure *bool) (uint32, Record) {
+func (w *World) test(g *Graph, object int, own bool, f Record, t Record, pass *way) (uint32, Record) {
 	p := g.at(object)
 	if p == nil {
 		return 0, t
@@ -333,11 +384,11 @@ func (w *World) test(g *Graph, object int, own bool, f Record, t Record, unsure 
 	cell, edge := -1, -1
 	var at V2
 	if own {
-		r, cell, at, edge = p.through(int(f.Cell), from, to, unsure)
+		r, cell, at, edge = p.through(int(f.Cell), from, to, pass)
 		if r&stepRefused != 0 {
 			return stepRefused, f
 		}
-	} else if r, cell, at = p.enter(from, to); r == 0 {
+	} else if r, cell, at = p.enter(from, to, pass); r == 0 {
 		return 0, t
 	}
 	out := t
@@ -437,7 +488,7 @@ func wrap(r *Record) (int, bool) {
 
 // touches is the original's second look (READ c:0x4045f0): does from-to meet
 // any object of from's ground cell? skip is the object the mover stands on.
-func (w *World) touches(g *Graph, cell int32, from, to Record, skip int) bool {
+func (w *World) touches(g *Graph, cell int32, from, to Record, skip int, pass *way) bool {
 	if cell < 0 || int(cell) >= len(g.Region.Cells) {
 		return false
 	}
@@ -445,7 +496,7 @@ func (w *World) touches(g *Graph, cell int32, from, to Record, skip int) bool {
 		if int(o) == skip {
 			continue
 		}
-		if r, _ := w.test(g, int(o), false, from, to, new(bool)); r != 0 {
+		if r, _ := w.test(g, int(o), false, from, to, pass); r != 0 {
 			return true
 		}
 	}
@@ -458,7 +509,7 @@ func (w *World) touches(g *Graph, cell int32, from, to Record, skip int) bool {
 // start as the original leaves it: moved from cell to cell, or -- a test that
 // met an object writes it in that object's own space and does not write it
 // back.
-func (w *World) ground(careful bool, f, t Record, skip int, unsure *bool) (answer uint32, end Record, left V3) {
+func (w *World) ground(careful bool, f, t Record, skip int, pass *way) (answer uint32, end Record, left V3) {
 	left = V3{f.X, f.Y, f.Z}
 	g := w.Graph(int(f.Region))
 	if g == nil {
@@ -477,11 +528,11 @@ func (w *World) ground(careful bool, f, t Record, skip int, unsure *bool) (answe
 				return stepRefused, f, left
 			}
 			b.Cell = c
-			if r, _, _ := w.ground(careful, b, t, int(f.Object), unsure); r&(stepRefused|stepBlocked) != 0 {
+			if r, _, _ := w.ground(careful, b, t, int(f.Object), pass); r&(stepRefused|stepBlocked) != 0 {
 				return stepRefused, f, left
 			}
 		}
-		r, at := w.test(g, int(f.Object), true, f, t, unsure)
+		r, at := w.test(g, int(f.Object), true, f, t, pass)
 		return r, at, p.own(f)
 	}
 	for n := 0; n < crossRounds; n++ {
@@ -497,7 +548,7 @@ func (w *World) ground(careful bool, f, t Record, skip int, unsure *bool) (answe
 			if int(o) == skip {
 				continue
 			}
-			k, at := w.test(g, int(o), false, f, t, unsure)
+			k, at := w.test(g, int(o), false, f, t, pass)
 			if k == 0 || k == stepNowhere {
 				continue
 			}
@@ -512,12 +563,12 @@ func (w *World) ground(careful bool, f, t Record, skip int, unsure *bool) (answe
 			// The first of several, or one behind a side of this cell: short steps
 			// may meet something else before it.
 			if mets > 1 || !(met.Region == f.Region && met.X >= float64(cell.MinX) && met.X < float64(cell.MaxX) && met.Z >= float64(cell.MinZ) && met.Z < float64(cell.MaxZ)) {
-				*unsure = true
+				pass.unsure = true
 			}
 			if r&stepRefused != 0 || r&stepBlocked == 0 || !careful {
 				return r, met, g.at(on).own(f)
 			}
-			if w.touches(g, f.Cell, f, met, -1) {
+			if w.touches(g, f.Cell, f, met, -1, pass) {
 				return stepRefused, f, left
 			}
 			t = met
@@ -541,7 +592,7 @@ func (w *World) ground(careful bool, f, t Record, skip int, unsure *bool) (answe
 		if e.Blocking() {
 			at := nudged(hit, centre)
 			t.X, t.Z, t.Cell, t.Known = at.X, at.Y, f.Cell, true
-			if w.touches(g, f.Cell, f, t, -1) {
+			if w.touches(g, f.Cell, f, t, -1, pass) {
 				t.X, t.Y, t.Z = f.X, f.Y, f.Z
 				return stepBlocked, t, left
 			}
@@ -560,7 +611,7 @@ func (w *World) ground(careful bool, f, t Record, skip int, unsure *bool) (answe
 			at := nudged(hit, V2{float64(c.MinX+c.MaxX) * 0.5, float64(c.MinZ+c.MaxZ) * 0.5})
 			b := f
 			b.X, b.Z = at.X, at.Y
-			if careful && w.touches(g, f.Cell, f, b, skip) {
+			if careful && w.touches(g, f.Cell, f, b, skip, pass) {
 				return stepRefused, f, left
 			}
 			b.Cell = next
@@ -597,12 +648,12 @@ func (w *World) ground(careful bool, f, t Record, skip int, unsure *bool) (answe
 		if careful {
 			a := b
 			a.X, a.Y, a.Z = rounded(hit.X+dx), f.Y, rounded(hit.Y+dz)
-			if w.touches(h, next, a, b, -1) {
+			if w.touches(h, next, a, b, -1, pass) {
 				return stepRefused, f, left
 			}
 		}
 		t.Region, t.X, t.Z = region, rounded(t.X+dx), rounded(t.Z+dz)
-		answer, end, _ = w.ground(careful, b, t, skip, unsure)
+		answer, end, _ = w.ground(careful, b, t, skip, pass)
 		return answer, end, V3{hit.X, f.Y, hit.Y}
 	}
 	return stepRefused, f, left
@@ -685,14 +736,13 @@ func (g *Graph) fileSides() {
 // record's region (READ c:0x412660). The answer is where it stands then:
 // blocked at a wall, or -- refused -- where it was.
 func (w *World) Step(careful bool, from Record, x, z float64) (to Record, blocked, refused bool) {
-	var unsure bool
-	return w.step(careful, from, x, z, &unsure)
+	return w.step(careful, from, x, z, &way{})
 }
 
-// step is Step; unsure is set when shorter steps over the same way could end
+// step is Step on a walk whose unsure is set when shorter steps over the same way could end
 // elsewhere: an object is asked for before the ground's own walls, and a corner
 // is passed on the one side or the other.
-func (w *World) step(careful bool, from Record, x, z float64, unsure *bool) (to Record, blocked, refused bool) {
+func (w *World) step(careful bool, from Record, x, z float64, pass *way) (to Record, blocked, refused bool) {
 	x, z = rounded(x), rounded(z)
 	if x == from.X && z == from.Z {
 		return from, false, false
@@ -701,7 +751,7 @@ func (w *World) step(careful bool, from Record, x, z float64, unsure *bool) (to 
 	for n := 0; n < stepRounds; n++ {
 		t := at
 		t.X, t.Z, t.Y = x, z, from.Y
-		r, out, left := w.ground(careful, at, t, -1, unsure)
+		r, out, left := w.ground(careful, at, t, -1, pass)
 		dx, dy, dz := x-left.X, t.Y-left.Y, z-left.Z
 		if r&(stepRefused|stepBlocked) != 0 || r&(stepEntered|stepLeft) == 0 || dx*dx+dy*dy+dz*dz < restNear2 {
 			if r&stepRefused != 0 || r&stepNowhere != 0 || out.Cell < 0 ||

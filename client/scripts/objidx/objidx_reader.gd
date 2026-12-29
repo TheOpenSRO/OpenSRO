@@ -34,6 +34,8 @@ class Entry:
 ## index) -- lookup() still bounds-checks rather than assuming that holds
 ## for every possible real file.
 class Table:
+	## The zones of the placed objects that have one (NavGraph.zones_of_table).
+	var zones: Dictionary = {}
 	var entries: Array[Entry] = []
 
 	## Returns the real entry for type_id (as found in a real .mapo

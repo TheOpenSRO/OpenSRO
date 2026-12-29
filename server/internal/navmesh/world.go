@@ -38,6 +38,7 @@ type World struct {
 	graphs     map[int]*Graph // nil: the region has no .nvm (or it did not parse)
 	dungeonSet *DungeonSet    // round 1042, dungeon.go
 	dungeons   map[int]*DungeonGraph
+	zones      Zones
 	// Loaded counts graphs built, for the boot and QA lines.
 	Loaded int
 }
@@ -66,6 +67,9 @@ func Open(dir string) (*World, error) {
 		}
 		w.structures = st
 	}
+	if w.zones, err = readZones(dir); err != nil {
+		return nil, err
+	}
 	ds, err := readDungeons(filepath.Join(dir, DungeonsFile))
 	if err != nil {
 		return nil, err
@@ -90,6 +94,10 @@ func (w *World) Structures() int { return len(w.structures) }
 // from `regions` by id.
 func NewWorld(objects map[uint32]*CollisionMesh, regions map[int]*Region) *World {
 	w := &World{objects: objects, graphs: map[int]*Graph{}}
+	w.zones.Placed = map[string]bool{}
+	for _, r := range regions {
+		w.zones.PlacedZones(r, objects)
+	}
 	for id, r := range regions {
 		closeSides(id, r, regions)
 		w.graphs[id] = w.build(id, r)
@@ -172,7 +180,11 @@ func (w *World) build(id int, r *Region) *Graph {
 		if c == nil || len(c.Cells) == 0 {
 			continue
 		}
-		placed = append(placed, Place(c, i, V3{float64(o.X), float64(o.Y), float64(o.Z)}, float64(o.Yaw)))
+		p := Place(c, i, V3{float64(o.X), float64(o.Y), float64(o.Z)}, float64(o.Yaw))
+		if own := w.zones.ByObject[o.zoneKey()]; own != "" {
+			p.nameEvents(c, own)
+		}
+		placed = append(placed, p)
 	}
 	return buildRegion(id, r, placed)
 }

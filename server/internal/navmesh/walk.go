@@ -141,6 +141,12 @@ func (w *World) Walk(ox, oy int, x, y, z, tx, tz float64) WalkResult {
 // next frame's step is of another length (again); refused at each, the walk
 // ends there. y NaN: the highest surface.
 func (w *World) WalkFrom(ox, oy int, f Foot, careful bool, x, y, z, tx, tz float64) WalkResult {
+	return w.WalkGated(nil, ox, oy, f, careful, x, y, z, tx, tz)
+}
+
+// WalkGated is WalkFrom with what is shut on the way.
+func (w *World) WalkGated(shut Shut, ox, oy int, f Foot, careful bool, x, y, z, tx, tz float64) WalkResult {
+	pass := &way{shut: shut}
 	rid, lx, lz := toLocal(x, z, ox, oy)
 	at, ok := w.stand(f, rid, lx, y, lz)
 	if !ok {
@@ -154,20 +160,19 @@ func (w *World) WalkFrom(ox, oy int, f Foot, careful bool, x, y, z, tx, tz float
 	// a wall and not say so, or meet an object behind one: only a sure one that
 	// arrives counts.) One that ends at a
 	// wall leaves only its last units to be cut into steps.
-	var unsure bool
-	if all, _, refused := w.step(careful, at, gx, gz, &unsure); !refused {
+	if all, _, refused := w.step(careful, at, gx, gz, pass); !refused {
 		bx := float64(int(all.Region)&0xFF-int(at.Region)&0xFF) * RegionSpan
 		bz := float64(int(all.Region)>>8-int(at.Region)>>8) * RegionSpan
-		if !unsure && arrived(all, gx-bx, gz-bz) {
+		if !pass.unsure && arrived(all, gx-bx, gz-bz) {
 			res.Y, res.On, res.Foot = all.Y, int(all.Object), all.foot()
 			return res
 		}
 		length := math.Hypot(gx-at.X, gz-at.Z)
 		if clear := math.Hypot(all.X-at.X, all.Z-at.Z) - nearWall; all.Region == at.Region && clear > nearWall {
 			nx, nz := at.X+(gx-at.X)*clear/length, at.Z+(gz-at.Z)*clear/length
-			unsure = false
-			near, blocked, refused := w.step(careful, at, nx, nz, &unsure)
-			if !unsure && !blocked && !refused && near.Region == at.Region && near.Object == at.Object && arrived(near, nx, nz) {
+			pass.unsure = false
+			near, blocked, refused := w.step(careful, at, nx, nz, pass)
+			if !pass.unsure && !blocked && !refused && near.Region == at.Region && near.Object == at.Object && arrived(near, nx, nz) {
 				at = near
 			}
 		}
@@ -181,10 +186,10 @@ func (w *World) WalkFrom(ox, oy int, f Foot, careful bool, x, y, z, tx, tz float
 		if n := g.span(&at, dx/d, dz/d, d); n < d {
 			dx, dz = dx*n/d, dz*n/d
 		}
-		next, blocked, refused := w.Step(careful, at, at.X+dx, at.Z+dz)
+		next, blocked, refused := w.step(careful, at, at.X+dx, at.Z+dz, pass)
 		for i := 0; refused && i < len(again); i++ {
 			if k := again[i] * WalkStep / math.Hypot(dx, dz); k < 1 {
-				next, blocked, refused = w.Step(careful, at, at.X+dx*k, at.Z+dz*k)
+				next, blocked, refused = w.step(careful, at, at.X+dx*k, at.Z+dz*k, pass)
 			}
 		}
 		if next.Region != at.Region {

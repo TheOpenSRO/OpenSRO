@@ -33,7 +33,7 @@ func setDoorBlocks(w *gameworld.World) {
 		if !ok {
 			continue
 		}
-		b := &gameworld.DoorBlock{Zone: zone, X: pos.X, Z: pos.Z}
+		b := &gameworld.DoorBlock{Zone: zone, X: pos.X, Z: pos.Z, Walked: nav.KnowsZones()}
 		if mesh := nav.Structure(z.StructureCode); mesh != nil && (framed || worldmap.IsDungeonRegion(int(p.Region))) {
 			b.Segs = doorSegments(mesh, int(p.Region), p.X, p.Y, p.Z, p.Yaw, fx, fy)
 		}

@@ -7483,6 +7483,27 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1286 — Gates, doors, towers and barricades stop you at their own shape
+
+The user: "Let's make this 100% accurate to the game". Round 1282 left open that these places were closed with a line
+across them, or the outline of the model.
+
+**What.** The walk asks for the events in the meshes' cells, on both sides (`docs/protocol/NAVMESH_MOVEMENT.md`, "The event
+gates", READ). A shut gate, a standing barricade and a closed dungeon door let nobody into their cells; a heart, a tower, a
+defensive position and a headquarters never do. Who already stands there walks out. The height decides by itself: the
+roof of a gatehouse is another floor. Heading runs (arrow keys) ask too, on the server also; before, only a leg to a point did.
+
+**MEASURED.** All fortress structures and dungeon doors of the data have such cells except one defensive position of Jangan's
+fortress, which now stops nobody, as in the original. On the real maps 2,762 walks at 196 closed zones: none came in.
+The recorded walks of round 1282 end as before, all of them.
+
+**Unchanged.** What a gate keeps off in a fight (`gateBetween`) and where a structure is struck from (its footprint).
+
+**OPEN.** Teleport zones are circles, not their cells. Capture the Flag's doors are lines.
+
+**Server.** Needs a new export (`zones.gob`, the events in `objects.gob` and `dungeons.gob`). With an older one the lines and
+outlines stay.
+
 ## Round 1282 — Every wall, bridge and doorway as the original walks them
 
 The user: "it looks like collision work isn't finished yet? Can you pick that up and get it fully fixed?" and

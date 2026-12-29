@@ -38,7 +38,7 @@ func TestEveryMoverStopsAtADungeonWall(t *testing.T) {
 	if !navBlocked(zone, world.Position{X: 110, Z: 100}, 140, 100) || navBlocked(zone, world.Position{X: 110, Z: 100}, 90, 100) {
 		t.Error("the wander's probe: toward the wall blocked, away from it clear")
 	}
-	end, blocked, ok := navRunWall(zone, in, 1, 0, 100)
+	end, blocked, ok := navRunWall(nil, zone, in, 1, 0, 100)
 	if !ok || !blocked {
 		t.Errorf("a heading run: blocked %v, %v", blocked, ok)
 	}

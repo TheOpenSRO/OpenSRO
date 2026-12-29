@@ -36,9 +36,13 @@ type Placed struct {
 	Normals        []V2 // a vertex's push off the wall (round 1282)
 	TerrainCollide bool
 	Min, Max       V2
-	pos            V3
-	cs, sn         float64
-	grid           *cellGrid // a dungeon's room only (cellgrid.go)
+	// Events are the zones of the mesh's events (zoneOf), CellEvents and
+	// EdgeEvents CollisionMesh's bytes; nil without any.
+	Events                 []string
+	CellEvents, EdgeEvents []uint8
+	pos                    V3
+	cs, sn                 float64
+	grid                   *cellGrid // a dungeon's room only (cellgrid.go)
 }
 
 // Place is NavGraph.place: the mesh turned by the placement's yaw the game's
@@ -63,8 +67,12 @@ func Place(c *CollisionMesh, index int, pos V3, yaw float64) *Placed {
 	nCells := len(c.Cells)
 	p.CellEdges = make([][]int, nCells)
 	nv := len(p.Vertices)
+	p.nameEvents(c, "")
+	p.CellEvents = c.CellEvents
+	file := -1
 	for li, list := range [][]CEdge{c.Outline, c.Internal} {
 		for _, e := range list {
+			file++
 			if int(e.V0) >= nv || int(e.V1) >= nv {
 				continue
 			}
@@ -84,6 +92,9 @@ func Place(c *CollisionMesh, index int, pos V3, yaw float64) *Placed {
 			p.EdgeOutline = append(p.EdgeOutline, li == 0)
 			p.EdgeInside = append(p.EdgeInside, V2{(ca.X + cb.X + cc.X) / 3, (ca.Z + cb.Z + cc.Z) / 3})
 			idx := len(p.EdgeFlags) - 1
+			if file < len(c.EdgeEvents) {
+				event(&p.EdgeEvents, idx, c.EdgeEvents[file])
+			}
 			rawFrom, rawTo := -1, -1
 			if int(e.CellFrom) != NoCell && int(e.CellFrom) < nCells {
 				rawFrom = int(e.CellFrom)

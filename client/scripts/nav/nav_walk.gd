@@ -75,6 +75,14 @@ const AGAIN: Array[float] = [0.71, 0.43, 0.19]
 
 ## The loaded regions' graphs, by region id (World3D sets it).
 static var loaded := Callable()
+## Whether an event zone lets nobody in, by its name in lower case: a gate or a
+## door that is closed, or a structure that stands there (StructureWorld.shuts).
+static var gates := Callable()
+
+## What sets an event off, in its byte (READ c:0x44a720): a way from a lower cell
+## number to a higher, the outside counting as -1; the name's index below it.
+const EVENT_ENTER := 0x40
+const EVENT_NAME := 0x3f
 
 var world: Callable
 var home: NavGraph
@@ -199,6 +207,15 @@ var _cell := -1
 var _at := Vector2.ZERO
 var _edge := -1
 
+## Whether the event ev of p ends a step from `cell` to `next` (-1: outside).
+## READ c:0x9e01c0: only one that comes in is ever stopped.
+static func stops(p: NavGraph.PlacedObject, ev: int, cell: int, next: int) -> bool:
+	return ev & EVENT_ENTER != 0 and cell < next and gates.is_valid() \
+			and (ev & EVENT_NAME) < p.events.size() and bool(gates.call(p.events[ev & EVENT_NAME]))
+
+static func _event_of(p: NavGraph.PlacedObject, cell: int) -> int:
+	return p.cell_events[cell] if cell >= 0 and cell < p.cell_events.size() else 0
+
 ## The test of a mover that is not on p (READ c:0x44a790): the nearest outline
 ## edge its step crosses, from either side, stops it or takes it onto the
 ## object. Edges marked 0x10 are not seen.
@@ -225,6 +242,13 @@ func _enter(p: NavGraph.PlacedObject, from: Vector2, to: Vector2) -> int:
 				hit = h
 	if best < 0:
 		return 0
+	_cell = p.edge_cell_from[best]
+	if _cell < 0:
+		_cell = p.edge_cell_to[best]
+	if best < p.edge_events.size() and stops(p, p.edge_events[best], -1, _cell):
+		_cell = -1
+		_at = from
+		return BLOCKED
 	var f := flags[best]
 	var r := 0
 	if f & EDGE_TOUCHED:
@@ -232,11 +256,13 @@ func _enter(p: NavGraph.PlacedObject, from: Vector2, to: Vector2) -> int:
 	if f & EDGE_MARKED:
 		r |= MARKED
 	if f & NavGraph.EDGE_BLOCKS_FROM_OUTSIDE:
+		_cell = -1
 		_at = _off(p, best, hit)
 		return r | BLOCKED
-	_cell = p.edge_cell_from[best]
-	if _cell < 0:
-		_cell = p.edge_cell_to[best]
+	if stops(p, _event_of(p, _cell), -1, _cell):
+		_cell = -1
+		_at = from
+		return r | BLOCKED
 	_at = nudged(hit, _centre(p, _cell))
 	return r | ENTERED
 
@@ -291,11 +317,23 @@ func _through(p: NavGraph.PlacedObject, cell: int, from: Vector2, to: Vector2) -
 			r |= TOUCHED
 		if f & EDGE_MARKED:
 			r |= MARKED
+		if e < p.edge_events.size():
+			var other := p.edge_cell_to[e] if p.edge_cell_from[e] == cell else p.edge_cell_from[e]
+			if stops(p, p.edge_events[e], cell, other):
+				_at = nudged(hit, _centre(p, cell))
+				return r | BLOCKED
 		if f & NavGraph.EDGE_INTERNAL:
 			var cf := p.edge_cell_from[e]
 			var ct := p.edge_cell_to[e]
 			var next := ct if cf == cell else cf
 			if (f & NavGraph.EDGE_BLOCKS_FROM_INSIDE and cf == cell) or (f & NavGraph.EDGE_BLOCKS_FROM_OUTSIDE and ct == cell) or next < 0:
+				_at = nudged(hit, _centre(p, cell))
+				return r | BLOCKED
+			# From one cell of an event to another of it sets nothing off (READ
+			# c:0x44add0).
+			var ev := _event_of(p, next)
+			var here := _event_of(p, cell)
+			if ev != 0 and (here == 0 or here & EVENT_NAME != ev & EVENT_NAME) and stops(p, ev, -1, next):
 				_at = nudged(hit, _centre(p, cell))
 				return r | BLOCKED
 			from = nudged(hit, _centre(p, next))

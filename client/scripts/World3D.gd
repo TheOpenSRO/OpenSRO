@@ -5183,6 +5183,9 @@ static func _prepare_nav_graph(job: Dictionary) -> void:
 						missing_names[missing_entry.path.get_file().get_basename()] = true
 					continue
 				var placed_object := NavGraph.place(collision, oi, obj.local_position, obj.yaw)
+				var zone := String(table.zones.get(obj.region_id << 16 | obj.uid, ""))
+				if zone != "":
+					placed_object.name_events(collision, zone)
 				# Tagged with the real model it came from purely so that a
 				# report of what the player is standing on can name it --
 				# see _qa_step's position line.
@@ -5268,6 +5271,10 @@ func _load_object_index() -> ObjidxReader.Table:
 	if _object_index_cache == null:
 		printerr("World3D: could not parse the real object index at ", source)
 	else:
+		var named := _open_pk2_if_set()
+		if named != null:
+			_object_index_cache.zones = NavGraph.zones_of_table(AssetSource.read_bytes(NavGraph.ZONE_TABLE, named))
+			NavGraph.knows_zones = not _object_index_cache.zones.is_empty()
 		print("World3D: loaded real object index (%d real entries) from %s" % [
 			_object_index_cache.entries.size(), source])
 	return _object_index_cache
@@ -9295,6 +9302,7 @@ func _load_object_template(model_path: String) -> Node3D:
 ## Also called on quit, where all of it is harmless.
 func _exit_tree() -> void:
 	NavWalk.loaded = Callable()
+	NavWalk.gates = Callable()
 	# Round 866 (lane AX, the guardian's crash): the flows this world made cut
 	# their connections to NetClient's stores, which outlive it; a flow left
 	# connected was kept alive by its own lambdas and, after a re-entry, called
@@ -20578,7 +20586,8 @@ func _move_on_nav_graph(delta: float) -> bool:
 		FrameSplit.add("pp_navstep", Time.get_ticks_usec() - nt)
 	# Round 879: a closed trigger door stops the walk at its outline, as a
 	# wall does (StructureWorld.door_stop; the server stops the leg there too).
-	if _structures != null and not _structures.holders.is_empty():
+	# Round 1286: where the map knows the zones the step itself has stopped.
+	if _structures != null and not (NavGraph.knows_zones or graph.dungeon) and not _structures.holders.is_empty():
 		var door := _structures.door_stop(player.global_position, group.to_global(step.position))
 		if not door.is_empty():
 			var at: Vector3 = group.to_local(door["at"])
@@ -32806,6 +32815,7 @@ var _structures: StructureWorld = null
 func _structure_world() -> StructureWorld:
 	if _structures == null:
 		_structures = StructureWorld.new(self)
+		NavWalk.gates = _structures.shuts
 	return _structures
 
 func _structure_title(uid: int) -> String:

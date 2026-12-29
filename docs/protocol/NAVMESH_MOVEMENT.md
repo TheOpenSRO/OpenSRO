@@ -255,7 +255,28 @@ OURS:
 - A footing without a record (a login, a position from the database) is the point resolve's.
 - A region that isn't loaded has no walls.
 
-OPEN: the event gates (the `0xc0` bits above). 113 meshes carry them (MEASURED), all at places of fortress structures,
-dungeon doors, tournament starts and region events. OpenSRO closes those places with lines
-and footprints of the structures' models (`fortressgates.go`, `StructureWorld`), not with the cells.
+### The event gates (round 1286)
+
+READ. A cell's extra byte and an edge's name an event of the mesh in their low 6 bits; 0x40 sets it off on the way from a
+lower cell number to a higher (the outside is -1), 0x80 on the way back (c:0x44a720). Coming from outside (c:0x44a790) the
+edge's event is asked, then the edge's own blocking, then the cell's event; an event that refuses leaves the mover where
+its step began. Inside (c:0x44add0) the crossed edge's is asked and then the next cell's, unless both cells are of
+the same event; a refusal stops the mover at the crossing, 0.2 back into its cell.
+
+Which zone (`eventzonedata`) an event is of: a name that ends in `_r` and a number is the zone's without that ending, the
+number its turn in degrees (c:0x412120, c:0x4121e0). Any other event of a placed object that `navmesh\objectstring.ifo`
+has under (region id << 16 | the object's number in its region) is that row's zone (c:0x413ca0, c:0x414820, c:0x411f60): the
+fortresses' gates, barricades and headquarters have meshes that only say `EVENT`. The rest go by their names.
+
+Who is refused (s:0x4aac00): only who comes in; at a zone of type 1 (heart, tower, defensive position, headquarters)
+always, of type 2 (barricade) while it is built, of type 3 (gate) while it is shut. Who stands in it walks about and out.
+
+MEASURED on the real maps: all of the 8 gates, 54 barricades, 26 headquarters, 8 towers and 3 hearts, 47 of the 48
+defensive positions and the 69 doors have such cells. The one without (`STRUCTURE_POS_JA_DEFENSIVE_17`) stops nobody.
+2,762 walks at 196 closed zones from 16 sides: none came in; 6,239 of 6,240 ways out of them end as with the zone open.
+
+`internal/navmesh/zones.go`, `record.go` (`way.stops`), `nav_walk.gd` (`stops`), `NavGraph.zone_of`.
+
+OPEN: the teleport zones (`gate_*`) are still circles about their centres (`teleport/walkin.go`), and Capture the
+Flag's doors are still lines (`capflag_match.go`, `flagwar_ui.gd`).
 

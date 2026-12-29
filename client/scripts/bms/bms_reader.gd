@@ -70,6 +70,8 @@ class CollisionCell:
 	var a: int
 	var b: int
 	var c: int
+	## The event entering it sets off (NavWalk.stops), 0 for none.
+	var event := 0
 
 ## One real navigation edge bounding a CollisionCell. Real semantics are
 ## identical to the terrain .nvm's own edges (see NvmReader.Edge and
@@ -82,6 +84,8 @@ class CollisionEdge:
 	var cell_from: int
 	var cell_to: int
 	var flags: int
+	## The event crossing it sets off (NavWalk.stops), 0 for none.
+	var event := 0
 
 ## One real object-local navigation mesh, read from the real section at
 ## COLLISION_PTR_OFFSET.
@@ -825,6 +829,8 @@ static func _pp_parse_collision(data: PackedByteArray) -> CollisionMesh:
 		cell.a = _le_u16(data, rec)
 		cell.b = _le_u16(data, rec + 2)
 		cell.c = _le_u16(data, rec + 4)
+		if cell_rec_size == 9:
+			cell.event = data[rec + 8]
 		if cell.a >= vertex_count or cell.b >= vertex_count or cell.c >= vertex_count:
 			push_error("bms: collision cell %d indexes a vertex outside the real array" % i)
 			return null
@@ -848,6 +854,8 @@ static func _pp_parse_collision(data: PackedByteArray) -> CollisionMesh:
 			edge.cell_from = _le_u16(data, rec + 4)
 			edge.cell_to = _le_u16(data, rec + 6)
 			edge.flags = data[rec + 8]
+			if edge_rec_size == 10:
+				edge.event = data[rec + 9]
 			if list_index == 0:
 				cm.outline_edges.append(edge)
 			else:

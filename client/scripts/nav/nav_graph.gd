@@ -137,6 +137,19 @@ class PlacedObject:
 	## edge's far side). Parallel to `edge_flags`.
 	var edge_cell_from: PackedInt32Array = PackedInt32Array()
 	var edge_cell_to: PackedInt32Array = PackedInt32Array()
+	## The zones of the mesh's events (zone_of), and the event byte of each cell and
+	## of each edge (NavWalk.stops); all empty for a mesh without any.
+	var events := PackedStringArray()
+	var cell_events := PackedByteArray()
+	var edge_events := PackedByteArray()
+
+	## Gives it the zones of its mesh's events, on an object of the zone `own`.
+	func name_events(collision: BmsReader.CollisionMesh, own: String) -> void:
+		events.clear()
+		if not cell_events.is_empty() or not edge_events.is_empty():
+			for event in collision.events:
+				events.append(NavGraph.zone_of(event, own))
+
 	## Per cell, the edges (indices into `edge_flags`) the in-object walk
 	## tests from it: every edge naming the cell, outline list first, in file
 	## order, at most CELL_EDGE_SLOTS of them -- the loader's own slots (see
@@ -377,6 +390,36 @@ const DUNGEON_SEAM_REACH := 1.5
 static func godot_yaw(engine_yaw: float) -> float:
 	return -engine_yaw
 
+## Whether ZONE_TABLE was read: the walk itself stops at what is shut (NavWalk.stops).
+static var knows_zones := false
+const ZONE_TABLE := "navmesh\\objectstring.ifo"
+
+## The zones of placed objects by region id << 16 | the object's number in it,
+## from ZONE_TABLE (READ c:0x413ca0): `object 0 rx rz x y z yaw "NAME"`; an
+## object of region 0xffff is none.
+static func zones_of_table(bytes: PackedByteArray) -> Dictionary:
+	var out := {}
+	for line in bytes.get_string_from_ascii().split("\n"):
+		var parts := line.split("\"")
+		if parts.size() < 2:
+			continue
+		var id := parts[0].get_slice(" ", 0).hex_to_int()
+		if id >> 16 != 0xffff:
+			out[id] = parts[1].to_lower()
+	return out
+
+## The event zone of a mesh's event on an object of the zone `own` ("": none).
+## READ: a name that ends in "_r" and a number is the zone's without that, the
+## number its turn (c:0x412120, c:0x4121e0); any other event of a named object is
+## that zone -- the fortresses' own gates only say "EVENT" -- and the rest go by
+## their names (c:0x411f60). In lower case; internal/navmesh/zones.go is its twin.
+static func zone_of(event: String, own: String) -> String:
+	event = event.to_lower()
+	var n := event.rstrip("0123456789")
+	if n != event and n.length() > 2 and n.ends_with("_r"):
+		return n.left(-2)
+	return own if own != "" else event
+
 ## Places one real object's navigation mesh into region space. `position` and
 ## `yaw` are the real values a region's `.nvm` (or equivalently its `.o`, see
 ## this class's own doc comment) gives for that placement; the yaw is turned
@@ -408,6 +451,9 @@ static func place(
 		placed.cells[i * 3] = cell.a
 		placed.cells[i * 3 + 1] = cell.b
 		placed.cells[i * 3 + 2] = cell.c
+		if cell.event != 0:
+			placed.cell_events.resize(collision.cells.size())
+			placed.cell_events[i] = cell.event
 	for edge in BmsCollision.blocking_edges(collision):
 		if edge.v0 >= placed.vertices.size() or edge.v1 >= placed.vertices.size():
 			continue
@@ -445,6 +491,9 @@ static func place(
 			placed.edge_outline.append(1 if list_index == 0 else 0)
 			placed.edge_inside.append(Vector2((ca.x + cb.x + cc.x) / 3.0, (ca.z + cb.z + cc.z) / 3.0))
 			var index := placed.edge_flags.size() - 1
+			if edge.event != 0:
+				placed.edge_events.resize(index + 1)
+				placed.edge_events[index] = edge.event
 			var raw_from := -1 if edge.cell_from == BmsReader.NO_CELL or edge.cell_from >= collision.cells.size() else edge.cell_from
 			var raw_to := -1 if edge.cell_to == BmsReader.NO_CELL or edge.cell_to >= collision.cells.size() else edge.cell_to
 			placed.edge_cell_from.append(raw_from)
@@ -452,6 +501,7 @@ static func place(
 			_slot_edge(placed, raw_from, index)
 			if raw_to != raw_from:
 				_slot_edge(placed, raw_to, index)
+	placed.name_events(collision, "")
 	for i in placed.edge_outline.size():
 		placed.outline_count += placed.edge_outline[i]
 	if placed.bounds_min.x <= placed.bounds_max.x:

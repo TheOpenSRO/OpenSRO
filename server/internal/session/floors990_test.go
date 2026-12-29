@@ -38,7 +38,7 @@ func TestRound990FloorFromServer(t *testing.T) {
 		t.Fatal("claimed through wall")
 	}
 	SetNavmesh(navmesh.NewWorld(nil, nil))
-	if end, blocked, checked := navRunWall(spawnZone, e.Pos, 1, 0, 45); !blocked || !checked || end != e.Pos {
+	if end, blocked, checked := navRunWall(nil, spawnZone, e.Pos, 1, 0, 45); !blocked || !checked || end != e.Pos {
 		t.Fatal("heading run left the mapped world")
 	}
 	if _, ok := resolveClaim(e, world.Position{X: 45}); ok {

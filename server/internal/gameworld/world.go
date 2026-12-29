@@ -140,6 +140,7 @@ type World struct {
 	rng       *rand.Rand
 	lastNests time.Time
 	zones     map[string]*EventZoneObj
+	byEvent   map[string]*EventZoneObj // zones by their name in lower case
 	watched   []WatchedZone
 	barriers  []*Barrier
 	// hatchLogged: the first hatch pass has been logged.

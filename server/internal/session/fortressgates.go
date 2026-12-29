@@ -6,6 +6,7 @@ import (
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gameworld"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/navmesh"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/siege"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
@@ -45,18 +46,86 @@ func lineAcross(bucket string, p gameworld.ZonePlace, half float64) [4]float64 {
 // doorStop is where e's move from (x0, z0) to (x1, z1) in hub ends at a closed
 // door: a layer's own (gameworld.DoorStop) or a fortress's gate.
 func doorStop(hub *world.Hub, e world.Entity, x0, z0, x1, z1 float64) (x, z float64, blocked bool) {
+	x, z = x1, z1
+	near := false
 	if gw := instanceOf(hub); gw != nil {
-		return gw.DoorStop(e.Zone, x0, z0, x1, z1)
+		x, z, blocked = gw.DoorStop(e.Zone, x0, z0, x1, z1)
+		near = gw.WalkedDoorNear(e.Zone, x0, z0, x, z, gateReach)
+	} else {
+		f := fortressStanding.Load()
+		if f == nil || hub == nil || f.hub != hub {
+			return x1, z1, false
+		}
+		x, z, blocked = f.gateStop(e, x0, z0, x1, z1)
+		near = f.walkedNear(e.Zone, x0, z0, x, z)
 	}
-	f := fortressStanding.Load()
-	if f == nil || hub == nil || f.hub != hub {
-		return x1, z1, false
+	if !near {
+		return x, z, blocked
 	}
-	return f.gateStop(e, x0, z0, x1, z1)
+	from, kind := e.Pos, MoverMonster
+	from.X, from.Z = x0, z0
+	if e.CharacterID != 0 {
+		kind = MoverPlayer
+	}
+	w, ok := navWalkGated(shutIn(hub), kind, e.Zone, from, x, z)
+	if ok && w.Checked && w.Blocked && math.Hypot(w.X-x, w.Z-z) > claimReachSlack {
+		return w.X, w.Z, true
+	}
+	return x, z, blocked
+}
+
+// gateReach is how far from its place a structure's or a door's cells reach at
+// most (MEASURED: the longest are 198), and a leg's own rounding.
+const gateReach = 260.0
+
+// shutIn is what the walk asks in hub: which event zones let nobody in.
+func shutIn(hub *world.Hub) navmesh.Shut {
+	if gw := instanceOf(hub); gw != nil {
+		return gw.EventShut
+	}
+	if f := fortressStanding.Load(); f != nil && hub != nil && f.hub == hub {
+		return f.eventShut
+	}
+	return nil
+}
+
+// eventShut reports whether a structure at the event zone of that name keeps
+// everybody out (READ s:0x4aac00, above).
+func (f *fortressField) eventShut(name string) bool {
+	for _, s := range f.byEvent[name] {
+		if f.stops(s) {
+			return true
+		}
+	}
+	return false
+}
+
+func (f *fortressField) stops(s *fortressStruct) bool {
+	if s.Kind == siege.Gate || s.Kind == siege.Barricade {
+		return f.shut(s)
+	}
+	return s.foot != nil // whole or broken, in war and peace
+}
+
+// walkedNear reports a structure that stops a walk at its own cells by the way from (x0, z0) to (x1, z1).
+func (f *fortressField) walkedNear(zone string, x0, z0, x1, z1 float64) bool {
+	if !navWorld.Load().KnowsZones() {
+		return false
+	}
+	for _, s := range f.structs {
+		if s.zone == zone && s.pos.X > min(x0, x1)-gateReach && s.pos.X < max(x0, x1)+gateReach &&
+			s.pos.Z > min(z0, z1)-gateReach && s.pos.Z < max(z0, z1)+gateReach && f.stops(s) {
+			return true
+		}
+	}
+	return false
 }
 
 func (f *fortressField) gateStop(e world.Entity, x0, z0, x1, z1 float64) (x, z float64, blocked bool) {
 	x, z = x1, z1
+	if navWorld.Load().KnowsZones() {
+		return x, z, false // the walk itself stops there (eventShut)
+	}
 	for _, s := range f.structs {
 		if s.zone != e.Zone || math.Abs(e.Pos.Y-s.pos.Y) > gateHeight {
 			continue

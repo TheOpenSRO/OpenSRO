@@ -30,12 +30,12 @@ func TestAStepPastACornerIsUnsure(t *testing.T) {
 		from, to V2
 		want     bool
 	}{{V2{60, 40}, V2{40, 60}, false}, {V2{1, 0.3}, V2{0.1, 1}, true}} {
-		unsure := false
-		if r, cell, _, _ := p.through(0, c.from, c.to, &unsure); r != 0 || cell != 1 {
+		pass := &way{}
+		if r, cell, _, _ := p.through(0, c.from, c.to, pass); r != 0 || cell != 1 {
 			t.Fatalf("%v to %v: answer %#x cell %d, want the other cell", c.from, c.to, r, cell)
 		}
-		if unsure != c.want {
-			t.Errorf("%v to %v: unsure %v, want %v", c.from, c.to, unsure, c.want)
+		if pass.unsure != c.want {
+			t.Errorf("%v to %v: unsure %v, want %v", c.from, c.to, pass.unsure, c.want)
 		}
 	}
 }

@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.884**, updated 2026-12-29.
+Client **v0.1.885**, updated 2026-12-29.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -78,7 +78,7 @@ Explore the world on foot, by mount or through teleport gates.
 | Trace (follow a player) | ✅ Supported | Follow a player from the right-click menu, Actions or a hotbar. Your current attack finishes first. |
 | Walk/run toggle and sitting | ✅ Supported | Switch between running, walking and sitting. |
 | Movement animation | ✅ Supported | Walk and run animations ease into each other. |
-| Collision | ✅ Supported | Walls, buildings, bridges, stairs, doorways and dungeon rooms stop or carry players, pets and monsters as in the original. |
+| Collision | ✅ Supported | Walls, buildings, bridges, stairs, doorways and dungeon rooms stop or carry players, pets and monsters as in the original. So do fortress gates, barricades, towers and dungeon doors. |
 | Dungeons: Donwhang Cave and Qin-Shi Tomb | ✅ Supported | Use minimaps in both dungeons. Take the Snake Gate on B4 to reach B5. |
 | Qin-Shi Tomb event: Medusa | ✅ Supported | The Snake Gate opens for ten minutes at 10:59 and 13:59 server time. Fight through B5 and B6 to reach Medusa. |
 | Instanced dungeons | ✅ Supported | Forgotten World, Medusa, Roc Mountain, the Jupiter temple and the job temple are open. Forgotten World has private instances. |

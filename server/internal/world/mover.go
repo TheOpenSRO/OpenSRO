@@ -95,7 +95,7 @@ func (m *Mover) asked() Position {
 // navigation mesh (round 857, session.SetNavmesh): the point reached and its
 // height, and whether a wall stopped it there. ok false where nothing can be
 // walked (no mesh, a dungeon): the run goes on unwalked.
-type WallFunc func(zone string, from Position, dirX, dirZ, length float64) (end Position, wall, ok bool)
+type WallFunc func(h *Hub, zone string, from Position, dirX, dirZ, length float64) (end Position, wall, ok bool)
 
 var wallFunc atomic.Pointer[WallFunc]
 
@@ -952,7 +952,7 @@ func (h *Hub) walkRuns(only func(e *Entity) bool) {
 			return
 		}
 		for _, w := range todo {
-			end, wall, ok := (*f)(w.zone, w.from, w.leg.DirX, w.leg.DirZ, w.length)
+			end, wall, ok := (*f)(h, w.zone, w.from, w.leg.DirX, w.leg.DirZ, w.length)
 			h.mu.Lock()
 			if e, exists := h.bySession[w.sess.ID()]; exists && e.Move == w.leg {
 				n := *w.leg

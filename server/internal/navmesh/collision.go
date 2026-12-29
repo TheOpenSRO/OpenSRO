@@ -45,6 +45,29 @@ type CollisionMesh struct {
 	// Push is each vertex's direction off the walls that meet there, in 1/256
 	// turns; nil in an export from before round 1282.
 	Push []uint8
+	// CellEvents and EdgeEvents (the outline's edges, then the internal ones)
+	// are the events a mover sets off (eventEnter, eventLeave) and, below them,
+	// the name's index in Events; nil when the mesh has none.
+	CellEvents, EdgeEvents []uint8
+}
+
+// What sets an event off, in its byte (READ c:0x44a720): a way from a lower
+// cell number to a higher, the outside counting as -1, and the way back.
+const (
+	eventEnter = 0x40
+	eventLeave = 0x80
+	eventName  = 0x3f
+)
+
+// event keeps b, the i-th record's event byte, in *list.
+func event(list *[]uint8, i int, b uint8) {
+	if b&(eventEnter|eventLeave) == 0 {
+		return
+	}
+	for len(*list) <= i {
+		*list = append(*list, 0)
+	}
+	(*list)[i] = b
 }
 
 // ParseCollision reads the collision section a .bms may carry; nil, nil
@@ -110,6 +133,9 @@ func ParseCollision(data []byte) (*CollisionMesh, error) {
 			return nil, fmt.Errorf("bms: collision cell %d indexes past the vertices", i)
 		}
 		cm.Cells[i] = c
+		if cellRec == 9 {
+			event(&cm.CellEvents, i, data[o+8])
+		}
 	}
 	off += nc * cellRec
 	for list := 0; list < 2; list++ {
@@ -125,6 +151,9 @@ func ParseCollision(data []byte) (*CollisionMesh, error) {
 		for i := range edges {
 			o := off + i*edgeRec
 			edges[i] = CEdge{le.Uint16(data[o:]), le.Uint16(data[o+2:]), le.Uint16(data[o+4:]), le.Uint16(data[o+6:]), data[o+8]}
+			if edgeRec == 10 {
+				event(&cm.EdgeEvents, len(cm.Outline)+i, data[o+9])
+			}
 		}
 		off += ne * edgeRec
 		if list == 0 {

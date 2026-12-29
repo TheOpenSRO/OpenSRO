@@ -158,6 +158,7 @@ func skillMoveStop(hub *world.Hub, caster world.Entity, dest world.Position) wor
 	if at, ok := world.LegGround(caster); ok {
 		from = at
 	}
+	caster.Pos = from
 	limit := dest
 	doored := false
 	if x, z, blocked := doorStop(hub, caster, from.X, from.Z, dest.X, dest.Z); blocked {

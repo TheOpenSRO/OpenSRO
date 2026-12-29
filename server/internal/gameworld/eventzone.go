@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"math"
 	"slices"
+	"strings"
 	"sync/atomic"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/trigger"
@@ -62,6 +63,9 @@ type DoorBlock struct {
 	// Out, when set, makes it a one-way wall: a move with this direction
 	// passes (the camps' doors of Capture the Flag, round 1043).
 	Out [2]float64
+	// Walked: the navigation mesh carries the zone's own cells, so the walk
+	// stops at them (EventShut) and DoorStop leaves the door out.
+	Walked bool
 }
 
 // Barrier is a door without an object of its own: the map draws it and an
@@ -157,6 +161,10 @@ func (w *World) buildZones() {
 				z.Place = &p
 			}
 			w.zones[n] = z
+			if w.byEvent == nil {
+				w.byEvent = map[string]*EventZoneObj{}
+			}
+			w.byEvent[strings.ToLower(n)] = z
 		}
 		for _, c := range t.Conditions {
 			n := c.Params.Get("EVENT_ZONE_SELECT")
@@ -216,6 +224,24 @@ func (w *World) SwitchEventZone(n string, on bool) {
 // walk's own wall nudge, READ: at most 0.2 back from the crossing).
 const doorNudge = 0.2
 
+// EventShut reports whether the zone of that name, in lower case, is closed.
+func (w *World) EventShut(name string) bool {
+	z := w.byEvent[name]
+	return z != nil && z.Closed()
+}
+
+// WalkedDoorNear reports a closed door the walk stops at (DoorBlock.Walked)
+// within reach of the way from (x0, z0) to (x1, z1) in the bucket zone.
+func (w *World) WalkedDoorNear(zone string, x0, z0, x1, z1, reach float64) bool {
+	for _, z := range w.zones {
+		if b := z.Block; b != nil && b.Walked && z.Closed() && (b.Zone == "" || b.Zone == zone) &&
+			segmentDisc(x0, z0, x1, z1, b.X, b.Z, reach) {
+			return true
+		}
+	}
+	return false
+}
+
 // DoorStop is where a move from (x0, z0) to (x1, z1) in the bucket zone
 // stops at a closed door (round 879; read from any goroutine: the zones'
 // states change only on the world's goroutine, and a stale read costs one
@@ -246,6 +272,9 @@ func (w *World) DoorStop(zone string, x0, z0, x1, z1 float64) (sx, sz float64, b
 			continue
 		}
 		b := z.Block
+		if b != nil && b.Walked {
+			continue
+		}
 		if b == nil {
 			b = &DoorBlock{X: z.Place.X, Z: z.Place.Z}
 		}
