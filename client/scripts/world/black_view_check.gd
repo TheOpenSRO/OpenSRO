@@ -108,20 +108,27 @@ const ADVICE_DEVICE := "device_lost"
 ## What the box and the system lines say (OURS). The box is MsgBoxInif's
 ## RENDERER_ADVICE: three lines, Yes / No.
 const BOX_LINES := {
-	ADVICE_BLACK: ["The 3D view is drawing black on this graphics card and driver.",
-		"The Compatibility renderer (OpenGL) usually draws it correctly.",
-		"Use it from the next start? (Option > Video switches it back.)"],
-	ADVICE_DEVICE: ["Last time the graphics driver stopped the game (device removed).",
-		"The Compatibility renderer (OpenGL) usually avoids that.",
-		"Use it from the next start? (Option > Video switches it back.)"],
+	ADVICE_BLACK: ["advice.black_1",
+		"advice.black_2",
+		"advice.ask"],
+	ADVICE_DEVICE: ["advice.lost_1",
+		"advice.lost_2",
+		"advice.ask"],
 }
-const ROUTE := "Option > Video > Renderer (on restart) > Compatibility, Apply, then restart the game"
-const NOTICE_LINES := {
-	ADVICE_BLACK: "The 3D view looks black: this graphics driver does not draw the Forward+ renderer here. Fix: " + ROUTE + ".",
-	ADVICE_DEVICE: "The graphics driver stopped the game last time (device removed). Fix: " + ROUTE + ".",
-}
-const NO_LINE := "To switch later: " + ROUTE + "."
-const YES_LINE := "Renderer: Compatibility from the next start -- restart the game to use it. To go back: Option > Video > Renderer (on restart) > Forward+."
+const NOTICE_LINES := {ADVICE_BLACK: "advice.black_notice", ADVICE_DEVICE: "advice.lost_notice"}
+
+## The lines in the player's language.
+static func box_lines(advice: String) -> Array:
+	return (BOX_LINES[advice] as Array).map(func(key: String) -> String: return Locale.t(key))
+
+static func notice_line(advice: String) -> String:
+	return Locale.t(str(NOTICE_LINES[advice]), {"route": Locale.t("advice.route")})
+
+static func no_line() -> String:
+	return Locale.t("advice.no", {"route": Locale.t("advice.route")})
+
+static func yes_line() -> String:
+	return Locale.t("advice.yes")
 
 ## Emitted once with the result: verdict ("black", "not_black", "gave_up",
 ## "measure"), advice (ADVICE_* or ""), the samples, the log line.
@@ -288,12 +295,12 @@ static func advice_for(black: bool, device_loss: String, running: String) -> Str
 ## the record the Option window keeps). Returns the system line.
 static func record_compatibility(path: String = "") -> String:
 	if path == "" and not RendererChoice.applies_here():
-		return "Renderer: a game run from source does not read the renderer choice; start it with --rendering-driver opengl3."
+		return Locale.t("advice.from_source")
 	var p := path if path != "" else RendererChoice.override_path()
 	var err := RendererChoice.choose(RendererChoice.COMPATIBILITY, p)
 	if err != OK:
-		return "Renderer: could not record Compatibility for the next start (%s, error %d) -- the game's folder may be read-only. Start the game with the Compatibility launcher (opensro-compatibility) instead." % [p, err]
-	return YES_LINE
+		return Locale.t("advice.failed", {"file": p, "error": err})
+	return yes_line()
 
 # --- The run ---------------------------------------------------------------------
 

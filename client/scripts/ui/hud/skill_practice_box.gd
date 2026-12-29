@@ -242,7 +242,7 @@ func can_afford() -> bool:
 
 func confirm() -> void:
 	if not can_afford():
-		refused.emit("Not enough skill points.")
+		refused.emit(Locale.t("skill.no_points"))
 	else:
 		confirmed.emit(mode, target_id)
 	close()

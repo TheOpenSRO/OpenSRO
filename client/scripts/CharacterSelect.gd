@@ -38,7 +38,7 @@ var change_scene := Callable()
 ## Round 788: the drop box (NetOffBox), once shown.
 var netoff_box: NetOffBox = null
 ## Round 788 (OURS): Start on a legacy server's agent.
-const LEGACY_NO_WORLD := "Entering the world on an original server is not supported yet: its world protocol is not built."
+const LEGACY_NO_WORLD := "select.original_world"
 
 ## The screen's states, numbered as retail's +0xe4 (vslot_012's switch).
 ## LOADING is ours: the region builds before anything moves.
@@ -213,7 +213,7 @@ func _build_ui() -> void:
 	_frame.name = "FrontEndFrame"
 	add_child(_frame)
 	var framed := _layout != null and _frame.build(_media, theme, custom_dir,
-		"Ver %s" % UpdateChecker.CLIENT_VERSION.trim_prefix("v"), _layout, "Select", FrontEndFrame.SELECT_ROLES)
+		Locale.t("login.version", {"version": UpdateChecker.CLIENT_VERSION.trim_prefix("v")}), _layout, "Select", FrontEndFrame.SELECT_ROLES)
 	if not framed:
 		print("SELECT: no %s -- a plain frame" % FrontEndFrame.SELECT_LAYOUT_PATH)
 	# READ: the version line is CPSTitle's own window (0x86bc1d); the select
@@ -1074,7 +1074,7 @@ func _select(k: int, reselect: bool) -> void:
 		_show(id, bool(shown[id]))
 	if r.deleting:
 		_shown_min = -1
-		_say(shown["message"], "The character's deletion is reserved.")
+		_say(shown["message"], Locale.t("select.delete_reserved"))
 	# Every label fades out (READ, the loop at the function's end).
 	_fade_page_labels_out()
 	hovered = -1
@@ -1159,8 +1159,8 @@ func _on_start_pressed() -> void:
 	# Round 788 (OURS): on a legacy server's agent the lobby works but the
 	# world does not -- its protocol is not the original one yet.
 	if NetClient.is_retail():
-		_message.text = LEGACY_NO_WORLD
-		print("SELECT: %s" % LEGACY_NO_WORLD)
+		_message.text = Locale.t(LEGACY_NO_WORLD)
+		print("SELECT: %s" % Locale.t(LEGACY_NO_WORLD))
 		return
 	_busy += 1
 	_set_clickable(_windows.get(ID_START), false)

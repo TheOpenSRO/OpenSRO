@@ -72,7 +72,7 @@ func start(p_host: String, p_port: int) -> void:
 	add_child(_query)
 	_query.finished.connect(_on_list, CONNECT_ONE_SHOT)
 	print("PACKS: asking %s for the packs it needs" % key)
-	progress.emit("Checking the server's packs...")
+	progress.emit(Locale.t("packs.checking"))
 	_query.start(host, port)
 
 func _on_list(m: PackManifest, answer: String) -> void:
@@ -83,7 +83,7 @@ func _on_list(m: PackManifest, answer: String) -> void:
 		_finish(true, "no pack list from %s (%s) -- the player's own packs" % [key, answer], null)
 		return
 	if m.error != "":
-		_finish(false, "The server's pack list cannot be read (%s)." % m.error, null, false)
+		_finish(false, Locale.t("packs.bad_list", {"reason": m.error}), null, false)
 		return
 	manifest = m
 	print("PACKS: %s names %s (%s)" % [key, m.describe(), answer])
@@ -97,11 +97,11 @@ func _on_list(m: PackManifest, answer: String) -> void:
 			var refused := PackedStringArray()
 			for s in m.sources(pk, host):
 				refused.append(PackManifest.url_allowed(s, host))
-			_finish(false, "The server's pack %s has no download address this client accepts (%s)." % [pk.name, "; ".join(refused)], null, false)
+			_finish(false, Locale.t("packs.no_address", {"pack": pk.name, "reason": "; ".join(refused)}), null, false)
 			return
 	store = PackStore.for_server(host, port)
 	if not store.ensure_dir():
-		_finish(false, "Cannot create the folder for the server's packs: %s" % store.dir, null, false)
+		_finish(false, Locale.t("packs.no_folder", {"folder": store.dir}), null, false)
 		return
 	var removed := store.sweep(m)
 	if not removed.is_empty():
@@ -115,7 +115,7 @@ func _on_list(m: PackManifest, answer: String) -> void:
 			need += pk.size - maxi(0, PackStore._size(store.partial_of(pk.name, pk.sha256)))
 	var free := store.space_left()
 	if need > 0 and free >= 0 and free < need + DISK_MARGIN:
-		_finish(false, "Not enough free disk space for the server's packs: %s needed, %s free." % [mb(need), mb(free)], null, false)
+		_finish(false, Locale.t("packs.no_space", {"need": mb(need), "free": mb(free)}), null, false)
 		return
 	_i = 0
 	set_process(true)
@@ -147,7 +147,7 @@ func _process(_delta: float) -> void:
 				if _hasher == null:
 					_hasher = PackStore.FileHasher.new(str(st["path"]))
 				var over := _hasher.poll(HASH_BUDGET)
-				_say_progress("Checking %s: %s of %s" % [pk.name, mb(_hasher.done), mb(pk.size)])
+				_say_progress(Locale.t("packs.checking_one", {"pack": pk.name, "done": mb(_hasher.done), "size": mb(pk.size)}))
 				if not over:
 					return
 				var h := _hasher
@@ -168,15 +168,15 @@ func _process(_delta: float) -> void:
 					_dl.start()
 				var over := _dl.poll()
 				if _dl.state == PackDownload.S_PREHASH:
-					_say_progress("Checking the part of %s already here..." % pk.name)
+					_say_progress(Locale.t("packs.checking_part", {"pack": pk.name}))
 				else:
-					_say_progress("Downloading %s: %s of %s (%d%%)" % [pk.name, mb(_dl.received), mb(pk.size), int(100.0 * _dl.received / maxf(1.0, pk.size))])
+					_say_progress(Locale.t("packs.downloading", {"pack": pk.name, "done": mb(_dl.received), "size": mb(pk.size), "percent": int(100.0 * _dl.received / maxf(1.0, pk.size))}))
 				if not over:
 					return
 				var d := _dl
 				_dl = null
 				if d.state != PackDownload.S_DONE:
-					_finish(false, "Could not download the server's pack %s: %s" % [pk.name, d.error], null, false)
+					_finish(false, Locale.t("packs.failed", {"pack": pk.name, "reason": d.error}), null, false)
 					return
 				store.remember(pk.name, pk.sha256)
 				store.save_cache()

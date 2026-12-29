@@ -66,6 +66,10 @@ static func parse(data: PackedByteArray, lang_col: int = -1, keep_first: bool = 
 		var value: String = _out._strings[key]
 		if value.findn("hwan") >= 0:
 			_out._strings[key] = term.sub(value, "Berserk", true)
+	var replaced := Locale.game_texts()
+	for key in replaced:
+		if _out._strings.has(key):
+			_out._strings[key] = str(replaced[key])
 	ParseProfile.add("text.ui_table", _pp)
 	return _out
 

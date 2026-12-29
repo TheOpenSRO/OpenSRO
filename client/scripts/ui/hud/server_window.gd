@@ -69,7 +69,7 @@ const MAX_COLUMNS := 8
 const MAX_INPUT := 64
 
 const MARK_NODE := "ServerMark"
-const MARK_TEXT := "From the server. The game never asks for your password."
+const MARK_TEXT := "server.mark"
 const MARK_COLOUR := Color(1.0, 0.82, 0.35)
 const HEAD_COLOUR := Color(0.93, 0.87, 0.70)
 ## The client's edit mark colour (CifEdit.MARK_COLOUR's), behind a picked row.
@@ -201,7 +201,7 @@ func _rebuild(keep: Dictionary) -> void:
 	_table_n = 0
 	var width := size.x
 	var w := width - TEXT_X * 2.0
-	var mark_h := maxf(_text_height(MARK_TEXT, w), LINE_H)
+	var mark_h := maxf(_text_height(Locale.t(MARK_TEXT), w), LINE_H)
 	var content_y := MARK_Y + mark_h + 8.0
 	var avail := MAX_HEIGHT - content_y - BOTTOM_PAD
 	var content := _new_content(w)
@@ -235,7 +235,7 @@ func _rebuild(keep: Dictionary) -> void:
 	_part(_body, _sec, BotWindow.MODEL_FRAME, "ServerFrame", Rect2i(int(FRAME_INSET.x), int(FRAME_INSET.y),
 		int(width - FRAME_INSET.x * 2.0), int(height - FRAME_INSET.y - FRAME_BOTTOM)))
 	var mark := _label(MARK_NODE, Rect2(TEXT_X, MARK_Y, w, mark_h))
-	mark.text = MARK_TEXT
+	mark.text = Locale.t(MARK_TEXT)
 	mark.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	mark.clip_text = false
 	mark.add_theme_color_override("font_color", MARK_COLOUR)

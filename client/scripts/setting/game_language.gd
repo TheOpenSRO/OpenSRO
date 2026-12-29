@@ -7,16 +7,14 @@ class_name GameLanguage
 ## 14, German 15; a text a language lacks is shown in English. An archive with
 ## other rows is read as before, in English, and offers no choice.
 ##
-## OURS: which languages are offered. Arabic waits for windows that run from
+## The languages, their names and columns are those of the files in res://locale
+## (Locale). OURS: which ones there are. Arabic waits for windows that run from
 ## right to left, Korean for a face with its letters.
 
 const KEY := "language" # in ClientSettings' [ui]
 const ENGLISH := "en"
 ## The width of a row that has the languages' columns.
 const ROW_WIDTH := 16
-const COLUMNS := {"en": 8, "de": 15, "es": 13, "tr": 12}
-## Each in its own language, as they are listed.
-const NAMES := {"en": "English", "de": "Deutsch", "es": "Espa\u00f1ol", "tr": "T\u00fcrk\u00e7e"}
 ## The language window's title in the archive: its row also tells whether an
 ## archive has the languages.
 const TITLE_KEY := "UILM_TEXT_MANY_LANGUAGES_SUPPORT"
@@ -31,15 +29,25 @@ static func code() -> String:
 	return _code
 
 static func known(c: String) -> String:
-	return c if COLUMNS.has(c) else ENGLISH
+	return c if Locale.languages().has(c) else ENGLISH
+
+## A language's name in its own words.
+static func name_of(c: String) -> String:
+	return str((Locale.languages().get(c, {}) as Dictionary).get("name", c))
+
+## The text tables' column of language `c`; 0 when they have none.
+static func column_of(c: String) -> int:
+	return int((Locale.languages().get(c, {}) as Dictionary).get("column", 0))
 
 ## The column the text tables are read by. English keeps the reader's own rule
 ## (UiTextTable._pick_language_column), which other archives need.
 static func column() -> int:
 	var c := code()
-	return UiTextTable.COL_ENGLISH if c == ENGLISH else int(COLUMNS[c])
+	var col := column_of(c)
+	return UiTextTable.COL_ENGLISH if c == ENGLISH or col <= 0 or col >= ROW_WIDTH else col
 
-## The languages `data`, a textuisystem table, has: always English first.
+## The languages `data`, a textuisystem table, has: always English first. One
+## without a column of its own needs only its file, and is offered beside them.
 static func offered(data: PackedByteArray) -> PackedStringArray:
 	var out := PackedStringArray([ENGLISH])
 	var text := TextDecode.utf16(data)
@@ -51,8 +59,9 @@ static func offered(data: PackedByteArray) -> PackedStringArray:
 	var cols := text.substr(start, (end if end >= 0 else text.length()) - start).split("\t")
 	if cols.size() != ROW_WIDTH:
 		return out
-	for c in COLUMNS:
-		if c != ENGLISH and UiTextTable._is_usable(cols[COLUMNS[c]]):
+	for c in Locale.languages():
+		var col := column_of(c)
+		if c != ENGLISH and (col <= 0 or (col < ROW_WIDTH and UiTextTable._is_usable(cols[col]))):
 			out.append(c)
 	return out
 

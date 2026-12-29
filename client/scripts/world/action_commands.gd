@@ -80,7 +80,7 @@ const PANELS := {ALCHEMY: "alchemy", AUTO_POTION: "autopotion", ACADEMY: "academ
 
 ## The system line for an action OpenSRO has no system for (OURS).
 const UNSUPPORTED := {
-	AUTO_RUN: "Auto Run does nothing in the original client either.",
+	AUTO_RUN: "world.auto_run",
 }
 
 ## What OpenSRO does for an action id: {"kind": ..., ...}.

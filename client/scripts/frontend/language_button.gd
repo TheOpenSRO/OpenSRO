@@ -102,7 +102,7 @@ func _init() -> void:
 	caption.size = Vector2(SIZE.x, CAPTION_H)
 
 func show_language(code: String) -> void:
-	caption.text = GameLanguage.NAMES[GameLanguage.known(code)]
+	caption.text = GameLanguage.name_of(GameLanguage.known(code))
 
 func _process(delta: float) -> void:
 	var over := is_hovered() and is_visible_in_tree()

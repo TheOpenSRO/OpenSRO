@@ -174,15 +174,16 @@ static func reason_address(reason: String) -> String:
 	var at := reason.find("#")
 	return reason.substr(at + 1, reason.length() - at - 2) if at < reason.length() - 1 else ""
 
-const WEEKDAYS := ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
-const MONTHS := ["January", "February", "March", "April", "May", "June", "July", "August",
-	"September", "October", "November", "December"]
+const WEEKDAYS := ["date.sunday", "date.monday", "date.tuesday", "date.wednesday", "date.thursday", "date.friday", "date.saturday"]
+const MONTHS := ["date.january", "date.february", "date.march", "date.april", "date.may", "date.june", "date.july", "date.august",
+	"date.september", "date.october", "date.november", "date.december"]
 
 ## The punishment's end as the client shows it. READ (0x4cf350):
 ## GetDateFormatA(LOCALE_SLONGDATE) + " " + GetTimeFormatA in the user's
 ## locale. Godot has no such call: OURS, Windows' en-US defaults --
 ## "dddd, MMMM d, yyyy" and "h:mm:ss tt", e.g. "Thursday, October 22, 2026
-## 1:05:09 PM" -- whatever the player's locale.
+## 1:05:09 PM"; the order and the clock are the language file's (date.long,
+## date.hours).
 static func long_date(t: Dictionary) -> String:
 	var y := int(t.get("year", 0))
 	var mo := int(t.get("month", 0))
@@ -199,7 +200,10 @@ static func long_date(t: Dictionary) -> String:
 	var h12 := h % 12
 	if h12 == 0:
 		h12 = 12
-	return "%s, %s %d, %d %d:%02d:%02d %s" % [WEEKDAYS[wd], MONTHS[mo - 1], d, y, h12, mi, s, "AM" if h < 12 else "PM"]
+	var time := "%d:%02d:%02d %s" % [h12, mi, s, "AM" if h < 12 else "PM"]
+	if Locale.t("date.hours") == "24":
+		time = "%02d:%02d:%02d" % [h, mi, s]
+	return Locale.t("date.long", {"weekday": Locale.t(WEEKDAYS[wd]), "month": Locale.t(MONTHS[mo - 1]), "day": d, "year": y, "time": time})
 
 ## The text for a 0xA103 refusal (READ: vslot_018 0x4cf7a0): 1 "(C9)", 2 and
 ## 3 "(C10)", 4 full, 5 the IP limit, 6 BILLING_FAILED; others nothing.

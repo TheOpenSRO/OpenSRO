@@ -443,6 +443,8 @@ func _test_swap() -> void:
 	_check(bad.is_empty(), "every tab's parts lie inside the window, above the note (%s)" % str(bad.slice(0, 4)))
 	_check(tabs == ["potion", "skills", "hunt", "pickup", "town", "party"] and bool(_in(form, "MacroTab_party").get_meta("selected"))
 		and not bool(_in(form, "MacroTab_potion").get_meta("selected")), "a tab shows its page and lights itself (%s)" % str(tabs))
+	_check(MacroForm.tab_widths([80.0, 90.0], 200.0) == [80.0, 90.0] and MacroForm.tab_widths([80.0, 150.0, 200.0], 300.0) == [80.0, 110.0, 110.0],
+		"tabs too wide for the window: the widest give way")
 	_press_in(form, MacroForm.CANCEL_NODE)
 	_check(_win.settings_window() == null and _win.visible and _disk() == "<none>", "Cancel: the settings window goes, the Macro window is back, nothing written")
 	form = _configure("potion")
@@ -577,7 +579,7 @@ func _test_characters() -> void:
 	f.close()
 	await _open()
 	var box := _win.ask_box()
-	_check(box != null and (box.get_node("Message") as Label).text == BotWindow.ASK_OLD and not FileAccess.file_exists(one),
+	_check(box != null and (box.get_node("Message") as Label).text == Locale.t(BotWindow.ASK_OLD) and not FileAccess.file_exists(one),
 		"a character without a profile is asked about the old shared one, and nothing is taken yet")
 	if box == null:
 		_teardown()

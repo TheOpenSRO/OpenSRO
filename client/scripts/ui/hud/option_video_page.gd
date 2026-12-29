@@ -627,18 +627,18 @@ func _enabled(entry: int) -> bool:
 ## Why a row is greyed, for its tooltip.
 static func unavailable_reason(entry: int) -> String:
 	if entry in [VideoOptions.SSAO, VideoOptions.BLOOM, VideoOptions.FILTERING, VideoOptions.TEXTURE]:
-		var what := {VideoOptions.SSAO: "ambient occlusion pass", VideoOptions.BLOOM: "glow pass",
-			VideoOptions.FILTERING: "multisampling (it draws the same picture)", VideoOptions.TEXTURE: "texture mipmap bias (it draws the same picture)"}
-		return "Needs the Forward+ renderer: the Compatibility renderer running now has no %s." % what[entry]
+		var what := {VideoOptions.SSAO: "video.has_ssao", VideoOptions.BLOOM: "video.has_bloom",
+			VideoOptions.FILTERING: "video.has_msaa", VideoOptions.TEXTURE: "video.has_bias"}
+		return Locale.t("video.needs_forward", {"what": Locale.t(what[entry])})
 	if entry == VideoOptions.RENDERER:
 		var running := "Forward+" if VideoOptions.forward_plus_running() else "Compatibility"
 		if VideoOptions.renderer_choice_script() == null:
-			return "This build cannot record a renderer choice (round 693's RendererChoice); running: %s." % running
-		return "Only an exported game reads the renderer choice (override.cfg beside it); running: %s." % running
+			return Locale.t("video.cannot_record", {"renderer": running})
+		return Locale.t("video.only_exported", {"renderer": running})
 	if entry == VideoOptions.GRAPHICS_API:
 		if not available(entry):
-			return "Only an exported game reads the graphics API choice (override.cfg beside it); running: %s." % RendererChoice.driver_name(RendererChoice.running_driver())
-		return "The Compatibility renderer chosen above draws with OpenGL; this row is Forward+'s."
+			return Locale.t("video.api_only_exported", {"api": RendererChoice.driver_name(RendererChoice.running_driver())})
+		return Locale.t("video.api_opengl")
 	return ""
 
 ## The tooltip of a row: its own text from the table, and what this client
@@ -649,31 +649,31 @@ func tooltip_of(entry: int) -> String:
 	var ours := ""
 	match entry:
 		VideoOptions.BLOOM:
-			ours = "The original's bloom: the bright parts blurred over a slightly darkened picture."
+			ours = Locale.t("video.tip_bloom")
 		VideoOptions.SSAO:
-			ours = "Screen-space ambient occlusion (this client's own option). A light effect here: the ground and most buildings are drawn with their own lighting, which ambient occlusion cannot darken."
+			ours = Locale.t("video.tip_ssao")
 		VideoOptions.FILTERING:
-			ours = "Multisample anti-aliasing (2x); a small change on screen."
+			ours = Locale.t("video.tip_msaa")
 		VideoOptions.TEXTURE:
-			ours = "A mipmap bias: it reaches only textures with mipmaps, and most world textures here have none yet, so it changes little."
+			ours = Locale.t("video.tip_texture")
 		VideoOptions.FOG:
-			ours = "Temporary, for comparing: On draws the original's distance fog (its own start, end and colour for the zone); Off draws none. The original always has it."
+			ours = Locale.t("video.tip_fog")
 		VideoOptions.NIGHT:
-			ours = "This client's own option. Original draws the night exactly as the zone's own lighting sets it, which in many zones is nearly as bright as day; Dim and Dark lower the world's light after sunset to a half and to under a third of the zone's noon light."
+			ours = Locale.t("video.tip_night")
 		VideoOptions.SUN_SHADOWS:
-			ours = "This client's own option, with Shadow Detail on Detail: the shadows turn with the sun through the day (long at dawn and dusk, short at noon) and fall faintly from the moon at night. Off keeps the original's one fixed shadow direction."
+			ours = Locale.t("video.tip_sun_shadows")
 		VideoOptions.JOB_TITLES:
-			ours = "This client's own option. On: a player in a job suit shows the job's class title left of the name and the job mark right of it. Off: the original's plate, with the mark left of the name and no title."
+			ours = Locale.t("video.tip_job_titles")
 		VideoOptions.RENDERER:
-			ours = "Forward+ (DirectX 12 or Vulkan) or Compatibility (OpenGL). Takes effect at the next start."
+			ours = Locale.t("video.tip_renderer")
 		VideoOptions.GRAPHICS_API:
 			ours = graphics_api_tooltip()
 		VideoOptions.UI_SCALE:
 			ours = ui_scale_tooltip()
 		VideoOptions.WATER_REFLECTION:
-			ours = "Takes effect at the next login."
+			ours = Locale.t("video.next_login")
 		VideoOptions.METAL, VideoOptions.LIGHT, VideoOptions.DYNAMIC_ANIMATION, VideoOptions.FRIEND_ENEMY:
-			ours = "Kept, but this client does not draw it yet."
+			ours = Locale.t("video.not_drawn")
 	if not _enabled(entry):
 		ours = (ours + " " if ours != "" else "") + unavailable_reason(entry)
 	return (tip + ("\n" if tip != "" and ours != "" else "") + ours).strip_edges()
@@ -683,22 +683,22 @@ func tooltip_of(entry: int) -> String:
 static func graphics_api_tooltip(os_name: String = OS.get_name()) -> String:
 	var def := RendererChoice.default_driver(os_name)
 	var why := RendererChoice.chip_default_reason(def, os_name)
-	var s := "This client's own option: what the Forward+ renderer draws through. This PC's default is %s%s; the other is a choice. Takes effect at the next start." % [
-		RendererChoice.driver_name(def), " (%s)" % why if why != "" else ""]
-	s += " On some NVIDIA drivers Vulkan crashes when the window is resized by dragging its edge; on Intel HD/UHD Graphics 5xx-6xx DirectX 12 can stop the graphics driver."
-	return s + " Running now: %s." % RendererChoice.driver_name(RendererChoice.running_driver())
+	return Locale.t("video.tip_api", {"api": RendererChoice.driver_name(def) + (" (%s)" % why if why != "" else ""),
+		"running": RendererChoice.driver_name(RendererChoice.running_driver())})
 
 ## A Graphics API choice's text: the driver's name, and "(default)" on this
 ## machine's default (round 891: DirectX 12, or Vulkan on an Intel Gen9 chip).
 static func graphics_api_label(driver: String, os_name: String = OS.get_name()) -> String:
-	return RendererChoice.driver_name(driver) + (" (default)" if driver == RendererChoice.default_driver(os_name) else "")
+	return RendererChoice.driver_name(driver) + (" (%s)" % Locale.t("video.default") if driver == RendererChoice.default_driver(os_name) else "")
 
 func _label_of(entry: int) -> String:
 	if entry == VideoOptions.UI_SCALE:
 		return ui_scale_label()
 	var row := VideoOptions.row_of(entry)
 	var fb: Array = row.get("fallback", [])
-	var s := text(String(row.get("label", "")), fb[0] if fb.size() > 0 else "")
+	var key := String(row.get("label", ""))
+	var s: String = fb[0] if fb.size() > 0 else ""
+	s = Locale.t(s) if key == "" else text(key, s) # a row of our own holds its texts' names
 	s = s.strip_edges().trim_suffix(":")
 	if entry == VideoOptions.BLOOM:
 		s += " (Glow)"
@@ -722,7 +722,7 @@ func _choices_of(entry: int) -> PackedStringArray:
 	for i in keys.size():
 		var f: String = fb[i + 1] if i + 1 < fb.size() else ""
 		var k: String = keys[i]
-		out.append(f if k == "" or k.is_valid_int() else text(k, f))
+		out.append(Locale.t(f) if k == "" and f.contains(".") else (f if k == "" or k.is_valid_int() else text(k, f)))
 	return out
 
 ## The value a row shows.
@@ -815,11 +815,11 @@ func ui_scale_too_big() -> bool:
 ## choice is held back -- the longest wording that fits the label's record
 ## (141 wide in the file; MEASURED in the live run).
 func ui_scale_label() -> String:
-	var base := "UI Scale"
+	var base := Locale.t("video.ui_scale")
 	if not ui_scale_too_big():
 		return base
 	var held := UiScaleChoices.label(UiScaleChoices.snap(ui_scale_choice / 100.0))
-	var options := ["%s (%s won't fit)" % [base, held], "%s (%s: too big)" % [base, held], "%s (%s!)" % [base, held]]
+	var options := ["%s (%s)" % [base, Locale.t("video.wont_fit", {"scale": held})], "%s (%s)" % [base, Locale.t("video.too_big", {"scale": held})], "%s (%s!)" % [base, held]]
 	var n := slot_of(VideoOptions.UI_SCALE)
 	var label := _slots[n][0] as Label if n >= 0 else null
 	var font := _builder.font_at(0) if _builder != null else null
@@ -835,12 +835,12 @@ func ui_scale_label() -> String:
 
 func ui_scale_tooltip() -> String:
 	var t := ui_scale_target()
-	var lines := "This client's own option: the size of the whole interface, in Windows' display-scale steps. 100% is the original's size."
-	lines += "\nOnly the scales that leave the original's smallest screen, %d x %d, are offered: up to %s in a %d x %d window." % [
-		VideoOptions.MIN_VIEW.x, VideoOptions.MIN_VIEW.y, UiScaleChoices.label(int(ui_scale_offered()[-1])), t.x, t.y]
+	var lines := Locale.t("video.tip_scale")
+	lines += "\n" + Locale.t("video.tip_scale_offered", {"smallest": "%d x %d" % [VideoOptions.MIN_VIEW.x, VideoOptions.MIN_VIEW.y],
+		"scale": UiScaleChoices.label(int(ui_scale_offered()[-1])), "window": "%d x %d" % [t.x, t.y]})
 	if ui_scale_too_big():
-		lines += "\n%s is chosen; %s is used until the window is large enough for it." % [
-			UiScaleChoices.label(UiScaleChoices.snap(ui_scale_choice / 100.0)), UiScaleChoices.label(ui_scale_shown())]
+		lines += "\n" + Locale.t("video.tip_scale_held", {"chosen": UiScaleChoices.label(UiScaleChoices.snap(ui_scale_choice / 100.0)),
+			"used": UiScaleChoices.label(ui_scale_shown())})
 	return lines
 
 ## The game window changed size while the window is open: the row offers
@@ -948,19 +948,17 @@ func store() -> VideoOptions:
 			var err: int = int(rc.call("choose", renderer_choice))
 			var name := "Compatibility" if renderer_choice == "gl_compatibility" else "Forward+"
 			if err == OK:
-				notice = "Renderer: %s from the next start." % name
+				notice = Locale.t("video.renderer_next", {"renderer": name})
 			else:
-				notice = "Renderer: could not record %s for the next start (%s, error %d) -- the game's folder may be read-only." % [
-					name, str(rc.call("override_path")), err]
+				notice = Locale.t("video.renderer_failed", {"renderer": name, "file": str(rc.call("override_path")), "error": err})
 		# Round 889: the graphics API, the same way (RendererChoice.choose_driver).
 		var cur_drv := RendererChoice.chosen_driver()
 		var eff_drv := cur_drv if cur_drv != "" else RendererChoice.default_driver()
 		if driver_choice != "" and driver_choice != eff_drv:
 			var derr := RendererChoice.choose_driver(driver_choice)
 			var dname := RendererChoice.driver_name(driver_choice)
-			var dline := ("Graphics API: %s from the next start." % dname) if derr == OK else (
-				"Graphics API: could not record %s for the next start (%s, error %d) -- the game's folder may be read-only." % [
-					dname, RendererChoice.override_path(), derr])
+			var dline := (Locale.t("video.api_next", {"api": dname})) if derr == OK else (
+				Locale.t("video.api_failed", {"api": dname, "file": RendererChoice.override_path(), "error": derr}))
 			notice = (notice + " " if notice != "" else "") + dline
 	var stored := edit.duplicate_options()
 	stored.notice = notice

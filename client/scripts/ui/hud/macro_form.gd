@@ -44,7 +44,7 @@ const NOTE_H := 28.0
 const SAVE_NODE := "MacroSave"
 const CANCEL_NODE := "MacroCancel"
 const NOTE_NODE := "MacroNote"
-const HERE := "Here"
+const HERE := "macro.here"
 const GROUP_FRAME := "interface\\frame\\frameg_wnd_"
 const HEAD_BAR := "interface\\ifcommon\\com_bar02_"
 
@@ -81,11 +81,16 @@ func build_form(builder: UiBuilder, title: String, the_fields: Dictionary, where
 	if not build_frame(builder, Vector2(WIDTH, height), title, "MacroForm"):
 		return false
 	var x := LEFT
+	var wanted := MacroSpecs.TABS.map(func(t: Array) -> float:
+		return maxf(TAB_MIN_W, text_width(text_of(String(t[1]), String(t[2]))) + TAB_PAD))
+	var widths := tab_widths(wanted, content_w - TAB_GAP * (wanted.size() - 1))
 	for t in MacroSpecs.TABS:
 		var tab_id := String(t[0])
 		var words := text_of(String(t[1]), String(t[2]))
-		var w := maxf(TAB_MIN_W, text_width(words) + TAB_PAD)
+		var w: float = widths[_tabs.size()]
 		var b := tab(panel_root, "MacroTab_" + tab_id, Rect2(x, TAB_Y, w, TAB_H), words, false)
+		if w < wanted[_tabs.size()]:
+			LabelPeek.cut(b.get_node("Title") as Label, w - TAB_PAD * 0.5, 0.0)
 		b.pressed.connect(func() -> void: show_tab(tab_id))
 		_tabs.append([tab_id, b])
 		x += w + TAB_GAP
@@ -120,6 +125,21 @@ func build_form(builder: UiBuilder, title: String, the_fields: Dictionary, where
 	show_tab(first_tab if _pages.has(first_tab) else String(MacroSpecs.TABS[0][0]))
 	_settle()
 	return true
+
+## The tabs' widths in `room`: as wanted when they fit, else the widest are
+## made equal and narrower until they do (long languages; round 1276).
+static func tab_widths(wanted: Array, room: float) -> Array:
+	var ordered := wanted.duplicate()
+	ordered.sort()
+	var left := room
+	var most := INF
+	for i in ordered.size():
+		var each := left / (ordered.size() - i)
+		if ordered[i] > each:
+			most = floorf(each)
+			break
+		left -= ordered[i]
+	return wanted.map(func(w: float) -> float: return minf(w, most))
 
 ## Shows a tab's page and lights its tab.
 func show_tab(tab_id: String) -> void:
@@ -158,7 +178,7 @@ func _radio_choices(row: Dictionary) -> Array:
 			if MacroSpecs.same(c[2], v):
 				found = true
 		if not found:
-			choices.append(["", "%s (as written)" % str(MacroSpecs.whole(v)), MacroSpecs.whole(v)])
+			choices.append(["", Locale.t("macro.as_written", {"value": str(MacroSpecs.whole(v))}), MacroSpecs.whole(v)])
 	return choices
 
 func _area_labels() -> Array:
@@ -167,7 +187,7 @@ func _area_labels() -> Array:
 		out.append(text_of("UIIT_STT_SRO_MACRO_AUTO_HUNTING_AREA_%dM" % (int(r) / 10), "%d m" % r))
 	var area: Variant = MacroSpecs.get_at(fields, "hunt.area")
 	if area is Dictionary and area.get("radius") != null and not MacroSpecs.RANGES.has(MacroSpecs.whole(area["radius"])):
-		out.append("%s m (as written)" % str(MacroSpecs.whole(area["radius"])))
+		out.append(Locale.t("macro.radius_as_written", {"value": str(MacroSpecs.whole(area["radius"]))}))
 	return out
 
 ## Whether the area is written in the map's own units (x and z), which this
@@ -290,7 +310,7 @@ func _build_row(page: Control, row: Dictionary, lx: float, fx: float, y: float, 
 	var bare := bool(row.get("bare", false))
 	var v: Variant = MacroSpecs.get_at(fields, path) if path != "" else null
 	if not bare and kind != "check":
-		label(page, name + "Label", Rect2(lx, y + 4.0, fx - lx - 4.0, 16.0), _words(row))
+		LabelPeek.cut(label(page, name + "Label", Rect2(lx, y + 4.0, fx - lx - 4.0, 16.0), _words(row)), fx - lx - 4.0, 0.0)
 	match kind:
 		"check":
 			var on := bool(v) if v != null else bool(row.get("default", false))
@@ -314,11 +334,10 @@ func _build_row(page: Control, row: Dictionary, lx: float, fx: float, y: float, 
 			return {"radios": made[0], "choices": choices}
 		"area":
 			if _area_in_map_units():
-				var note := "Set in the map's own units (x and z). Change it on the Profile page."
+				var note := Locale.t("macro.own_units")
 				var circle: Dictionary = MacroSpecs.get_at(fields, "hunt.area")
 				if circle.has("dungeon"):
-					note = "Dungeon %d, X %d, Z %d, radius %s m. Right-click the map to change it." % [
-						int(circle.dungeon), int(circle.x), int(circle.z), str(float(circle.radius) / 10.0)]
+					note = Locale.t("macro.dungeon_place", {"dungeon": int(circle.dungeon), "x": int(circle.x), "z": int(circle.z), "radius": str(float(circle.radius) / 10.0)})
 				var l := label(page, name + "Note", Rect2(fx, y + 3.0, right - fx, ROW_H * 2.0 - 4.0), note)
 				l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 				l.clip_text = false
@@ -334,7 +353,7 @@ func _build_row(page: Control, row: Dictionary, lx: float, fx: float, y: float, 
 			var ex := edit_line(page, name + "X", Rect2(fx + 14.0, y2, NUMBER_W + 8.0, 20.0), MacroSpecs.shown("number", area.get("x")))
 			label(page, name + "YLabel", Rect2(fx + 92.0, y2 + 3.0, 14.0, 16.0), "Y")
 			var ey := edit_line(page, name + "Y", Rect2(fx + 106.0, y2, NUMBER_W + 8.0, 20.0), MacroSpecs.shown("number", area.get("y")))
-			var here := small_button(page, name + "Here", HERE, Vector2(right - BotWindow.SMALL_BUTTON_SIZE.x, y2 - 2.0))
+			var here := small_button(page, name + "Here", Locale.t(HERE), Vector2(right - BotWindow.SMALL_BUTTON_SIZE.x, y2 - 2.0))
 			if here != null:
 				here.pressed.connect(func() -> void: _put_here(ex, ey))
 			return {"radios": made[0], "x": ex, "y": ey, "radius": area.get("radius")}
@@ -352,7 +371,7 @@ func _build_row(page: Control, row: Dictionary, lx: float, fx: float, y: float, 
 func _put_here(ex: CifEdit, ey: CifEdit) -> void:
 	var at: Variant = where_now.call() if where_now.is_valid() else null
 	if at == null:
-		say("The minimap shows no X and Y here (a dungeon): type them.")
+		say(Locale.t("macro.type_xy"))
 		return
 	ex.text = str(int(at.x))
 	ey.text = str(int(at.y))
@@ -414,7 +433,7 @@ func collect() -> Variant:
 				var ty := (c["y"] as CifEdit).text.strip_edges()
 				if not tx.is_valid_int() or not ty.is_valid_int():
 					show_tab(String(_row_tabs[i]))
-					return "%s: the centre's X and Y are needed (Here takes where the character stands)." % _words(row)
+					return Locale.t("macro.centre_needed", {"what": _words(row)})
 				MacroSpecs.set_at(out, path, {"x": int(tx), "y": int(ty), "radius": radius})
 			_:
 				var kind := String(row["kind"])

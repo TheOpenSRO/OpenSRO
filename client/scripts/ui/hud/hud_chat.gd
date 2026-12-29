@@ -937,12 +937,12 @@ func add_chat(type: int, name: String, message: String, sent: bool = false, colo
 const STARTING_MSG_COLOR := 0xffdbc99b
 ## The last row names the server played on (the user's request):
 ## NetClient.server_name, else "OpenSRO".
-const STARTING_MSG := "Make your way as a Trader, Hunter, or Thief on a grand journey\n across the wide open Silk Road.\nGrow into a true adventurer\n as you earn fortune and fame\n along the Silk Road.\n Have a great time in %s."
+const STARTING_MSG := "chat.welcome"
 const STARTING_MSG_DEFAULT_SERVER := "OpenSRO"
 
 static func starting_message(server_name: String) -> String:
 	var shown := server_name.strip_edges()
-	return STARTING_MSG % (shown if shown != "" else STARTING_MSG_DEFAULT_SERVER)
+	return Locale.t(STARTING_MSG) % (shown if shown != "" else STARTING_MSG_DEFAULT_SERVER)
 
 func add_starting_message(server_name: String = "") -> bool:
 	_add_to(lists_for(TYPE_SYSTEM), starting_message(server_name), argb(STARTING_MSG_COLOR))
@@ -1292,7 +1292,7 @@ func refusal_text(code: int, target: String) -> String:
 		0xf002:
 			return group_refusal(TYPE_ACADEMY)
 		0xf003:
-			return "No global chatting item in that slot."
+			return Locale.t("chat.no_global")
 		0xf005:
 			# Round 904: the server's global-chat level minimum, in the
 			# words of the item-use refusal it stands for (0x186c).

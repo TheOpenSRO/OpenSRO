@@ -44,7 +44,7 @@ const REFUSAL_KEY := "UIIT_MSG_SKILL_USE_FAIL_CANT_ATTACK_TEMPORARILY"
 const SERVER_REFUSAL := "cannot attack while untouchable"
 
 ## OURS: the words when the archive has no REFUSAL_KEY.
-const FALLBACK_TEXT := "You cannot attack or be attacked for a moment after arriving."
+const FALLBACK_TEXT := "world.arriving"
 
 ## Whether this player's own skill use is refused in body mode `own_mode`
 ## (READ, FUN_0081ba10 at 0x81ba58).
@@ -61,13 +61,13 @@ static func refuses_attack_on_player(own_mode: int) -> bool:
 static func flashes(own: bool, value: int) -> bool:
 	return own and value != 0
 
-## The refusal's line: the archive's REFUSAL_KEY text, else FALLBACK_TEXT.
+## The refusal's line: the archive's REFUSAL_KEY text, else Locale.t(FALLBACK_TEXT).
 static func refusal_text(table) -> String:
 	if table != null and table.has(REFUSAL_KEY):
 		var text: String = String(table.get_text(REFUSAL_KEY)).strip_edges()
 		if text != "" and text != REFUSAL_KEY:
 			return text
-	return FALLBACK_TEXT
+	return Locale.t(FALLBACK_TEXT)
 
 ## Round 1108: the refusals this server words itself, by the archive's text
 ## the original shows for the same case (its error dispatcher c:0x7b8b40:

@@ -148,16 +148,16 @@ static func pick_up_line(code: int, table: UiTextTable) -> String:
 			# client invented and the server never gave (playtest 2026-09-20).
 			# The server answered 0x1839 for this until round 493; it now
 			# answers the engine's own 3.
-			return resolve(code, table, "That drop is no longer there.")
+			return resolve(code, table, Locale.t("error.drop_gone"))
 		GroundItemsNet.ERR_CANNOT_PICK:
-			return resolve(code, table, "That item cannot be picked up.")
+			return resolve(code, table, Locale.t("error.not_pickable"))
 		GroundItemsNet.ERR_NOT_OWNER:
-			return resolve(code, table, "That drop still belongs to someone else.")
+			return resolve(code, table, Locale.t("error.drop_owned"))
 		GroundItemsNet.ERR_BUSY:
-			return resolve(code, table, "Someone else is picking that up.")
+			return resolve(code, table, Locale.t("error.drop_taken"))
 		GroundItemsNet.ERR_TOO_FAR:
-			return resolve(code, table, "That drop is out of reach.")
-	return resolve(code, table, "Could not pick that up (code 0x%x)." % code)
+			return resolve(code, table, Locale.t("error.drop_far"))
+	return resolve(code, table, Locale.t("error.pickup", {"code": "0x%x" % code}))
 
 ## The repair refusal in words. The codes are server/internal/repair's
 ## (docs/protocol/durability.md): 0x1c07 not enough gold, 0x1c09 nothing
@@ -181,16 +181,16 @@ static func repair_line(code: int, table: UiTextTable) -> String:
 		4, 5:
 			return interaction_line(code, table)
 		0x1c07:
-			return resolve(code, table, "Not enough gold.")
+			return resolve(code, table, Locale.t("error.no_gold"))
 		0x1c0b:
-			return resolve(code, table, "You are busy with something else.")
+			return resolve(code, table, Locale.t("error.busy"))
 		0x1c09:
-			return resolve(code, table, "Nothing needs repairing.")
+			return resolve(code, table, Locale.t("error.nothing_to_repair"))
 		0x1c11:
-			return resolve(code, table, "That item cannot be repaired.")
+			return resolve(code, table, Locale.t("error.not_repairable"))
 		0x1c12:
-			return resolve(code, table, "That item cannot be revived.")
-	return resolve(code, table, "Repair refused (code 0x%x)." % code)
+			return resolve(code, table, Locale.t("error.not_revivable"))
+	return resolve(code, table, Locale.t("error.repair", {"code": "0x%x" % code}))
 
 ## A guild level-up refusal in words (round 528). The codes are
 ## CGuild::HandleLevelUp's (0x5c63d0; server/internal/guild, CheckLevelUp):
@@ -210,14 +210,14 @@ static func guild_level_up_line(code: int, table: UiTextTable, fallback: String)
 static func grant_name_line(code: int, table: UiTextTable) -> String:
 	match code:
 		0x4c0d:
-			return "You are not in a guild."
+			return Locale.t("error.no_guild")
 		0x4c51:
-			return "A guild must be level 4 to grant names."
+			return Locale.t("error.grant_level")
 		0x4c1e:
-			return resolve(code, table, "You can only set your own grant name.")
+			return resolve(code, table, Locale.t("error.grant_own"))
 		0x4c4d:
-			return resolve(code, table, "That grant name is not allowed.")
-	return "The grant name was refused (code 0x%x)." % code
+			return resolve(code, table, Locale.t("error.grant_bad"))
+	return Locale.t("error.grant", {"code": "0x%x" % code})
 
 ## A teleport refusal in words (round 576). The codes are the server's
 ## (server/internal/session/teleport.go): the engine's 0x1c07 not enough gold
@@ -236,15 +236,15 @@ static func grant_name_line(code: int, table: UiTextTable) -> String:
 static func teleport_line(code: int, table: UiTextTable, reason: String) -> String:
 	match code:
 		0x1c07:
-			return resolve(code, table, "Not enough gold.")
+			return resolve(code, table, Locale.t("error.no_gold"))
 		0x1c10:
-			return resolve(code, table, "You cannot teleport with a trade cart.")
+			return resolve(code, table, Locale.t("error.trade_cart"))
 		0x1c14:
-			return resolve(code, table, "A teleport scroll is already working.")
+			return resolve(code, table, Locale.t("error.scroll_working"))
 		0x1c15:
-			return resolve(code, table, "Your level does not allow that destination.")
+			return resolve(code, table, Locale.t("error.teleport_level"))
 		2:
-			return "No such destination."
+			return Locale.t("error.no_destination")
 		4:
 			# Too far (round 642's review: the server's interaction range).
 			# Category 0xd's compare chain gives 4 UIIT_MSG_INTERACTION_FAIL_TOO_FAR
@@ -254,17 +254,17 @@ static func teleport_line(code: int, table: UiTextTable, reason: String) -> Stri
 				var text := table.get_text(TOO_FAR_KEY).strip_edges()
 				if text != "" and text != TOO_FAR_KEY:
 					return text
-			return "You are too far away."
+			return Locale.t("error.too_far")
 		3:
 			# Not near the gate (the region test). Category 0xd sends 3 to its
 			# default (0x7b913a): the real client shows nothing. Our words.
-			return "You are not near that gate."
+			return Locale.t("error.not_at_gate")
 	var own := interaction_line(code, table)
 	if own != "":
 		return own
 	if reason != "":
 		return resolve(code, table, reason)
-	return resolve(code, table, "Teleport refused (code 0x%x)." % code)
+	return resolve(code, table, Locale.t("error.teleport", {"code": "0x%x" % code}))
 
 ## The alchemy window's refusals (round 768). The client's replies 0xB150 /
 ## 0xB151 (0x8729e0 / 0x872cd0) hand a refusal's code to FUN_00778190 under
@@ -333,13 +333,13 @@ const RULE_REFUSED := 0xF934
 ## carries the code after its six bytes (round 940). OURS: a reply with no
 ## code (the gauge not full, as the server sends it) keeps this client's own
 ## line; a scoped rule's 0xF934 has the server's line instead.
-const BERSERK_NOT_FULL := "The berserk gauge is not full yet."
+const BERSERK_NOT_FULL := "error.berserk"
 const BERSERK_BAN_KEY := "UIIT_STT_EU_BAN_TRANS_HAWN"
 
 static func berserk_line(code: int, table: UiTextTable) -> String:
 	match code:
 		0:
-			return BERSERK_NOT_FULL
+			return Locale.t(BERSERK_NOT_FULL)
 		5:
 			return _keyed_text(BERSERK_BAN_KEY, table)
 	return ""
@@ -354,10 +354,10 @@ static func alchemy_line(code: int, table: UiTextTable) -> String:
 			return text
 	match code:
 		2:
-			return "The stone's option cannot be added to this item."
+			return Locale.t("error.stone_option")
 		3:
-			return "That slot is empty."
-	return "Alchemy refused (code 0x%x)." % code
+			return Locale.t("error.slot_empty")
+	return Locale.t("error.alchemy", {"code": "0x%x" % code})
 
 ## The use-item reply's refusals (round 778): the client's handler for 0xb04c,
 ## Item_OnUseItemResult (0x87a7b0), reads a u16 code on a result other than 1
@@ -443,7 +443,7 @@ static func scroll_line(code: int, table: UiTextTable, reason: String) -> String
 			return text
 	if reason != "":
 		return reason
-	return "That cannot be used (code 0x%x)." % code
+	return Locale.t("error.use", {"code": "0x%x" % code})
 
 ## Round 799: the job guild's refusals. READ: every job reply's handler shows
 ## a refusal through FUN_00778190(0x18, code, ...) (0xb0e1 c:0x889100, 0xb0e2,

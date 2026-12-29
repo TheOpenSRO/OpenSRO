@@ -122,7 +122,7 @@ const LIST_TIMEOUT_MS := 5000
 ## What the select screen says then. OURS: no retail text key says this (the
 ## nearest, UIO_MSG_ERROR_SEVER_CONNECT "Failed to connect to server.", is
 ## false here -- the connection is up).
-const LIST_TIMEOUT_TEXT := "The server did not answer the character list -- the client or server may need updating."
+const LIST_TIMEOUT_TEXT := "select.no_list"
 
 ## Watches one outstanding list request: armed when it is sent, cleared by
 ## the answer, expired LIST_TIMEOUT_MS later without one. Times are passed in

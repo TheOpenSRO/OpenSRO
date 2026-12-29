@@ -172,23 +172,23 @@ func _advice() -> void:
 	_check(BlackViewCheck.advice_for(true, "x", RendererChoice.COMPATIBILITY) == "", "under Compatibility: nothing to offer")
 	_check(BlackViewCheck.advice_for(true, "x", "none (headless)") == "", "headless: nothing")
 	for k in [BlackViewCheck.ADVICE_BLACK, BlackViewCheck.ADVICE_DEVICE]:
-		var lines: Array = BlackViewCheck.BOX_LINES[k]
+		var lines: Array = BlackViewCheck.box_lines(k)
 		var longest := 0
 		for l in lines:
 			longest = maxi(longest, String(l).length())
 		_check(lines.size() == 3 and longest <= 66, "%s: three box lines of at most 66 characters (%d)" % [k, longest])
-		_check(String(BlackViewCheck.NOTICE_LINES[k]).contains("Option > Video > Renderer (on restart) > Compatibility"),
+		_check(BlackViewCheck.notice_line(k).contains("Option > Video > Renderer (on restart) > Compatibility"),
 			"%s: the system line names the way in the Option window" % k)
 		# The box's own words never match the device patterns (they reach the log).
-		_check(BlackViewCheck.find_device_loss("\n".join(PackedStringArray(lines)) + "\n" + String(BlackViewCheck.NOTICE_LINES[k])).is_empty(),
+		_check(BlackViewCheck.find_device_loss("\n".join(PackedStringArray(lines)) + "\n" + BlackViewCheck.notice_line(k)).is_empty(),
 			"%s: the advice's own text is not a device loss" % k)
-	_check(BlackViewCheck.YES_LINE.contains("Forward+") and BlackViewCheck.NO_LINE.contains("Compatibility"), "Yes names the way back, No the way there")
+	_check(BlackViewCheck.yes_line().contains("Forward+") and BlackViewCheck.no_line().contains("Compatibility"), "Yes names the way back, No the way there")
 
 func _record() -> void:
 	var p := OS.get_user_data_dir().path_join("black_view_test_override.cfg")
 	DirAccess.remove_absolute(p)
 	var line := BlackViewCheck.record_compatibility(p)
-	_check(line == BlackViewCheck.YES_LINE, "Yes records it (%s)" % line)
+	_check(line == BlackViewCheck.yes_line(), "Yes records it (%s)" % line)
 	_check(RendererChoice.chosen(p) == RendererChoice.COMPATIBILITY, "override.cfg now starts Compatibility")
 	var cfg := ConfigFile.new()
 	cfg.load(p)
@@ -202,7 +202,7 @@ func _record() -> void:
 func _box() -> void:
 	var builder := MsgBoxFixture.builder()
 	var box := MsgBoxInif.new()
-	var lines: Array = BlackViewCheck.BOX_LINES[BlackViewCheck.ADVICE_BLACK]
+	var lines: Array = BlackViewCheck.box_lines(BlackViewCheck.ADVICE_BLACK)
 	_check(box.build_kind(builder, MsgBoxInif.Kind.RENDERER_ADVICE, "RendererAdvice", "", "\n".join(PackedStringArray(lines))), "the advice box builds")
 	_check(box.size == Vector2(500, 144) and box.caption.text == "<UIIT_STT_CONFIRM_BOX>", "box 0x2e's shell and title (%s %s)" % [str(box.size), box.caption.text])
 	_check(box.line(0) == lines[0] and box.line(1) == lines[1] and box.line(2) == lines[2] and box.line(3) == "", "its three lines")

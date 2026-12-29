@@ -1530,7 +1530,7 @@ func list_characters() -> void:
 func _check_list_timeout(now_ms: int) -> void:
 	if _list_watch.expired(now_ms):
 		print("NetClient: no answer to the character list in %d ms" % LobbyNet.LIST_TIMEOUT_MS)
-		character_list_result.emit([], LobbyNet.LIST_TIMEOUT_TEXT)
+		character_list_result.emit([], Locale.t(LobbyNet.LIST_TIMEOUT_TEXT))
 
 ## The retail create (0x7007 action 1): a body, a scale byte, and the chest,
 ## legs, feet and weapon.

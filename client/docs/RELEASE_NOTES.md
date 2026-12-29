@@ -1,5 +1,14 @@
 # Release notes
 
+## v0.1.874 (2026-12-28)
+
+Labels and tabs closer to the original
+
+- In German, Spanish and Turkish, long labels are now shortened exactly as the original does it. Tabs are shortened too, so the names of the inventory pages no longer overlap in Spanish.
+- The bar at the bottom names the skill experience in German, Spanish and Turkish.
+- In the skill window the chosen tab is bold and the weapon tabs you have not chosen are grey, in every language.
+- Only the client changed; no server update is needed.
+
 ## v0.1.873 (2026-12-28)
 
 Long words fit in German, Spanish and Turkish
@@ -202,13 +211,3 @@ A Macro Bot that keeps hunting, and Berserk's own hair
 - The character selection appears sooner after you sign in, most of all on slower PCs.
 - Fewer stutters as the loading screen into the world ends. On slower PCs that screen takes about a second longer for it.
 - Known problem: on one PC the game crashed while loading in 2 of about 510 test runs. We do not know the cause yet.
-
-## v0.1.854 (2026-12-26)
-
-No more falling under bridges, and smoother loading
-
-- You no longer end up under a bridge when you walk onto it, as at Hotan's east gate. The same fault was in more than 800 bridges, ramps and platforms, and is fixed for all of them.
-- If the game and the server disagree about whether you are on a bridge or under it, your character is put back in the right place.
-- The loading screen moves sooner. The longest freeze while entering the world is much shorter.
-- Skill effects and sounds load while you choose a character, so entering the world does not wait for them.
-- Known problem: on some PCs the game still stutters for a second or two as the loading screen lifts. We are working on it.

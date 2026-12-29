@@ -497,7 +497,7 @@ func _build_title_ui(custom_dir: String) -> void:
 	_frame = FrontEndFrame.new()
 	_frame.name = "FrontEndFrame"
 	add_child(_frame)
-	_frame.build(_media, _theme, custom_dir, "Ver %s" % UpdateChecker.CLIENT_VERSION.trim_prefix("v"), _layout)
+	_frame.build(_media, _theme, custom_dir, Locale.t("login.version", {"version": UpdateChecker.CLIENT_VERSION.trim_prefix("v")}), _layout)
 	_build_login_controls()
 	if _languages.size() > 1:
 		_language_button = LanguageButton.new()
@@ -932,7 +932,7 @@ func _build_ui() -> void:
 		# Round 679: the listed server's name and a plain List button (no
 		# archive art without Media.pk2).
 		show_server_field(server_address_edit, _selected, "")
-		_list_button = _text_button("List", Vector2(0, 0))
+		_list_button = _text_button(Locale.t("login.list"), Vector2(0, 0))
 		_list_button.name = "ListButton"
 		_list_button.add_theme_font_size_override("font_size", 13)
 		var h := panel_size.y * SLOT_HEIGHT_FRAC
@@ -951,17 +951,17 @@ func _build_ui() -> void:
 	buttons.size = Vector2(panel_size.x, 44.0)
 	panel.add_child(buttons)
 
-	login_button = _text_button("Connect", Vector2(140.0, 40.0))
+	login_button = _text_button(Locale.t("login.connect"), Vector2(140.0, 40.0))
 	login_button.pressed.connect(_on_login_pressed)
 	buttons.add_child(login_button)
 
-	var exit_button := _text_button("Exit", Vector2(120.0, 40.0))
+	var exit_button := _text_button(Locale.t("login.exit"), Vector2(120.0, 40.0))
 	exit_button.pressed.connect(func(): get_tree().quit())
 	buttons.add_child(exit_button)
 
 	# Register kept as a small link under the buttons -- the original has a
 	# separate flow, but a tester needs to make an account first.
-	var reg := _text_button("Register a new account", Vector2(220.0, 30.0))
+	var reg := _text_button(Locale.t("login.register"), Vector2(220.0, 30.0))
 	reg.flat = true
 	reg.add_theme_font_size_override("font_size", 13)
 	reg.add_theme_color_override("font_color", Color(0.86, 0.78, 0.5))
@@ -1162,7 +1162,7 @@ func _on_register_pressed() -> void:
 	if _busy:
 		return
 	if username_edit.text.is_empty() or password_edit.text.is_empty():
-		_note("Username and password are required.")
+		_note(Locale.t("login.required"))
 		return
 	_pending_action = "register"
 	_connect_and_send()
@@ -1198,12 +1198,12 @@ func _connect_and_send() -> void:
 	if legacy:
 		print("LOGIN: '%s' is a legacy server -- nothing sent on this project's wire" % _selected.name)
 		if _pending_action == "register":
-			_note("'%s' speaks the original protocol: accounts are made on its own site." % _selected.name)
+			_note(Locale.t("login.original_accounts", {"server": _selected.name}))
 		return
 	var address := _parse_server_address(_target_address())
 	if address.is_empty():
 		# OURS: retail has no typed address; one that does not parse says so.
-		_note("Enter a valid server address, e.g. 192.168.1.23:15779")
+		_note(Locale.t("login.bad_address"))
 		return
 	if _server_list != null and is_instance_valid(_server_list):
 		_server_list.close()
@@ -1277,8 +1277,7 @@ func _login_legacy() -> void:
 	if not _client_info.has("content_id"):
 		# OURS: without the archive's content id and version a legacy
 		# gateway cannot be asked at all.
-		_note("'%s' speaks the original protocol, which needs Media.pk2's content id and version: %s" % [
-			_selected.name, _client_info.get("error", "")])
+		_note(Locale.t("login.no_client_info", {"server": _selected.name, "reason": _client_info.get("error", "")}))
 		return
 	if _server_list != null and is_instance_valid(_server_list):
 		_server_list.close()
@@ -1347,7 +1346,7 @@ func _send_pending_action() -> void:
 		NetClient.gateway_login(_own_content_id(), username, password, 0)
 	elif _pending_action == "register":
 		if username.is_empty() or password.is_empty():
-			_note("Username and password are required.")
+			_note(Locale.t("login.required"))
 			return
 		_note("Registering...")
 		NetClient.register_account(username, password)
@@ -1465,11 +1464,11 @@ func _on_login_result(ok: bool, reason: String) -> void:
 	if ok:
 		_enter_select("OpLogin ok")
 	else:
-		_note("Login failed: %s" % reason)
+		_note(Locale.t("login.failed", {"reason": reason}))
 
 func _on_register_result(ok: bool, reason: String) -> void:
 	if ok:
-		_note("Registered - you can log in now.")
+		_note(Locale.t("login.registered"))
 	else:
-		_note("Registration failed: %s" % reason)
+		_note(Locale.t("login.registration_failed", {"reason": reason}))
 		UiSounds.error_box("login screen: registration refused")

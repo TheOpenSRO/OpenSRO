@@ -10,6 +10,8 @@
 # 10 cores, so they run side by side here. A suite fails on a non-zero exit
 # (124: the timeout) or on its own FAIL, FAILURES, Parse Error or SCRIPT ERROR
 # lines, exactly as before; the output keeps `remote_godot.sh`'s wording.
+# The suites read the texts in English, whatever language is saved on this machine.
+export OPENSRO_LANGUAGE=en
 set -uo pipefail
 dir="$1" godot="$2" jobs="$3" limit="$4"
 out="$(mktemp -d /var/tmp/suites.XXXXXX)"

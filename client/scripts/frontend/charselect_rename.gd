@@ -59,7 +59,7 @@ func open_for(char_name: String) -> void:
 	box = HudCosBox.new()
 	if not box.build_rename_input(_builder):
 		box = null
-		_line("Enter the new name of your character.")
+		_line(Locale.t("select.new_name"))
 		return
 	box.accepted.connect(_on_typed)
 	# Round 848: the box's edit is the layout's, so already a CifEdit
@@ -77,7 +77,7 @@ func _on_typed(new_name: String) -> void:
 	new_name = new_name.strip_edges()
 	var err := CharCreateModel.name_error(new_name, NameFilter.shared(_media) if _media != null else null)
 	if err != "":
-		_line(_text(err, "That character name is unavailable."))
+		_line(_text(err, Locale.t("select.name_taken")))
 		open_for.call_deferred(_char)
 		return
 	print("SELECT: rename %s -> %s" % [_char, new_name])
@@ -86,12 +86,12 @@ func _on_typed(new_name: String) -> void:
 func _on_rename_result(ok: bool, code: int, new_name: String) -> void:
 	if ok:
 		print("SELECT: renamed %s -> %s" % [_char, new_name])
-		_line("Your character's name is now %s." % new_name)
+		_line(Locale.t("select.renamed", {"name": new_name}))
 		name_changed.emit(new_name)
 		return
 	var why := LobbyNet.code_text(code, NetClient.lobby_text) if code != ServiceNet.RENAME_NOT_PENDING else ""
 	if why == "" or code == 0x410:
-		why = _text("UIIT_MSG_ITEM_CHANGE_NAME_CANNOT", "That character name is unavailable.")
+		why = _text("UIIT_MSG_ITEM_CHANGE_NAME_CANNOT", Locale.t("select.name_taken"))
 	print("SELECT: rename refused (0x%x): %s" % [code, why])
 	_line(why)
 	if code != ServiceNet.RENAME_NOT_PENDING:

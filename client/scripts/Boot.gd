@@ -129,7 +129,7 @@ func _on_update_available(tag: String, download_url: String) -> void:
 	var box := FrontMessageBox.new()
 	layer.add_child(box)
 	box.build(media, FrontMessageBox.load_text_table(media),
-		UPDATE_LINE_1 % tag, UPDATE_LINE_2)
+		Locale.t(UPDATE_LINE_1) % tag, Locale.t(UPDATE_LINE_2))
 	UiSounds.play("snd_window_open", "update prompt")
 	print("OpenSRO: update %s offered (FrontMessageBox)" % tag)
 	box.accepted.connect(func():
@@ -142,8 +142,8 @@ func _on_update_available(tag: String, download_url: String) -> void:
 		_proceed_to_login())
 
 ## The update prompt's two lines (OURS).
-const UPDATE_LINE_1 := "A new version (%s) is available."
-const UPDATE_LINE_2 := "Download and restart now?"
+const UPDATE_LINE_1 := "update.available"
+const UPDATE_LINE_2 := "update.ask"
 
 func _proceed_to_login() -> void:
 	# QA hook (round 668): stop here instead of opening Login, so an

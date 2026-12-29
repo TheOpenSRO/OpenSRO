@@ -431,7 +431,7 @@ func on_answer(cmd: int, code: int, v: Dictionary) -> void:
 		_line("UIIT_MSG_FORT_STRUCTURE_OPERATE_FAIL", "It is not allowed to operate [%s].", [_text("SN_STRUCTURE_GATE_PULLEY", "Gate pulley")])
 		return
 	if code != 0:
-		_line(ERRORS.get(code, ""), "The fortress refused that (0x%x)." % code)
+		_line(ERRORS.get(code, ""), Locale.t("error.fortress", {"code": "0x%x" % code}))
 		return
 	if cmd >= FortressNet.CMD_FORGE_INFO and cmd <= FortressNet.CMD_FORGE_COLLECT + FortressNet.CMD_TRAINER:
 		_on_forge(cmd, v)

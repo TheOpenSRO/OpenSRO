@@ -98,83 +98,83 @@ static func page(tab: String) -> Array:
 	match tab:
 		"potion":
 			return [
-				[{"label": "Character", "rows": [
-					{"kind": "number", "label": "HP potion below", "path": "potions.health_below", "unit": "% HP"},
-					{"kind": "number", "label": "MP potion below", "path": "potions.mana_below", "unit": "% MP"},
-					{"kind": "number", "label": "Vigor potion below", "path": "potions.vigor_health_below", "unit": "% HP"},
-					{"kind": "number", "label": "Vigor potion below", "path": "potions.vigor_mana_below", "unit": "% MP"},
-					{"kind": "check", "label": "Universal Pill for a state it cures", "path": "potions.universal_pill"},
-					{"kind": "check", "label": "Purification Pill for a state it cures", "path": "potions.purification_pill"},
+				[{"label": Locale.t("macro.character"), "rows": [
+					{"kind": "number", "label": Locale.t("macro.hp_below"), "path": "potions.health_below", "unit": "% HP"},
+					{"kind": "number", "label": Locale.t("macro.mp_below"), "path": "potions.mana_below", "unit": "% MP"},
+					{"kind": "number", "label": Locale.t("macro.vigor_below"), "path": "potions.vigor_health_below", "unit": "% HP"},
+					{"kind": "number", "label": Locale.t("macro.vigor_below"), "path": "potions.vigor_mana_below", "unit": "% MP"},
+					{"kind": "check", "label": Locale.t("macro.universal_pill"), "path": "potions.universal_pill"},
+					{"kind": "check", "label": Locale.t("macro.purification_pill"), "path": "potions.purification_pill"},
 				]}],
-				[{"label": "Pet", "rows": [
-					{"kind": "number", "label": "HP potion below", "path": "potions.pet_health_below", "unit": "% HP"},
+				[{"label": Locale.t("macro.pet"), "rows": [
+					{"kind": "number", "label": Locale.t("macro.hp_below"), "path": "potions.pet_health_below", "unit": "% HP"},
 					{"kind": "number", "key": "UIIT_STT_SRO_MACRO_AUTO_POTION_PET_HUNGRY", "label": "Hunger", "path": "potions.pet_hunger_below", "unit": "%"},
 					{"kind": "check", "key": "UIIT_STT_SRO_MACRO_AUTO_POTION_PET_REVIVAL", "label": "Resurrect", "path": "potions.pet_revival"},
 				]},
 				{"key": "UIIT_STT_SRO_MACRO_AUTO_POTION_PET_AUTO_RECALL", "label": "Summon Trigger", "path": "pets", "rows": [
-					{"kind": "ids", "label": "Call out (item ids)", "path": "pets.call"},
-					{"kind": "members", "label": "The pets", "flags": true, "path": "pets", "choices": [
-						["", "Attack", "pets.attack"], ["", "Fetch", "pets.fetch"]]},
+					{"kind": "ids", "label": Locale.t("macro.call_out"), "path": "pets.call"},
+					{"kind": "members", "label": Locale.t("macro.pets"), "flags": true, "path": "pets", "choices": [
+						["", Locale.t("macro.attack"), "pets.attack"], ["", Locale.t("macro.fetch"), "pets.fetch"]]},
 				]}],
 			]
 		"hunt":
 			return [
-				[{"label": "Monsters", "rows": [
-					{"kind": "text", "label": "Hunt (a name, or any)", "path": "hunt.monsters", "default": "any"},
-					{"kind": "names", "label": "Hunt first", "path": "hunt.prefer"},
-					{"kind": "names", "label": "Leave alone (names)", "path": "hunt.skip"},
-					{"kind": "members", "label": "Leave alone (ranks)", "path": "hunt.skip_ranks", "choices": [
+				[{"label": Locale.t("macro.monsters"), "rows": [
+					{"kind": "text", "label": Locale.t("macro.hunt"), "path": "hunt.monsters", "default": "any"},
+					{"kind": "names", "label": Locale.t("macro.hunt_first"), "path": "hunt.prefer"},
+					{"kind": "names", "label": Locale.t("macro.skip_names"), "path": "hunt.skip"},
+					{"kind": "members", "label": Locale.t("macro.skip_ranks"), "path": "hunt.skip_ranks", "choices": [
 						["", "Champion", "champion"], ["", "Unique", "unique"], ["", "Giant", "giant"], ["", "Titan", "titan"], ["", "Elite", "elite"]]},
 					{"kind": "check", "key": "UIIT_STT_SRO_MACRO_AUTO_HUNTING_WHAN_OPTION", "label": "Configure Berserk Mode", "path": "hunt.berserk"},
-					{"kind": "check", "label": "Leave monsters others fight", "path": "hunt.leave_taken", "default": true},
+					{"kind": "check", "label": Locale.t("macro.leave_taken"), "path": "hunt.leave_taken", "default": true},
 				]}],
 				[{"key": "UIIT_STT_SRO_MACRO_AUTO_HUNTING_AREA_OPTION", "label": "Configure Hunting Range", "rows": [
 					{"kind": "area", "bare": true, "key": "UIIT_STT_SRO_MACRO_AUTO_HUNTING_AREA_OPTION", "label": "Configure Hunting Range", "path": "hunt.area"},
 				]},
 				{"key": "UIIT_STT_SRO_MACRO_AUTO_HUNTING_AUTO_RETURN", "label": "Configure Auto-Return", "rows": [
 					{"kind": "radio", "bare": true, "key": "UIIT_STT_SRO_MACRO_AUTO_HUNTING_AUTO_RETURN", "label": "Configure Auto-Return", "path": "hunt.return_after_minutes", "choices": [
-						["", "Off", null], ["UIIT_STT_SRO_MACRO_AUTO_HUNTING_AUTO_RETURN_1TIME", "In 1 hour", 60],
+						["", Locale.t("bot.off"), null], ["UIIT_STT_SRO_MACRO_AUTO_HUNTING_AUTO_RETURN_1TIME", "In 1 hour", 60],
 						["UIIT_STT_SRO_MACRO_AUTO_HUNTING_AUTO_RETURN_3TIME", "In 3 hours", 180],
 						["UIIT_STT_SRO_MACRO_AUTO_HUNTING_AUTO_RETURN_5TIME", "In 5 hours", 300],
 						["UIIT_STT_SRO_MACRO_AUTO_HUNTING_AUTO_RETURN_10TIME", "In 10 hours", 600]]},
 				]},
 				{"key": "UIIT_STT_SRO_MACRO_AUTO_HUNTING_AUTO_REVIVAL_OPTION", "label": "Configure Auto-Resurrect", "path": "revive", "rows": [
 					{"kind": "check", "key": "UIIT_STT_SRO_MACRO_AUTO_HUNTING_AUTO_REVIVAL_USE_SCROLL", "label": "Use Resurrection Scroll", "path": "revive.scroll"},
-					{"kind": "check", "label": "Rise where the character fell", "path": "revive.at_present_point"},
+					{"kind": "check", "label": Locale.t("macro.rise_there"), "path": "revive.at_present_point"},
 					{"kind": "number", "key": "UIIT_STT_SRO_MACRO_AUTO_HUNTING_AUTO_REVIVAL_STANBY", "label": "Wait for resurrection", "path": "revive.wait_seconds", "unit": "s"},
 				]}],
 			]
 		"pickup":
 			return [
 				[{"key": "UIIT_STT_SRO_MACRO_AUTO_HUNTING_AUTO_PICKUP", "label": "Auto-Pickup", "path": "loot", "rows": [
-					{"kind": "check", "label": "Gold only", "path": "loot.gold_only"},
-					{"kind": "members", "label": "Leave lying", "path": "loot.leave", "choices": [
-						["", "Equipment", "equipment"], ["", "Potions", "potions"], ["", "Return scrolls", "return_scrolls"], ["", "Other", "other"]]},
-					{"kind": "ids", "label": "Leave lying (item ids)", "path": "loot.skip"},
-					{"kind": "number", "label": "Equipment from degree", "path": "loot.degree_at_least"},
-					{"kind": "check", "label": "Seal items whatever the rest says", "path": "loot.seals", "default": true},
-					{"kind": "radio", "label": "Who picks up", "path": "loot.by", "default": "both", "choices": [["", "Both", "both"], ["", "The pet alone", "pet"]]},
+					{"kind": "check", "label": Locale.t("macro.gold_only"), "path": "loot.gold_only"},
+					{"kind": "members", "label": Locale.t("macro.leave_lying"), "path": "loot.leave", "choices": [
+						["", Locale.t("macro.equipment"), "equipment"], ["", Locale.t("macro.potions"), "potions"], ["", Locale.t("macro.return_scrolls"), "return_scrolls"], ["", Locale.t("macro.other"), "other"]]},
+					{"kind": "ids", "label": Locale.t("macro.leave_ids"), "path": "loot.skip"},
+					{"kind": "number", "label": Locale.t("macro.degree"), "path": "loot.degree_at_least"},
+					{"kind": "check", "label": Locale.t("macro.seals"), "path": "loot.seals", "default": true},
+					{"kind": "radio", "label": Locale.t("macro.who"), "path": "loot.by", "default": "both", "choices": [["", Locale.t("macro.both"), "both"], ["", Locale.t("macro.pet_alone"), "pet"]]},
 				]}],
 			]
 		"town":
 			return [
 				[{"key": "UIIT_STT_SRO_MACRO_AUTO_HUNTING_AUTO_REPAIR_TOWN", "label": "Return to town", "path": "town", "rows": [
-					{"kind": "text", "label": "NPC to visit", "path": "town.npc"},
-					{"kind": "check", "label": "Repair at each visit", "path": "town.repair"},
-					{"kind": "ids", "label": "Sell (item ids)", "path": "town.sell"},
-					{"kind": "stock", "label": "Stock (id:under:up to)", "path": "town.stock"},
-					{"kind": "number", "label": "Also go at bag stacks", "path": "town.max_stacks"},
+					{"kind": "text", "label": Locale.t("macro.npc"), "path": "town.npc"},
+					{"kind": "check", "label": Locale.t("macro.repair"), "path": "town.repair"},
+					{"kind": "ids", "label": Locale.t("macro.sell"), "path": "town.sell"},
+					{"kind": "stock", "label": Locale.t("macro.stock"), "path": "town.stock"},
+					{"kind": "number", "label": Locale.t("macro.stacks"), "path": "town.max_stacks"},
 				]}],
 			]
 		"party":
 			return [
-				[{"label": "Party", "rows": [
-					{"kind": "radio", "label": "Accept invitations", "path": "party.accept", "default": "nobody", "choices": [
-						["", "Nobody", "nobody"], ["", "Friends", "friends"], ["", "Everybody", "everybody"]]},
-					{"kind": "names", "label": "Friends", "path": "party.friends"},
-					{"kind": "names", "label": "Invite", "path": "party.invite"},
-					{"kind": "members", "label": "A party it forms", "flags": true, "path": "party", "choices": [
-						["", "Shares exp", "party.exp_share"], ["", "Shares items", "party.item_share"], ["", "Anyone invites", "party.anyone_invites"]]},
+				[{"label": Locale.t("macro.party"), "rows": [
+					{"kind": "radio", "label": Locale.t("macro.accept"), "path": "party.accept", "default": "nobody", "choices": [
+						["", Locale.t("macro.nobody"), "nobody"], ["", Locale.t("macro.friends"), "friends"], ["", Locale.t("macro.everybody"), "everybody"]]},
+					{"kind": "names", "label": Locale.t("macro.friends"), "path": "party.friends"},
+					{"kind": "names", "label": Locale.t("macro.invite"), "path": "party.invite"},
+					{"kind": "members", "label": Locale.t("macro.party_forms"), "flags": true, "path": "party", "choices": [
+						["", Locale.t("macro.shares_exp"), "party.exp_share"], ["", Locale.t("macro.shares_items"), "party.item_share"], ["", Locale.t("macro.anyone_invites"), "party.anyone_invites"]]},
 				]}],
 			]
 	return []
@@ -283,7 +283,7 @@ static func parsed(kind: String, text: String) -> Array:
 			if t == "":
 				return [true, null]
 			if not t.is_valid_int() or int(t) < 0:
-				return [false, "\"%s\" is not a whole number" % t]
+				return [false, Locale.t("macro.not_a_number", {"text": t})]
 			return [true, int(t)]
 		"names", "ids":
 			var out: Array = []
@@ -293,7 +293,7 @@ static func parsed(kind: String, text: String) -> Array:
 					continue
 				if kind == "ids":
 					if not w.is_valid_int():
-						return [false, "\"%s\" is not an item id" % w]
+						return [false, Locale.t("macro.not_an_id", {"text": w})]
 					out.append(int(w))
 				else:
 					out.append(w)
@@ -306,7 +306,7 @@ static func parsed(kind: String, text: String) -> Array:
 					continue
 				var bits := w.split(":")
 				if bits.size() != 3 or not (bits[0].strip_edges().is_valid_int() and bits[1].strip_edges().is_valid_int() and bits[2].strip_edges().is_valid_int()):
-					return [false, "\"%s\" is not id:under:up to" % w]
+					return [false, Locale.t("macro.not_a_stock", {"text": w})]
 				out.append({"item": int(bits[0]), "at_least": int(bits[1]), "up_to": int(bits[2])})
 			return [true, out if not out.is_empty() else null]
 	return [true, t if t != "" else null]

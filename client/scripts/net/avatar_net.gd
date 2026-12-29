@@ -346,7 +346,7 @@ static func move_refusal_line(code: int, text: Callable = Callable()) -> String:
 
 ## A grant refusal in words, as move_refusal_line.
 static func grant_refusal_line(code: int, text: Callable = Callable()) -> String:
-	var fallback := "The magic option could not be granted (code %d)." % code
+	var fallback := Locale.t("error.magic_option", {"code": code})
 	var key: String = GRANT_REFUSAL_KEYS.get(code, "")
 	if key == "" or not text.is_valid():
 		return fallback

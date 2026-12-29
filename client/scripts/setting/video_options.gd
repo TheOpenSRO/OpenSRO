@@ -185,23 +185,23 @@ const ROWS := [
 		"choices": ["UIIT_STT_OPTIMIZE_A_E_CLOTHES", "UIIT_CTL_WARENETWORK_DETAIL_NORMAL"],
 		"fallback": ["Display Friendly/Enemy", "Friend/Enemy Dress", "General"]},
 	{"entry": SSAO, "key": "ssao", "label": "", "tip": "",
-		"choices": ["", ""], "fallback": ["SSAO (Ambient Occlusion)", "Off", "On"]},
+		"choices": ["", ""], "fallback": ["video.ssao", "video.off", "video.on"]},
 	{"entry": FOG, "key": "fog_temporary", "label": "", "tip": "",
-		"choices": ["", ""], "fallback": ["Fog (temporary)", "Off", "On"]},
+		"choices": ["", ""], "fallback": ["video.fog", "video.off", "video.on"]},
 	{"entry": NIGHT, "key": "night_darkness", "label": "", "tip": "",
-		"choices": ["", "", ""], "fallback": ["Night Darkness", "Original", "Dim", "Dark"]},
+		"choices": ["", "", ""], "fallback": ["video.night", "video.night_original", "video.night_dim", "video.night_dark"]},
 	{"entry": SUN_SHADOWS, "key": "sun_shadows", "label": "", "tip": "",
-		"choices": ["", ""], "fallback": ["Shadows Follow the Sun", "Off", "On"]},
+		"choices": ["", ""], "fallback": ["video.sun_shadows", "video.off", "video.on"]},
 	{"entry": JOB_TITLES, "key": "job_titles", "label": "", "tip": "",
-		"choices": ["", ""], "fallback": ["Job Titles on Names", "Off", "On"]},
+		"choices": ["", ""], "fallback": ["video.job_titles", "video.off", "video.on"]},
 	{"entry": RENDERER, "key": "renderer", "label": "", "tip": "",
-		"choices": ["", ""], "fallback": ["Renderer (on restart)", "Forward+", "Compatibility"]},
+		"choices": ["", ""], "fallback": ["video.renderer", "Forward+", "Compatibility"]},
 	# The choices are RendererChoice.offered_drivers(): none here.
 	{"entry": GRAPHICS_API, "key": "graphics_api", "label": "", "tip": "",
-		"choices": [], "fallback": ["Graphics API (on restart)"]},
+		"choices": [], "fallback": ["video.graphics_api"]},
 	# The choices depend on the window (UiScaleChoices.offered): none here.
 	{"entry": UI_SCALE, "key": "ui_scale", "label": "", "tip": "",
-		"choices": [], "fallback": ["UI Scale"]},
+		"choices": [], "fallback": ["video.ui_scale"]},
 ]
 
 ## READ, 0x5015a0: each Graphic Quality's row values, by entry (index 0 and 14

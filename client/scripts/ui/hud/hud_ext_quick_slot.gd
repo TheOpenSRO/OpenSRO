@@ -512,8 +512,8 @@ func set_option_check(id: int, on: bool) -> void:
 ## qsl_right_arrow, 12x20, referenced by nothing in retail) -- in a band
 ## inserted at y 175 (the frame's bottom), the authored button band and
 ## buttons moved down by its height. The values take effect on Apply or
-## Confirm. No text-table row names them, so the captions are English.
-const COUNT_CAPTIONS := ["Bars", "Pages"]
+## Confirm. No text-table row names them: the captions are texts of our own.
+const COUNT_CAPTIONS := ["hud.bars", "hud.pages"]
 const COUNT_LABEL_X := [46, 160]
 const COUNT_ARROW_X := [100, 214]
 const ARROW_LEFT := "interface\\quick_slot\\qsl_left_arrow.ddj"
@@ -538,7 +538,7 @@ func _add_count_row(w: HudWindow, create: UiLayoutParser.SectionDef) -> void:
 	_count_labels.clear()
 	var limits := [[1, HudUnderbar.EXT_BARS_MAX], [1, HudUnderbar.EXT_PAGES_MAX]]
 	for i in 2:
-		var cap := _text_label(COUNT_CAPTIONS[i], Rect2(COUNT_LABEL_X[i], 8, 52, 16), HORIZONTAL_ALIGNMENT_LEFT)
+		var cap := _text_label(Locale.t(COUNT_CAPTIONS[i]), Rect2(COUNT_LABEL_X[i], 8, 52, 16), HORIZONTAL_ALIGNMENT_LEFT)
 		row.add_child(cap)
 		var ax: int = COUNT_ARROW_X[i]
 		var prev := _arrow_button(ARROW_LEFT, false, Vector2(ax, 5))

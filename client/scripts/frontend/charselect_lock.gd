@@ -215,9 +215,9 @@ func _on_reply(reply: CharacterLockNet.Reply) -> void:
 	var said := ""
 	match reply.op:
 		CharacterLockNet.REPLY_CREATE:
-			said = CharacterLockPad.TEXT_CREATED
+			said = Locale.t(CharacterLockPad.TEXT_CREATED)
 		CharacterLockNet.REPLY_REMOVE:
-			said = CharacterLockPad.TEXT_REMOVED
+			said = Locale.t(CharacterLockPad.TEXT_REMOVED)
 	var retry := _retry
 	close()
 	if said != "" and host != null and host.has_method("_say"):

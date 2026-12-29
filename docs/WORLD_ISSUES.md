@@ -7483,6 +7483,24 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1276 — Our own texts in every language
+
+**What.** OURS. The texts OpenSRO adds were English in the code. They are now in `client/locale/<language>.json` by name
+(437, with `{words}` for what is filled in) and read with `Locale.t`; the README there tells how to add a language or to
+replace a text of the game (`game_texts`). A missing text is English. The languages offered at login come from these files
+and the game's tables together.
+
+**The server** writes English and does not know the player's language: the client translates its sentences by their
+English text (`server_texts`, 187), whole lines in `_log_system` and reasons inside a text of ours.
+
+**The translations** use the words of the current client's tables for the game's terms (READ) and are otherwise OURS.
+
+**OPEN.** English still: the help pages, the debug panel, the oBot library's own log lines, GM commands' answers,
+technical reasons (a hash, an HTTP code). No native speaker has read the Turkish.
+
+**Tests.** `locale_text_test.gd` (same names and words in all files, none lost or unused),
+`locale_server_texts_test.go` (each sentence is still one the server writes).
+
 ## Round 1275 — The original's cut, tabs, and the box under the mouse
 
 **What.** MEASURED in the current client in German: "Fähigke...", "Meisterschaftsleve...", and a tab of the skill window

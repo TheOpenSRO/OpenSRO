@@ -42,15 +42,15 @@ func _create() -> void:
 	pad.open_create()
 	_check(pad.layout == [1, 2, 3, 4, 5, 6, 7, 8, 9, CharacterLockPad.KEY_CLEAR, 0, CharacterLockPad.KEY_BACK],
 		"create: the keypad in order, 1 2 3 / 4 5 6 / 7 8 9 / C 0 <")
-	_check(pad.message == CharacterLockPad.TEXT_CHOOSE, "create: asks to choose")
+	_check(pad.message == Locale.t(CharacterLockPad.TEXT_CHOOSE), "create: asks to choose")
 	_check(_type(pad, "258") == CharacterLockPad.SUBMIT_NONE and pad.masked() == "***", "three digits: masked, Submit sends nothing")
 	_press(pad, "0")
 	_check(pad.mode == CharacterLockPad.Mode.CREATE and pad.entry == "2580" and pad.can_submit(), "the fourth digit alone does nothing")
 	_check(pad.submit() == CharacterLockPad.SUBMIT_NONE and pad.mode == CharacterLockPad.Mode.CONFIRM and pad.entry == "",
 		"Submit asks for it again")
-	_check(pad.message == CharacterLockPad.TEXT_CONFIRM, "confirm: asks for the same again")
+	_check(pad.message == Locale.t(CharacterLockPad.TEXT_CONFIRM), "confirm: asks for the same again")
 	_check(_type(pad, "2581") == CharacterLockPad.SUBMIT_NONE and pad.mode == CharacterLockPad.Mode.CREATE \
-		and pad.message == CharacterLockPad.TEXT_MISMATCH and pad.first == "" and pad.entry == "",
+		and pad.message == Locale.t(CharacterLockPad.TEXT_MISMATCH) and pad.first == "" and pad.entry == "",
 		"a mismatch: the message, and start over")
 	_type(pad, "2580")
 	var kind := _type(pad, "2580")
@@ -60,7 +60,7 @@ func _create() -> void:
 	pad.begin_remove()
 	_check(pad.busy and pad.mode == CharacterLockPad.Mode.CONFIRM, "so does Remove Pin")
 	pad.open_create(true)
-	_check(pad.message == CharacterLockPad.TEXT_REQUIRED, "create when the server requires one: says so")
+	_check(pad.message == Locale.t(CharacterLockPad.TEXT_REQUIRED), "create when the server requires one: says so")
 
 func _verify_shuffle() -> void:
 	var rng := RandomNumberGenerator.new()
@@ -99,14 +99,14 @@ func _keys() -> void:
 	pad.press_cell(CharacterLockPad.CELL_CLEAR)
 	_check(pad.entry == "" and pad.mode == CharacterLockPad.Mode.VERIFY, "C clears the entry")
 	_press(pad, "1357")
-	_check(not pad.busy and pad.message == CharacterLockPad.TEXT_ENTER, "verify: four digits send nothing")
+	_check(not pad.busy and pad.message == Locale.t(CharacterLockPad.TEXT_ENTER), "verify: four digits send nothing")
 	pad.press_key(4)
 	_check(pad.entry == "1357", "4 digits at most")
 	_check(pad.submit() == CharacterLockPad.SUBMIT_VERIFY and pad.pin() == "1357", "verify: Submit sends")
 	pad.busy = false
 	pad.entry = ""
 	pad.begin_remove()
-	_check(pad.mode == CharacterLockPad.Mode.REMOVE and pad.message == CharacterLockPad.TEXT_REMOVE, "Remove Pin asks for the PIN")
+	_check(pad.mode == CharacterLockPad.Mode.REMOVE and pad.message == Locale.t(CharacterLockPad.TEXT_REMOVE), "Remove Pin asks for the PIN")
 	_check(_type(pad, "1357") == CharacterLockPad.SUBMIT_REMOVE, "remove: Submit sends")
 
 func _replies() -> void:
@@ -117,11 +117,11 @@ func _replies() -> void:
 		and pad.entry == "" and not pad.busy, "wrong: the attempts left, the entry cleared")
 	_type(pad, "0000")
 	pad.on_reply(CharacterLockNet.CODE_WRONG_PIN, 1, 0, 0)
-	_check(pad.message == CharacterLockPad.TEXT_WRONG_ONE, "one attempt left: singular")
+	_check(pad.message == Locale.t(CharacterLockPad.TEXT_WRONG_ONE), "one attempt left: singular")
 	_type(pad, "0000")
 	pad.on_reply(CharacterLockNet.CODE_LOCKED, 0, 1800, 1_000_000)
 	_check(pad.mode == CharacterLockPad.Mode.LOCKED and pad.locked_until_unix == 1_001_800 \
-		and pad.message == CharacterLockPad.TEXT_LOCKED % CharacterLockPad.until_text(1_001_800, 1_000_000), "locked: until when")
+		and pad.message == Locale.t(CharacterLockPad.TEXT_LOCKED, {"time": CharacterLockPad.until_text(1_001_800, 1_000_000)}), "locked: until when")
 	# Noon local time, so the day does not turn within 2 hours.
 	var noon := 20 * 86400 + 43200 - CharacterLockPad._utc_offset_s()
 	_check(CharacterLockPad.until_text(noon + 7200, noon) == "14:00", "a lock that ends today: the time")
@@ -138,12 +138,12 @@ func _replies() -> void:
 	_type(pad, "2222")
 	_type(pad, "1111")
 	_type(pad, "1111")
-	_check(pad.on_reply(CharacterLockNet.CODE_OK, 5, 0, 0) and pad.message == CharacterLockPad.TEXT_CREATED, "created")
+	_check(pad.on_reply(CharacterLockNet.CODE_OK, 5, 0, 0) and pad.message == Locale.t(CharacterLockPad.TEXT_CREATED), "created")
 	pad.open_create()
 	_type(pad, "1111")
 	_type(pad, "1111")
 	pad.on_reply(CharacterLockNet.CODE_PIN_EXISTS, 5, 0, 0)
-	_check(pad.mode == CharacterLockPad.Mode.CREATE and pad.message == CharacterLockPad.TEXT_EXISTS, "create refused: back to create, says why")
+	_check(pad.mode == CharacterLockPad.Mode.CREATE and pad.message == Locale.t(CharacterLockPad.TEXT_EXISTS), "create refused: back to create, says why")
 
 func _window() -> void:
 	var w := CharacterLockWindow.new()

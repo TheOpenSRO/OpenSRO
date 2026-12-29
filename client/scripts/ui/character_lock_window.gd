@@ -60,10 +60,10 @@ const MESSAGE := Rect2(8, 40, 104, 136)  # in LEFT
 const REMOVE := Rect2(22, 190, 76, 24)   # in LEFT
 const SUBMIT := Rect2(34, 190, 76, 24)   # in PAD, under the keys
 const REMEMBER := Rect2(24, 276, 270, 26)
-const CAPTION := "Character Lock"
-const REMOVE_TEXT := "Remove Pin"
-const SUBMIT_TEXT := "Submit"
-const REMEMBER_TEXT := "Remember this PC and don't ask for pin"
+const CAPTION := "pin.title"
+const REMOVE_TEXT := "pin.remove"
+const SUBMIT_TEXT := "pin.submit"
+const REMEMBER_TEXT := "pin.remember"
 
 var pad := CharacterLockPad.new()
 var _builder: UiBuilder = null
@@ -86,7 +86,7 @@ func build(builder: UiBuilder) -> void:
 	_add(_control("CIFNormalTile", "Body", BODY_TILE, Rect2(16, 40, SIZE.x - 32, SIZE.y - 56)))
 	var caption := Label.new()
 	caption.name = "Caption"
-	caption.text = CAPTION
+	caption.text = Locale.t(CAPTION)
 	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	caption.add_theme_font_size_override("font_size", UiBuilder.FONT_SIZES[0])
@@ -106,7 +106,7 @@ func build(builder: UiBuilder) -> void:
 	var remove_def := _control("CIFButton", "RemovePin", BUTTON, Rect2(LEFT.position + REMOVE.position, REMOVE.size))
 	_remove = _add(remove_def) as BaseButton
 	if _remove != null:
-		_builder.set_button_text(_remove, REMOVE_TEXT)
+		_builder.set_button_text(_remove, Locale.t(REMOVE_TEXT))
 		_remove.pressed.connect(press_remove)
 	left.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
@@ -117,7 +117,7 @@ func build(builder: UiBuilder) -> void:
 		add_child(b)
 	submit_button = _add(_control("CIFButton", "Submit", BUTTON, Rect2(PAD.position + SUBMIT.position, SUBMIT.size))) as BaseButton
 	if submit_button != null:
-		_builder.set_button_text(submit_button, SUBMIT_TEXT)
+		_builder.set_button_text(submit_button, Locale.t(SUBMIT_TEXT))
 		submit_button.pressed.connect(press_submit)
 
 	_remember_row = _box("RememberRow", REMEMBER)
@@ -128,7 +128,7 @@ func build(builder: UiBuilder) -> void:
 	add_child(holder)
 	remember_box = _builder.make_checkbox(holder, CHECK_OFF, false)
 	var remember_label := _label("RememberText", Rect2(REMEMBER.position + Vector2(28, 5), Vector2(REMEMBER.size.x - 32, 16)), 0)
-	remember_label.text = REMEMBER_TEXT
+	remember_label.text = Locale.t(REMEMBER_TEXT)
 	remember_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_remember_row.set_meta("parts", [holder, remember_label])
 	refresh()

@@ -43,23 +43,23 @@ const SUBMIT_CREATE := "create"
 const SUBMIT_VERIFY := "verify"
 const SUBMIT_REMOVE := "remove"
 
-## The words (OURS: no textdata key exists for this feature). Short, in the
-## screenshot's voice.
-const TEXT_ENTER := "Enter your pin code.\nOnly 4 digits allowed."
-const TEXT_CHOOSE := "Choose a pin code.\nOnly 4 digits allowed."
-const TEXT_REQUIRED := "This server asks for a pin code. Choose one.\nOnly 4 digits allowed."
-const TEXT_CONFIRM := "Enter the same pin code again."
-const TEXT_MISMATCH := "The pin codes did not match. Choose again."
-const TEXT_REMOVE := "Enter your pin code to remove it."
-const TEXT_WRONG := "Wrong pin code.\n%d attempts left."
-const TEXT_WRONG_ONE := "Wrong pin code.\n1 attempt left."
-const TEXT_LOCKED := "Too many wrong entries.\nLocked until %s."
-const TEXT_CREATED := "Pin code created."
-const TEXT_REMOVED := "Pin code removed."
-const TEXT_EXISTS := "This account already has a pin code."
-const TEXT_NONE := "This account has no pin code."
-const TEXT_FAILED := "The server could not check the pin code. Try again."
-const TEXT_CHECKING := "Checking..."
+## The words' names in res://locale (OURS: no textdata key exists for this
+## feature). Short, in the screenshot's voice.
+const TEXT_ENTER := "pin.enter"
+const TEXT_CHOOSE := "pin.choose"
+const TEXT_REQUIRED := "pin.required"
+const TEXT_CONFIRM := "pin.confirm"
+const TEXT_MISMATCH := "pin.mismatch"
+const TEXT_REMOVE := "pin.enter_to_remove"
+const TEXT_WRONG := "pin.wrong"
+const TEXT_WRONG_ONE := "pin.wrong_last"
+const TEXT_LOCKED := "pin.locked"
+const TEXT_CREATED := "pin.created"
+const TEXT_REMOVED := "pin.removed"
+const TEXT_EXISTS := "pin.exists"
+const TEXT_NONE := "pin.none"
+const TEXT_FAILED := "pin.failed"
+const TEXT_CHECKING := "pin.checking"
 
 var mode: int = Mode.VERIFY
 ## The digits typed so far, at most PIN_LENGTH.
@@ -68,7 +68,7 @@ var entry := ""
 var first := ""
 ## Cell -> key (0..9 a digit, KEY_CLEAR, KEY_BACK).
 var layout: Array = ORDERED.duplicate()
-var message := TEXT_ENTER
+var message := Locale.t(TEXT_ENTER)
 ## A request is out; presses wait for its answer.
 var busy := false
 ## When LOCKED: the unix time the lock ends (the local clock).
@@ -81,7 +81,7 @@ func open_create(required: bool = false) -> void:
 	entry = ""
 	first = ""
 	busy = false
-	message = TEXT_REQUIRED if required else TEXT_CHOOSE
+	message = Locale.t(TEXT_REQUIRED if required else TEXT_CHOOSE)
 
 ## Opens for entering the PIN, the digits shuffled by `rng`.
 func open_verify(rng: RandomNumberGenerator) -> void:
@@ -90,7 +90,7 @@ func open_verify(rng: RandomNumberGenerator) -> void:
 	entry = ""
 	first = ""
 	busy = false
-	message = TEXT_ENTER
+	message = Locale.t(TEXT_ENTER)
 
 ## The Remove Pin button: the next four digits remove the PIN. The keypad
 ## keeps its order (it is already shuffled).
@@ -100,7 +100,7 @@ func begin_remove() -> void:
 	mode = Mode.REMOVE
 	entry = ""
 	busy = false
-	message = TEXT_REMOVE
+	message = Locale.t(TEXT_REMOVE)
 
 ## Locked until `until_unix`, shown in the local clock's hours and minutes.
 func open_locked(until_unix: int, now_unix: int = int(Time.get_unix_time_from_system())) -> void:
@@ -108,7 +108,7 @@ func open_locked(until_unix: int, now_unix: int = int(Time.get_unix_time_from_sy
 	entry = ""
 	busy = false
 	locked_until_unix = until_unix
-	message = TEXT_LOCKED % until_text(until_unix, now_unix)
+	message = Locale.t(TEXT_LOCKED, {"time": until_text(until_unix, now_unix)})
 
 ## When the lock ends, as the message says it. A lock can last 24 hours (round
 ## 1022), so an end on another local day than now is "HH:MM tomorrow".
@@ -179,25 +179,25 @@ func submit() -> String:
 			first = entry
 			entry = ""
 			mode = Mode.CONFIRM
-			message = TEXT_CONFIRM
+			message = Locale.t(TEXT_CONFIRM)
 			return SUBMIT_NONE
 		Mode.CONFIRM:
 			if entry != first:
 				first = ""
 				entry = ""
 				mode = Mode.CREATE
-				message = TEXT_MISMATCH
+				message = Locale.t(TEXT_MISMATCH)
 				return SUBMIT_NONE
 			busy = true
-			message = TEXT_CHECKING
+			message = Locale.t(TEXT_CHECKING)
 			return SUBMIT_CREATE
 		Mode.VERIFY:
 			busy = true
-			message = TEXT_CHECKING
+			message = Locale.t(TEXT_CHECKING)
 			return SUBMIT_VERIFY
 		Mode.REMOVE:
 			busy = true
-			message = TEXT_CHECKING
+			message = Locale.t(TEXT_CHECKING)
 			return SUBMIT_REMOVE
 	return SUBMIT_NONE
 
@@ -214,18 +214,18 @@ func on_reply(code: int, attempts_left: int, locked_seconds: int, now_unix: int)
 	first = ""
 	match code:
 		CharacterLockNet.CODE_OK:
-			message = TEXT_REMOVED if was == Mode.REMOVE else (TEXT_CREATED if was == Mode.CONFIRM else TEXT_ENTER)
+			message = Locale.t(TEXT_REMOVED if was == Mode.REMOVE else (TEXT_CREATED if was == Mode.CONFIRM else TEXT_ENTER))
 			return true
 		CharacterLockNet.CODE_WRONG_PIN:
-			message = TEXT_WRONG_ONE if attempts_left == 1 else TEXT_WRONG % attempts_left
+			message = Locale.t(TEXT_WRONG_ONE) if attempts_left == 1 else Locale.t(TEXT_WRONG, {"attempts": attempts_left})
 		CharacterLockNet.CODE_LOCKED:
 			open_locked(now_unix + maxi(locked_seconds, 0), now_unix)
 		CharacterLockNet.CODE_PIN_EXISTS:
-			message = TEXT_EXISTS
+			message = Locale.t(TEXT_EXISTS)
 		CharacterLockNet.CODE_NO_PIN:
-			message = TEXT_NONE
+			message = Locale.t(TEXT_NONE)
 		_:
-			message = TEXT_FAILED
+			message = Locale.t(TEXT_FAILED)
 	if was == Mode.CONFIRM and mode != Mode.LOCKED:
 		mode = Mode.CREATE
 	return false

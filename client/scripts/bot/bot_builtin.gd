@@ -262,30 +262,30 @@ func turn_off() -> void:
 func status_text() -> String:
 	match state:
 		State.ASKING:
-			return "Asking the server"
+			return Locale.t("bot.asking")
 		State.ON:
 			if _map_only:
-				return "Map travel" if files_read else "Map travel, reading your game files"
-			return "On" if files_read else "On, reading your game files"
+				return Locale.t("bot.travel") if files_read else Locale.t("bot.travel_reading")
+			return Locale.t("bot.on") if files_read else Locale.t("bot.on_reading")
 	match rest:
 		Rest.REFUSED:
-			return "Stopped by the server's rule: %s" % rest_detail
+			return Locale.t("bot.stopped_by_rule", {"reason": rest_detail})
 		Rest.ENDED:
-			return "Ended: %s" % rest_detail
+			return Locale.t("bot.ended", {"reason": rest_detail})
 		Rest.BLOCKED:
-			return "Off: %s" % rest_detail
-	return "Off"
+			return Locale.t("bot.off_because", {"reason": rest_detail})
+	return Locale.t("bot.off")
 
 ## The server's refusal in words (bot_hello.md's verdicts).
 static func refusal_words(verdict: int) -> String:
 	match verdict:
 		2:
-			return "no bots here"
+			return Locale.t("bot.refused_none")
 		3:
-			return "only the game's built-in bot is allowed here"
+			return Locale.t("bot.refused_builtin_only")
 		4:
-			return "too many bots from this address"
-	return "the server refused (verdict %d)" % verdict
+			return Locale.t("bot.refused_too_many")
+	return Locale.t("bot.refused", {"code": verdict})
 
 # --- NetClient's two hooks -------------------------------------------------------
 
@@ -329,17 +329,17 @@ func _process(_delta: float) -> void:
 func poll(now: int) -> void:
 	if state == State.ASKING:
 		if host.world() == null or not host.connected():
-			_off(Rest.BLOCKED, "the character left the world", "the character left the world")
+			_off(Rest.BLOCKED, Locale.t("bot.left_world"), "the character left the world")
 		elif host.asked_too_long(now):
 			# Neither an answer nor the ping's echo: the server is told the
 			# bot is off, in case the hello is read after all.
-			_off(Rest.BLOCKED, "the server did not answer in %d s; try again" % (BotHost.SERVER_TIMEOUT_MS / 1000), "the server did not answer")
+			_off(Rest.BLOCKED, Locale.t("bot.no_answer", {"seconds": BotHost.SERVER_TIMEOUT_MS / 1000}), "the server did not answer")
 		return
 	if state != State.ON:
 		return
 	var w = host.world()
 	if w == null or not host.connected():
-		_off(Rest.BLOCKED, "the character left the world", "the character left the world")
+		_off(Rest.BLOCKED, Locale.t("bot.left_world"), "the character left the world")
 		return
 	host.tick(now)
 	var speed := host.speed_update(w)
@@ -389,7 +389,7 @@ func poll(now: int) -> void:
 		_take_journey()
 	_carry_out(out)
 	if _map_only and _map_sent and journey != JOURNEY_GOING:
-		map_notice.emit("Map travel: %s" % journey)
+		map_notice.emit(Locale.t("bot.travel_result", {"result": journey}))
 		turn_off()
 
 ## Round 919: the run's figures from the library ("what<TAB>how much" a
@@ -423,7 +423,7 @@ func map_go_to(point: Vector2i, region: int = 0) -> void:
 		_send_map_order()
 	elif state != State.OFF:
 		var label := "X %d, Z %d" if region else "X %d, Y %d"
-		map_notice.emit("Preparing to go to " + label % [point.x, point.y] + ".")
+		map_notice.emit(Locale.t("bot.preparing", {"place": label % [point.x, point.y]}))
 
 func _send_map_order() -> void:
 	if _map_pending == "":
@@ -534,7 +534,7 @@ func _carry_out(out: PackedByteArray) -> void:
 			_fed.append_array(Packet.new(BotBridgeProto.OP_REFUSED, refusal).encode())
 		at = end
 	if at != out.size():
-		_say("The bot gave %d byte(s) that are not a whole request; they were dropped." % (out.size() - at))
+		_say(Locale.t("bot.bytes_dropped", {"count": out.size() - at}))
 
 ## A part of a frame's work that took SLOW_USEC or more since `t0` is one
 ## log line of the client's (not of the bot's window): a hitch the player
@@ -563,16 +563,16 @@ func _start(knows: bool) -> void:
 	var profile := ""
 	var where := ProjectSettings.globalize_path(profile_path)
 	if _map_only:
-		_say("Map travel only. Your saved macro stays off.")
+		_say(Locale.t("bot.travel_only"))
 	elif FileAccess.file_exists(profile_path):
 		profile = FileAccess.get_file_as_string(profile_path)
 		if editor_unsaved():
-			_say("The Profile page has changes that are not saved: the bot starts with the saved profile.")
+			_say(Locale.t("bot.starts_with_saved"))
 	else:
-		_say("No profile is saved: the bot has nothing to do. Press Profile in this window, Save the profile there, and start the bot again. (The file would be %s.)" % where)
+		_say(Locale.t("bot.nothing_to_do", {"file": where}))
 	var made: Object = make_bot.call() if make_bot.is_valid() else null
 	if made == null or not made.has_method("api") or int(made.api()) != OBotLibrary.API:
-		_off(Rest.ENDED, "the bot's library is not the one this client was written for", "no usable library")
+		_off(Rest.ENDED, Locale.t("bot.wrong_library"), "no usable library")
 		return
 	var t0 := Time.get_ticks_usec()
 	if made.has_method("set_packs"):
@@ -581,7 +581,7 @@ func _start(knows: bool) -> void:
 	start_usec = Time.get_ticks_usec() - t0
 	if not ok:
 		var why := String(made.last_error())
-		_off(Rest.ENDED, why if why != "" else "the bot could not be started", "the library refused: %s" % why)
+		_off(Rest.ENDED, why if why != "" else Locale.t("bot.not_started"), "the library refused: %s" % why)
 		return
 	bot = made
 	host.begin(knows)
@@ -611,7 +611,7 @@ func _start(knows: bool) -> void:
 	print("BotBuiltin: the bot is on (%s; the server %s; start() took %.1f ms; profile %s)" % [
 		String(bot.version()), "accepted it" if knows else "does not know of bots", start_usec / 1000.0,
 		where if profile != "" else "none"])
-	_say("The bot is on (%s)." % String(bot.version()))
+	_say(Locale.t("bot.is_on", {"version": String(bot.version())}))
 	_take_lines()
 	_check_ready()
 	changed.emit()
@@ -649,7 +649,7 @@ func _off(why: int, detail: String, log_why: String) -> void:
 		print("BotBuiltin: the bot is off (%s); %d steps, mean %.1f us, worst %d us; first request %.1f ms after the click" % [
 			log_why.replace("\n", " "), steps, float(step_usec_sum) / float(maxi(steps, 1)), step_usec_max, first_request_after_usec / 1000.0])
 		if why == Rest.OFF:
-			_say("The bot is off.")
+			_say(Locale.t("bot.is_off"))
 	else:
 		print("BotBuiltin: the bot did not start (%s)" % log_why.replace("\r", "").replace("\n", " "))
 	_rest(why, detail)
@@ -822,16 +822,16 @@ func read_profile() -> String:
 ## Writes the file. "" when written, else why not.
 func save_profile(text: String) -> String:
 	if profile_path == "":
-		return "there is no character in the world"
+		return Locale.t("bot.no_character")
 	DirAccess.make_dir_recursive_absolute(PROFILE_DIR)
 	var f := FileAccess.open(profile_path, FileAccess.WRITE)
 	if f == null:
-		return "the file %s cannot be written (%s)" % [ProjectSettings.globalize_path(profile_path), error_string(FileAccess.get_open_error())]
+		return Locale.t("bot.cannot_write", {"file": ProjectSettings.globalize_path(profile_path), "error": error_string(FileAccess.get_open_error())})
 	f.store_string(text)
 	var err := f.get_error()
 	f.close()
 	if err != OK:
-		return "the file %s was not written whole (%s)" % [ProjectSettings.globalize_path(profile_path), error_string(err)]
+		return Locale.t("bot.not_whole", {"file": ProjectSettings.globalize_path(profile_path), "error": error_string(err)})
 	print("BotBuiltin: the profile was saved (%d characters) to %s" % [text.length(), ProjectSettings.globalize_path(profile_path)])
 	return ""
 

@@ -1071,7 +1071,7 @@ func _test_window() -> void:
 			"the window has the main frame's frame, its caption (%s) and close button" % (title.text if title != null else "none"))
 		_check(win.in_drag_strip(Vector2(200, 10)) and not win.in_drag_strip(Vector2(200, 60)), "it drags by the main frame's strip")
 		_check(status.text == "Status: Off" and caption.text == "Start", "off: the status line and the button say so")
-		_check(win.shown_stats() == PackedStringArray([BotWindow.STATS_NONE, "", "", ""]), "off, never started: no figures (%s)" % str(win.shown_stats()))
+		_check(win.shown_stats() == PackedStringArray([Locale.t(BotWindow.STATS_NONE), "", "", ""]), "off, never started: no figures (%s)" % str(win.shown_stats()))
 		_check(profile.text == "Profile: %s" % ProjectSettings.globalize_path(PROFILE) and file.text.begins_with("No profile is saved yet"), "the profile's path, and that there is no file")
 		var f := FileAccess.open(PROFILE, FileAccess.WRITE)
 		f.store_string("[hunt]\n")

@@ -380,7 +380,7 @@ func _test_page_with_file() -> void:
 	_press(BotWindow.EXAMPLE_NODE)
 	await process_frame
 	var box := _win.ask_box()
-	_check(box != null and box.get_parent() == _panels and (box.get_node("Message") as Label).text == BotWindow.ASK_EXAMPLE and edit.text == mine,
+	_check(box != null and box.get_parent() == _panels and (box.get_node("Message") as Label).text == Locale.t(BotWindow.ASK_EXAMPLE) and edit.text == mine,
 		"Example over the player's text: the client's question box, and the field is not touched yet")
 	if box != null:
 		var view := Rect2(Vector2.ZERO, Vector2(root.size))
@@ -408,7 +408,7 @@ func _test_page_with_file() -> void:
 	_press(BotWindow.REVERT_NODE)
 	await process_frame
 	box = _win.ask_box()
-	_check(box != null and (box.get_node("Message") as Label).text == BotWindow.ASK_REVERT and edit.text == mine + "[loot]\n", "Revert over changes: the question box first")
+	_check(box != null and (box.get_node("Message") as Label).text == Locale.t(BotWindow.ASK_REVERT) and edit.text == mine + "[loot]\n", "Revert over changes: the question box first")
 	_answer(false)
 	await process_frame
 	_check(edit.text == mine + "[loot]\n" and _mark() == "Not saved", "No: the changes stay")
@@ -432,7 +432,7 @@ func _test_page_with_file() -> void:
 	for c in _panels.get_children():
 		if c is PartyMatchConfirm and not c.is_queued_for_deletion():
 			boxes += 1
-	_check(boxes == 1 and (_win.ask_box().get_node("Message") as Label).text == BotWindow.ASK_REVERT, "a second question takes the first one's place (%d box)" % boxes)
+	_check(boxes == 1 and (_win.ask_box().get_node("Message") as Label).text == Locale.t(BotWindow.ASK_REVERT), "a second question takes the first one's place (%d box)" % boxes)
 	_answer(false)
 	await process_frame
 	# Unsaved text is kept: over the other page, a closed window, a new window.

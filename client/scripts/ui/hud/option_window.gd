@@ -79,7 +79,7 @@ const ID_PANE_GAME := 149
 const ID_GAME_FRAME := 104
 const GAME_SLOT_CLASS := "CNIFGameOptionSlot"
 const TAB_STEP := 125.0
-const EXTRA_TAB_TEXT := "Extra Settings"
+const EXTRA_TAB_TEXT := "options.extra"
 ## The Extra rows, in slot order (left column first): [settings key, label
 ## text or text id]. The ping counter and the exchange's portraits are OURS. (Retail's "Activate action
 ## short cut" sat here in round 832; from round 834 the target menu is always
@@ -87,10 +87,10 @@ const EXTRA_TAB_TEXT := "Extra Settings"
 ## The rows' defaults where not off (Default on the Extra tab).
 const EXTRA_DEFAULTS := {"exchange_portraits": true}
 const EXTRA_ROWS := [
-	["ping_fps", "Show the Ping / FPS counter"],
-	["exchange_portraits", "Show portraits and a log in the exchange window"],
+	["ping_fps", "options.ping_fps"],
+	["exchange_portraits", "options.exchange_portraits"],
 	# Round 910 (OURS): the bot bridge (BotBridge; docs/protocol/bot_bridge.md).
-	["bot_bridge", "Let a bot program on this PC attach (bot bridge)"],
+	["bot_bridge", "options.bot_bridge"],
 ]
 const ID_PANE_AUDIO := 269
 const ID_FRAME_BGM := 250
@@ -363,7 +363,7 @@ func _build_extra_tab() -> void:
 	# moves with it.
 	var authored: Rect2 = tab.get_meta(UiBuilder.AUTHORED_RECT_META)
 	tab.set_meta(UiBuilder.AUTHORED_RECT_META, Rect2(authored.position + Vector2(TAB_STEP, 0.0), authored.size))
-	_twodt.set_text(tab, EXTRA_TAB_TEXT, _file.records[tab_i])
+	_twodt.set_text(tab, Locale.t(EXTRA_TAB_TEXT), _file.records[tab_i])
 	panel_root.add_child(tab)
 	var pane := _twodt.build_record(_file, pane_i)
 	pane.name = "Wnd%d" % ID_PANE_EXTRA
@@ -386,7 +386,7 @@ func _build_extra_tab() -> void:
 				_extra_boxes[key] = c
 				(c as BaseButton).toggled.connect(func(on: bool) -> void: _extra_edit[key] = on)
 			elif _file.records[ci].type == TwoDtReader.TYPE_STATIC:
-				var label_text := String(EXTRA_ROWS[k][1])
+				var label_text := Locale.t(String(EXTRA_ROWS[k][1]))
 				_twodt.set_text(c, _builder.resolve_text(label_text) if label_text.begins_with("UIIT_") else label_text, _file.records[ci])
 		_extra_edit[key] = extra_saved(key)
 	TwoDtBuilder.set_tab_checked(tab, false)
@@ -445,6 +445,13 @@ func current_tab() -> int:
 		if TwoDtBuilder.is_checked(_at([id])):
 			return id
 	return 0
+
+## Shows a top tab as its click does (pictures).
+func show_tab(id: int) -> void:
+	var tab := _at([id]) as BaseButton
+	if tab != null:
+		tab.button_pressed = true
+		tab.pressed.emit()
 
 ## 0x5fda90: the checked tab's defaults; on the audio tab 0x5f6660, on the
 ## video tab 0x5fc340 (OptionVideoPage.press_default).

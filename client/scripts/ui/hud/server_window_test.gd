@@ -233,7 +233,7 @@ func _test_hud() -> void:
 	if w == null:
 		return
 	var st := w.state()
-	_check(st["title"] == "Every kind" and st["mark"] == ServerWindow.MARK_TEXT, "its title and the mark (%s)" % str(st["mark"]))
+	_check(st["title"] == "Every kind" and st["mark"] == Locale.t(ServerWindow.MARK_TEXT), "its title and the mark (%s)" % str(st["mark"]))
 	_check(st["tabs"] == ["First", "Second"] and st["tab"] == 0, "the tabs")
 	_check(st["grids"].has("pick") and st["grids"].has("row") and st["grids"].has("table0"), "the table, the list, the pickable table (%s)" % str(st["grids"].keys()))
 	_check(st["grids"]["table0"]["shown"] == ["1", "2"], "the table's rows")

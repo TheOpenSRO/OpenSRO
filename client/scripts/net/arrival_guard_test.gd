@@ -89,7 +89,7 @@ func _initialize() -> void:
 	_check(ArrivalGuard.flashes(true, 2) and ArrivalGuard.flashes(true, 1) and not ArrivalGuard.flashes(true, 0) \
 		and not ArrivalGuard.flashes(false, 2), "the flash is this player's, any non-zero mode")
 	var t := FakeTable.new()
-	_check(ArrivalGuard.error_line(ArrivalGuard.SERVER_REFUSAL, t) == ArrivalGuard.FALLBACK_TEXT,
+	_check(ArrivalGuard.error_line(ArrivalGuard.SERVER_REFUSAL, t) == Locale.t(ArrivalGuard.FALLBACK_TEXT),
 		"the server's refusal without the key: the fallback")
 	t.rows[ArrivalGuard.REFUSAL_KEY] = "archive words"
 	_check(ArrivalGuard.error_line(ArrivalGuard.SERVER_REFUSAL, t) == "archive words",

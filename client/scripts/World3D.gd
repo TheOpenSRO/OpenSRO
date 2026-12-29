@@ -503,7 +503,7 @@ func apply_video_options(o: VideoOptions) -> void:
 	var want_reflection := o.value(VideoOptions.WATER_REFLECTION) == 1
 	if before != null and want_reflection != (before.value(VideoOptions.WATER_REFLECTION) == 1) \
 			and want_reflection != _water_reflection_on:
-		_log_system("Water Reflection %s from the next login." % ("on" if want_reflection else "off"))
+		_log_system(Locale.t("world.reflection_on") if want_reflection else Locale.t("world.reflection_off"))
 	# Water Detail (OURS rows; VideoOptions.WATER_ROWS): live.
 	WaterReflection.target_rows = VideoOptions.water_rows(o.value(VideoOptions.WATER_DETAIL))
 	# Texture Filtering (MSAA) and Texture Detail (mip bias): the 3D view.
@@ -1842,7 +1842,7 @@ var _player_max_level := 0
 var _player_one_shot_hold := false
 ## The chat line for a cast or an item tried while dead. This project's own
 ## wording (the server's refusal string is its own too).
-const DEAD_INPUT_LINE := "You are dead. Revive first."
+const DEAD_INPUT_LINE := "hud.dead"
 ## Sitting (round 607; docs/protocol/opcodes/motion.md): what this client
 ## believes about its own motion and when movement is held -- SitState holds
 ## the rules, on _player_anim_time's clock.
@@ -3131,7 +3131,7 @@ func _try_initialize_pk2_ui() -> void:
 		if _help_window != null:
 			_help_window.open()
 		else:
-			_log_system("Controls: click to move, drag to turn the camera, mouse wheel to zoom. I inventory, S skill, M map, G pick up, hold V to hide others, hold Z for item names, Shift+F10 hides the interface. Type /help for commands."))
+			_log_system(Locale.t("world.controls")))
 	_hud_panels.skill_assign_requested.connect(_on_skill_assign_requested)
 	_hud_panels.item_drop_requested.connect(_on_item_drop_requested)
 	# The icon on the cursor (round 652): the bar's own icons are picked up
@@ -3750,7 +3750,7 @@ func _on_gold_time(g: CompositeNet.GoldTime) -> void:
 	# Round 864: with its gauge (c:0x805a40 case 3: the ref's Param1).
 	var total_s := _hud_panels.item_param1(g.ref_id) if _hud_panels != null else 0
 	var title := _hud_panels.item_name(g.ref_id) if _hud_panels != null else ""
-	var b := _hud_buff_board.add_gold_time(GOLD_TIME_TOKEN, icon, title if title != "" else "Gold Time",
+	var b := _hud_buff_board.add_gold_time(GOLD_TIME_TOKEN, icon, title if title != "" else Locale.t("world.gold_time"),
 		total_s * 1000, g.period_left * 1000, _gold_time_balance(g))
 	print("QA GOLDTIME: item %d period %d s prev %d s today %d s paused %s icon '%s' at %s" % [g.ref_id, g.period_left,
 		g.prev, g.today, str(g.paused), icon, str(b.slot.global_position) if b != null and b.slot != null else "-"])
@@ -3835,8 +3835,8 @@ func _set_up_dev_tools() -> void:
 		# /uiscale for everyone (Console).
 		_debug_panel = DebugPanel.new(self)
 		$UI.add_child(_debug_panel)
-		_log_system("Debug panel (build, position, entities, loading, performance, zone travel): Shift+F3")
-	_log_system("Stuck in a wall or building? Type /unstuck to return to the zone's landing spot (once a minute).")
+		_log_system(Locale.t("world.debug_panel"))
+	_log_system(Locale.t("world.unstuck_hint"))
 	# Round 700: no game cursor -- say where sro_client.exe goes (GameCursor).
 	GameCursor.load_once()
 	if not GameCursor.has_cursors():
@@ -4649,6 +4649,11 @@ func _qa_open_panels(spec: String) -> void:
 				_hud_underbar.show_menu()
 			placed += 1
 			continue
+		# Windows of their own, no panels: option[:tab button id], bot[:its tab
+		# or its settings' page].
+		if panel_id.begins_with("option") or panel_id.begins_with("bot"):
+			placed += int(_qa_open_window(panel_id.get_slice(":", 0), panel_id.get_slice(":", 1) if panel_id.contains(":") else ""))
+			continue
 		var window := _hud_panels.open(panel_id)
 		if window == null:
 			print("QA PANELS: %s did not open" % panel_id)
@@ -4679,6 +4684,19 @@ func _qa_open_panels(spec: String) -> void:
 			panel_id, int(window.size.x), int(window.size.y), window.position,
 			" (its own placement)" if in_place else ""])
 	print("QA PANELS: %d of %d ids opened, in %d window(s)" % [placed, ids.size(), windows.size()])
+
+func _qa_open_window(id: String, part: String) -> bool:
+	if id == "option":
+		var option := _hud_panels.toggle_option()
+		if option != null and part != "":
+			option.show_tab(int(part))
+		return option != null
+	var bot := _hud_panels.open_bot_window()
+	if bot != null and part in ["macro", "status", "profile"]:
+		bot.show_tab(part)
+	elif bot != null and part != "":
+		bot.open_settings(part)
+	return bot != null
 
 ## The client's own per-region zone names (Media.pk2's
 ## `server_dep\\silkroad\\textdata\\textzonename.txt`), loaded once per run.
@@ -8785,7 +8803,7 @@ func _on_change_zone_result(result: WorldNet.ChangeZoneResult) -> void:
 			# zone box and town buttons); anyone else is refused and stays
 			# where they are. The reason goes to the system line, so the
 			# panel's "Travelling to ..." is not left unanswered.
-			_log_system("Zone change refused: %s" % result.reason)
+			_log_system(Locale.t("world.zone_refused", {"reason": result.reason}))
 			print("ZONE CHANGE refused: %s" % result.reason)
 		return
 	# Round 786 (part): this arrival's loading-done report (0x3012) goes when
@@ -15426,7 +15444,7 @@ func _on_skill_assign_requested(skill_id: int, basic_code: String, icon: Texture
 			print("World3D: quickslot %d <- skill %d (%s)" % [slot, skill_id, basic_code])
 			_save_hotbar()
 			return
-	_log_system("Quickslots are full.")
+	_log_system(Locale.t("world.slots_full"))
 
 ## A learned skill was dragged out of the skill window and released: put it
 ## on the quickslot under the mouse (replacing whatever was there), or do
@@ -15455,7 +15473,7 @@ func _on_skill_drop_requested(at: Vector2, skill_id: int, basic_code: String, ic
 func _skill_is_assignable(skill_id: int) -> bool:
 	if _hud_panels == null or _hud_panels.is_skill_known(skill_id):
 		return true
-	_log_system("You have not learned that skill yet.")
+	_log_system(Locale.t("world.skill_not_learned"))
 	return false
 
 ## A quickslot was activated (clicked, or its number key pressed): cast the
@@ -15470,7 +15488,7 @@ func _on_quickslot_activated(slot_index: int) -> void:
 		# Dead (round 548): the server refuses a cast and an item alike
 		# (its OpUseSkill and OpUseItem gates, the dead state's server half;
 		# retail's `GetLifeState() != 1` guards), so nothing goes out.
-		_log_system(DEAD_INPUT_LINE)
+		_log_system(Locale.t(DEAD_INPUT_LINE))
 		return
 	var entry = _quickslot_skills.get(slot_index)
 	if OS.get_environment("OPENSRO_QA_HOTKEY") != "":
@@ -15922,7 +15940,7 @@ func _remove_quickslot(from: int, why: String) -> void:
 ## as a quick slot holding it would (READ: 0x682040 case 0x19 -> 0x81ba10).
 func _on_skill_use_requested(skill_id: int, basic_code: String) -> void:
 	if _player_dead:
-		_log_system(DEAD_INPUT_LINE)
+		_log_system(Locale.t(DEAD_INPUT_LINE))
 		return
 	if not _skill_is_assignable(skill_id):
 		return
@@ -16417,7 +16435,7 @@ func _cast_skill(skill_id: int, basic_code: String) -> void:
 		_:
 			# Nothing selected: the original refuses too ("no target"), and a
 			# swing at nothing only looked like a cast that did nothing.
-			_log_system("Select a target first (click a monster), then use the skill.")
+			_log_system(Locale.t("world.select_target"))
 
 ## The mask skill the server has not answered yet, {} for none.
 var _mask_cast := {}
@@ -16526,7 +16544,7 @@ func _cast_at_cursor(skill_id: int, basic_code: String) -> void:
 		Vector2(at.x, at.z).distance_to(Vector2(player.position.x, player.position.z)), how])
 	var landing := _resolve_ground_landing(skill_id, at)
 	if landing.refused:
-		_log_system("The skill's data is still loading -- try again in a moment.")
+		_log_system(Locale.t("world.skill_loading"))
 		return
 	_send_self_cast(skill_id, basic_code, SkillNet.TARGET_GROUND, landing.sent)
 
@@ -30876,7 +30894,7 @@ func _on_chat_update(u: ChatNet.Update) -> void:
 
 ## No player of that name in sight: the original says nothing, a line is OURS.
 func _not_near(who: String) -> void:
-	_log_system("%s is not near you." % who)
+	_log_system(Locale.t("world.not_near", {"name": who}))
 
 ## Round 1170: the original's chat commands (READ c:0x7adf70; Console.NAMED
 ## and PLAIN have the words). A party can be asked by its leader or, where its
@@ -31014,7 +31032,7 @@ func _on_skin_change_requested(slot: int) -> void:
 		_skin_window.name = "SkinChangeWindow"
 		ui_control.add_child(_skin_window)
 		if not _skin_window.setup(_ui_builder):
-			_log_system("The skin change window is unavailable.")
+			_log_system(Locale.t("world.no_skin_window"))
 			_skin_window.queue_free()
 			_skin_window = null
 			return
@@ -31153,7 +31171,7 @@ func _on_global_chat_requested(slot: int, count: int) -> void:
 		_hud_whole_chat.name = "HudWholeChat"
 		ui_control.add_child(_hud_whole_chat)
 		if not _hud_whole_chat.setup(_ui_builder):
-			_log_system("The global chat window is unavailable.")
+			_log_system(Locale.t("world.no_global_window"))
 			return
 		_hud_whole_chat.send_requested.connect(func(at: int, text: String) -> void:
 			print("CHAT GLOBAL: slot %d: %s" % [at, text])
@@ -31171,6 +31189,7 @@ func _on_global_chat_requested(slot: int, count: int) -> void:
 ## Before the window exists (and on a bare World3D) the chat's All list
 ## takes it, as before.
 func _log_system(text: String, type: int = HudSystemMessage.TYPE_ALWAYS) -> void:
+	text = Locale.server(text)
 	if _hud_syslog != null:
 		_hud_syslog.add_message(type, text)
 	elif _hud_chat != null:
@@ -31237,15 +31256,15 @@ func _setup_console_and_help() -> void:
 ## client/tools/bundle_docs.sh.
 func _help_documents() -> Array:
 	var docs := [
-		{"title": "Playing", "path": "res://docs/HELP_PLAYING.md"},
-		{"title": "Debug tools", "path": "res://docs/DEBUG_TOOLS.md"},
-		{"title": "Release notes", "path": "res://docs/RELEASE_NOTES.md"},
+		{"title": Locale.t("help.playing"), "path": "res://docs/HELP_PLAYING.md"},
+		{"title": Locale.t("help.debug"), "path": "res://docs/DEBUG_TOOLS.md"},
+		{"title": Locale.t("help.releases"), "path": "res://docs/RELEASE_NOTES.md"},
 	]
 	# Round 916 (OURS): the bot's page, after Playing, only when the built-in
 	# bot's library loaded (with none the game shows nothing of the bot).
 	# Round 922: named "Macro", as its window and its System row are.
 	if NetClient.bot_builtin != null:
-		docs.insert(1, {"title": "Macro", "path": "res://docs/HELP_BOT.md"})
+		docs.insert(1, {"title": Locale.t("bot.tab_macro"), "path": "res://docs/HELP_BOT.md"})
 	return docs
 
 ## The host of Callables the console reports through. Kept here so the console
@@ -31372,9 +31391,9 @@ func _on_black_view_finished(result: Dictionary) -> void:
 	var advice := str(result.get("advice", ""))
 	if advice == "" or not is_inside_tree():
 		return
-	_log_system(str(BlackViewCheck.NOTICE_LINES[advice]))
+	_log_system(BlackViewCheck.notice_line(advice))
 	if _hud_panels != null:
-		_hud_panels.open_renderer_advice_box(BlackViewCheck.BOX_LINES[advice], _on_renderer_advice_yes, _on_renderer_advice_no)
+		_hud_panels.open_renderer_advice_box(BlackViewCheck.box_lines(advice), _on_renderer_advice_yes, _on_renderer_advice_no)
 
 ## The advice box's Yes: Compatibility recorded for the next start.
 func _on_renderer_advice_yes() -> void:
@@ -31386,7 +31405,7 @@ func _on_renderer_advice_yes() -> void:
 ## The advice box's No: nothing recorded; the way there is named again.
 func _on_renderer_advice_no() -> void:
 	print("%s: the player declined the Compatibility renderer" % BlackViewCheck.PREFIX)
-	_log_system(BlackViewCheck.NO_LINE)
+	_log_system(BlackViewCheck.no_line())
 
 ## /where: zone, region y/x, local and world coordinates, walkable height.
 func _where_report() -> PackedStringArray:
@@ -31481,7 +31500,7 @@ func _console_set_camera(mode: String) -> bool:
 ## OURS (the original's chat input has no help); shown in the original's
 ## bubble by HelpTips (round 848).
 func _command_tooltip() -> String:
-	var base := "Slash commands: type /help for the list.\n%s" % (_console.help_line() if _console != null else "/help /where /copy /fps /entities")
+	var base := Locale.t("command.tooltip", {"list": _console.help_line() if _console != null else "/help /where /copy /fps /entities"})
 	return base
 
 ## Round 848: on the input line only. The whole chat window carried it too,
@@ -31690,7 +31709,7 @@ func _hint_help_once() -> void:
 	if _help_hinted:
 		return
 	_help_hinted = true
-	_log_system("Type /help for controls and commands, or open Help from the Escape menu.")
+	_log_system(Locale.t("world.help_hint"))
 
 ## Fires the GM probe: an empty command line the server answers with whether
 ## this account is a GM. Guarded so it is sent once per world entry.
@@ -33166,7 +33185,7 @@ func _gacha_connect() -> void:
 func _open_gacha_select() -> void:
 	var tables := _gacha_tables_loaded()
 	if tables == null or ui_control == null:
-		_log_system("Magic POP is unavailable.")
+		_log_system(Locale.t("world.no_magic_pop"))
 		return
 	_gacha_connect()
 	_gacha_npc_uid = _talk_npc_uid()
@@ -33178,7 +33197,7 @@ func _open_gacha_select() -> void:
 		if not _gacha_select.setup(_ui_builder, tables):
 			_gacha_select.queue_free()
 			_gacha_select = null
-			_log_system("Magic POP is unavailable.")
+			_log_system(Locale.t("world.no_magic_pop"))
 			return
 		_gacha_select.start_requested.connect(_on_gacha_start)
 		_gacha_select.closed.connect(func() -> void:
@@ -33212,7 +33231,7 @@ func _on_gacha_start(kind: GachaTables.Kind) -> void:
 		if not _gacha_window.setup(_ui_builder):
 			_gacha_window.queue_free()
 			_gacha_window = null
-			_log_system("Magic POP is unavailable.")
+			_log_system(Locale.t("world.no_magic_pop"))
 			return
 		_gacha_window.icon_of = func(ref: int) -> Texture2D: return _hud_panels._item_icon(ref) if _hud_panels != null else null
 		_gacha_window.types_of = func(ref: int) -> PackedInt32Array: return _hud_panels.item_types(ref) if _hud_panels != null else PackedInt32Array()
@@ -34084,7 +34103,7 @@ func _on_npc_service_selected(key: String) -> void:
 			if NetClient.is_connected_to_server():
 				_hud_panels.open_guild_name_prompt(_talk_npc_name)
 			else:
-				_log_system("Founding a guild needs the server.")
+				_log_system(Locale.t("world.found_needs_server"))
 		"guild_leave":
 			# Not sent on the click: box 0x14's OK emits
 			# guild_leave_requested, which _on_guild_leave_requested sends
@@ -34092,7 +34111,7 @@ func _on_npc_service_selected(key: String) -> void:
 			if NetClient.is_connected_to_server():
 				_hud_panels.open_guild_leave_prompt(_talk_npc_name)
 			else:
-				_log_system("Leaving a guild needs the server.")
+				_log_system(Locale.t("world.leave_needs_server"))
 		"guild_master_release":
 			# Round 844 part 2: line 0x19's box; its OK sends 0x7105.
 			_hud_panels.open_guild_vote_confirm(_talk_npc_uid())
@@ -34135,7 +34154,7 @@ func _on_npc_service_selected(key: String) -> void:
 			# retail's agreement box, then the request.
 			_open_recall_designate()
 		_:
-			_log_system("%s is not available yet." % key.capitalize())
+			_log_system(Locale.t("world.not_yet", {"what": key.capitalize()}))
 
 ## The gate the return-point box was opened at (a teleportdata id), what its
 ## OK sends (_on_recall_designate_requested); 0 when none is open.
@@ -34150,7 +34169,7 @@ func _open_recall_designate() -> void:
 		return
 	var point := _teleport_point_for_code(_talk_npc_code)
 	if point == null:
-		_log_system("This gate has no teleport point.")
+		_log_system(Locale.t("world.no_teleport_point"))
 		return
 	_recall_gate_point_id = point.id
 	_hud_panels.open_recall_designate_prompt(_talk_npc_name, _current_zone_name)
@@ -34160,7 +34179,7 @@ func _on_recall_designate_requested() -> void:
 	if _recall_gate_point_id == 0:
 		return
 	if not NetClient.is_connected_to_server():
-		_log_system("Designating a return point needs the server.")
+		_log_system(Locale.t("world.return_needs_server"))
 		return
 	print("World3D: recall designate at point %d (%s)" % [_recall_gate_point_id, _talk_npc_code])
 	NetClient.recall_designate(_recall_gate_point_id)
@@ -34209,7 +34228,7 @@ func _open_teleport_list() -> void:
 		return
 	var point := _teleport_point_for_code(_talk_npc_code)
 	if point == null:
-		_log_system("This gate has no teleport point.")
+		_log_system(Locale.t("world.no_teleport_point"))
 		return
 	var entries: Array = []
 	var listed := PackedStringArray()
@@ -34312,7 +34331,7 @@ func _on_teleport_requested(dest_id: int) -> void:
 		print("World3D: teleport click ignored -- a request is already pending")
 		return
 	if not NetClient.is_connected_to_server():
-		_log_system("Teleporting needs the server.")
+		_log_system(Locale.t("world.teleport_needs_server"))
 		return
 	print("World3D: teleport requested %d -> %d" % [_teleport_gate_point_id, dest_id])
 	_teleport_request_pending = true
@@ -34347,7 +34366,7 @@ func _guild_name_passes(guild_name: String) -> bool:
 		return true
 	var fallback := "A guild name is 2 to 12 letters or digits." if key == NameFilter.GUILD_MSG_LENGTH else "That guild name cannot be used."
 	var text := _resolve_any_text(key, fallback)
-	_log_system("Could not found the guild: %s" % text)
+	_log_system(Locale.t("guild.not_founded", {"reason": text}))
 	return false
 
 ## The talk box's guild leave prompt was confirmed (round 521).
@@ -35152,7 +35171,7 @@ func _unstuck_player() -> void:
 		return
 	var result = NetClient.last_enter_world_result
 	if result == null or not result.ok:
-		_log_system("Unstuck: no spawn point known yet.")
+		_log_system(Locale.t("unstuck.unknown"))
 		return
 	player.velocity = Vector3.ZERO
 	# A restored entry's point is where the character logged out (round 573)
@@ -35163,10 +35182,10 @@ func _unstuck_player() -> void:
 	if result.restored:
 		var zone: String = NetClient.current_zone if NetClient.current_zone != "" else result.zone
 		if _place_at_zone_landing(zone):
-			_log_system("Unstuck: returned to the zone's landing spot.")
+			_log_system(Locale.t("unstuck.landing"))
 			return
 	player.position = Vector3(result.x, result.y, result.z)
-	_log_system("Unstuck: returned to the zone entry point.")
+	_log_system(Locale.t("unstuck.entry"))
 
 ## The server's answer to /unstuck (round 749's verification, FP6): done --
 ## its 0xB023 has put the player at the zone's landing spot -- or refused,
@@ -35174,11 +35193,11 @@ func _unstuck_player() -> void:
 ## stunned, trading, or no landing known in this zone).
 func _on_unstuck_result(ok: bool, wait_seconds: int) -> void:
 	if ok:
-		_log_system("Unstuck: returned to the zone's landing spot.")
+		_log_system(Locale.t("unstuck.landing"))
 	elif wait_seconds > 0:
-		_log_system("Unstuck: wait %d s before using it again." % wait_seconds)
+		_log_system(Locale.t("unstuck.wait", {"seconds": wait_seconds}))
 	else:
-		_log_system("Unstuck: not possible right now.")
+		_log_system(Locale.t("unstuck.not_now"))
 	print("World3D: /unstuck answered ok=%s wait=%d" % [str(ok), wait_seconds])
 
 ## Round 1090: whether the close returns to the login screen instead of the
@@ -37462,7 +37481,7 @@ func _on_pick_up_result(result: GroundItemsNet.PickUpResult) -> void:
 				# for the gold kind (0xfe) through 0x778210 with type 1, the
 				# GAIN filter (0x87bef4..0x87bf20).
 				var gold_t := _ui_text_table.get_text("UIIT_MSG_STATE_GAIN_GOLD", "") if _ui_text_table != null else ""
-				_log_system(gold_t.replace("%d", str(result.quantity)) if gold_t.contains("%d") else "Picked up %s." % what,
+				_log_system(gold_t.replace("%d", str(result.quantity)) if gold_t.contains("%d") else Locale.t("world.picked_up", {"item": what}),
 					HudSystemMessage.TYPE_GAIN)
 			else:
 				var label := _item_label_for_line(result.item_id)
@@ -39098,7 +39117,7 @@ func _on_revive_result(result: WorldNet.ReviveResult) -> void:
 			_hud_panels.set_character_vitals(result.hp, _last_enter_world_max_hp, 1)
 	_request_world_stats()
 	# This project's own wording.
-	_log_system("Revived.")
+	_log_system(Locale.t("world.revived"))
 	print("World3D: revived (HP %d, MP %d)" % [result.hp, result.mp])
 
 ## Draws one monster's blow from its push: the monster turned toward its target
@@ -40607,7 +40626,7 @@ func _run_action(action_id: int) -> String:
 	# Round 898: the Free PvP window opens while dead too (a window; its rows
 	# refuse with UIIT_MGS_ERR_CHAR_DEATH_CANT_ANITHING).
 	if _player_dead and kind != "panel" and kind != "unsupported" and kind != "free_pvp" and kind != "macro":
-		_log_system(DEAD_INPUT_LINE)
+		_log_system(Locale.t(DEAD_INPUT_LINE))
 		what = "not run: dead"
 	elif _hud_panels != null and _hud_panels.bar_busy():
 		what = "not run: a bar holds the player" # READ c:0x793b3c
@@ -41862,7 +41881,7 @@ func _save_screenshot() -> String:
 	if err != OK:
 		return "screenshot not saved (error %d)" % err
 	var full := ProjectSettings.globalize_path(path)
-	_log_system("Screenshot saved: %s" % full)
+	_log_system(Locale.t("world.screenshot", {"file": full}))
 	return "saved %s" % full
 
 ## QA: how high the body's Bip01 Pelvis is above the player's feet, in world
@@ -43802,8 +43821,8 @@ func _acquired_item_line(label: String, quantity: int) -> String:
 			return template % [label, quantity]
 		return template % [label]
 	if label == "":
-		return "Picked up %dx." % quantity
-	return ("Picked up %dx %s." % [quantity, label]) if quantity > 1 else ("Picked up %s." % label)
+		return Locale.t("world.picked_up", {"item": "%dx" % quantity})
+	return Locale.t("world.picked_up", {"item": "%dx %s" % [quantity, label] if quantity > 1 else label})
 
 func _on_loot_dropped(dropped: CombatNet.LootDropped) -> void:
 	if dropped == null:
@@ -44992,7 +45011,7 @@ func _on_guild_level_result(result: GuildNet.LevelResult) -> void:
 		var line: String = ErrorText.guild_level_up_line(result.code, _ui_text_table, result.error)
 		print("World3D: guild level refused (code 0x%x): %s" % [result.code, line])
 		if result.code != 0:
-			_log_system("Could not level up the guild: %s" % line)
+			_log_system(Locale.t("guild.not_levelled", {"reason": line}))
 		return
 	if _guild_roster == null or result.guild_id != _guild_id:
 		return
@@ -45001,7 +45020,7 @@ func _on_guild_level_result(result: GuildNet.LevelResult) -> void:
 	_guild_next_gold = result.next_gold
 	_guild_next_gp = result.next_gp
 	if result.levelled_up:
-		_log_system("The guild reached level %d; it can now hold %d members." % [result.level, result.max_members])
+		_log_system(Locale.t("guild.levelled", {"level": result.level, "members": result.max_members}))
 		_request_world_stats()
 		NetClient.guild_points(NetClient.current_character_name)
 
@@ -45017,14 +45036,14 @@ func _on_guild_create_result(result: GuildNet.Result) -> void:
 	if result == null:
 		return
 	if result.error == "" and result.guild_id != 0:
-		_log_system("Guild %s founded." % result.guild_name)
+		_log_system(Locale.t("guild.founded", {"guild": result.guild_name}))
 		_request_world_stats()
 	elif result.error.begins_with("UIIT_"):
 		# Round 800: a job suit refuses the founding with the client's own
 		# message (0x4c57 UIIT_CTL_GUILD_CREATE_JOB_ERROR).
 		_log_system(_resolve_any_text(result.error, result.error))
 	elif result.error != "":
-		_log_system("Could not found the guild: %s" % result.error)
+		_log_system(Locale.t("guild.not_founded", {"reason": result.error}))
 
 # --- The duel (OpenSRO's own; DuelNet) ------------------------------------------
 #
@@ -45039,12 +45058,12 @@ func duel_command(verb: String, arg: String = "") -> void:
 	match verb:
 		"challenge":
 			if arg.strip_edges() == "":
-				_log_system("Usage: /duel <name>")
+				_log_system(Locale.t("duel.usage"))
 				return
 			NetClient.duel_challenge(NetClient.current_character_name, arg.strip_edges())
 		"accept", "decline":
 			if _pending_duel_challenger.is_empty():
-				_log_system("No pending duel challenge to answer.")
+				_log_system(Locale.t("duel.none"))
 				return
 			NetClient.duel_respond(NetClient.current_character_name, _pending_duel_challenger, verb == "accept")
 			_pending_duel_challenger = ""
@@ -45052,27 +45071,27 @@ func duel_command(verb: String, arg: String = "") -> void:
 			NetClient.duel_attack(NetClient.current_character_name)
 
 func _on_duel_challenge_result(ok: bool, reason: String) -> void:
-	_log_system("Duel challenge sent." if ok else "Duel challenge failed: %s" % reason)
+	_log_system(Locale.t("duel.sent") if ok else Locale.t("duel.failed", {"reason": reason}))
 
 func _on_duel_invite(invite: DuelNet.Invite) -> void:
 	if invite == null:
 		return
 	_pending_duel_challenger = invite.challenger_name
-	_log_system("%s challenges you to a duel. Type /duel accept or /duel decline." % invite.challenger_name)
+	_log_system(Locale.t("duel.invited", {"name": invite.challenger_name}))
 
 func _on_duel_respond_result(ok: bool, reason: String) -> void:
 	if not ok:
-		_log_system("Duel answer failed: %s" % reason)
+		_log_system(Locale.t("duel.answer_failed", {"reason": reason}))
 
 func _on_duel_started(started: DuelNet.Started) -> void:
 	if started == null:
 		return
-	_log_system("Dueling %s! /duel hit attacks." % started.opponent_name)
+	_log_system(Locale.t("duel.started", {"name": started.opponent_name}))
 
 func _on_duel_declined(declined: DuelNet.Declined) -> void:
 	if declined == null:
 		return
-	_log_system("%s declined your duel challenge." % declined.target_name)
+	_log_system(Locale.t("duel.declined", {"name": declined.target_name}))
 
 func _on_duel_attack_result(result: DuelNet.AttackResult) -> void:
 	if result == null:
@@ -45081,21 +45100,21 @@ func _on_duel_attack_result(result: DuelNet.AttackResult) -> void:
 		if result.error == BROKEN_WEAPON_KEY:
 			_show_broken_weapon()
 			return
-		_log_system("Duel blow failed: %s" % result.error)
+		_log_system(Locale.t("duel.blow_failed", {"reason": result.error}))
 	elif result.opponent_died:
-		_log_system("Hit for %d -- you won the duel!" % result.damage)
+		_log_system(Locale.t("duel.won", {"damage": result.damage}))
 	else:
-		_log_system("Hit for %d (opponent HP %d)." % [result.damage, result.opponent_hp])
+		_log_system(Locale.t("duel.hit", {"damage": result.damage, "hp": result.opponent_hp}))
 
 func _on_duel_opponent_damaged(damaged: DuelNet.OpponentDamaged) -> void:
 	if damaged == null:
 		return
-	_log_system("Took %d damage in the duel (HP %d)." % [damaged.damage, damaged.remaining_hp])
+	_log_system(Locale.t("duel.took", {"damage": damaged.damage, "hp": damaged.remaining_hp}))
 
 func _on_duel_ended(ended: DuelNet.Ended) -> void:
 	if ended == null:
 		return
-	_log_system("The duel is over -- %s won." % ended.winner_name)
+	_log_system(Locale.t("duel.over", {"name": ended.winner_name}))
 
 # --- The exchange (round 834) --------------------------------------------------
 #
@@ -45409,7 +45428,7 @@ func _on_use_item_result(result) -> void:
 	if result.restored_mp > 0:
 		parts.append("%d MP" % result.restored_mp)
 	if not parts.is_empty():
-		_log_system("Recovered %s." % " and ".join(parts))
+		_log_system(Locale.t("world.recovered", {"what": Locale.t("world.and").join(parts)}))
 	# A berserk potion (round 632) fills the orbs instead of the bars.
 	if result.has_berserk:
 		print("World3D: berserk potion: gauge %d, active %s" % [result.berserk_gauge, str(result.berserk_active)])
@@ -45667,7 +45686,7 @@ func _on_teleport_state(change: WorldNet.StateChange) -> void:
 		return
 	if _hud_panels.close_cast_bar():
 		var text := _ui_text_table.get_text("UIIT_MSG_TRANSITION_CANCEL_RESULT", "") if _ui_text_table != null else ""
-		_log_system(text if text != "" else "The teleportation has been cancelled.")
+		_log_system(text if text != "" else Locale.t("world.teleport_cancelled"))
 
 ## QA only (OPENSRO_QA_FRAMELOG=1, round 785): a line a frame, so a real-time
 ## run's frames can be laid against what the window showed (tools/xcapture.sh

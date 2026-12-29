@@ -193,7 +193,7 @@ func _test_list_watch() -> void:
 	w.arm(50000)
 	w.answered()
 	_check(not w.expired(50000 + 10 * LobbyNet.LIST_TIMEOUT_MS), "an answered list never expires")
-	_check(LobbyNet.LIST_TIMEOUT_MS == 5000 and LobbyNet.LIST_TIMEOUT_TEXT.contains("may need updating"), "5 s, and the words say what to do")
+	_check(LobbyNet.LIST_TIMEOUT_MS == 5000 and Locale.t(LobbyNet.LIST_TIMEOUT_TEXT).contains("may need updating"), "5 s, and the words say what to do")
 
 func _init() -> void:
 	_test_golden()

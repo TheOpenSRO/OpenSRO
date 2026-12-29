@@ -33,7 +33,7 @@ func _init() -> void:
 	_check(ErrorText.berserk_line(protected.code, null) == "", "code 4 shows no line, as the original")
 	for code in [1, 2, 3, ErrorText.RULE_REFUSED]:
 		_check(ErrorText.berserk_line(code, null) == "", "code 0x%x shows no client line" % code)
-	_check(ErrorText.berserk_line(0, null) == ErrorText.BERSERK_NOT_FULL, "no code is the empty gauge's line")
+	_check(ErrorText.berserk_line(0, null) == Locale.t(ErrorText.BERSERK_NOT_FULL), "no code is the empty gauge's line")
 	_check(ErrorText.berserk_line(5, null) == "", "code 5 without the text table shows nothing")
 	if _failures == 0:
 		print("ALL PASS")

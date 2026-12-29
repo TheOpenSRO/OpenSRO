@@ -119,9 +119,8 @@ static func in_force(window: Window) -> int:
 ## One line for the log and the console: what is saved and what is used.
 static func describe(saved: int, used: int, size: Vector2i) -> String:
 	if saved == used:
-		return "UI scale %s." % label(used)
-	return "UI scale %s saved; a %dx%d window fits up to %s, so %s is used until the window is larger." % [
-		label(saved), size.x, size.y, label(used), label(used)]
+		return Locale.t("video.scale_now", {"scale": label(used)})
+	return Locale.t("video.scale_saved", {"saved": label(saved), "window": "%dx%d" % [size.x, size.y], "used": label(used)})
 
 static func _watch(window: Window) -> void:
 	if window.has_meta(WATCH_META):

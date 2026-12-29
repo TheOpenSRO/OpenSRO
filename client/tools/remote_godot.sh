@@ -45,7 +45,7 @@ sync_client() {
   # never keeps a library from an older build.
   ssh -n "$RENDER_HOST" "rm -rf '$RENDER_DIR/native_bin'"
   # shellcheck disable=SC2046
-  tar cf - -C "$repo_root" client/scripts client/tools client/scenes client/docs client/project.godot $(native_files) \
+  tar cf - -C "$repo_root" client/scripts client/tools client/scenes client/docs client/locale client/project.godot $(native_files) \
     | ssh "$RENDER_HOST" "tar xf - -C '$RENDER_DIR' --strip-components=1 \
         && chmod +x '$RENDER_DIR'/tools/*.sh \
         && chown -R ghidra:ghidra '$RENDER_DIR'"
@@ -69,7 +69,7 @@ remote_godot() {
   if [ -n "${GODOT_TIME_LIMIT:-}" ]; then
     limit="timeout -k 10 $GODOT_TIME_LIMIT"
   fi
-  ssh -n "$RENDER_HOST" "su - ghidra -c \"flock '$GODOT_LOCK' $limit $RENDER_GODOT --headless --path '$RENDER_DIR' $*\""
+  ssh -n "$RENDER_HOST" "su - ghidra -c \"OPENSRO_LANGUAGE=${OPENSRO_LANGUAGE:-en} flock '$GODOT_LOCK' $limit $RENDER_GODOT --headless --path '$RENDER_DIR' $*\""
 }
 
 import_project() {

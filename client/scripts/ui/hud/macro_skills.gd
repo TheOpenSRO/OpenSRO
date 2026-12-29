@@ -91,7 +91,7 @@ class SkillList extends Control:
 				pick(first + i)
 			accept_event()
 
-const IMBUE_TIP := "%s: an imbue. The macro casts it in a fight and again when it ends, one imbue at a time."
+const IMBUE_TIP := "macro.imbue"
 
 ## Whether a skill's code is an imbue's. The game's table has 147 rows of a
 ## character's that a server takes for an imbue (action kind 3, activity 1,
@@ -102,7 +102,7 @@ static func is_imbue(basic_code: String) -> bool:
 static func _known_row(k: Dictionary) -> Dictionary:
 	var name := String(k["name"])
 	if bool(k.get("imbue", false)):
-		return {"label": name + " (imbue)", "icon": k.get("icon"), "tip": IMBUE_TIP % name}
+		return {"label": name + " (imbue)", "icon": k.get("icon"), "tip": Locale.t(IMBUE_TIP) % name}
 	return {"label": name, "icon": k.get("icon")}
 
 ## The character's skills: [{"id", "ids" (every level's), "name", "icon",
@@ -146,10 +146,10 @@ func build(parts: MacroParts, page: Control, at: Vector2, width: float, known_sk
 	for spec in [["Attack", at.y + 20.0, "attack"], ["Buff", buff_top + 20.0, "buffs"]]:
 		var y: float = spec[1]
 		var which: String = spec[2]
-		var add := parts.small_button(page, "Macro%sAdd" % spec[0], "Add >", Vector2(mid_x, y))
-		var remove := parts.small_button(page, "Macro%sRemove" % spec[0], "< Remove", Vector2(mid_x, y + pitch))
-		var up := parts.small_button(page, "Macro%sUp" % spec[0], "Up", Vector2(mid_x, y + pitch * 2.0))
-		var down := parts.small_button(page, "Macro%sDown" % spec[0], "Down", Vector2(mid_x, y + pitch * 3.0))
+		var add := parts.small_button(page, "Macro%sAdd" % spec[0], Locale.t("macro.add"), Vector2(mid_x, y))
+		var remove := parts.small_button(page, "Macro%sRemove" % spec[0], Locale.t("macro.remove"), Vector2(mid_x, y + pitch))
+		var up := parts.small_button(page, "Macro%sUp" % spec[0], Locale.t("macro.up"), Vector2(mid_x, y + pitch * 2.0))
+		var down := parts.small_button(page, "Macro%sDown" % spec[0], Locale.t("macro.down"), Vector2(mid_x, y + pitch * 3.0))
 		if add == null or remove == null or up == null or down == null:
 			return false
 		add.pressed.connect(func() -> void: add_selected(which))
@@ -169,7 +169,7 @@ func changed() -> bool:
 
 ## What the page says when it is shown.
 func greeting() -> String:
-	return "No acquired skills are known yet: the list fills once the character's skills have arrived." if known.is_empty() else ""
+	return Locale.t("macro.no_skills_yet") if known.is_empty() else ""
 
 ## Round 954: the character's skills arrived while the page is open: the
 ## acquired list is filled again; the lists chosen stay as they are.
@@ -251,14 +251,14 @@ func _row_of(entry: Variant) -> Dictionary:
 	var text := String(k["name"]) if not k.is_empty() else (String(ref[1]) if String(ref[1]) != "" else "#%d" % int(ref[0]))
 	var tip := text
 	if k.is_empty():
-		tip += " (not among the character's skills)"
+		tip += " (%s)" % Locale.t("macro.not_known")
 		if not known.is_empty():
-			text += " (not learned)"
+			text += " (%s)" % Locale.t("macro.not_learned")
 	elif bool(k.get("imbue", false)):
 		text = String(_known_row(k)["label"])
 		tip = String(_known_row(k)["tip"])
 	if entry is Dictionary and entry.get("reuse_seconds") != null:
-		tip += ", reused every %s s" % str(MacroSpecs.whole(entry["reuse_seconds"]))
+		tip += ", " + Locale.t("macro.reused", {"seconds": str(MacroSpecs.whole(entry["reuse_seconds"]))})
 	return {"label": text, "icon": k.get("icon") if not k.is_empty() else null, "tip": tip}
 
 func _relist() -> void:
@@ -285,13 +285,13 @@ func _say(line: String) -> void:
 func add_selected(which: String) -> void:
 	var i := _known_list.selected
 	if i < 0 or i >= known.size():
-		_say("Pick one of the acquired skills first.")
+		_say(Locale.t("macro.pick_first"))
 		return
 	var k: Dictionary = known[i]
 	var list := _list_of(which)
 	for e in list:
 		if not _known_of(e).is_empty() and _known_of(e)["id"] == k["id"]:
-			_say("%s is in that list already." % String(k["name"]))
+			_say(Locale.t("macro.in_list", {"skill": String(k["name"])}))
 			return
 	var name := String(k["name"])
 	if which == "attack":

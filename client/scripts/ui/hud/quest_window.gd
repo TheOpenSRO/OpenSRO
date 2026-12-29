@@ -250,7 +250,7 @@ func _rebuild() -> void:
 ## A quest's row name: its SN_ title through the quest text, then the two
 ## nibbles of +8, low then high, as "%s (%d/%d)" (UTF-16 at 0xd95a80, READ).
 func row_name(quest_id: int, v: QuestNet.View) -> String:
-	var title := tables.title_of(quest_id) if tables != null else "Quest %d" % quest_id
+	var title := tables.title_of(quest_id) if tables != null else Locale.t("quest.number", {"number": quest_id})
 	return "%s (%d/%d)" % [title, v.counter & 0x0f, (v.counter >> 4) & 0x0f]
 
 ## An objective line: its SN_CON_ text with the count put in (QuestNet.

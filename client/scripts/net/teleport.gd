@@ -101,8 +101,8 @@ static func receipt_line(place: String, fee: int, table: UiTextTable) -> String:
 	if place != "" and template != key and _fits(template, fee > 0):
 		return template % ([place, fee] if fee > 0 else [place])
 	if fee > 0:
-		return ("Teleporting to %s for %d gold." % [place, fee]) if place != "" else ("Teleporting for %d gold." % fee)
-	return ("Teleporting to %s at no cost." % place) if place != "" else "Teleporting at no cost."
+		return (Locale.t("teleport.to_fee", {"place": place, "gold": fee})) if place != "" else (Locale.t("teleport.fee", {"gold": fee}))
+	return (Locale.t("teleport.to_free", {"place": place})) if place != "" else Locale.t("teleport.free")
 
 ## True when template holds one %s -- then one %d, when with_fee -- and no
 ## other % sequence, so the `%` operator can fill it without an error.

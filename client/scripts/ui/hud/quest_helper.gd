@@ -115,7 +115,7 @@ func show_quests(quests: Array) -> void:
 	visible = not _shown.is_empty()
 
 func title_of(quest_id: int, v: QuestNet.View) -> String:
-	var title := tables.title_of(quest_id) if tables != null else "Quest %d" % quest_id
+	var title := tables.title_of(quest_id) if tables != null else Locale.t("quest.number", {"number": quest_id})
 	if PREFIX.has(v.state):
 		return "[%s] %s" % [_builder.resolve_text(PREFIX[v.state]), title]
 	return title

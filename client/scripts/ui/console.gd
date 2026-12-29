@@ -52,8 +52,8 @@ const PLAIN := {"leave": "leave", "leavetheparty": "leave", "stall": "stall", "r
 	"return": "fill_return", "reverse": "fill_reverse", "resurrection": "fill_resurrection",
 	"attack": "pet_attack", "charm": "pet_charm", "unsummon": "pet_unsummon", "board": "pet_ride", "dismount": "pet_ride",
 	"vanish": "pet_terminate", "follow": "pet_follow", "offensive": "pet_offensive", "defensive": "pet_defensive"}
-const NAMED_USAGE := {"party": "asks a player near you into your party", "kick": "puts a member out of your party",
-	"trade": "asks a player near you to trade"}
+const NAMED_USAGE := {"party": "command.party", "kick": "command.kick",
+	"trade": "command.trade"}
 
 var _host: Dictionary
 
@@ -160,7 +160,7 @@ func submit(line: String) -> bool:
 			# decline and hit answer and strike.
 			var verb := String(args[0]).to_lower() if args.size() == 1 else ""
 			if args.is_empty():
-				_log("Usage: /duel <name> | /duel accept | /duel decline | /duel hit")
+				_log(Locale.t("command.usage", {"command": "/duel <%s> | /duel accept | /duel decline | /duel hit" % Locale.t("command.name")}))
 			elif args.size() == 1 and verb in ["accept", "decline", "hit"]:
 				_call("duel", [verb, ""])
 			else:
@@ -171,8 +171,7 @@ func submit(line: String) -> bool:
 			# 500 % in Windows' steps); "150", "150%" and "1.5" all mean 150 %.
 			var pct := uiscale_percent(args)
 			if pct <= 0:
-				_log("Usage: /uiscale <100%% to 500%%> (the interface's scale in Windows' steps, %s; 100%% is the original's size; Option > Video > UI Scale)" % \
-					", ".join(UiScaleChoices.PERCENTS.map(func(p: int) -> String: return UiScaleChoices.label(p))))
+				_log(Locale.t("command.usage_scale", {"steps": ", ".join(UiScaleChoices.PERCENTS.map(func(p: int) -> String: return UiScaleChoices.label(p)))}))
 			else:
 				var said := String(_call("set_ui_scale", [pct], ""))
 				if said != "":
@@ -181,20 +180,20 @@ func submit(line: String) -> bool:
 			# Round 848 (OURS): the debug panel's name range, for everyone.
 			if args.size() == 1 and String(args[0]).to_lower() == "auto":
 				_call("set_name_range", [NamePlates.AUTO], null)
-				_log("Names follow visible characters.")
+				_log(Locale.t("command.names_auto"))
 			elif args.size() != 1 or not String(args[0]).is_valid_float() or float(args[0]) < 0.0:
-				_log("Usage: /names <auto or 0 to 400>")
+				_log(Locale.t("command.usage_names"))
 			else:
 				var range_set := float(_call("set_name_range", [float(args[0])], -1.0))
 				if range_set >= 0.0:
-					_log("Names shown within %d." % int(range_set))
+					_log(Locale.t("command.names_range", {"range": int(range_set)}))
 		"mute", "unmute":
 			# Round 895: retail's whisper block commands (UIIT_STT_CHAT_COMMAND_
 			# WHISPER_BLOCK / _ADMISSION, c:0x7af1b5 / 0x7af210): 0x730D {1|2,
 			# name}; /mute checks the name first (c:0x8c3cb0), /unmute does not.
 			var who := String(args[0]) if args.size() >= 1 else ""
 			if who == "":
-				_log("Usage: /%s <name>" % cmd)
+				_log(Locale.t("command.usage", {"command": "/%s <%s>" % [cmd, Locale.t("command.name")]}))
 			elif cmd == "mute" and not bool(_call("name_ok", [who], true)):
 				_log(String(_call("name_refusal", [], "Invalid character name.")))
 			else:
@@ -205,18 +204,18 @@ func submit(line: String) -> bool:
 			if args.size() >= 1:
 				_call("chat_block", [false, String(args[0])])
 			else:
-				_log("Usage: /unban <name>")
+				_log(Locale.t("command.usage", {"command": "/unban <%s>" % Locale.t("command.name")}))
 		"ban" when not is_gm:
 			if args.size() >= 1:
 				_call("chat_block", [true, String(args[0])])
 			else:
-				_log("Usage: /ban <name>")
+				_log(Locale.t("command.usage", {"command": "/ban <%s>" % Locale.t("command.name")}))
 		"join", "guild":
 			# Round 1168: retail's guild invitation (UIIT_STT_CHAT_COMMAND_
 			# GUILD_INVITE1 / 2, c:0x7af4cf), to a player in sight.
 			var who := " ".join(args).strip_edges()
 			if who == "":
-				_log("Usage: /join <name> (asks a player near you to join your guild)")
+				_log(Locale.t("command.usage", {"command": "/join <%s> (%s)" % [Locale.t("command.name"), Locale.t("command.join")]}))
 			else:
 				_call("guild_ask", [who])
 		"friend", "invite":
@@ -225,14 +224,14 @@ func submit(line: String) -> bool:
 			# friends (0x7302).
 			var who := " ".join(args).strip_edges()
 			if who == "":
-				_log("Usage: /friend <name> (asks that player to be your friend)")
+				_log(Locale.t("command.usage", {"command": "/friend <%s> (%s)" % [Locale.t("command.name"), Locale.t("command.friend")]}))
 			else:
 				_call("friend_ask", [who])
 		_:
 			if NAMED.has(cmd):
 				var who := " ".join(args).strip_edges()
 				if who == "":
-					_log("Usage: /%s <name> (%s)" % [cmd, NAMED_USAGE[NAMED[cmd]]])
+					_log(Locale.t("command.usage", {"command": "/%s <%s> (%s)" % [cmd, Locale.t("command.name"), Locale.t(NAMED_USAGE[NAMED[cmd]])]}))
 				else:
 					_call("player_command", [NAMED[cmd], who])
 			elif PLAIN.has(cmd):
@@ -240,23 +239,23 @@ func submit(line: String) -> bool:
 			elif GM_COMMANDS.has(cmd):
 				_call("forward_gm", [body])
 			else:
-				_log("Unknown command /%s. %s" % [cmd, help_line()])
+				_log(Locale.t("command.unknown", {"command": cmd, "help": help_line()}))
 	return true
 
 ## The one-line help. The client commands always; the GM line only for a GM.
 func help_line() -> String:
-	var base := "Commands: /help /where /log /copy /fps /entities /wire on|off /cam free|orbit /errors /unstuck /groundprobe /layer <path> /w <name> <msg> /grantname <name> /uiscale <%> /names <auto|n> /duel <name> /friend <name> /join <name> /party <name> /kick <name> /leave /trade <name> /stall /r -- pets: /attack /follow /charm /board /dismount /unsummon /offensive /defensive"
+	var base := Locale.t("command.list", {"list": "/help /where /log /copy /fps /entities /wire on|off /cam free|orbit /errors /unstuck /groundprobe /layer <path> /w <name> <msg> /grantname <name> /uiscale <%> /names <auto|n> /duel <name> /friend <name> /join <name> /party <name> /kick <name> /leave /trade <name> /stall /r -- pets: /attack /follow /charm /board /dismount /unsummon /offensive /defensive"})
 	if is_gm:
 		return base + "\n" + gm_help_line()
 	return base
 
 ## The GM one-liner, shown to a GM in chat on enter-world and in the tooltip.
 func gm_help_line() -> String:
-	return "GM tools: /tp /give /item /avatar /level /spawn /spawnunique /heal /gold /silk /durability /sp /kill /damage /goto /berserk /notice /invsize /speed /hurt /afflict /hour /ban /block /unblock /blockinfo /chatban /tradeban /jobexp /jobweek /guildlevel -- type /help"
+	return Locale.t("command.gm_list", {"list": "/tp /give /item /avatar /level /spawn /spawnunique /heal /gold /silk /durability /sp /kill /damage /goto /berserk /notice /invsize /speed /hurt /afflict /hour /ban /block /unblock /blockinfo /chatban /tradeban /jobexp /jobweek /guildlevel -- type /help"})
 
 func _whisper(args: PackedStringArray) -> void:
 	if args.size() < 2:
-		_log("Usage: /w <name> <message>")
+		_log(Locale.t("command.usage", {"command": "/w <%s> <%s>" % [Locale.t("command.name"), Locale.t("command.message")]}))
 		return
 	var name := String(args[0])
 	var message := " ".join(args.slice(1))

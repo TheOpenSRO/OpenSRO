@@ -2667,7 +2667,7 @@ var player_dead := false:
 
 ## The chat line for an item tried while dead: World3D.DEAD_INPUT_LINE's
 ## wording (World3D has no class_name to read it from).
-const DEAD_INPUT_LINE := "You are dead. Revive first."
+const DEAD_INPUT_LINE := "hud.dead"
 
 ## A resurrect button was clicked, with retail's option byte: 1 the return
 ## point, 2 the present point. World3D sends OpRevive (_on_revive_requested).
@@ -3825,7 +3825,7 @@ func _do_buy(item_id: int, quantity: int = 1) -> void:
 		return
 	var who := NetClient.current_character_name
 	if who == "" or not NetClient.is_connected_to_server():
-		_set_shop_status("Not connected.")
+		_set_shop_status(Locale.t("shop.not_connected"))
 		return
 	NetClient.shop_buy(who, item_id, maxi(1, quantity))
 
@@ -3845,14 +3845,14 @@ func _on_shop_buy_result(ok: bool, reason: String) -> void:
 	if not _windows.has("store"):
 		return
 	if ok:
-		_set_shop_status("Purchased.")
+		_set_shop_status(Locale.t("shop.purchased"))
 		# Refresh the purse and the bag (if open) from the server.
 		var who := NetClient.current_character_name
 		if who != "":
 			NetClient.character_stats(who)
 			NetClient.list_inventory(who)
 	elif not mapped_buy_reasons.has(reason):
-		_set_shop_status("Could not buy: %s" % reason)
+		_set_shop_status(Locale.t("shop.could_not_buy", {"reason": reason}))
 
 ## Refusal words the world prints as the original's own line (World3D's
 ## GUILD_GOODS_REASONS: the guild goods' and the honor store's); no second
@@ -3902,7 +3902,7 @@ func _ctrl_sell(slot: int, qty: int) -> void:
 	if item != null and is_cash_item(item):
 		var line := _builder.resolve_text(CANT_QUICKSELL_CASHITEM) if _builder != null else ""
 		print("HudPanels: ctrl+click quick-sell refused, a cash item (bag slot %d)" % slot)
-		system_notice.emit(line if line != "" and line != CANT_QUICKSELL_CASHITEM else "Item mall items cannot be quick-sold.")
+		system_notice.emit(line if line != "" and line != CANT_QUICKSELL_CASHITEM else Locale.t("shop.no_quick_sell"))
 		return
 	if item != null and ItemOpNet.never_booked(item.type_ids, item.bionic != 0, item.code_name):
 		_ask_cannot_buyback(slot, maxi(1, qty), item)
@@ -3982,7 +3982,7 @@ func _bag_slot_still_holds(slot: int, item_id: int, q: int, what: String) -> boo
 ## result's book byte decides whether the sale enters the buy-back list.
 func _do_sell(slot: int, quantity: int) -> void:
 	if not NetClient.is_connected_to_server():
-		_set_shop_status("Not connected.")
+		_set_shop_status(Locale.t("shop.not_connected"))
 		return
 	_pending_sells[slot] = {"item_id": _bag_item_id_at_slot(slot), "count": maxi(1, quantity),
 		"inst": _item_instance("bag", slot)}
@@ -3992,13 +3992,13 @@ func _on_shop_sell_result(ok: bool, reason: String, gold_received: int) -> void:
 	if not _windows.has("store"):
 		return
 	if ok:
-		_set_shop_status("Sold for %s gold." % _grouped(gold_received))
+		_set_shop_status(Locale.t("shop.sold_for", {"gold": _grouped(gold_received)}))
 		var who := NetClient.current_character_name
 		if who != "":
 			NetClient.character_stats(who)
 			NetClient.list_inventory(who)
 	else:
-		_set_shop_status("Could not sell: %s" % reason)
+		_set_shop_status(Locale.t("shop.could_not_sell", {"reason": reason}))
 
 ## The NPC whose store or warehouse is open: its unique id, which the retail
 ## sell, deposit and buy back carry (World3D sets it; 0 when unknown -- the
@@ -4030,7 +4030,7 @@ func _on_item_op_result(r: Dictionary) -> void:
 			_pending_sells.erase(int(r.src))
 			_buyback_book = ItemOpNet.book_sale(_buyback_book, int(sold.get("item_id", -1)), int(r.count), int(r.book), sold.get("inst"))
 			print("HudPanels: sold bag slot %d x%d, book byte 0x%x, buy-back list %s" % [int(r.src), int(r.count), int(r.book), _book_text()])
-			_set_shop_status("Sold.")
+			_set_shop_status(Locale.t("shop.sold"))
 			if who != "":
 				NetClient.character_stats(who)
 				NetClient.list_inventory(who)
@@ -4167,7 +4167,7 @@ func _confirm_buyback(index: int, item_id: int) -> void:
 
 func _do_buyback(index: int, item_id: int) -> void:
 	if not NetClient.is_connected_to_server():
-		_set_shop_status("Not connected.")
+		_set_shop_status(Locale.t("shop.not_connected"))
 		return
 	# OURS (the box is not modal): the list may have changed under it.
 	if index >= _buyback_book.size() or int(_buyback_book[index].item_id) != item_id:
@@ -6066,7 +6066,7 @@ const SYSTEM_BOT_BUTTON := "OURS_SYSTEM_BTN_BOT"
 const SYSTEM_BOT_ROW := 2
 const SYSTEM_BOT_MODEL := "GDR_SYSTEM_BTN_HELP"
 ## Round 922: "Macro", the window being the game's Macro window.
-const SYSTEM_BOT_CAPTION := "Macro"
+const SYSTEM_BOT_CAPTION := "bot.tab_macro"
 ## The client's built-in bot, null when there is none (no library).
 ## Round 922: with it the main screen shows the Macro icon (MacroIcon).
 var bot_builtin: Node = null:
@@ -6092,7 +6092,7 @@ func _add_system_bot_button(window: HudWindow) -> bool:
 	var def := src.with_rect(src.rect)
 	def.name = SYSTEM_BOT_BUTTON
 	def.id = 0
-	def.text = SYSTEM_BOT_CAPTION
+	def.text = Locale.t(SYSTEM_BOT_CAPTION)
 	var button := _builder.build_control(def)
 	if button == null:
 		return false
@@ -6127,7 +6127,7 @@ func _ask_macro_skills() -> void:
 ## Use the Macro editor's validation and save path without opening it.
 func set_map_training(point: Vector2i, region: int = 0) -> void:
 	var window := _ensure_bot_window()
-	system_notice.emit(window.set_training_place(point, region) if window != null else "Macro is unavailable.")
+	system_notice.emit(window.set_training_place(point, region) if window != null else Locale.t("hud.no_macro"))
 
 func _ensure_bot_window() -> BotWindow:
 	if bot_builtin == null:
@@ -6849,7 +6849,7 @@ static func is_use_on_item(types: PackedInt32Array) -> bool:
 
 func _begin_use_on(slot: int) -> void:
 	if player_dead:
-		system_notice.emit(DEAD_INPUT_LINE)
+		system_notice.emit(Locale.t(DEAD_INPUT_LINE))
 		return
 	_use_on_slot = slot
 	GameCursor.force(CursorSet.ID_ITEM_USE, get_window())
@@ -7102,7 +7102,7 @@ func _open_reverse_party(slot: int) -> void:
 			jids.append(m.jid)
 	if rows.is_empty():
 		# OURS words: the add-on's own line for this is not in the archive.
-		system_notice.emit("There is no party member to move to.")
+		system_notice.emit(Locale.t("hud.no_party_member"))
 		return
 	var box := ReverseAddonBox.new()
 	box.header = "%s / %s / %s" % [_resolve_ui("VPLUS_UI_REVERSE_PARTY_MEMBERS_COLUMN_CHARACTER_NAME_TEXT", "Character Name"),
@@ -8450,7 +8450,7 @@ func _on_inventory_cell_input(event: InputEvent, icon: TextureRect) -> void:
 		# (MEASURED: its right click revives in place; the server's life-state
 		# test exempts its class).
 		if player_dead and not is_resurrection_scroll(item_types(item_id)):
-			system_notice.emit(DEAD_INPUT_LINE)
+			system_notice.emit(Locale.t(DEAD_INPUT_LINE))
 			return
 		# Round 910: what the use opens instead of being the plain use
 		# (bag_use_special has each one's reading), as before.
@@ -9364,15 +9364,15 @@ const MASTERY_COST_LEVEL_CEILING := LevelDataReader.MASTERY_COST_LAST_LEVEL
 static func mastery_levelup_block_reason(real_level: int, char_level: int, total_now: int,
 		total_cap: int, skill_points: int, cost: int) -> String:
 	if total_now >= total_cap:
-		return "Total mastery cap reached (%d / %d)." % [total_now, total_cap]
+		return Locale.t("skill.total_cap", {"now": total_now, "cap": total_cap})
 	if char_level > 0 and real_level >= char_level:
-		return "This mastery is at your character-level cap (Lv %d). Level up your character to raise it." % char_level
+		return Locale.t("skill.level_cap", {"level": char_level})
 	if skill_points <= 0 and real_level > 0 and real_level <= MASTERY_COST_LEVEL_CEILING:
-		return "Not enough skill points."
+		return Locale.t("skill.no_points")
 	# 0x3802 is refused only when the cost is ABOVE the points: `cmp eax,[ecx+0x80]
 	# ; jbe 0x59c6a9` at 0x59c694 lets cost == points through, hence strict <.
 	if cost > 0 and skill_points < cost:
-		return "Needs %d skill points to raise this mastery (you have %d)." % [cost, skill_points]
+		return Locale.t("skill.needs_points", {"cost": cost, "have": skill_points})
 	return ""
 
 ## Reads the skill tree once: the groups (skillgroup.txt) and the skills in each
@@ -9582,7 +9582,7 @@ func _apply_skill_state(state: SkillNet.SkillState) -> void:
 func _on_raise_mastery_result(result: SkillNet.RaiseMasteryResult) -> void:
 	if result.error != "":
 		print("HudPanels: mastery raise refused: %s" % result.error)
-		system_notice.emit("The mastery was not raised: %s." % result.error)
+		system_notice.emit(Locale.t("skill.not_raised", {"reason": result.error}))
 	var who := NetClient.current_character_name
 	if who != "":
 		NetClient.skill_state(who)
@@ -9776,7 +9776,7 @@ func _skill_header_model(mastery: MasteryReader.Mastery) -> Dictionary:
 	var up_tip := ""
 	if show_up:
 		# OURS: retail's LEVEL UP carries no help that was read.
-		up_tip = "Raise %s to Lv %d (%d skill points)." % [nm, real_level + 1, cost]
+		up_tip = Locale.t("skill.raise_tip", {"skill": nm, "level": real_level + 1, "cost": cost})
 	if OS.has_environment("OPENSRO_QA_SKILL_STATE"):
 		print("QA SKILL: %s Lv %d, %d SP, char Lv %d, cost %d -> LEVEL UP %s" % [
 			nm, real_level, _skill_points, _skill_char_level, cost, "shown" if show_up else "hidden"])

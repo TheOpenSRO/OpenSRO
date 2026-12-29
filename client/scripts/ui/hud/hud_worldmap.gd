@@ -1999,18 +1999,18 @@ func _show_travel_popup(at: Vector2, right: bool) -> void:
 	_travel_popup.name = "TravelPopup"
 	_travel_popup.mouse_filter = Control.MOUSE_FILTER_STOP
 	_viewport.add_child(_travel_popup)
-	var go := _map_button("GoHere", "Go Here")
+	var go := _map_button("GoHere", Locale.t("map.go_here"))
 	_travel_popup.add_child(go)
 	go.pressed.connect(_map_action.bind(region, point, false))
 	var tip := ("X %d, Z %d" if region else "X %d, Y %d") % [point.x, point.y]
 	HelpTips.set_tip(go, tip)
 	_travel_popup.size = go.size
 	if right:
-		var train := _map_button("SetTraining", "Set Training Place")
+		var train := _map_button("SetTraining", Locale.t("map.set_training"))
 		train.position.y = go.size.y
 		_travel_popup.add_child(train)
 		train.pressed.connect(_map_action.bind(region, point, true))
-		HelpTips.set_tip(train, "Set Auto-Hunt at %s for the next macro start" % tip)
+		HelpTips.set_tip(train, Locale.t("map.training_tip", {"place": tip}))
 		_travel_popup.size.y += train.size.y
 	_travel_popup.position = (at + Vector2(6, 6)).clamp(Vector2.ZERO,
 		(_viewport.size - _travel_popup.size).max(Vector2.ZERO)).floor()

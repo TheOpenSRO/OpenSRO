@@ -59,7 +59,7 @@ const FADE_S := 0.5
 ## OURS (round 685's review): how long a create waits for its 0xB007 before
 ## the screen is given back, and what it says then (no retail key fits).
 const CREATE_REPLY_TIMEOUT_S := 10.0
-const CREATE_TIMEOUT_TEXT := "The server did not answer the create request."
+const CREATE_TIMEOUT_TEXT := "create.no_answer"
 ## READ: the tooltip window's offset from the rotate window (see the header).
 const EXPLAIN_OFFSET := {
 	CharCatalog.RACE_CHINA: Vector2(-0x3b, -0xdb),
@@ -261,7 +261,7 @@ func _ddj(path: String) -> Texture2D:
 func _build_bare() -> void:
 	add_child(FrontEndUi.ground(Color(0, 0, 0)))
 	var l := Label.new()
-	l.text = "No game data: the customize screen needs your Media.pk2 and Data.pk2."
+	l.text = Locale.t("create.no_data")
 	l.position = Vector2(40, 40)
 	add_child(l)
 	var b := Button.new()
@@ -802,7 +802,7 @@ func _on_create_timeout(serial: int) -> void:
 	print("CREATE RESULT: no answer in %.0f s" % CREATE_REPLY_TIMEOUT_S)
 	_state = State.READY
 	_block_input(false)
-	_say(CREATE_TIMEOUT_TEXT, true)
+	_say(Locale.t(CREATE_TIMEOUT_TEXT), true)
 
 func _on_cancel() -> void:
 	if _state != State.READY and _state != State.OPENING:

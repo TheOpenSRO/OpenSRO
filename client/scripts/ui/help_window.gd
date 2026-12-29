@@ -64,7 +64,7 @@ func setup(builder: UiBuilder, docs: Array, is_gm: bool) -> bool:
 	_frame = HudWindow.new()
 	_frame.name = "HelpFrame"
 	add_child(_frame)
-	var framed := _frame.build(builder, AUTHORED_LAYOUT, "Help", PackedStringArray(),
+	var framed := _frame.build(builder, AUTHORED_LAYOUT, Locale.t("help.title"), PackedStringArray(),
 		PackedStringArray(), false, REGISTRY)
 	_authored = framed
 	if not framed:
@@ -105,7 +105,7 @@ func _build_fallback_frame() -> void:
 	bg.mouse_filter = Control.MOUSE_FILTER_STOP
 	_frame.add_child(bg)
 	var title := Label.new()
-	title.text = "Help"
+	title.text = Locale.t("help.title")
 	title.position = Vector2(HudWindow.TITLE_INSET, HudWindow.TITLE_TEXT_Y)
 	_frame.add_child(title)
 	# Round 848: the client's close button (CIFCloseButton's hardcoded art),

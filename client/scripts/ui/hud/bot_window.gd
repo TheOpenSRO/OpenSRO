@@ -191,7 +191,11 @@ const STATS_NODE := "BotStats"
 ## shorter for it.
 const STATS_ROWS := [["Time", "Kills"], ["Experience", "Gold"], ["Picked up", "Items used", "Deaths"], ["Level", "Durability"]]
 const STATS_GAP := "     "
-const STATS_NONE := "Statistics: none yet"
+## The names the bot's library gives them -> their texts.
+const STATS_TEXTS := {"Time": "bot.stat_time", "Kills": "bot.stat_kills", "Experience": "bot.stat_experience", "Gold": "bot.stat_gold",
+	"Picked up": "bot.stat_picked_up", "Items used": "bot.stat_items_used", "Deaths": "bot.stat_deaths", "Level": "bot.stat_level",
+	"Durability": "bot.stat_durability"}
+const STATS_NONE := "bot.stats_none"
 const LOG_NODE := "BotLog"
 const SCROLL_NODE := "BotLogScroll"
 ## Round 916; round 922's tabs and Macro page.
@@ -200,7 +204,7 @@ const PAGE_PROFILE_NODE := "BotPageProfile"
 const PAGE_MACRO_NODE := "BotPageMacro"
 const TABS := ["macro", "status", "profile"]
 const TAB_NODES := {"macro": "BotTabMacro", "status": "BotTabStatus", "profile": "BotTabProfile"}
-const TAB_CAPTIONS := {"macro": "Macro", "status": "Status", "profile": "Profile"}
+const TAB_CAPTIONS := {"macro": "bot.tab_macro", "status": "bot.tab_status", "profile": "bot.tab_profile"}
 ## A row's switch (MacroToggle) and Options button are these + its
 ## section ("potion", "skills", "hunt", "party"); its frame is
 ## MACRO_ROW_NODE + it.
@@ -219,12 +223,12 @@ const EXAMPLE_NODE := "BotProfileExample"
 const REVERT_NODE := "BotProfileRevert"
 const ASK_NODE := "BotProfileAsk"
 
-const MARK_SAVED := "Saved"
-const MARK_UNSAVED := "Not saved"
-const HINT_TEXT := "A saved profile is used from the next Start. Keys: Help, Bot page."
-const ASK_EXAMPLE := "Put the example in place of the text in the field?"
-const ASK_OLD := "This character has no macro profile. Copy the one all characters shared before?"
-const ASK_REVERT := "Drop the changes and read the saved profile again?"
+const MARK_SAVED := "bot.mark_saved"
+const MARK_UNSAVED := "bot.mark_unsaved"
+const HINT_TEXT := "bot.hint"
+const ASK_EXAMPLE := "bot.ask_example"
+const ASK_OLD := "bot.ask_old"
+const ASK_REVERT := "bot.ask_revert"
 
 ## The built-in bot (BotBuiltin, or a test's stand-in with its members).
 var bot: Node = null
@@ -318,7 +322,7 @@ func build_bot(builder: UiBuilder, the_bot: Node) -> bool:
 	var button_def: UiLayoutParser.ControlDef = sec.control_by_name[MODEL_BUTTON]
 	button_def = button_def.with_rect(Rect2i(Vector2i(BUTTON_AT), button_def.rect.size))
 	button_def.name = BUTTON_NODE
-	button_def.text = "Start"
+	button_def.text = Locale.t("bot.start")
 	_button = builder.build_control(button_def) as BaseButton
 	if _button == null:
 		return false
@@ -442,7 +446,7 @@ func _build_tabs() -> void:
 		b.set_meta("tab_on", on_tex)
 		b.set_meta("tab_off", off_tex)
 		var l := _label("Title", Rect2(Vector2.ZERO, TAB_SIZE))
-		l.text = String(TAB_CAPTIONS[which])
+		l.text = Locale.t(TAB_CAPTIONS[which])
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		b.add_child(l)
@@ -509,7 +513,7 @@ func _build_go_row(small: UiLayoutParser.ControlDef, right: float, y: float) -> 
 	_page_macro.add_child(frame)
 	var name_x := TEXT_X + MACRO_NAME_X
 	var title := _text(_page_macro, GO_NAME_NODE, Rect2(name_x, y + floorf((MACRO_ROW_H - TEXT_H) / 2.0) - 1.0, GO_FIELD_X - 6.0, TEXT_H + 2.0))
-	title.text = "Go to"
+	title.text = Locale.t("bot.go_to_title")
 	var bx := right - MACRO_BUTTON_IN - SMALL_BUTTON_SIZE.x
 	var by := y + floorf((MACRO_ROW_H - SMALL_BUTTON_SIZE.y) / 2.0)
 	var fx := name_x + GO_FIELD_X
@@ -532,7 +536,7 @@ func _build_go_row(small: UiLayoutParser.ControlDef, right: float, y: float) -> 
 	if font != null:
 		e.add_theme_font_override("font", font)
 	e.add_theme_font_size_override("font_size", UiBuilder.FONT_SIZES[0])
-	HelpTips.set_tip(e, "The minimap's X and Y (6437 1029); with a radius, to hunt there (6437 1029 40); a hunting area of the profile by its name; or a monster's name (Mangyang)")
+	HelpTips.set_tip(e, Locale.t("bot.go_tip"))
 	e.gui_input.connect(func(ev: InputEvent) -> void:
 		var key := ev as InputEventKey
 		if key != null and key.pressed and key.keycode == KEY_ESCAPE:
@@ -542,7 +546,7 @@ func _build_go_row(small: UiLayoutParser.ControlDef, right: float, y: float) -> 
 	_page_macro.add_child(e)
 	_go_field = e
 	if small != null:
-		_go_button = _small(_page_macro, small, GO_BUTTON_NODE, "Go", Vector2(bx, by))
+		_go_button = _small(_page_macro, small, GO_BUTTON_NODE, Locale.t("bot.go"), Vector2(bx, by))
 		if _go_button != null:
 			_go_button.pressed.connect(_on_go)
 
@@ -556,7 +560,7 @@ func _on_go() -> void:
 		return
 	var answer := String(bot.go_to(_go_field.text if _go_field != null else ""))
 	var words := answer.substr(7) if answer.begins_with("error: ") else answer
-	_macro_say("Go to: %s." % words.trim_suffix("."))
+	_macro_say(Locale.t("bot.go_to", {"where": words.trim_suffix(".")}))
 	_sync_go()
 
 ## How the order went changed: said in the note, but for "on the way",
@@ -565,12 +569,12 @@ func _on_journey() -> void:
 	_sync_go()
 	var words := String(bot.journey) if bot != null else ""
 	if words != "" and words != "no order" and words != BotBuiltin.JOURNEY_GOING:
-		_macro_say("Go to: %s." % words)
+		_macro_say(Locale.t("bot.go_to", {"where": words}))
 
 func _sync_go() -> void:
 	if _go_button != null and _builder != null:
 		var going := bot != null and String(bot.journey) == BotBuiltin.JOURNEY_GOING
-		_builder.set_button_text(_go_button, "Stop" if going else "Go")
+		_builder.set_button_text(_go_button, Locale.t("bot.stop") if going else Locale.t("bot.go"))
 
 ## The page shown: "macro", "status" or "profile" ("status" in round 912's
 ## window, which has no tabs).
@@ -608,11 +612,11 @@ func show_page(profile: bool) -> void:
 ## Why the Macro page cannot edit the profile now, "" when it can.
 func _macro_block() -> String:
 	if bot == null:
-		return "There is no bot."
+		return Locale.t("bot.none")
 	if not bool(bot.can_edit_fields()):
-		return "This bot library cannot change the profile here: use the Profile page."
+		return Locale.t("bot.library_cannot_change")
 	if _profile_page_unsaved():
-		return "The Profile page has changes that are not saved: save or revert them there first."
+		return Locale.t("bot.profile_page_unsaved")
 	return ""
 
 ## Whether the Profile page holds text of the player's that is not saved
@@ -638,7 +642,7 @@ func macro_load() -> void:
 		var text := String(bot.example_profile()) if no_file else String(bot.read_profile()).replace("\r\n", "\n")
 		var got: Dictionary = bot.profile_fields(text)
 		if got.has("error"):
-			why = "The saved profile cannot be read here (%s): mend it on the Profile page." % String(got["error"]).trim_suffix(".")
+			why = Locale.t("bot.profile_unreadable", {"reason": String(got["error"]).trim_suffix(".")})
 		else:
 			macro_fields = got.get("fields", {})
 			macro_ready = true
@@ -649,10 +653,10 @@ func macro_load() -> void:
 	if why != "":
 		_macro_say(why)
 	elif no_file:
-		_macro_say("This character has no profile yet: these are the example's settings, and a change saves them as its profile.")
+		_macro_say(Locale.t("bot.example_settings"))
 		_offer_old_profile()
 	else:
-		_macro_say("A change is saved at once. %s" % _next_start_words())
+		_macro_say(Locale.t("bot.saved_at_once", {"when": _next_start_words()}))
 
 ## Asks once a session whether a character without a profile starts from the
 ## one every character shared before round 1187. No leaves everything as it is.
@@ -662,12 +666,12 @@ func _offer_old_profile() -> void:
 	if old == "" or not is_visible_in_tree() or bot.old_profile_offered.has(path):
 		return
 	bot.old_profile_offered[path] = true
-	_ask(ASK_OLD, func() -> void:
+	_ask(Locale.t(ASK_OLD), func() -> void:
 		if String(bot.profile_path) != path or bool(bot.profile_exists()):
 			return
 		var why := String(bot.save_profile(old))
 		macro_load()
-		_macro_say("Copied: this character has its own profile now. Look at its skills in Auto-Skills." if why == "" else "Not copied: %s." % why)
+		_macro_say(Locale.t("bot.copied") if why == "" else Locale.t("bot.not_copied", {"reason": why}))
 		refresh())
 
 ## Whether a profile's text has a comment: a `#` outside a string on its
@@ -707,7 +711,7 @@ func set_training_place(point: Vector2i, region: int = 0) -> String:
 	if block != "":
 		return block
 	if settings_window() != null:
-		return "Close Macro settings before setting a training place."
+		return Locale.t("bot.close_settings_first")
 	bot.follow_character()
 	var text := String(bot.read_profile())
 	var got: Dictionary = bot.profile_fields(text)
@@ -734,8 +738,8 @@ func set_training_place(point: Vector2i, region: int = 0) -> String:
 	if is_profile_page():
 		_set_field(String(bot.editor_text))
 	if region:
-		return "Dungeon %d training saved for the next macro start at X %d, Z %d (radius %s m)." % [region, point.x, point.y, str(radius)]
-	return "Training place saved for the next macro start: X %d, Y %d (radius %s)." % [point.x, point.y, str(radius)]
+		return Locale.t("bot.dungeon_place_saved", {"dungeon": region, "x": int(point.x), "z": int(point.y), "radius": str(radius)})
+	return Locale.t("bot.place_saved", {"x": int(point.x), "y": int(point.y), "radius": str(radius)})
 
 ## Writes `fields` as the profile: the library makes the text and gives its
 ## verdict first, and a text it refuses is not written. "" when written,
@@ -756,9 +760,9 @@ func macro_write(fields: Dictionary) -> String:
 	bot.editor_disk = text
 	macro_fields = fields
 	_sync_boxes()
-	var words := "Saved. %s" % _next_start_words()
+	var words := Locale.t("bot.saved_when", {"when": _next_start_words()})
 	if _macro_comments:
-		words += " The file's comments were not kept."
+		words += " " + Locale.t("bot.comments_lost")
 		_macro_comments = false
 	_macro_say(words)
 	_after_note = words
@@ -776,18 +780,18 @@ func _on_macro_box(which: String, on: bool) -> void:
 		MacroParts.set_on(box, false)
 		var attack_kept: bool = (macro_stash.get("skills", {}) as Dictionary).has("attack")
 		if which == "skills" and attack_kept and not MacroSpecs.section_on(f, "hunt"):
-			_macro_say("The attack skills are Auto-Hunt's: turn Auto-Hunt on first.")
+			_macro_say(Locale.t("bot.auto_hunt_first"))
 			return
 		open_settings(which, true)
 		var w := settings_window()
 		if w != null:
-			w.call("say", "Choose the skills to use, then Save." if which == "skills" else "Choose the party's settings, then Save.")
+			w.call("say", Locale.t("bot.choose_skills") if which == "skills" else Locale.t("bot.choose_party"))
 		return
 	var why := macro_write(f)
 	if why != "":
 		macro_stash = kept
 		MacroParts.set_on(box, not on)
-		_macro_say("Not saved: %s." % why)
+		_macro_say(Locale.t("bot.not_saved", {"reason": why}))
 
 ## Opens the settings window at a section's tab ("potion", "skills",
 ## "hunt", "party"), in this window's place: this window hides until it
@@ -818,7 +822,7 @@ func open_settings(which: String, turn_on: bool = false) -> void:
 	if not form.build_form(_builder, macro_title(_builder), f, where_now, known, attack, buffs, which):
 		host.remove_child(form)
 		form.queue_free()
-		_macro_say("The settings window could not be built from the game's files.")
+		_macro_say(Locale.t("bot.settings_not_built"))
 		return
 	form.saved.connect(func(out: Dictionary) -> void: _on_form_saved(form, out))
 	form.closed.connect(func() -> void: _on_settings_closed(form))
@@ -876,11 +880,11 @@ func _on_form_saved(form: MacroForm, out: Dictionary) -> void:
 			f.erase(table)
 	var why := macro_write(f)
 	if why != "":
-		form.say("Not saved: %s." % why)
+		form.say(Locale.t("bot.not_saved", {"reason": why}))
 		return
 	macro_stash = stash
 	if not kept_now.is_empty():
-		_after_note = "Saved. Kept for when it is switched on: %s." % ", ".join(PackedStringArray(kept_now))
+		_after_note = Locale.t("bot.saved_kept", {"what": ", ".join(PackedStringArray(kept_now))})
 	form.close()
 
 func _section_words(which: String) -> String:
@@ -1051,14 +1055,14 @@ func _build_profile_page(small: UiLayoutParser.ControlDef, right: float) -> void
 	_page_profile.add_child(bar_host)
 	OriginalScroll.attach_cif(_edit, _builder, bar_host, FIELD_H - HudChat.SCROLL_BUTTON.y * 3.0)
 	_hint = _text(_page_profile, HINT_NODE, Rect2(TEXT_X, HINT_Y, right - TEXT_X, TEXT_H + 2.0))
-	_hint.text = HINT_TEXT
+	_hint.text = Locale.t(HINT_TEXT)
 	# Save and Revert always; Check and Example when the library has them.
-	var row: Array = [[SAVE_NODE, "Save", _on_save]]
+	var row: Array = [[SAVE_NODE, Locale.t("bot.save"), _on_save]]
 	if bot != null and bool(bot.can_check()):
-		row.append([CHECK_NODE, "Check", _on_check])
+		row.append([CHECK_NODE, Locale.t("bot.check"), _on_check])
 	if bot != null and bool(bot.has_example()):
-		row.append([EXAMPLE_NODE, "Example", _on_example])
-	row.append([REVERT_NODE, "Revert", _on_revert])
+		row.append([EXAMPLE_NODE, Locale.t("bot.example"), _on_example])
+	row.append([REVERT_NODE, Locale.t("bot.revert"), _on_revert])
 	var pitch := floorf((right - TEXT_X - SMALL_BUTTON_SIZE.x) / 3.0)
 	for i in row.size():
 		var b := _small(_page_profile, small, String(row[i][0]), String(row[i][1]), Vector2(TEXT_X + pitch * i, EDIT_BUTTONS_Y))
@@ -1129,19 +1133,19 @@ func _enter_profile_page() -> void:
 		bot.editor_disk = disk
 		if disk != null:
 			_set_field(String(disk))
-			_say("This is the saved profile.")
+			_say(Locale.t("bot.is_saved_profile"))
 		else:
 			var example := String(bot.example_profile())
 			_set_field(example)
-			_say("No profile is saved yet: this is an example. Save it, then Start." if example != ""
-				else "No profile is saved yet. Write one here and Save it.")
+			_say(Locale.t("bot.no_profile_example") if example != ""
+				else Locale.t("bot.no_profile_write"))
 		return
 	var was_file: bool = bot.editor_disk != null and String(bot.editor_text) == String(bot.editor_disk)
 	var changed_outside: bool = (disk == null) != (bot.editor_disk == null) or (disk != null and String(disk) != String(bot.editor_disk))
 	bot.editor_disk = disk
 	if changed_outside and was_file and disk != null:
 		_set_field(String(disk))
-		_say("The file has changed: this is the saved profile.")
+		_say(Locale.t("bot.file_changed"))
 	elif _edit.text != String(bot.editor_text):
 		_set_field(String(bot.editor_text))
 	else:
@@ -1170,9 +1174,9 @@ func _update_mark() -> void:
 	if _mark == null or bot == null:
 		return
 	if bool(bot.editor_unsaved()):
-		_mark.text = MARK_UNSAVED
+		_mark.text = Locale.t(MARK_UNSAVED)
 	else:
-		_mark.text = MARK_SAVED if bot.editor_disk != null else ""
+		_mark.text = Locale.t(MARK_SAVED) if bot.editor_disk != null else ""
 
 ## The Profile page's status line; the whole sentence is its help too, for
 ## one longer than the line's four rows.
@@ -1183,8 +1187,8 @@ func _say(line: String) -> void:
 ## What a saved profile means for a bot that is on, or off.
 func _next_start_words() -> String:
 	if int(bot.state) != BotBuiltin.State.OFF:
-		return "The bot that is on keeps the profile it started with; this one is used from the next Start."
-	return "It is used from the next Start."
+		return Locale.t("bot.next_start_running")
+	return Locale.t("bot.next_start")
 
 ## Save: the file is written whatever the text (a player may stop half-way),
 ## then the library's verdict on it, when the library gives one.
@@ -1193,32 +1197,32 @@ func _on_save() -> void:
 	var text := _edit.text
 	var err := String(bot.save_profile(text))
 	if err != "":
-		_say("Not saved: %s." % err)
+		_say(Locale.t("bot.not_saved", {"reason": err}))
 		return
 	bot.editor_disk = text
 	_update_mark()
 	if text.strip_edges() == "":
-		_say("Saved. The profile is empty: the bot will have nothing to do.")
+		_say(Locale.t("bot.saved_empty"))
 	elif not bool(bot.can_check()):
-		_say("Saved. %s" % _next_start_words())
+		_say(Locale.t("bot.saved_when", {"when": _next_start_words()}))
 	else:
 		var verdict := String(bot.check_profile(text))
 		if verdict == "":
-			_say("Saved, and the profile is good. %s" % _next_start_words())
+			_say(Locale.t("bot.saved_good", {"when": _next_start_words()}))
 		else:
-			_say("Saved, but the bot will not start with it: %s.%s" % [verdict.trim_suffix("."),
-				" The bot that is on keeps the profile it started with." if int(bot.state) != BotBuiltin.State.OFF else ""])
+			_say(Locale.t("bot.saved_bad", {"reason": verdict.trim_suffix(".")})
+				+ (" " + Locale.t("bot.running_keeps") if int(bot.state) != BotBuiltin.State.OFF else ""))
 	refresh()
 
 ## Check: the verdict, nothing written.
 func _on_check() -> void:
 	_sync()
 	var verdict := String(bot.check_profile(_edit.text))
-	var unsaved := " It is not saved." if bool(bot.editor_unsaved()) else ""
+	var unsaved := " " + Locale.t("bot.it_is_not_saved") if bool(bot.editor_unsaved()) else ""
 	if verdict == "":
-		_say("The profile is good.%s" % unsaved)
+		_say(Locale.t("bot.good") + unsaved)
 	else:
-		_say("Not right: %s.%s" % [verdict.trim_suffix("."), unsaved])
+		_say(Locale.t("bot.not_right", {"reason": verdict.trim_suffix(".")}) + unsaved)
 
 ## Example: the library's example into the field; over text of the
 ## player's own it asks first.
@@ -1226,13 +1230,13 @@ func _on_example() -> void:
 	_sync()
 	var example := String(bot.example_profile())
 	if _edit.text.strip_edges() != "" and _edit.text != example:
-		_ask(ASK_EXAMPLE, _put_example)
+		_ask(Locale.t(ASK_EXAMPLE), _put_example)
 	else:
 		_put_example()
 
 func _put_example() -> void:
 	_set_field(String(bot.example_profile()))
-	_say("The example is in the field. It is not saved." if bool(bot.editor_unsaved()) else "The example is in the field; it is what is saved.")
+	_say(Locale.t("bot.example_unsaved") if bool(bot.editor_unsaved()) else Locale.t("bot.example_saved"))
 
 ## Revert: the file is read again (with no file, the example comes back);
 ## over changes that would be lost it asks first.
@@ -1241,7 +1245,7 @@ func _on_revert() -> void:
 	var disk = _read_disk()
 	var back := String(disk) if disk != null else String(bot.example_profile())
 	if bool(bot.editor_unsaved()) and _edit.text != back and _edit.text.strip_edges() != "":
-		_ask(ASK_REVERT, _do_revert)
+		_ask(Locale.t(ASK_REVERT), _do_revert)
 	else:
 		_do_revert()
 
@@ -1250,10 +1254,10 @@ func _do_revert() -> void:
 	bot.editor_disk = disk
 	if disk != null:
 		_set_field(String(disk))
-		_say("This is the saved profile, read again.")
+		_say(Locale.t("bot.read_again"))
 	else:
 		_set_field(String(bot.example_profile()))
-		_say("No profile is saved yet: this is the example again." if _edit.text != "" else "No profile is saved yet.")
+		_say(Locale.t("bot.example_again") if _edit.text != "" else Locale.t("bot.no_profile"))
 
 ## The client's question box with Yes and No; `on_yes` runs on Yes. One at
 ## a time: a new question takes the place of an open one.
@@ -1264,7 +1268,7 @@ func _ask(message: String, on_yes: Callable) -> void:
 	var box := PartyMatchConfirm.new()
 	if not box.build(_builder, message):
 		box.queue_free()
-		_say("The question could not be shown; nothing was changed.")
+		_say(Locale.t("bot.question_failed"))
 		return
 	box.name = ASK_NODE
 	box.confirmed.connect(on_yes)
@@ -1288,25 +1292,25 @@ func ask_box() -> PartyMatchConfirm:
 func refresh() -> void:
 	if bot == null or _status == null:
 		return
-	_status.text = "Status: %s" % String(bot.status_text())
+	_status.text = Locale.t("bot.status", {"status": String(bot.status_text())})
 	if _builder != null:
-		_builder.set_button_text(_button, "Start" if int(bot.state) == BotBuiltin.State.OFF else "Stop")
+		_builder.set_button_text(_button, Locale.t("bot.start") if int(bot.state) == BotBuiltin.State.OFF else Locale.t("bot.stop"))
 	_version.text = OBotLibrary.version()
 	var path := String(bot.profile_path)
 	var where := ProjectSettings.globalize_path(path)
-	_profile.text = "Profile: %s" % where
+	_profile.text = Locale.t("bot.profile_file", {"file": where})
 	if _tabs.is_empty():
-		_file.text = "The file is there; it is read at every start." if FileAccess.file_exists(path) \
-			else "No such file: the bot starts with nothing to do."
+		_file.text = Locale.t("bot.file_there") if FileAccess.file_exists(path) \
+			else Locale.t("bot.file_missing")
 	elif bool(bot.editor_unsaved()) and FileAccess.file_exists(path):
-		_file.text = "Saved; the Profile page has changes that are not saved."
+		_file.text = Locale.t("bot.file_unsaved")
 	elif FileAccess.file_exists(path):
-		_file.text = "Saved; it is read at every start. Macro and Profile change it."
+		_file.text = Locale.t("bot.file_saved")
 	else:
-		_file.text = "No profile is saved yet: Macro or Profile makes one."
+		_file.text = Locale.t("bot.file_none")
 	var names: PackedStringArray = bot.behaviours
 	var reading := int(bot.state) == BotBuiltin.State.ON and not bool(bot.files_read)
-	_behaviours.text = "Behaviours: %s" % ("reading your game files" if reading else (", ".join(names) if not names.is_empty() else "-"))
+	_behaviours.text = Locale.t("bot.behaviours", {"list": Locale.t("bot.reading_files") if reading else (", ".join(names) if not names.is_empty() else "-")})
 	_update_mark()
 	_lay_stats()
 	_lay_log()
@@ -1326,10 +1330,10 @@ func _lay_stats() -> void:
 		var parts := PackedStringArray()
 		for what in STATS_ROWS[i]:
 			if got.has(what):
-				parts.append("%s %s" % [what, got[what]])
+				parts.append("%s %s" % [Locale.t(STATS_TEXTS[what]), got[what]])
 		_stats[i].text = STATS_GAP.join(parts)
 	if got.is_empty():
-		_stats[0].text = STATS_NONE
+		_stats[0].text = Locale.t(STATS_NONE)
 
 ## QA and tests: the figures' rows as shown.
 func shown_stats() -> PackedStringArray:
