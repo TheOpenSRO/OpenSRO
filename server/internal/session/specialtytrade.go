@@ -82,6 +82,7 @@ const (
 	tradeErrNoInteraction uint16 = 3
 	tradeErrDead          uint16 = 2
 	tradeErrTimedJob      uint16 = 0x18d1 // TIMED_JOB_SPECIAL_TRADE
+	tradeErrCartLimit     uint16 = 0x1893 // cart value limit (s:0x617000)
 )
 
 // tradeLevelFloor is the buy's level test (GetLevel < 20 -> 0x184e).
@@ -214,6 +215,9 @@ type SpecialtyDeps struct {
 	// (TypeID4 2) are on sale. The schedule that sets it (CGameSJ_
 	// SpecialGoodsSelling) is OPEN; a flag stands in (OURS).
 	SpecialGoods bool
+	// TradeCartLimit is the shard flag +0x42404 (round 1282): the transport
+	// cart's value limit (s:0x60c360) in a specialty buy (s:0x617000).
+	TradeCartLimit bool
 	// SafeOption and SafeNum are TRADE_SAFETY_OPTION and TRADE_SAFETY_NUM
 	// (round 802, safetrade.go); SafeSet says they were configured (else the
 	// shard's 0 and 8).
@@ -702,6 +706,34 @@ func handleBuyToCOS(ctx context.Context, sess *gateway.Session, data []byte, d I
 	// its itemdata Price, which equals refpricepolicyofitem's cost on every
 	// good of the shipped data, MEASURED 4000 / 4000) and its fortress's tax
 	// (round 1055).
+	// Round 1282: the cart value limit (s:0x617000's specialty branch).
+	if rt.d.TradeCartLimit {
+		unit := shop.Price(it)
+		value := cartInventoryValue(ctx, items, slots)
+		cosWorld.mu.Lock()
+		rarity := o.row.Rarity
+		cosWorld.mu.Unlock()
+		highest := e.Level
+		if d.Chars != nil {
+			if ch, err := d.Chars.GetByID(ctx, e.CharacterID); err == nil && ch != nil {
+				highest = ch.HighestLevel()
+			}
+		}
+		limit := cartValueLimit(highest, rarity, rt.d.Thresholds)
+		if unit > 0 && value+unit > limit {
+			return fail(tradeErrCartLimit)
+		}
+		if unit > 0 && value+unit*int64(count) > limit {
+			fit := (limit - value) / unit
+			if fit <= 0 {
+				return fail(tradeErrCartLimit)
+			}
+			if fit > 0x7FFF {
+				fit = 0x7FFF
+			}
+			count = int(fit)
+		}
+	}
 	cost := shop.Price(it) * int64(count)
 	fortress := npcFortress(e, pl.npc.UID)
 	levy := fortressLevy(ctx, fortress, e.CharacterID, cost)
@@ -748,6 +780,29 @@ func handleBuyToCOS(ctx context.Context, sess *gateway.Session, data []byte, d I
 }
 
 // --- The sale (0x7034 type 0x14) ---------------------------------------------
+
+// cartInventoryValue sums the transport's goods at their reference price,
+// count each (s:0x4d2910: item vslot +0x3a8, the ref's +0x9c, times count).
+func cartInventoryValue(ctx context.Context, items ItemLookup, slots []inventory.Slot) int64 {
+	var total int64
+	for _, sl := range slots {
+		if items == nil {
+			continue
+		}
+		if it, err := items.GetItem(ctx, sl.ItemID); err == nil && it != nil {
+			total += shop.Price(it) * int64(sl.Quantity)
+		}
+	}
+	return total
+}
+
+// cartValueLimit is s:0x60c360: Unit(levelgold minimum at the max level),
+// times T[3]/348 x 348 (integer division) times 40 / the rarity factor.
+func cartValueLimit(level, rarity int, th specialty.Thresholds) int64 {
+	min := levelTable.GoldMin(level)
+	scaled := jobs.Unit(min) * int64(th[3]/348) * 348
+	return int64(float64(scaled) * (40.0 / float64(specialty.RarityFactor(rarity))))
+}
 
 // salePrice is GObjNPCNPC::FUN_004c8d10 for a good: the gold and the
 // profit of count of it sold to the NPC of ref npcRef with ids, for a

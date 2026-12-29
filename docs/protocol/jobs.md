@@ -592,7 +592,16 @@ Service <> 0`: `0xB4D4 {u16 n, n x {u32 ref item, u16 percent}}`, percent =
 `trunc(Price x q2) x 100 / Price` -- the NPC's sale price as a percent of the
 good's Price. OURS: the live stock stands in for the DB row's.
 
-### The trade calculator (CIFSpecialtyDeal, round 1159)
+### ### The transport cart's value limit (s:0x617000, s:0x60c360)
+
+`-trade-cart-limit` reads the shard flag +0x42404's trade part: a specialty buy's
+price and count are capped by the transport's value, the sum of each item's
+reference price (+0x9c) times its count (s:0x4d2910), against
+`Unit(levelgold at GetMaxLevel) x (T[3]/348) x 348 x 40/rarityFactor`
+(s:0x60c360). Over the limit is 0x1893; a count that does not fit is cut to what
+fits (at most 0x7FFF).
+
+The trade calculator (CIFSpecialtyDeal, round 1159)
 
 READ in sro_client.exe. `GDR_SPECIALTY_DEAL` (registry id 0x43, 241 x 298 on
 `msgbox2_window_`, `ifspecialtydeal.txt`, caption UIIT_PAG_TRADE_CALCULATOR),

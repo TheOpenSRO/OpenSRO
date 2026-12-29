@@ -996,6 +996,8 @@ func main() {
 	specialGoods := flag.Bool("special-goods", false,
 		"the bargain (special) goods are on sale (round 801: the engine's schedule that turns it on and off is "+
 			"not known; the flag stands in for it)")
+	tradeCartLimit := flag.Bool("trade-cart-limit", false,
+		"the shard flag +0x42404's transport cart value limit in a specialty buy (s:0x617000); the flag's other effects are not built")
 	cosCSV := flag.String("cos-csv", os.Getenv("OPENSRO_COS_CSV"),
 		"path to the COS table (from cmd/export-refdata -mode cos on a client's own characterdata parts and "+
 			"textdata_object.txt; round 795): the rides, transports and pets the summon items call out. Without it "+
@@ -2322,7 +2324,7 @@ func main() {
 	}
 	session.StartJobWeekly(ctx, *jobWeekDay, *jobWeekHour, logger)
 	// The specialty trade (round 801).
-	specialtyShops := loadSpecialty(ctx, logger, *specialtyShopsCSV, *quotationCSV, *tradeScale, *specialGoods, timedJobs, refItems, chars)
+	specialtyShops := loadSpecialty(ctx, logger, *specialtyShopsCSV, *quotationCSV, *tradeScale, *specialGoods, *tradeCartLimit, timedJobs, refItems, chars)
 	// The item mall (round 837).
 	mallCatalogue := loadMall(logger, *mallCSV)
 	// Round 844 lane G part 2: the guild stores' GP prices.
