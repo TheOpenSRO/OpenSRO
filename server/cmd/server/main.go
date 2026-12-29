@@ -643,13 +643,10 @@ func gmUniques(table *species.Table, lookup species.SkillLookup, nestDB *nest.DB
 		// selector does (buildUniqueAI): attacks, summons and triggers in
 		// their own places. Without it the summon skills cannot be told
 		// apart, so only the ones that carry an attack value are kept (OURS).
-		if hasRow && nestDB != nil {
-			if tac := nestDB.OwnTactics(spec.RefObjID); tac != nil {
-				d := &hatchData{spec: spec, species: sp}
-				applyUniqueAI(d, buildUniqueAI(row, tac, nestDB, lookup, minions))
-				sp = d.species
+		filterAttacks := func() {
+			if len(sp.Skills) == 0 {
+				return
 			}
-		} else if len(sp.Skills) > 0 && hasRow {
 			kept := sp.Skills[:0:0]
 			for _, sk := range sp.Skills {
 				if sk.AttMax > 0 {
@@ -663,6 +660,21 @@ func gmUniques(table *species.Table, lookup species.SkillLookup, nestDB *nest.DB
 			} else {
 				sp.Skills = nil
 			}
+		}
+		done := false
+		if hasRow && nestDB != nil {
+			if tac := nestDB.OwnTactics(spec.RefObjID); tac != nil {
+				d := &hatchData{spec: spec, species: sp}
+				u := buildUniqueAI(row, tac, nestDB, lookup, minions)
+				if len(u.attacks) > 0 {
+					applyUniqueAI(d, u)
+					sp = d.species
+					done = true
+				}
+			}
+		}
+		if !done && hasRow {
+			filterAttacks()
 		}
 		g := gmSpeciesOf(spec)
 		g.Species = sp

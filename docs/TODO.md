@@ -2486,8 +2486,6 @@ Round 660 (`docs/protocol/monster_ai.md`, "Nests on the map"; WORLD_ISSUES.md, r
   - [ ] **Summon_C** (tactics 0x970e/0x9722) is not modelled: no field unique runs it.
   - [ ] The summon has no cast push: the client sees the minions appear, not the unique cast.
         The periodic trigger's phase alignment (round 260) is simplified.
-  - [ ] `/spawnunique`'s uniques still carry the disclosed attack curve and no skills; a rotation's
-        unique carries its own.
   - [ ] **MOB_SD_APIS** (rarity 8, region 74/73) has no nest of its own in the shard (its spot's
         nest is the shard's DEADWARRIOR at cap 0); not placed until a real nest is known.
   - [ ] **The Pharaoh temple** (worlds 57-59, `INS_PHARAOH_*`, EXTERNAL): its 90 npcpos rows --
