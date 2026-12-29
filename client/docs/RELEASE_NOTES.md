@@ -1,5 +1,23 @@
 # Release notes
 
+## v0.1.885 (2026-12-29)
+
+Fortress gates, doors and towers stop you exactly where the original does
+
+- A shut gate, a barricade and a closed dungeon door now stop you at their own shape, not at a straight line across the way.
+- Hearts, towers, defensive positions and headquarters keep you out at the original's edge. If you already stand there you can walk out.
+- The server has the same rule. It needs an update and a new navigation export to use it.
+
+## v0.1.884 (2026-12-29)
+
+Walls, bridges and doorways work as in the original
+
+- You stop at walls, buildings and rocks where the original stops you, and walk over every bridge, stair and doorway it lets you walk over.
+- You no longer end up under a bridge you are crossing, or inside a rock or building with no way out.
+- Your pets stop where you do. Monsters and other players are drawn stopping where the original draws them.
+- Dungeon rooms join as in the original.
+- The server has the same walk. It needs an update and a new navigation export to use it.
+
 ## v0.1.883 (2026-12-29)
 
 A deleted character's record is kept
@@ -164,22 +182,3 @@ The server keeps up better when thousands are fighting
 - Attacks no longer pass through a fortress gate, whether it is shut, open or broken, as in the original. Thanks to Zeidev for #83 and #84.
 - For server owners: if you change a character, a worn item, a skill or a guild directly in the database, the server can take up to 5 minutes to notice. It notices a character's own changes sooner if the character logs in again. It was 30 seconds before.
 - Only the server changed. Your v0.1.865 game works with it as it is.
-
-## v0.1.865 (2026-12-28)
-
-The server list shows full status labels and marks Crowded in red
-
-- Crowded and Populated now fit in the server list. Crowded appears in red, and FULL still tells you when a server has reached capacity.
-- Frostbite now cuts a player's running speed in half. Slow reduces it by a quarter. If both apply, Frostbite takes priority.
-- GMs can use `/unlock` to lift a PIN lockout without changing the PIN, or `/unpin` to remove the PIN.
-- The server builds on Windows again and reports CPU usage there.
-- Thanks to Zeidev for the speed, PIN and Windows fixes in #82, #80 and #81.
-
-## v0.1.864 (2026-12-28)
-
-Potions and health keep up when thousands are fighting
-
-- With more than 6,000 players fighting, potions, health regeneration and buffs could come many seconds late. The server now asks its database for far less, so they arrive on time.
-- After a level up or a full heal, your health is no longer one point above its maximum in some cases.
-- If the server itself crashes, health and skill cooldowns can go back by up to two seconds. Items, gold and experience are saved at once, as before.
-- Only the server changed. Your v0.1.862 or v0.1.863 game works with it as it is.
