@@ -1158,6 +1158,8 @@ pub struct SkillEffects {
     pub set_priorities: Vec<i64>,
     /// "" where the row names no DefenseEfp (the GDScript then leaves the key alone).
     pub set_defenses: Vec<String>,
+    /// -1 for an absent blood switch. Leave a previous row in place.
+    pub set_blood: Vec<i64>,
     /// Each row's READY, WAIT and SHOT names, flattened; 3 counts a row.
     pub set_names: Vec<String>,
     pub set_name_counts: Vec<i64>,
@@ -1197,7 +1199,19 @@ fn aniset_row(cols: &[&str], second: bool, out: &mut SkillEffects) {
             return;
         }
     }
-    out.set_codes.push(strip(cols[at(E_CODE)]).to_owned());
+    let code = strip(cols[at(E_CODE)]);
+    // Monster effects and animation sets share codes. Only a serviced
+    // animation row specifies the impact, never a projectile or aura.
+    if code.starts_with("MSKILL_") {
+        let hit = cols.get(at(E_HIT_EFP)).map_or("", |c| strip(c));
+        if ends_with_lower(hit, ".efp") {
+            out.hit_codes.push(code.to_owned());
+            out.hit_efps.push(hit.to_owned());
+        }
+    }
+    let blood = cols.get(at(26)).map_or("", |c| strip(c));
+    out.set_blood.push(if is_valid_int(blood) { i64::from(to_int(blood) != 0) } else { -1 });
+    out.set_codes.push(code.to_owned());
     out.set_groups.push(strip(cols[at(A_GROUP)]).to_owned());
     let prio = strip(cols[at(A_PRIORITY)]);
     out.set_priorities.push(if is_valid_int(prio) { to_int(prio) } else { 0 });
@@ -1577,6 +1591,24 @@ mod tests {
         let sig = |t| String::from_utf8(placeholders(t).collect()).unwrap();
         assert_eq!(sig("%d of %02d, 5% off, 100%% %s%lu %"), "ddsd");
         assert_eq!(sig("%%d % d %S 50%iger"), "");
+    }
+
+    #[test]
+    fn monster_impacts() {
+        let mut row = ["none"; 27];
+        row[0] = "1";
+        row[2] = "MSKILL_IMPACT";
+        row[13] = "guard.efp";
+        row[14] = "impact.efp";
+        row[26] = "0";
+        let enabled = row.join("\t");
+        row[0] = "0";
+        row[14] = "off.efp";
+        let data = utf16(&format!("#section\tskillaniset2\n{enabled}\n{}\n#section\tskillvisualeffect\n{enabled}\n", row.join("\t")));
+        let e = skill_effects(&data).unwrap();
+        assert_eq!(e.hit_codes, ["MSKILL_IMPACT"]);
+        assert_eq!(e.hit_efps, ["impact.efp"]);
+        assert_eq!(e.set_blood, [0]);
     }
 
     #[test]

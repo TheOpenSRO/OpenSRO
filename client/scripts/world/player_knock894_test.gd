@@ -87,8 +87,8 @@ func _book() -> void:
 
 func _wiring() -> void:
 	var src := FileAccess.get_file_as_string("res://scripts/World3D.gd")
-	var draw := src.find("func _draw_monster_strike(")
-	var land := src.find("_after(strike_after, _land_player_knock.bind(attacked, on_self))", draw)
+	var draw := src.find("func _land_monster_hit(")
+	var land := src.find("_land_player_knock(attacked, on_self)", draw)
 	_check(draw > 0 and land > draw and land < src.find("\nfunc ", draw + 10), "the blow's knock lands at its landing")
 	_check(src.contains("PlayerKnock.hit_clip(_own_knocked_down(), BsrReader.AnimationEntry.TYPE_HIT)"), "this player's hit while down")
 	_check(src.contains("PlayerKnock.hit_clip(_knock.is_down(character_id), BsrReader.AnimationEntry.TYPE_HIT)"), "another's hit while down")

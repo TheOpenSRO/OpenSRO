@@ -51,7 +51,29 @@ func _test_defense_efp() -> void:
 		"the highest Priority wins")
 	_check(SkillEffectReader.defense_efp_for(sets, []) == "", "no buffs, no DefenseEfp")
 
+func _test_monster_effects() -> void:
+	var enabled := _row("MSKILL_TEST", "impact.efp").split("\t")
+	enabled[13] = "wall.efp"
+	enabled.resize(27)
+	enabled[26] = "0"
+	var disabled := enabled.duplicate()
+	disabled[0] = "0"
+	disabled[14] = "off.efp"
+	var old := enabled.duplicate()
+	old.remove_at(0)
+	old[1] = "MSKILL_OLD"
+	var rows := PackedStringArray(["#section\tskillaniset2", "\t".join(enabled),
+		"\t".join(disabled), _row("MSKILL_EMPTY", "none", "other.efp"),
+		"#section\tskillaniset", "\t".join(old), "#section\tskillvisualeffect",
+		_row("MSKILL_TEST", "flight.efp")])
+	var t := SkillEffectReader.parse_all("\n".join(rows).to_utf16_buffer())
+	_check(t.hit.get("MSKILL_TEST") == "impact.efp" and t.hit.get("MSKILL_OLD") == "impact.efp",
+		"only the active animation's DamageEfp, in either table layout")
+	_check(not t.hit.has("MSKILL_EMPTY"), "a monster with no impact never borrows another effect")
+	_check(not SkillEffectReader.blood_for(t.aniset, "MSKILL_TEST"), "the animation suppresses blood")
+
 func _init() -> void:
+	_test_monster_effects()
 	var rows := PackedStringArray([
 		"#section\tcharacterInfo",
 		"CHAR_CH_MAN_FIGHTER\tPCM_FIGHTER\t2\tnone",  # not a SKILL_ row -> dropped

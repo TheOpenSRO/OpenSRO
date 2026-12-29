@@ -194,6 +194,7 @@ func _initialize() -> void:
 		_test_world_spawn_facing(world_script)
 		_test_world_exchange_line(world_script)
 		_test_world_dead_state(world_script)
+		_test_monster_contacts()
 	_test_hud_revive_prompt()
 	# The in-tree check waits frames, so a watchdog fails the suite rather
 	# than hanging it if a script error stops it before it reports
@@ -601,3 +602,82 @@ func _test_hud_prompt_freed() -> void:
 		"a fresh box after the freed one is placed (position %s)" % (str(again.position) if is_instance_valid(again) else "freed"))
 	root.remove_child(panels)
 	panels.free()
+
+## Two contacts after a non-damaging key, one of them blocked on
+## the primary. Use the real decoration clock and fake only the art.
+func _test_monster_contacts() -> void:
+	var sub := GDScript.new()
+	sub.source_code = """
+extends "res://scripts/World3D.gd"
+var impacts := []
+var clips := []
+func _deco_monster_clip_info(_a: SkinnedBsrAssembler.AssembledCharacter, _group: String, _action: int) -> Dictionary:
+	return {"ms": 500, "events": [50, 150, 325]}
+func _deco_play_clip(_e: Dictionary, phase: int, _action: int, _loop: bool) -> void:
+	clips.append(phase)
+func _play_skill_hit_effect_on(body: Node3D, _height: float, code: String, wall := false) -> void:
+	impacts.append([body.name, code, wall])
+"""
+	if sub.reload() != OK:
+		_check(false, "the monster contact fixture compiles")
+		return
+	var w = sub.new()
+	var body := Node3D.new()
+	var a := SkinnedBsrAssembler.AssembledCharacter.new()
+	a.parsed = BsrReader.ParsedObject.new()
+	a.skeleton = Skeleton3D.new()
+	body.add_child(a.skeleton)
+	w._monster_assembled[7] = a
+	w._monster_bodies[7] = body
+	var one := Node3D.new()
+	one.name = "One"
+	var two := Node3D.new()
+	two.name = "Two"
+	w._other_bodies[10] = one
+	w._other_bodies[11] = two
+	var code := "MSKILL_TEST"
+	w._skill_table_loaded = true
+	w._skill_table_cache = {"aniset": {code: {"ready": [], "wait": [91], "shot": [5], "group": "default"}},
+		"hit": {code: "impact.efp"}}
+	SkillAudio._loaded = true
+	SkillEffects._loaded = true
+	SkillAudio._skills[99999] = PackedStringArray([code, "xxx", "0"])
+	SkillEffects._timings[99999] = [0, 250]
+	SkillEffects._rows[code] = []
+	for key in [2, 3]:
+		SkillEffects._rows[code].append({"ani": SkillAudio.SHOT, "event": key, "act": 0, "kind": 0, "dmg": true})
+	var first := _push_for(_result(20, 80), 10)
+	first.skill_id = 99999
+	first.hits = [[0, false, true], [20, false, false]]
+	var extra := _push_for(_result(30, 70), 11)
+	extra.secondary = true
+	extra.skill_id = first.skill_id
+	extra.hits = [[10, false, false], [20, true, false]]
+	w._draw_monster_strike(first, false)
+	w._draw_monster_strike(extra, false)
+	_check(w.clips == [SkillDeco.WAIT], "one windup across two victims")
+	w._tick_decos(0.25)
+	w._tick_decos(0.349)
+	_check(w.clips == [SkillDeco.WAIT, SkillDeco.SHOT] and w.impacts.is_empty(),
+		"one shot, with no impact on the first non-damage key")
+	w._tick_decos(0.001)
+	_check(w.impacts == [[&"Two", code, false]], "the block suppresses only its own impact")
+	two.free()
+	var replacement := Node3D.new()
+	w._other_bodies[11] = replacement
+	w._tick_decos(0.174)
+	_check(w.impacts.size() == 1, "the last contact waits for its own key")
+	w._tick_decos(0.001)
+	w._tick_decos(0.5)
+	_check(w.impacts == [[&"Two", code, false], [&"One", code, false]],
+		"no repeat at clip end and no hit on a replacement body")
+	w._monster_impact(one, 99999, false, true)
+	_check(w.impacts.back() == [&"One", code, true], "a broken wall suppresses blood")
+	SkillEffects.quality = SkillEffects.EFFECTS_NONE
+	w._monster_impact(one, 99999, false)
+	SkillEffects.quality = SkillEffects.EFFECTS_ALL
+	_check(w.impacts.size() == 3, "effects off hides monster impacts")
+	body.free()
+	one.free()
+	replacement.free()
+	w.free()

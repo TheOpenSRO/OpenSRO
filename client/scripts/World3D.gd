@@ -18343,16 +18343,8 @@ func _start_deco(caster: Node3D, skill_id: int, target: Node3D, what: String, op
 	if code == "":
 		code = String(SkillAudio.context_for(skill_id)["code"])
 	var row := _aniset_row_for(skill_id, code)
-	var pick := randi() & 0xff
-	var plan := SkillDeco.plan(row, pick)
-	# Round 809: a monster's swing has already played the SHOT clip it picked
-	# (_play_monster_swing): the deco times its groups on that clip and plays
-	# none itself. OURS: its READY and WAIT are skipped -- the swing's blow
-	# lands by that clip, so the groups must too.
-	if opts.has("shot_type") and String(plan["kind"]) != "none":
-		plan["ready"] = -1
-		plan["wait"] = -1
-		plan["shot"] = int(opts["shot_type"])
+	var pick := int(opts["pick"]) if opts.has("pick") else randi() & 0xff
+	var plan: Dictionary = opts["plan"] if opts.has("plan") else SkillDeco.plan(row, pick)
 	_deco_archive()
 	var on_hit: Callable = opts.get("on_hit", Callable())
 	if String(plan["kind"]) == "none":
@@ -18386,7 +18378,7 @@ func _start_deco(caster: Node3D, skill_id: int, target: Node3D, what: String, op
 	var entry := {"deco": deco, "skill": skill_id, "code": code, "caster": caster, "target": target,
 		"body": body_code, "group": group, "own": bool(b.get("own", false)), "skel": b.get("skel"),
 		"assembled": monster_body, "character": int(b.get("character", -1)),
-		"no_clip": bool(opts.get("no_clip", false)),
+		"no_clip": bool(opts.get("no_clip", false)), "contacts": opts.get("contacts"),
 		"loops": [], "hits_done": 0, "hits": int(opts.get("hits", 1)), "on_hit": on_hit,
 		"on_end": opts.get("on_end", Callable()), "what": what}
 	if opts.has("beside"):
@@ -18501,6 +18493,11 @@ func _tick_decos(delta: float) -> void:
 		if e.is_empty():
 			continue
 		if not is_instance_valid(e["caster"]):
+			# The server has already resolved the swing. Its remaining
+			# contacts still count if the attacker left the view.
+			if e.get("contacts") != null:
+				for h in range(int(e["hits_done"]), int(e["hits"])):
+					_deco_land_hit(e, h)
 			SkillEffects.stop_all(e["loops"])
 			_decos.erase(key)
 			continue
@@ -39118,54 +39115,60 @@ func _on_revive_result(result: WorldNet.ReviveResult) -> void:
 	_log_system(Locale.t("world.revived"))
 	print("World3D: revived (HP %d, MP %d)" % [result.hp, result.mp])
 
-## Draws one monster's blow from its push: the monster turned toward its target
-## and playing its attack clip (TYPE_ATTACK), then, at that clip's hit event
-## (_monster_strike_seconds), the target's hit reaction (TYPE_HIT, on the
-## player's body or another player's) and the red number over it. A blocked
-## blow is the swing alone: it dealt nothing. A target this client has not drawn
-## gets the swing alone, unturned.
-## The monster's swing of a strike on `target` (null: none drawn): its clip,
-## its sound context, its turn toward the target; the seconds until the blow
-## lands (its clip's hit event), 0 when no body is drawn. Round 804: split out
-## of _draw_monster_strike for a blow on a COS.
-func _play_monster_swing(attacked: CombatNet.MonsterAttacked, target: Node3D) -> float:
+## One decoration for the entire swing. Attach extra victims to its
+## contacts, including a projectile's arrival, without turning or casting
+## again. Only a missing skill or clip needs the old basic attack timer.
+func _play_monster_swing(attacked: CombatNet.MonsterAttacked, target: Node3D, land := Callable()) -> float:
 	var monster := attacked.monster_id
-	# Extra victims arrive in order after the primary. Use its hit event,
-	# preserving the original swing, sounds and facing. A distant chain
-	# with no visible caster lands immediately.
-	if attacked.secondary:
-		return maxi(0, int(_monster_hit_at.get(monster, 0)) - Time.get_ticks_msec()) / 1000.0
-	var strike_after := 0.0
 	var body = _monster_bodies.get(monster)
-	if body != null and is_instance_valid(body) and not _dying_until.has(monster):
-		# Round 785: the swing is the skill the server names -- its clip one
-		# of the skill's skillaniset2 SHOT list (MSKILL_CH_MANGNYANG_ATTACK01:
-		# ANI_ATTACK1, type 2; _ATTACK02: ANI_ATTACK2, type 5), the body's
-		# current skill set for the clip's swing and shout sounds
-		# (AnimSounds' SWING and SKILL handlers key by its Basic_Code). A
-		# server that names none plays the attack clip as before.
-		SkillAudio.set_current(body, attacked.skill_id)
-		var code := String(SkillAudio.context_for(attacked.skill_id)["code"]) if attacked.skill_id != 0 else ""
-		var clip_type := _shot_clip_type(code)
-		if clip_type < 0 or _monster_action_seconds(monster, clip_type) <= 0.0:
-			clip_type = BsrReader.AnimationEntry.TYPE_ATTACK
-		var clip_seconds := _play_monster_action(monster, clip_type, false, MONSTER_SWING_LEAD)
-		_monster_swing_until[monster] = Time.get_ticks_msec() + int(clip_seconds * 1000.0)
-		strike_after = _monster_strike_seconds(monster, clip_type)
+	var count := maxi(1, attacked.hits.size())
+	var strike_after := 0.0
+	if attacked.secondary:
+		var active := _deco_on(body) if is_instance_valid(body) else {}
+		var contacts: MonsterStrikes.Contacts = active.get("contacts")
+		if contacts != null and active["skill"] == attacked.skill_id:
+			contacts.add(land)
+			active["hits"] = maxi(count, int(active["hits"]))
+			return 0.0
+		strike_after = maxi(0, int(_monster_hit_at.get(monster, 0)) - Time.get_ticks_msec()) / 1000.0
+	elif is_instance_valid(body) and not _dying_until.has(monster):
+		var skill := attacked.skill_id
+		SkillAudio.set_current(body, skill)
+		var code := String(SkillAudio.context_for(skill)["code"]) if skill != 0 else ""
+		var row := _aniset_row_for(skill, code) if skill != 0 else {}
+		var assembled: SkinnedBsrAssembler.AssembledCharacter = _monster_assembled.get(monster)
+		var clip_seconds := 0.0
+		var pick := randi() & 0xff
+		var plan := SkillDeco.plan(row, pick)
+		if assembled != null and is_instance_valid(assembled.skeleton) and assembled.parsed != null \
+				and plan["kind"] == "anim":
+			# Some variants share a skill but lack its attack clip.
+			if int(plan["shot"]) >= 0 and _deco_monster_clip_info(assembled, String(plan["group"]), int(plan["shot"])).is_empty():
+				plan["shot"] = BsrReader.AnimationEntry.TYPE_ATTACK
+			_deco_archive()
+			SkillEffects.preload_skill_once(skill)
+			var contacts := MonsterStrikes.Contacts.new()
+			contacts.add(land)
+			var e := _start_deco(body, skill, target, "monster %d swing" % monster,
+				{"code": code, "pick": pick, "plan": plan, "hits": count,
+				"on_hit": contacts.land, "contacts": contacts})
+			land = Callable()
+			# Only the facing and hit-reaction guard need a duration.
+			# SkillDeco itself drives READY, WAIT, SHOT and every hit.
+			var deco: SkillDeco = e["deco"]
+			for phase in [SkillDeco.READY, SkillDeco.SHOT]:
+				if phase == SkillDeco.SHOT:
+					clip_seconds = maxf(clip_seconds, (deco.shot_due_ms - _deco_clock_ms) / 1000.0)
+				var action := int(deco.types[phase])
+				if action >= 0:
+					var info := _deco_monster_clip_info(assembled, String(e["group"]), action)
+					if not info.is_empty():
+						clip_seconds += MONSTER_SWING_LEAD + float(info["ms"]) / 1000.0
+		else:
+			clip_seconds = _play_monster_action(monster, BsrReader.AnimationEntry.TYPE_ATTACK, false, MONSTER_SWING_LEAD)
+			strike_after = _monster_strike_seconds(monster)
+		_monster_swing_until[monster] = Time.get_ticks_msec() + roundi(clip_seconds * 1000.0)
 		_monster_hit_at[monster] = Time.get_ticks_msec() + roundi(strike_after * 1000.0)
-		# Round 809: the swing is a skill decoration, as every cast is (READ,
-		# FUN_00a54f00 from 0xB070 -- the monster's swing is that message,
-		# combat_presentation.md): its SHOT effect groups fire at the clip's
-		# hit events -- Hashade's ice pillar and frozen star, a bone hunter's
-		# arrow. Before, a monster's swing played its clip alone and none of
-		# the table's 3,146 MSKILL effect rows (MEASURED) ever showed. The
-		# clip above is the deco's SHOT clip ("shot_type", "no_clip"); the
-		# blow still lands by the clip's hit event below (round 785).
-		_deco_archive()
-		SkillEffects.preload_skill_once(attacked.skill_id)
-		if attacked.skill_id != 0 and clip_seconds > 0.0 and not _aniset_row_for(attacked.skill_id, code).is_empty():
-			_start_deco(body, attacked.skill_id, target, "monster %d swing" % monster,
-				{"code": code, "hits": 1, "shot_type": clip_type, "no_clip": true})
 		if target != null:
 			# Turned toward its target while it swings (CombatFacing), not
 			# snapped.
@@ -39179,131 +39182,111 @@ func _play_monster_swing(attacked: CombatNet.MonsterAttacked, target: Node3D) ->
 			if OS.get_environment("OPENSRO_QA_FACING_LOG") != "":
 				_qa_strike_facing(monster, target)
 		if _combat_trace:
-			print("COMBAT monster %d swing ms=%d skill %d (%s) clip type %d %.3f s, lands at %.3f s" % [
-				monster, Time.get_ticks_msec(), attacked.skill_id, code, clip_type, clip_seconds, strike_after])
+			print("COMBAT monster %d swing ms=%d skill %d (%s) %.3f s" % [
+				monster, Time.get_ticks_msec(), skill, code, clip_seconds])
+	if land.is_valid():
+		for i in count:
+			_after(strike_after + i * 0.25, land.bind(i))
 	return strike_after
 
-## A monster's blow on a COS (round 804, session/mobcos.go): the swing, then
-## at its hit event the number over the COS (a player's-side red, as on a
-## player; the COS's HP reaches its owner by the COS's own HP update) and its
-## hit clip. Its death and its goods' drop come by the COS's own messages.
 func _draw_monster_strike_on_cos(attacked: CombatNet.MonsterAttacked) -> void:
 	var uid := attacked.target_character_id
 	var body = _cos_bodies.get(uid)
 	if not is_instance_valid(body):
 		body = null
-	print("World3D: monster %d strikes COS %d for %d (HP %d)%s%s" % [attacked.monster_id, uid, attacked.damage,
-		attacked.target_hp, " BLOCKED" if attacked.blocked else (" CRIT" if attacked.critical else ""),
-		", died" if attacked.target_died else ""])
-	var strike_after := _play_monster_swing(attacked, body)
-	if body == null:
-		return
-	var body_ref: WeakRef = weakref(body)
-	_after(strike_after, func() -> void:
-		var b = body_ref.get_ref()
-		if b == null or not is_instance_valid(b):
-			return
-		if attacked.blocked:
-			_damage_text(b, DamageText.Art.BLOCK, 0, true, false)
-			return
-		if attacked.damage > 0:
-			_damage_text(b, _number_art(attacked.critical), attacked.damage, true, false)
-			_cos_play(uid, BsrReader.AnimationEntry.TYPE_HIT))
+	_play_monster_swing(attacked, body, _land_monster_hit.bind(attacked, false, true, -1, weakref(body) if body != null else null))
 
 func _draw_monster_strike(attacked: CombatNet.MonsterAttacked, on_self: bool, report_own: bool = false) -> void:
-	var monster := attacked.monster_id
-	var target_id := attacked.target_character_id
-	var target: Node3D = null
-	if on_self:
-		target = player
-	elif _other_bodies.has(target_id) and is_instance_valid(_other_bodies[target_id]):
-		target = _other_bodies[target_id]
-	var strike_after := _play_monster_swing(attacked, target)
-	if report_own:
-		# The HUD's HP, the death line and the dead state, as the blow lands --
-		# the HP only if nothing newer told it meanwhile (round 785's client
-		# review, finding 12: _own_hp_seq).
-		_after(strike_after, _show_own_strike_landed.bind(attacked, _own_hp_seq))
-	if target != null and attacked.blocked:
-		# The block's sound at the blocker, a player character (round 614).
-		_after(strike_after, func() -> void:
-			var blocker = player if on_self else _other_bodies.get(target_id)
-			if blocker != null and is_instance_valid(blocker):
-				# Round 786: the block word over the blocker, red (DamageText).
-				_damage_text(blocker, DamageText.Art.BLOCK, 0, true, false)
-				_audio_block(blocker, attacked.critical, "monster %d's blow on %s" % [
-					monster, "the player" if on_self else "character %d" % target_id])
-				_after(HIT_SOUND_DELAY, _audio_monster_blow.bind(monster, attacked.critical, "blocked blow on %s" % [
-					"the player" if on_self else "character %d" % target_id], attacked.skill_id)))
-	if target == null or attacked.blocked:
-		return
-	var target_key := _fx_owner_key(_own_id() if on_self else target_id, SkillNet.OWNER_CHARACTER)
-	if attacked.wall != null and attacked.wall.absorbed:
-		# Round 640: the target's wall took the blow whole.
-		_after(strike_after, func() -> void:
-			var wall_anchor = player if on_self else _other_bodies.get(target_id)
-			if wall_anchor != null and is_instance_valid(wall_anchor):
-				_draw_wall_blow(wall_anchor, target_key, attacked.wall, monster,
-					"the player" if on_self else "character %d" % target_id))
-		return
-	_after(strike_after, func() -> void:
-		# Looked up again: another player may have left the zone meanwhile.
-		var anchor = player if on_self else _other_bodies.get(target_id)
-		if anchor == null or not is_instance_valid(anchor):
-			return
-		# Round 640: a buff naming a DefenseEfp (a wall's) shows it.
-		var landed_efp := _defense_efp_on(target_key)
-		if landed_efp != "":
-			_play_hit_efp_on(anchor, 2.0 * PLAYER_SCALE_RATIO, landed_efp)
-		# The hit reaction only for a blow that dealt something, or killed
-		# (round 785, READ: FUN_00a49290 enters state 0xb only for non-zero
-		# damage, state 1 for the death bit).
-		if on_self and (attacked.damage > 0 or _player_dead):
-			# The hit reaction -- or the held die clip when this blow left
-			# the player dead (round 548).
-			_audio_mark_hit(_player_skeleton, attacked.critical)
-			_play_player_struck()
-		elif not on_self and (attacked.damage > 0 or attacked.target_died):
-			_audio_mark_hit(_other_gaits.get(target_id, {}).get("skeleton"), attacked.critical)
-			# Round 909: a monster's killing blow fells another player.
-			if attacked.target_died:
-				_fall_other(target_id, "monster %d's killing blow" % monster)
-			else:
-				_play_other_hit(target_id)
-		# Its hit sound 100 ms after the landing, keyed by the skill it swung
-		# (round 785).
-		_after(HIT_SOUND_DELAY, _audio_monster_blow.bind(monster, attacked.critical, "blow on %s" % [
-			"the player" if on_self else "character %d" % target_id], attacked.skill_id))
-		if _combat_trace:
-			print("COMBAT monster %d blow lands ms=%d on %s for %d" % [monster, Time.get_ticks_msec(),
-				"the player" if on_self else "character %d" % target_id, attacked.damage])
-		# Red over a player, the critical's art for a critical; none for a
-		# blow that dealt nothing (READ: no zero or "miss" text); another
-		# player's only within 200 units of this one (round 786, DamageText).
-		if attacked.hits.size() < 2:
-			_damage_text(anchor, _number_art(attacked.critical), attacked.damage, true, false)
-			return
-		# Round 880: a multi-hit swing draws one number per blow (retail's
-		# 0xB070 carries one damage entry per blow). OURS: the blows after
-		# the first are drawn MONSTER_HIT_SPACING apart -- the swing clip's
-		# own later hit events are not read here.
-		for i in range(attacked.hits.size()):
-			var hit: Array = attacked.hits[i]
-			_after(i * MONSTER_HIT_SPACING, func() -> void:
-				var again = player if on_self else _other_bodies.get(target_id)
-				if again == null or not is_instance_valid(again):
-					return
-				if bool(hit[2]):
-					_damage_text(again, DamageText.Art.BLOCK, 0, true, false)
-				elif int(hit[0]) > 0:
-					_damage_text(again, _number_art(bool(hit[1])), int(hit[0]), true, false)))
-	# Round 894: the blow's knock lands with it, after its hit (PlayerKnock).
-	if attacked.knock != null:
-		_after(strike_after, _land_player_knock.bind(attacked, on_self))
+	var target = player if on_self else _other_bodies.get(attacked.target_character_id)
+	if not is_instance_valid(target):
+		target = null
+	var seq := _own_hp_seq if report_own else -1
+	_play_monster_swing(attacked, target, _land_monster_hit.bind(attacked, on_self, false, seq, weakref(target) if target != null else null))
 
-## Seconds between the numbers of a multi-hit monster swing's blows (round
-## 880, OURS).
-const MONSTER_HIT_SPACING := 0.25
+## READ, FUN_00a4f720 and FUN_00a49290. The hit is a damage group,
+## not necessarily the first animation key. Resolve the body again as
+## it lands. Never transfer a delayed hit to a replacement body.
+func _land_monster_hit(i: int, attacked: CombatNet.MonsterAttacked, on_self: bool, on_cos: bool,
+		seq: int, victim: WeakRef) -> void:
+	if i >= maxi(attacked.hits.size(), 1):
+		return
+	if i == 0 and seq >= 0:
+		_show_own_strike_landed(attacked, seq)
+	var id := attacked.target_character_id
+	var anchor: Node3D = victim.get_ref() if victim != null else null
+	if anchor == null or anchor != (player if on_self else (_cos_bodies if on_cos else _other_bodies).get(id)):
+		return
+	var monster := attacked.monster_id
+	var skill := attacked.skill_id
+	var key := "" if on_cos else _fx_owner_key(_own_id() if on_self else id, SkillNet.OWNER_CHARACTER)
+	var who := "the player" if on_self else "character %d" % id
+	if attacked.wall != null and attacked.wall.absorbed:
+		if i == 0:
+			_draw_wall_blow(anchor, key, attacked.wall, monster, who, skill)
+		return
+	var damage := attacked.damage
+	var critical := attacked.critical
+	var blocked := attacked.blocked
+	if not attacked.hits.is_empty():
+		var hit: Array = attacked.hits[i]
+		damage = int(hit[0])
+		critical = bool(hit[1])
+		blocked = bool(hit[2])
+	if blocked:
+		_damage_text(anchor, DamageText.Art.BLOCK, 0, true, false)
+		if not on_cos:
+			_audio_block(anchor, critical, "monster %d's blow on %s" % [monster, who])
+	elif damage > 0:
+		_damage_text(anchor, _number_art(critical), damage, true, false)
+		var defense := _defense_efp_on(key) if not on_cos else ""
+		if defense != "":
+			_play_hit_efp_on(anchor, 2.0 * PLAYER_SCALE_RATIO, defense)
+		else:
+			_monster_impact(anchor, skill, on_cos)
+	if on_cos:
+		if not blocked and damage > 0:
+			_cos_play(id, BsrReader.AnimationEntry.TYPE_HIT)
+		return
+	_after(HIT_SOUND_DELAY, _audio_monster_blow.bind(monster, critical, "blow on " + who, skill))
+	# The knock and death flags describe the swing. A blocked first
+	# hit followed by a damaging one still delivers them once.
+	if blocked:
+		return
+	var first := true
+	for j in i:
+		if not bool(attacked.hits[j][2]):
+			first = false
+			break
+	# HP and death are reported once for the swing. A later hit must
+	# never stand a dead target back up or apply the knock twice.
+	if on_self and (first if _player_dead else damage > 0):
+		_audio_mark_hit(_player_skeleton, critical)
+		_play_player_struck()
+	elif not on_self and (damage > 0 or attacked.target_died):
+		_audio_mark_hit(_other_gaits.get(id, {}).get("skeleton"), critical)
+		if attacked.target_died:
+			if first:
+				_fall_other(id, "monster %d's killing blow" % monster)
+		else:
+			_play_other_hit(id)
+	if first and attacked.knock != null:
+		_land_player_knock(attacked, on_self)
+
+## Only an explicit DamageEfp produces an impact. A skill such as the
+## Tomb Bug's rush has attached effects but no impact or blood.
+func _monster_impact(anchor: Node3D, skill: int, on_cos: bool, wall := false) -> void:
+	if skill == 0 or not SkillEffects.wants_effect(null, anchor, anchor):
+		return
+	var ctx := SkillAudio.context_for(skill)
+	var code := String(ctx["group"])
+	if SkillEffectReader.aniset_for(_skill_anisets(), code).is_empty():
+		code = String(ctx["code"])
+	if SkillEffectReader.hit_efp_for(_skill_effects(), code) == "":
+		return
+	var height := 2.0 * PLAYER_SCALE_RATIO
+	if on_cos:
+		height = float(anchor.get_meta("cos_height", height))
+	_play_skill_hit_effect_on(anchor, height, code, wall)
 
 ## The numbers of this player's plain swing on `monster` (round 786): one per
 ## hit of the monster's entry in the result's hit block, hit i drawn
@@ -39825,7 +39808,7 @@ func _log_root(what: String, skill: int) -> void:
 ## buffs, the monster's own blow sound -- and no hit reaction and no HP
 ## change (kind 7, READ). Which sounds retail plays for kind 7 was not read
 ## (OPEN): the monster's blow sound is kept, the "struck" one is not.
-func _draw_wall_blow(anchor: Node3D, owner_key: String, wall: CombatNet.WallHit, monster: int, who: String) -> void:
+func _draw_wall_blow(anchor: Node3D, owner_key: String, wall: CombatNet.WallHit, monster: int, who: String, skill := 0) -> void:
 	if anchor == null or not is_instance_valid(anchor):
 		return
 	var efp := _defense_efp_on(owner_key)
@@ -39833,11 +39816,10 @@ func _draw_wall_blow(anchor: Node3D, owner_key: String, wall: CombatNet.WallHit,
 		wall.damage, wall.hp, wall.max_hp, " -- BROKEN" if wall.broke else "",
 		efp if efp != "" else "none: the attacker's hit effect"])
 	_audio_monster_blow(monster, wall.critical, "blow on %s's wall" % who)
-	# With no DefenseEfp on the body (the wall's buff already ended by the
-	# breaking blow, say), retail plays the attacker's DamageEfp. The
-	# monster's skill is not on OpenSRO's wire, so HitEffect's default
-	# layers stand in for it (OURS).
-	_play_hit_efp_on(anchor, 2.0 * PLAYER_SCALE_RATIO, efp)
+	if efp == "" and skill != 0:
+		_monster_impact(anchor, skill, false, true)
+	else:
+		_play_hit_efp_on(anchor, 2.0 * PLAYER_SCALE_RATIO, efp)
 	# Kind 7 draws the plain number whatever its flags (FUN_00a47720, READ).
 	# Retail's entry names the wall's own object, whose class -- so whether
 	# it is tinted as a player's -- was not read (OPEN); drawn over the
@@ -42928,6 +42910,8 @@ func _begin_monster_death(monster_id: int) -> void:
 		if (dbody as Node).has_meta("death_begun"):
 			return
 		(dbody as Node).set_meta("death_begun", true)
+		# A pending WAIT must never start a SHOT over the death clip.
+		_end_deco(dbody, "monster died", true)
 	# Its gold and loot land as it starts to fall (round 893, DropHold).
 	_release_held_drops(monster_id)
 	# The dead monster is nobody's target any more: its target window closes

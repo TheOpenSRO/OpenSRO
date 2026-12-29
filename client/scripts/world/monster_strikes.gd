@@ -210,3 +210,22 @@ static func is_own_unpaired(target_id: int, others: Dictionary, left: Dictionary
 ## (target_died, target_hp) are read through it, so the rule is one.
 static func leaves_dead(died: bool, hp_after: int) -> bool:
 	return died and hp_after <= 0
+
+## One cast may hit several bodies. Each secondary report joins the same
+## timeline and catches up on contacts that already landed (including a
+## start event at time zero). A projectile can arrive out of order.
+class Contacts:
+	var _victims: Array[Callable] = []
+	var _landed: Array[int] = []
+
+	func add(victim: Callable) -> void:
+		if victim.is_valid():
+			_victims.append(victim)
+			for i in _landed:
+				victim.call(i)
+
+	func land(i: int) -> void:
+		_landed.append(i)
+		for victim in _victims:
+			if victim.is_valid():
+				victim.call(i)

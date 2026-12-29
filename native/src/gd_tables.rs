@@ -233,6 +233,7 @@ impl SrNativeTables {
                 d.set("set_groups", &strings(&e.set_groups));
                 d.set("set_priorities", &ints(e.set_priorities));
                 d.set("set_defenses", &strings(&e.set_defenses));
+                d.set("set_blood", &ints(e.set_blood));
                 d.set("set_names", &strings(&e.set_names));
                 d.set("set_name_counts", &ints(e.set_name_counts));
                 d

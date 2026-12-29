@@ -9,8 +9,8 @@ class_name SkillEffectReader
 ## The file opens with a `#section characterInfo` block (rows keyed by a
 ## CHAR_/MOB_ code) and then the skill rows, each a tab-separated line whose
 ## col 2 is the skill's Basic_Code (no level suffix, e.g. SKILL_CH_SWORD_SMASH_A)
-## and whose col 14 is the on-hit effect `hiteffect\*.efp`. Only rows whose col 2
-## is a SKILL_ code are kept; a row without a real .efp there is skipped.
+## and whose col 14 is the on-hit effect `hiteffect\*.efp`. Monster skills use the same
+## field on the enabled animation row. Their visual rows name separate effects.
 
 const TABLE := "server_dep\\silkroad\\textdata\\skilleffect.txt"
 
@@ -43,7 +43,7 @@ static func parse_all(data: PackedByteArray) -> Dictionary:
 		var cols := line.split("\t")
 		_hit_row(cols, hit)
 		if section in ANIM_SECTIONS and not line.strip_edges().begins_with("//"):
-			_aniset_row(cols, section, sets)
+			_aniset_row(cols, section, sets, hit)
 	ParseProfile.add("text.skill_effects", _pp)
 	return {"hit": hit, "aniset": sets}
 
@@ -54,7 +54,7 @@ static func parse_all(data: PackedByteArray) -> Dictionary:
 ## False when there is no library or the port handed the table back.
 static func _parse_all_native(data: PackedByteArray, hit: Dictionary, sets: Dictionary) -> bool:
 	var rows := NativeAssets.table_rows("skill_effects", [data])
-	if rows.is_empty():
+	if not rows.has("set_blood"):  # An older library also skipped monster impacts.
 		return false
 	var hit_codes: PackedStringArray = rows["hit_codes"]
 	var hit_efps: PackedStringArray = rows["hit_efps"]
@@ -64,6 +64,7 @@ static func _parse_all_native(data: PackedByteArray, hit: Dictionary, sets: Dict
 	var groups: PackedStringArray = rows["set_groups"]
 	var priorities: PackedInt64Array = rows["set_priorities"]
 	var defenses: PackedStringArray = rows["set_defenses"]
+	var blood: PackedInt64Array = rows["set_blood"]
 	var names: PackedStringArray = rows["set_names"]
 	var counts: PackedInt64Array = rows["set_name_counts"]
 	var n := 0
@@ -81,6 +82,8 @@ static func _parse_all_native(data: PackedByteArray, hit: Dictionary, sets: Dict
 		var row: Dictionary = sets.get(code, {"group": "", "ready": [], "wait": [], "shot": []})
 		row["group"] = groups[i].to_lower()
 		row["priority"] = priorities[i]
+		if blood[i] >= 0:
+			row["blood"] = blood[i] != 0
 		if defenses[i] != "":
 			row["defense"] = defenses[i]
 		(row["ready"] as Array).append_array(lists[0])
@@ -233,7 +236,7 @@ static func parse_aniset(data: PackedByteArray) -> Dictionary:
 ## - a SkillID seen before is the SAME record: the scalars (AniGroup here)
 ##   are overwritten and each list's names are APPENDED after the ones it
 ##   already holds (the per-list count is not reset).
-static func _aniset_row(cols: PackedStringArray, section: String, sets: Dictionary) -> void:
+static func _aniset_row(cols: PackedStringArray, section: String, sets: Dictionary, hit: Dictionary = {}) -> void:
 	var shift := 0 if section == "skillaniset2" else -1
 	if cols.size() <= A_SHOT + shift:
 		return
@@ -244,6 +247,11 @@ static func _aniset_row(cols: PackedStringArray, section: String, sets: Dictiona
 	var code := cols[E_CODE + shift].strip_edges().to_upper()
 	if not code.begins_with("SKILL_") and not code.begins_with("SYSTEM_") and not code.begins_with("MSKILL_"):
 		return
+	# DamageEfp alone. Scanning for any .efp here could pick DefenseEfp.
+	if code.begins_with("MSKILL_") and cols.size() > E_HIT_EFP + shift:
+		var impact := cols[E_HIT_EFP + shift].strip_edges()
+		if impact.to_lower().ends_with(".efp"):
+			hit[code] = impact
 	var row: Dictionary = sets.get(code, {"group": "", "ready": [], "wait": [], "shot": []})
 	row["group"] = cols[A_GROUP + shift].strip_edges().to_lower()
 	var prio := cols[A_PRIORITY + shift].strip_edges()
