@@ -119,9 +119,7 @@ and the safe trade (802), the NPC thieves and hunters (804). Left: the OPEN item
       in), the original's own-plate refresh after a mid-game wear or alias change.
 - [ ] **Specialty trade OPEN items:** the bargain goods' schedule (`-special-goods` stands in), the
       0x42404 mode's other effects, `FUN_0061aa40`'s rule list, the stock's write-back, the safe-trade
-      record a join creates (AQ 6). A transport ridden at its owner's death is released with
-      `ReleaseCOS(kind 1, COS_OP_DELETE)` and no drop call (s:0x4ef380's LeaveRideAndTeleport,
-      s:0x4c9b50's ReleaseCOS): its goods are not laid on the ground. Timed
+      record a join creates (AQ 6). Timed
       job 7 (0x18d1) is built (round 1267, jobs.md), so is the party's share of a sale (round 1281),
       and the transport cart's value limit (`-trade-cart-limit`, round 1287). The CIFSpecialtyDeal
       calculator's OK and the Sell All packets are built (round 1159: `SpecialtyDealBox`,

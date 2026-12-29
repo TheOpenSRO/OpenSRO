@@ -572,9 +572,17 @@ Desc128_4 names (STORE_TD_GATE -> GATE_TD) with option 1.
 or its dismissal (0x70C6, killer 0) lays every stack of its bag on the ground,
 goods with no owner, anything else the killer's; a "_QT_" code name is not
 dropped. Placement round the transport is OURS (the kill drop's ring). A
-transport ridden when its owner dies is released with no drop call (READ
-s:0x4ef380 -> ReleaseCOS(kind 1, COS_OP_DELETE), s:0x4c9b50); its goods are
-deleted with it, not laid on the ground, as OpenSRO does.
+transport ridden when its owner dies is released with no drop call. READ: the
+death at `s:0x529b10` takes the ridden transport (`0x4fd7e0`) and calls
+`0x511f00` with kind 1 and operation 2 (`0x529bc2..0x529be2`; the twin at
+`0x52ce52`), which goes `0x511f00` -> `0x4fbe20` -> `0x4fa8b0`; kind 1 at
+`0x4fa9d9` calls the COS query `0x440120` with operation 1, which runs
+`_DeleteCharCOS` (`0x440583`). Nothing on that path calls the bag drop
+(`0x4c3f60`, through `0x4d1fd0`): only the dismissal does, at
+`0x511e5c..0x511e6b`, before the same release. That the goods go with it is
+INFERRED: the shard procedure `_Reward_3Job_Related_Item` calls
+`_DeleteCharCOS_NoTX` with a comment saying it deletes the cart and the trade
+goods, but the body of `_DeleteCharCOS` was not read. OpenSRO deletes them.
 
 **Picking goods up (`FUN_00525dc0`):** a trader only goods bought under his
 own alias (0x1863), a robber only someone else's (0x186f), a hunter none
