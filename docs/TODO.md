@@ -571,12 +571,11 @@ In order. Each is checked off here when it ships in a release, with its round in
         as nests; the dungeons (1,915 rows) are not placed; the uniques rotate over their 70
         spots (round 661), and the Pharaoh temple's 90 rows are left to their instance worlds.
         See "The monster world's nests (round 660)" below.
-      - cols 75 'era' and 77 'hra' per species: combat still computes both as `2*level + 25`
-        (`combat.MonsterRate`), which holds for both columns on 2,581 of the 7,604 species (MEASURED,
-        round 654; round 380 had ~37 % over its own row set). The table
-        carries both (`Col75`, `Col77`); the next step is reading which param the hit roll uses.
-      - col 76 'bri' (block) is carried but not handed to combat (`combatSpeciesOf`): fix the
-        blocked-hit item below first.
+      - [x] cols 75 'era' and 77 'hra' per species: built in round 875
+        (`Monster.ParryRate` / `HitRate`, `combat.MonsterHitRate`/`MonsterParryRate`); the
+        `2*level + 25` fallback covers only rows with 0 there (15 rows, OPEN).
+      - [x] col 76 'bri' (block): handed to combat since round 894 (`combatSpeciesOf`,
+        `block894_test.go`).
       - TypeID4 (1 field, 2/3 job-trade thieves/hunters, 4 structures and quest rows) is carried;
         what the server does with it -- and where a monster's party-support nibble
         (`+0x1cd8 & 0xf0`, combat.MonsterHPPercent) comes from -- is not read.

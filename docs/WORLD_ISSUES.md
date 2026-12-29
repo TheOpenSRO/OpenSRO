@@ -7483,6 +7483,15 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1290 — Two finished monster items ticked in the to-do list (pull request #91 from Zeidev)
+
+**What.** The to-do list only. Two lines about the monster table's columns were still open although the work is
+done, and are ticked: a species' own parry rate (col 75) and hit rate (col 77) are used since round 875
+(`combat.MonsterParryRate`, `combat.MonsterHitRate`), and its block (col 76) reaches combat since round 894
+(`combatSpeciesOf`).
+
+**OPEN.** The 15 rows with 0 in col 75 or 77, which still take `2 x level + 25`.
+
 ## Round 1289 — A ridden transport's goods go with it when its owner dies (pull request #89 from Zeidev)
 
 **What.** Notes only; the server already behaved this way. When a trader dies riding a transport, the goods

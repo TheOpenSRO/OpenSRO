@@ -75,6 +75,7 @@ Thank you to everyone whose work is part of OpenSRO.
   - A party shares the profit and job exp of a trade run ([#87](https://github.com/TheOpenSRO/OpenSRO/pull/87))
   - A value limit for a trade transport's goods, off by default ([#88](https://github.com/TheOpenSRO/OpenSRO/pull/88))
   - A ridden transport's goods go with it when its owner dies ([#89](https://github.com/TheOpenSRO/OpenSRO/pull/89))
+  - Two finished monster items ticked in the to-do list ([#91](https://github.com/TheOpenSRO/OpenSRO/pull/91))
   - The cursor notices a window opening under a still mouse ([#15](https://github.com/TheOpenSRO/OpenSRO/pull/15))
   - The minimap's signs over its frame ([#14](https://github.com/TheOpenSRO/OpenSRO/pull/14))
   - The exchange trusts the union's allied guilds ([#16](https://github.com/TheOpenSRO/OpenSRO/pull/16))
