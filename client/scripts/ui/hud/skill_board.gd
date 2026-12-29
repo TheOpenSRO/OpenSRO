@@ -320,6 +320,7 @@ func _tab(art_on: String, art_off: String, rect: Rect2, title: String, title_rec
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lbl.vertical_alignment = valign
 	btn.add_child(lbl)
+	lbl.set_meta(UiBuilder.CUT_META, 0.0)
 	UiBuilder.pin_label(lbl, title_rect)
 	btn.set_meta("selected", selected)
 	return btn

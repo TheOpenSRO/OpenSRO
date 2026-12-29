@@ -485,7 +485,7 @@ const RELAY_META := "opensro_label_relay"
 ## their rect as before -- their draw was not read.
 const STATIC_TEXT_META := "opensro_static_text"
 ## Marks a CIFStatic's own text, which is cut when it is too long (LabelPeek); a
-## CIFButton's is not.
+## CIFButton's is not, but a tab's is. Its value is the overrun left alone.
 const CUT_META := "opensro_cut"
 ## A text label's ClientRect (left, top, right, bottom insets, as the layout
 ## writes them), and an art static's def.
@@ -508,7 +508,7 @@ static func text_rect(rect: Rect2, client: Rect2i) -> Rect2:
 static func place_label(label: Label, authored: Rect2) -> void:
 	var rect := text_rect(authored, label.get_meta(CLIENT_RECT_META, Rect2i()))
 	if label.has_meta(CUT_META):
-		LabelPeek.cut(label, rect.size.x)
+		LabelPeek.cut(label, rect.size.x, float(label.get_meta(CUT_META)))
 	var need := label.get_combined_minimum_size()
 	var pos := rect.position
 	var size := rect.size
@@ -732,7 +732,7 @@ func _build_static(def: UiLayoutParser.ControlDef) -> Control:
 		rect.set_meta(STATIC_DEF_META, def)
 		if def.text != "":
 			var label := _make_text_label(def)
-			label.set_meta(CUT_META, true)
+			label.set_meta(CUT_META, LabelPeek.SLACK)
 			label.name = "Text"
 			label.text = _resolve_text(def.text)
 			rect.add_child(label)
@@ -744,7 +744,7 @@ func _build_static(def: UiLayoutParser.ControlDef) -> Control:
 	# data field in a window, GDR_PMI_TXT_ID and the HP/MP readouts
 	# included, was built as something that can never show text.
 	var label := _make_text_label(def)
-	label.set_meta(CUT_META, true)
+	label.set_meta(CUT_META, LabelPeek.SLACK)
 	label.text = _resolve_text(def.text)
 	return label
 
@@ -758,6 +758,8 @@ func _make_text_label(def: UiLayoutParser.ControlDef) -> Label:
 	label.clip_text = false
 	label.set_meta(STATIC_TEXT_META, true)
 	label.set_meta(CLIENT_RECT_META, def.client_rect)
+	if def.style & LabelPeek.STYLE_RIGHT:
+		label.set_meta(LabelPeek.LEFT_META, true)
 	if def.font_color != Color.WHITE:
 		label.add_theme_color_override("font_color", def.font_color)
 	_apply_font(label, def)
@@ -779,7 +781,7 @@ func set_static_text(node: Control, text: String) -> Label:
 		if def == null:
 			return null
 		label = _make_text_label(def)
-		label.set_meta(CUT_META, true)
+		label.set_meta(CUT_META, LabelPeek.SLACK)
 		label.name = "Text"
 		node.add_child(label)
 		_lay_caption(node, label)

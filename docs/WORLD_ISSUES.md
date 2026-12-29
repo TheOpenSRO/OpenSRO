@@ -7483,6 +7483,22 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1275 — The original's cut, tabs, and the box under the mouse
+
+**What.** MEASURED in the current client in German: "Fähigke...", "Meisterschaftsleve...", and a tab of the skill window
+"Erho..." (Erholung). The cut is the one READ in round 1273: the letters that fit, less three, then three dots.
+`LabelPeek` now cuts so, in place of the font's ellipsis, and also the tabs of the skill window, the bag, the shop and pets.
+Tabs are CIFSelectableAreas, not buttons; a button's caption still runs over its edge.
+
+**Under the mouse.** The black box is 8 px wider than the text on each side and 26 px high (MEASURED on the skill
+experience of the bar at the bottom). READ: the text opens from the label's left, but to its right edge when the
+control's Style has 0x80 or the text would leave the screen.
+
+**OPEN.** The bar at the bottom reads "Skill point" here and "Skill Experience Point" there. There the chosen tab's
+caption is bold and an unchosen mastery's is grey.
+
+**Tests.** `label_peek_test.gd`.
+
 ## Round 1273 — Long words in short labels
 
 **What.** German, Spanish and Turkish words ran into what stands beside them ("Fähigkeitspunkt" over its number in the

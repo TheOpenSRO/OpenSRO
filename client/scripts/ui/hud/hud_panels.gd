@@ -3183,6 +3183,7 @@ func _build_shop_tab_strip(window: HudWindow) -> void:
 				lbl.add_theme_font_override("font", font)
 			lbl.add_theme_font_size_override("font_size", UiBuilder.FONT_SIZES[0])
 		btn.add_child(lbl)
+		LabelPeek.cut(lbl, tab_size.x, 0.0)
 		strip.add_child(btn)
 
 ## The store and the warehouse each author 30 CIFSlotWithHelp controls,
@@ -8107,6 +8108,7 @@ func _build_bag_tabs() -> void:
 				caption.add_theme_font_override("font", font)
 		caption.add_theme_font_size_override("font_size", UiBuilder.FONT_SIZES[0])
 		tab.add_child(caption)
+		LabelPeek.cut(caption, rect.size.x, 0.0)
 		strip.add_child(tab)
 	_show_selected_bag_tab()
 

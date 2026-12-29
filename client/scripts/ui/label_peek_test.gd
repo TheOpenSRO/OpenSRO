@@ -101,6 +101,27 @@ func _initialize() -> void:
 	_panel(Rect2(150, 150, 200, 200))
 	await _mouse(Vector2(220, 216))
 	_check(cut.get_node_or_null(LabelPeek.PEEK_NAME) == null, "a window above it keeps it covered")
+	# The client's cut, with every letter 1 wide.
+	var ones := func(s: String) -> float: return float(s.length())
+	_check(LabelPeek.shortened("Faehigkeit", 10.0, ones) == "Faehigkeit" and LabelPeek.shortened("Faehigkeitspunkt", 10.0, ones) == "Faehigk..."
+		and LabelPeek.shortened("Erholung", 7.0, ones) == "Erho..." and LabelPeek.shortened("Erholung", 4.0, ones) == "Er..",
+		"the letters that fit, less three, and three dots; four or fewer, less two, and two")
+	_check((cut.get_node(LabelPeek.CUT_NAME) as Label).text.ends_with("...") and cut.visible_characters == 0 and cut.text == LONG,
+		"the cut text shows, the label keeps the whole one")
+	cut.text = "Kraft"
+	await process_frame
+	await process_frame
+	_check((cut.get_node(LabelPeek.CUT_NAME) as Label).text == "Kraft", "a shorter text later shows whole")
+	cut.text = LONG
+	var right := LabelPeek.show_full(cut)
+	_check(right.position.x == -LabelPeek.BOX_SIDE, "the whole text opens from the label's left")
+	cut.set_meta(LabelPeek.LEFT_META, true)
+	var left := LabelPeek.show_full(cut)
+	_check(is_equal_approx(left.position.x + left.size.x, cut.size.x + LabelPeek.BOX_SIDE), "with Style 0x80, to the label's right edge")
+	cut.remove_meta(LabelPeek.LEFT_META)
+	window.position.x = 700
+	var edge := LabelPeek.show_full(cut)
+	_check(edge.position.x < -LabelPeek.BOX_SIDE, "and so where it would leave the screen")
 	GameLanguage.set_for_test("en")
 	print("label_peek_test: %d failures" % _failures if _failures > 0 else "label_peek_test: PASS")
 	quit(1 if _failures > 0 else 0)

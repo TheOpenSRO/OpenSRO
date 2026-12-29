@@ -205,6 +205,7 @@ func build_window(builder: UiBuilder) -> bool:
 			caption.add_theme_font_override("font", font)
 		caption.add_theme_font_size_override("font_size", UiBuilder.FONT_SIZES[0])
 		tab.add_child(caption)
+		LabelPeek.cut(caption, TAB_SIZE.x, 0.0)
 		strip.add_child(tab)
 		tabs.append(tab)
 	_paint_tabs()
