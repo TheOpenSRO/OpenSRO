@@ -112,7 +112,10 @@ static func _inline(text: String) -> String:
 		elif (c == "*" or c == "_") and i + 1 < text.length() and text[i + 1] == c:
 			var close := text.find(c + c, i + 2)
 			if close > i:
-				out += "<strong>%s</strong>" % _inline(text.substr(i + 2, close - i - 2))
+				# The blank before it goes into the run: a run is wrapped by itself,
+				# and one word alone at a line's end would be cut in two.
+				var blank := " " if out.ends_with(" ") else ""
+				out = out.trim_suffix(blank) + "<strong>%s%s</strong>" % [blank, _inline(text.substr(i + 2, close - i - 2))]
 				i = close + 2
 				continue
 		elif c == "*" or (c == "_" and (i == 0 or text[i - 1] == " ")):

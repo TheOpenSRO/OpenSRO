@@ -29,7 +29,7 @@ the window does not stop the macro.
   the items used and the deaths; after the first minute an hourly rate follows, such as
   `(450/h)`. They stay after **Stop** until the next **Start**.
 - Once the macro knows your character's skills, its log lists them as a profile names them: each
-  skill's name, the highest level known, and its id.
+  skill's English name, the highest level known, and its id.
 - **Profile** page: the profile's text, to write by hand (below).
 
 ## The Macro page
@@ -115,6 +115,8 @@ The profile is a text of sections. The **Profile** page holds it:
 - A section that is left out is off. A line that starts with `#` is a comment: put `#` before a
   line to turn it off, take it away to turn it on.
 - Text values are in double quotes, lists in square brackets.
+- The keys and the fixed words are English. Names of monsters and skills are written as the game
+  shows them in your language, or in English.
 
 A small profile:
 

@@ -15,6 +15,9 @@ One file for each language. `en.json` is the reference; a text another file lack
 
 **A new language**: copy `en.json` to `<code>.json`, change `language` and translate. It is offered at login by itself.
 
+**The help pages** are `docs/HELP_PLAYING.<code>.md` and `docs/HELP_BOT.<code>.md`; without them the English pages are
+shown. After a change run `client/tools/bundle_docs.sh`; `help_pages_test.gd` compares them with the English ones.
+
 **In code**: `Locale.t("pin.wrong", {"attempts": 3})`. A new text goes into every file; `locale_text_test.gd` finds what is
 missing, unused or has lost a `{word}`. A `{reason}` is
 looked up in `server_texts` by itself. `locale_server_texts_test.go` fails when the server no longer writes a listed

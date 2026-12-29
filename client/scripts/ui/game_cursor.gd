@@ -106,7 +106,7 @@ static func missing_hint(pk2_dir: String = "\u0001") -> String:
 	if has_cursors():
 		return ""
 	var dir := _pk2_dir if pk2_dir == "\u0001" else pk2_dir
-	return "No game cursor: copy sro_client.exe from your Silkroad folder into %s (beside Data.pk2)." % [dir if dir != "" else "the pk2 folder"]
+	return Locale.t("login.no_cursor", {"folder": dir if dir != "" else "pk2"})
 
 static func has_cursors() -> bool:
 	return not _base.is_empty()

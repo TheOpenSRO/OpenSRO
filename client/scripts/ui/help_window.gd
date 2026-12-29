@@ -680,10 +680,17 @@ func _shown_text() -> void:
 func selected() -> int:
 	return _selected
 
+## A page in the language of the game, <name>.<code>.md beside the English one;
+## the English one where there is none (round 1295).
+static func page_path(path: String) -> String:
+	var own := "%s.%s.md" % [path.trim_suffix(".md"), GameLanguage.code()]
+	return own if FileAccess.file_exists(own) else path
+
 ## Reads a bundled doc, dropping the GM-only section for a non-GM.
 func _load_doc(path: String) -> String:
+	path = page_path(path)
 	if not FileAccess.file_exists(path):
-		return "# Not found\n\nThe document `%s` is not bundled with this build." % path
+		return "# %s\n\n%s" % [Locale.t("help.not_found"), Locale.t("help.not_bundled", {"file": "`%s`" % path})]
 	var text := FileAccess.get_file_as_string(path)
 	if not _is_gm:
 		text = _strip_gm_sections(text)

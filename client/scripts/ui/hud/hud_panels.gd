@@ -6091,6 +6091,11 @@ const SYSTEM_BOT_CAPTION := "bot.tab_macro"
 var bot_builtin: Node = null:
 	set(value):
 		bot_builtin = value
+		if value != null and "names_archive" in value:
+			value.names_archive = _names_archive
+			# Read behind the loading screen (a third of a second in a language
+			# other than English), not when the window opens.
+			MacroNames.read(_names_archive())
 		_ensure_macro_icon()
 var _bot_window: BotWindow = null
 ## Round 922 (OURS): the Macro window's icon in the alarm column, null
@@ -6204,6 +6209,9 @@ func _ensure_macro_icon() -> void:
 	macro_icon.visible = true
 	MinimapButtons.for_host(self).register("macro", macro_icon)
 
+func _names_archive() -> Pk2Reader:
+	return _builder.media_archive() if _builder != null else null
+
 ## Round 922 (OURS): the character's acquired skills for the Macro window's
 ## Configure Auto-Skills, in the skill window's order: each skill of the
 ## race's tables the character has learned and casts (Basic_Activity not 0:
@@ -6211,6 +6219,7 @@ func _ensure_macro_icon() -> void:
 ## level it knows and every level's id.
 func macro_known_skills() -> Array:
 	_load_skill_catalog()
+	MacroNames.read(_names_archive())
 	var out: Array = []
 	var seen := {}
 	for key in _skill_grid:

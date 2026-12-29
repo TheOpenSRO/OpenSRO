@@ -40,7 +40,7 @@ const VIEW_RETRY_MS := BotHost.VIEW_RETRY_MS
 ## What may wait for a program that does not read before it is dropped.
 const MAX_BACKLOG := 4 * 1024 * 1024
 const NODE_NAME := "BotBridge"
-const LABEL_TEXT := "Bot attached"
+const LABEL_TEXT := "bot.label_attached"
 const SECTION := "bot"
 const KEY_ON := "bridge"
 const KEY_PORT := "bridge_port"
@@ -291,7 +291,7 @@ func _attached(knows: bool) -> void:
 	state = State.ATTACHED
 	_send_arrival()
 	host.ask_view()
-	host.show_label(true, LABEL_TEXT)
+	host.show_label(true, Locale.t(LABEL_TEXT))
 	print("BotBridge: a program is attached (the server %s)" % ("accepted the bot" if knows else "does not know of bots"))
 	_flush()
 

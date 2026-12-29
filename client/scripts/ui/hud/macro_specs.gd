@@ -41,7 +41,7 @@ class_name MacroSpecs
 ##   - "radio": one choice; its value goes at the path;
 ##   - "area": the hunting range and its centre;
 ## - "key", "label": the text key and its fallback (the label alone when
-##   there is no key);
+##   there is no key); one beginning with "macro." is a name of Locale's;
 ## - "bare": no label of its own (the group's heading says what it is);
 ## - "path": the profile key, "table.key";
 ## - "unit": a unit shown after a number;
@@ -62,7 +62,7 @@ const SECTIONS := [
 	["potion", "UIIT_STT_SRO_MACRO_AUTO_POTION", "Auto-Potion", "icon\\action\\icon_cha_recovery.ddj"],
 	["skills", "UIIT_STT_SRO_MACRO_AUTO_SKILL", "Auto-Skills", "icon\\action\\icon_cha_auto_attack.ddj"],
 	["hunt", "UIIT_STT_SRO_MACRO_AUTO_HUNTING", "Auto-Hunt", "icon\\action\\icon_cha_autotarget.ddj"],
-	["party", "", "Auto-Party", "icon\\action\\icon_cha_party.ddj"],
+	["party", "macro.auto_party", "Auto-Party", "icon\\action\\icon_cha_party.ddj"],
 ]
 
 ## What a row's Options button says under the mouse.
@@ -77,7 +77,7 @@ const TABS := [
 	["hunt", "UIIT_STT_SRO_MACRO_AUTO_HUNTING", "Auto-Hunt"],
 	["pickup", "UIIT_STT_SRO_MACRO_AUTO_HUNTING_AUTO_PICKUP", "Auto-Pickup"],
 	["town", "UIIT_STT_SRO_MACRO_AUTO_HUNTING_AUTO_REPAIR_TOWN", "Return to town"],
-	["party", "", "Auto-Party"],
+	["party", "macro.auto_party", "Auto-Party"],
 ]
 
 ## The sections a switch turns on and off by their table.

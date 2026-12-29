@@ -424,6 +424,8 @@ static func macro_title(builder: UiBuilder) -> String:
 ## A text by its key in the player's text table, `fallback` when the table
 ## has none.
 func _t(key: String, fallback: String) -> String:
+	if key.begins_with("macro."):
+		return Locale.t(key)
 	if key == "" or _builder == null:
 		return fallback
 	var t := _builder.resolve_text(key)

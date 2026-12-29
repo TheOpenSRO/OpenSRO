@@ -1,5 +1,13 @@
 # Release notes
 
+## v0.1.890 (2026-12-29)
+
+The gifts for new players can be changed while the server runs
+
+- Server owners can now switch the gifts for new players on or off and change the silk, gold and items without a restart. OpenFilter v0.3.5 has them on its Game server page.
+- The start options from v0.1.889 still work. They now set what the server begins with.
+- Only the server changed. Your v0.1.888 game works with it as it is.
+
 ## v0.1.889 (2026-12-29)
 
 A welcome gift for new players, as an option for server owners
@@ -166,13 +174,4 @@ Fortress war entrances keep to the limit
 
 - When many players go through a fortress entrance at the same moment, no more get in than their side has room for. Before, a rush could put far more inside.
 - For server owners: a new counter, gateway_solo_writes_total, shows which messages are sent on their own. deploy/observability/README.md lists it.
-- Only the server changed; your game works with it as it is.
-
-## v0.1.870 (2026-12-28)
-
-Less work for a crowded server
-
-- Items on the ground cost a crowded server much less. Picking up and dropping no longer wait while it looks through everything lying around.
-- Checking buffs, dimension gates and refused moves is cheaper with many players online.
-- For server owners: new counters show how many messages go out in one write, and why players are told about items on the ground. deploy/observability/README.md lists them.
 - Only the server changed; your game works with it as it is.

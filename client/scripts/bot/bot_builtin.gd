@@ -62,7 +62,7 @@ class_name BotBuiltin
 
 const NODE_NAME := "BotBuiltin"
 ## The on-screen label while the bot is on (the bridge's label mechanism).
-const LABEL_TEXT := "Bot on"
+const LABEL_TEXT := "bot.label_on"
 ## The folder of the profiles: oBot's docs/PROFILE.md, without [server] and
 ## [bridge].
 const PROFILE_DIR := "user://bot"
@@ -91,6 +91,11 @@ signal stats_changed
 ## Round 928: `journey` changed.
 signal journey_changed
 signal map_notice(text: String)
+
+## The archive with the game's text tables, for MacroNames (HudPanels sets it).
+var names_archive := Callable()
+## The reasons of BotHost.world_block, which a bot program reads in English.
+const BLOCKS := {"the character is not in the world": "bot.not_in_world", "the client is loading": "bot.client_loading"}
 
 ## OURS: a map click may precede the server answer or the library's desk.
 ## An empty embedded profile gives a temporary run only Travel.
@@ -237,13 +242,13 @@ func turn_on(now: int) -> void:
 		return
 	var bridge = net.get("bot_bridge") if net != null else null
 	if bridge != null and is_instance_valid(bridge) and bool(bridge.is_busy()):
-		_rest(Rest.BLOCKED, "a bot program is attached to this client (the bot bridge); one bot plays at a time")
+		_rest(Rest.BLOCKED, Locale.t("bot.bridge_attached"))
 		return
 	var block := host.world_block(host.world())
 	if block == "" and int(net.own_character_id) < 0:
 		block = "the character is not in the world"
 	if block != "":
-		_rest(Rest.BLOCKED, block)
+		_rest(Rest.BLOCKED, Locale.t(BLOCKS[block]) if BLOCKS.has(block) else block)
 		return
 	_clicked_usec = Time.get_ticks_usec()
 	host.ask_server(now)
@@ -434,7 +439,7 @@ func _send_map_order() -> void:
 	if _map_region == 0:
 		result = go_to(target)
 	elif int(net._spawn_dungeon) != _map_region:
-		result = "error: the character left that dungeon"
+		result = "error: " + Locale.t("bot.left_dungeon")
 	elif not bot.has_method("go_to_dungeon"):
 		result = "error: dungeon travel needs oBot 0.2.8 or later"
 	else:
@@ -480,12 +485,12 @@ func is_area(text: String) -> bool:
 ## The library's words for the order, or "error: " and why not.
 func go_to(where: String) -> String:
 	if state != State.ON or bot == null:
-		return "error: start the macro first"
+		return "error: " + Locale.t("bot.start_first")
 	if not can_go_to():
 		return "error: this oBot cannot go somewhere (0.2.0 or later can)"
 	var text := where.strip_edges()
 	if text == "":
-		return "error: write the X and Y, or a monster's name"
+		return "error: " + Locale.t("bot.go_what")
 	var xy := place_of(text)
 	var said: String
 	if xy.size() == 3:
@@ -497,7 +502,8 @@ func go_to(where: String) -> String:
 	elif is_area(text) and bot.has_method("go_to_area"):
 		said = String(bot.go_to_area(text))
 	else:
-		said = String(bot.go_to_monster(text))
+		_read_names()
+		said = String(bot.go_to_monster(MacroNames.english(text, MacroNames.monsters)[0]))
 	_take_journey()
 	return said
 
@@ -557,7 +563,7 @@ func _start(knows: bool) -> void:
 	host.server_knows = knows
 	var payload := host.arrival()
 	if payload.is_empty():
-		_off(Rest.BLOCKED, "the character is not in the world", "the character is not in the world")
+		_off(Rest.BLOCKED, Locale.t("bot.not_in_world"), "the character is not in the world")
 		return
 	follow_character()
 	var profile := ""
@@ -577,7 +583,7 @@ func _start(knows: bool) -> void:
 	var t0 := Time.get_ticks_usec()
 	if made.has_method("set_packs"):
 		made.set_packs(packs_over(AssetArchives.current()))
-	var ok: bool = made.start(profile, payload, _archive_for(made, Pk2Config.media_path()), _archive_for(made, Pk2Config.data_path()))
+	var ok: bool = made.start(in_english(profile), payload, _archive_for(made, Pk2Config.media_path()), _archive_for(made, Pk2Config.data_path()))
 	start_usec = Time.get_ticks_usec() - t0
 	if not ok:
 		var why := String(made.last_error())
@@ -607,7 +613,7 @@ func _start(knows: bool) -> void:
 	stats_changed.emit()
 	bot.set_running(true)
 	host.ask_view()
-	host.show_label(true, "Map travel" if _map_only else LABEL_TEXT)
+	host.show_label(true, Locale.t("bot.travel" if _map_only else LABEL_TEXT))
 	print("BotBuiltin: the bot is on (%s; the server %s; start() took %.1f ms; profile %s)" % [
 		String(bot.version()), "accepted it" if knows else "does not know of bots", start_usec / 1000.0,
 		where if profile != "" else "none"])
@@ -737,7 +743,7 @@ func check_profile(text: String) -> String:
 	if not can_check():
 		return ""
 	var t0 := Time.get_ticks_usec()
-	var verdict := String(_profile_tool().check_profile(text, _archive_for(_profile_tool(), Pk2Config.media_path()), _archive_for(_profile_tool(), Pk2Config.data_path())))
+	var verdict := String(_profile_tool().check_profile(in_english(text), _archive_for(_profile_tool(), Pk2Config.media_path()), _archive_for(_profile_tool(), Pk2Config.data_path())))
 	check_usec_last = Time.get_ticks_usec() - t0
 	check_usec_max = maxi(check_usec_max, check_usec_last)
 	checks += 1
@@ -763,6 +769,21 @@ func profile_text(fields: Dictionary) -> Dictionary:
 	if not can_edit_fields():
 		return {"error": "this bot library cannot write a profile from its keys"}
 	return _json_reply(String(_profile_tool().profile_text(JSON.stringify(fields))))
+
+## Round 1295: a profile's text as the library reads it: with the English names
+## of its skills and monsters (MacroNames). As it is in English, without the
+## calls above, and when it is no TOML, so that the library says what is wrong.
+func in_english(text: String) -> String:
+	if text == "" or GameLanguage.code() == GameLanguage.ENGLISH or not can_edit_fields():
+		return text
+	_read_names()
+	var fields: Variant = profile_fields(text).get("fields")
+	if not fields is Dictionary or not MacroNames.to_english(fields):
+		return text
+	return str(profile_text(MacroSpecs.wholes(fields)).get("text", text))
+
+func _read_names() -> void:
+	MacroNames.read(names_archive.call() if names_archive.is_valid() else null)
 
 static func _json_reply(reply: String) -> Dictionary:
 	var v: Variant = JSON.parse_string(reply)

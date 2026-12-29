@@ -14,7 +14,16 @@ import (
 // in the client than in the repo. Keep the two identical.
 func TestBundledClientDocsMatchSource(t *testing.T) {
 	repoRoot := filepath.Join("..", "..", "..")
-	for _, name := range []string{"DEBUG_TOOLS.md", "HELP_PLAYING.md"} {
+	// The help pages with their translations (HELP_PLAYING.de.md, ...).
+	names := []string{"DEBUG_TOOLS.md"}
+	pages, err := filepath.Glob(filepath.Join(repoRoot, "docs", "HELP_*.md"))
+	if err != nil || len(pages) < 8 {
+		t.Fatalf("docs/HELP_*.md: %d pages, %v", len(pages), err)
+	}
+	for _, page := range pages {
+		names = append(names, filepath.Base(page))
+	}
+	for _, name := range names {
 		src, err := os.ReadFile(filepath.Join(repoRoot, "docs", name))
 		if err != nil {
 			t.Fatalf("reading docs/%s: %v", name, err)

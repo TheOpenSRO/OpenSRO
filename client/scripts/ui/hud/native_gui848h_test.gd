@@ -156,8 +156,10 @@ func _give_up(builder: UiBuilder) -> void:
 func _md_to_pml() -> void:
 	var pml := MdToPml.convert("# Title\n\nSome **bold** and `a<b>` [link](http://x).\n- item\n| a | b |\n|---|---|\n| 1 | 2 |")
 	_check(pml.begins_with("<sml2><strong><font color=\"255,226,74,0\">Title</font></strong><br>"), "a heading: bold orange (got %s)" % pml)
-	_check(pml.contains("Some <strong>bold</strong> and a‹b› link (http://x).") and pml.contains("<br>· item<br>a  b<br>1  2</sml2>"),
+	_check(pml.contains("Some<strong> bold</strong> and a‹b› link (http://x).") and pml.contains("<br>· item<br>a  b<br>1  2</sml2>"),
 		"bold, code with its <> made safe, a link, a bullet, a table (got %s)" % pml)
+	_check(MdToPml.convert("a **b** (**c**)") == "<sml2>a<strong> b</strong> (<strong>c</strong>)</sml2>",
+		"a bold word takes the blank before it, to wrap there (got %s)" % MdToPml.convert("a **b** (**c**)"))
 	_check(MdToPml.convert("one\ntwo\n\nthree") == "<sml2>one two<br><br>three</sml2>",
 		"a paragraph's lines are joined, a blank line breaks (got %s)" % MdToPml.convert("one\ntwo\n\nthree"))
 	var p := PmlText.new()

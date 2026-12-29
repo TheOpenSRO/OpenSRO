@@ -17,7 +17,8 @@ src="$repo_root/docs"
 dst="$repo_root/client/docs"
 mkdir -p "$dst"
 
-for f in DEBUG_TOOLS.md HELP_PLAYING.md HELP_BOT.md; do
+# The help pages with their translations (HELP_PLAYING.de.md, ...).
+for f in DEBUG_TOOLS.md $(cd "$src" && ls HELP_PLAYING*.md HELP_BOT*.md); do
   cp "$src/$f" "$dst/$f"
   echo "bundled $f"
 done

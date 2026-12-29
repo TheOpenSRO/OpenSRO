@@ -7483,6 +7483,31 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1295 — The help in German, Spanish and Turkish; the macro understands names in the player's language
+
+**Reported by nobody, found while translating.** The Macro window lists the character's skills in the language of the
+game, and Add wrote that name into the profile. The bot's library reads the English names alone, so in German, Spanish
+or Turkish it found none of the skills chosen there, nor a monster typed by its name there.
+
+**Fixed (OURS).** `MacroNames` maps the names of the language in use to the English ones, from the same tables the
+windows read (READ: 847 to 865 of 881 skill names differ, 3 to 35 monster names). The profile's text goes to the
+library with the English names, for Start and for Check, and so does a monster's name in Go to; the saved file stays as
+it was written. A skill picked in the window is now written in English, so that a profile holds when the language
+changes; the page knows a skill by either name. Two skills that share one local name both go to the library. In English
+nothing is read or changed. The tables are read behind the loading screen.
+
+**The help.** `docs/HELP_PLAYING.<code>.md` and `docs/HELP_BOT.<code>.md` for de, es and tr; the Help window shows the
+page of the language in use, else the English one. The names of windows and buttons are the game's own in each language.
+
+**Texts.** "Bot on", "Bot attached", "Auto-Party", why the macro waits, Go to's errors and the hint without a game cursor
+are in `client/locale`. Our lines name Auto-Hunt and Auto-Skills as the window shows them. A few of the game's
+texts that one language left empty or in English are filled in `game_texts`.
+
+**Tests.** `macro_names_test.gd`, `help_pages_test.gd` (every page has the English one's headings, rows, items and
+code), `bundled_docs_test.go` (all help pages).
+
+**OPEN.** English still: the debug tools page, the release notes, the debug panel, the library's own log lines.
+
 ## Round 1294 — The gifts for new players are live settings
 
 The user: "make the welcome gift optional and configurable in OpenFilter".
@@ -7890,7 +7915,7 @@ English text (`server_texts`, 187), whole lines in `_log_system` and reasons ins
 
 **The translations** use the words of the current client's tables for the game's terms (READ) and are otherwise OURS.
 
-**OPEN.** English still: the help pages, the debug panel, the oBot library's own log lines, GM commands' answers,
+**OPEN.** English still: the help pages (translated in round 1295), the debug panel, the oBot library's own log lines, GM commands' answers,
 technical reasons (a hash, an HTTP code). No native speaker has read the Turkish.
 
 **Tests.** `locale_text_test.gd` (same names and words in all files, none lost or unused),
