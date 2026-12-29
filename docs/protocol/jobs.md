@@ -499,8 +499,8 @@ LB = UB on every row (1.1, 1.2 on NPC_KT_SPECIAL's CH goods), so its prices
 never move: 4400 for a 4000 good.
 
 **The rewards (s:0x619690..0x6197f2), for a good sold at a profit:** the gold
-with reason 0x14 (a party's share, `FUN_005bd180` / `FUN_005bd510`, is OPEN:
-the seller keeps it all, OURS); the job exp `GObjPC::FUN_00410520`:
+with reason 0x14, or a party's share ("The party's share" below); the job exp
+`GObjPC::FUN_00410520`:
 `float32(profit x f)`, at least 1, f = 0.8 for a trader at scale 1, 0.5 at any
 other scale, 0.4 for a robber, 1.0 for a hunter -- with the scale before the
 goods leave (it runs before the removal); a trader's contribution
@@ -643,10 +643,26 @@ press of it (its handlers, c:0xd71470); it is hidden on a transport.
 ### Still OPEN
 
 The bargain goods' schedule; the 0x42404 mode; the
-`FUN_0061aa40` rule list; a party's share of the sale; the option
+`FUN_0061aa40` rule list; the option
 (`0x4f9ca0()+0x12a`) with which the calculator lists three stars instead of
 five; the order of the quotation rows; when the stock is written back; what a
 released transport's goods become.
+
+### The party's share (round 1281)
+
+READ (`s:0x6194e0`): a sale at a profit by somebody in a party. Who takes part
+(`s:0x5bcff0`): alive, in the seller's world, within 1,000 inclusive, in the job
+asked for; the seller is tested like the others. t traders, h hunters, n thieves:
+
+| | Gold (`s:0x5bd180`) | Job exp (`s:0x5bd510`) |
+|---|---|---|
+| trader who sells | price - profit + P x 4/(h+4), P = profit x (1 + 0.05(t-1)) | the usual one, of P |
+| each hunter | P x h/(h+4) x 1.05 / h | a hunter's of P, x (1 + 0.05(h-1)) / (h+4) |
+| each thief | price x (1 + 0.05(n-1)) / n | the usual one, by the same rate |
+
+Other traders get nothing. The contribution and the weekly pool count the undivided
+price. Each result is truncated, with float32 steps between (`jobs.SharePartySale`).
+OURS: all the gold is written with the goods in one transaction (`partySalePlan`).
 
 ### The bargain goods' ten minutes (timed job 7, round 1267)
 

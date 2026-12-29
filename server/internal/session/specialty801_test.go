@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/binary"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -20,6 +21,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/leveldata"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/npcspawn"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/npctalk"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/party"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/specialty"
@@ -394,6 +396,144 @@ func TestRound801SpecialtyTrade(t *testing.T) {
 			t.Fatalf("the jobs (opened again: %v): %+v", again, l)
 		}
 		_ = timed.Delete(ctx, cid, 7, "", 1)
+	}
+
+	// A party's share (round 1281): a hunter near takes part in the gold and
+	// the job exp of the sale, and all of it stands or none.
+	mate, err := chars.Create(ctx, acct.ID, "Hank")
+	if err != nil {
+		t.Fatal(err)
+	}
+	told := &keptSink1281{}
+	hub.Enter(gateway.NewRemoteSession(1<<40, told, nil), mate.ID, "Hank", 30, e.Zone, e.Pos)
+	jobStates.Store(mate.ID, byte(jobs.KindHunter))
+	t.Cleanup(func() { jobStates.Delete(mate.ID); jobRecs.Delete(mate.ID) })
+	_ = js.Save(ctx, jobs.Record{CharID: mate.ID, Kind: jobs.KindHunter, Level: 1})
+	parties := party.NewHub()
+	SetJobDeps(JobDeps{Store: js, Chars: chars, Hub: hub, Parties: parties})
+	if _, err := parties.Form(party.Member{CharacterID: cid, Name: "Tess", Level: 30},
+		party.Member{CharacterID: mate.ID, Name: "Hank", Level: 30}, 0); err != nil {
+		t.Fatal(err)
+	}
+	goldOf := func(id int64) int64 {
+		t.Helper()
+		ch, err := chars.GetByID(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ch.Gold
+	}
+	load := func() {
+		t.Helper()
+		if err := bags.PlaceItemInstance(ctx, id, 0, fxGood, 100, inventory.Instance{Durability: -1, Creator: "Merchy"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	load()
+	tess, hank := goldOf(cid), goldOf(mate.ID)
+	sell(seller.UID, 0, 100)
+	if got := c.next(OpItemMoveResult).Data; got[0] != 1 {
+		t.Fatalf("the sale in a party: % x", got)
+	}
+	// Sold for 440000 at a profit of 40000: 4/5 of it stays with her.
+	if got := goldOf(cid) - tess; got != 432000 {
+		t.Errorf("the seller's gold: %d, want 432000", got)
+	}
+	if got := goldOf(mate.ID) - hank; got != 8399 {
+		t.Errorf("the hunter's gold: %d, want 8399", got)
+	}
+	if !told.has(charmsg.OpCharInfo, charmsg.EncodeGold(hank+8399, false)) {
+		t.Error("the hunter was not told of the gold")
+	}
+	if !told.has(jobs.OpJobExp, nil) {
+		t.Error("the hunter was not told of the job exp")
+	}
+	load()
+	tess = goldOf(cid)
+	if err := chars.Delete(ctx, acct.ID, mate.ID); err != nil {
+		t.Fatal(err)
+	}
+	sell(seller.UID, 0, 100)
+	expectFail(ItemErrDB, "a share that can't be written")
+	if got := goldOf(cid); got != tess {
+		t.Errorf("the seller's gold after the undone sale: %d, want %d", got, tess)
+	}
+	if l, _ := bags.List(ctx, id); len(l) != 1 || l[0].Quantity != 100 {
+		t.Errorf("the goods after the undone sale: %+v", l)
+	}
+}
+
+// keptSink1281 keeps what a session without a connection was sent.
+type keptSink1281 struct {
+	mu   sync.Mutex
+	sent []*proto.Packet
+}
+
+func (k *keptSink1281) SendRemote(ps []*proto.Packet) error {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	k.sent = append(k.sent, ps...)
+	return nil
+}
+
+func (k *keptSink1281) CloseRemote() error { return nil }
+
+// has reports a packet of opcode with this data; nil takes any.
+func (k *keptSink1281) has(opcode uint16, data []byte) bool {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	for _, p := range k.sent {
+		if p.Opcode == opcode && (data == nil || bytes.Equal(p.Data, data)) {
+			return true
+		}
+	}
+	return false
+}
+
+// Who shares a sale (s:0x5bcff0): alive, in the seller's zone, within 1,000
+// and in the job that takes part.
+func TestPartySaleMembers1281(t *testing.T) {
+	ctx := context.Background()
+	hub, parties := world.NewHub(), party.NewHub()
+	old := jobRT.Load()
+	SetJobDeps(JobDeps{Hub: hub, Parties: parties})
+	t.Cleanup(func() { jobRT.Store(old) })
+	const seller, near, edge, far, dead, zone, jobless int64 = 91281, 91282, 91283, 91284, 91285, 91286, 91287
+	var pt *party.Party
+	for i, m := range []struct {
+		id   int64
+		job  byte
+		zone string
+		x    float64
+	}{{seller, byte(jobs.KindTrader), "jangan", 0}, {near, byte(jobs.KindHunter), "jangan", 10}, {edge, byte(jobs.KindHunter), "jangan", 1000},
+		{far, byte(jobs.KindHunter), "jangan", 1001}, {dead, byte(jobs.KindHunter), "jangan", 10},
+		{zone, byte(jobs.KindHunter), "donwhang", 10}, {jobless, 4, "jangan", 10}} {
+		s := gateway.NewTestSession(uint64(m.id))
+		hub.Enter(s, m.id, "m", 30, m.zone, world.Position{X: m.x})
+		jobStates.Store(m.id, m.job)
+		t.Cleanup(func() { jobStates.Delete(m.id) })
+		me := party.Member{CharacterID: m.id, Name: "m", Level: 30}
+		var err error
+		switch i {
+		case 0:
+		case 1:
+			pt, err = parties.Form(party.Member{CharacterID: seller, Name: "s", Level: 30}, me, party.FlagExpShare)
+		default:
+			_, err = parties.Add(pt.ID, me)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		if m.id == dead {
+			hub.SetLifeState(m.id, world.LifeAlive, world.LifeDead, time.Now())
+		}
+	}
+	_, others, ok := partySalePlan(ctx, seller, byte(jobs.KindTrader), 1, 10000, 4000, "jangan")
+	if !ok || len(others) != 2 || others[0].ID != near || others[1].ID != edge {
+		t.Fatalf("who shares: %v %+v, want %d and %d", ok, others, near, edge)
+	}
+	if _, others, ok = partySalePlan(ctx, near, 4, 1, 10000, 4000, "jangan"); ok || others != nil {
+		t.Errorf("without a job: %v %+v", ok, others)
 	}
 }
 

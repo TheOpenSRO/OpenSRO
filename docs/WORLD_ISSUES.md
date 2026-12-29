@@ -7483,6 +7483,25 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1281 — A party shares the profit and job exp of a trade run (pull request #87 from Zeidev)
+
+**What.** A trade good sold at a profit in a party is shared as in the original. Those who take part are alive, in
+the seller's zone, within 1,000 and in the job. A trader's profit grows by 5 % for each further trader near;
+with hunters near, the trader keeps 4 parts and each hunter gets 1, with 5 % on top, and job exp. The other
+traders get nothing of the sale. Thieves share the whole price and the job exp evenly, 5 % more for each
+further thief. Before, the seller kept everything (OURS).
+
+**READ.** The gold `s:0x5bd180`, the job exp `s:0x5bd510`, the members `s:0x5bcff0`, the call and the
+contribution from the undivided price `s:0x6194e0`. The original's float32 steps are kept; they decide single
+coins.
+
+**OURS.** The gold of all is written in one transaction with the goods. When one share can't be written, the
+sale is undone and the goods stay.
+
+**Tests.** The split for a trader alone, with a hunter, with a trader and two hunters, a thief alone and three
+thieves; who takes part (near, at 1,000, beyond it, dead, in another zone, without a job); a sale over a
+socket with a hunter near, what the hunter is told, and a sale undone because the hunter's share fails.
+
 ## Round 1280 — Why the pickup pet takes nothing
 
 **What.** READ in the current client (0xad7ff0): a pickup pet's icon at the top right is tinted 0x80004b7e and has a help text

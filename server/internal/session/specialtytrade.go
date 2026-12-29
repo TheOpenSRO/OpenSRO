@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"math"
 	"math/rand"
+	"sort"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -20,6 +21,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/grounditem"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/jobs"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/leveldata"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/npctalk"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
@@ -888,12 +890,26 @@ func handleSellFromCOS(ctx context.Context, sess *gateway.Session, data []byte, 
 	if d.Chars == nil || bags == nil {
 		return fail(ItemErrDB)
 	}
+	// A party's share (s:0x5bd180 / s:0x5bd510) is worked out first and paid
+	// in the sale's own transaction.
+	sellerGold, sellerProfit, sellerExp := gold, profit, jobs.SaleExp(profit, state, scale)
+	var others []partyShareRecipient
+	if isSpecialtyItem(it) && profit > 0 {
+		if plan, recipients, ok := partySalePlan(ctx, e.CharacterID, state, scale, gold, profit, e.Zone); ok {
+			sellerGold, sellerProfit, sellerExp, others = plan.SellerGold, plan.SellerProfit, plan.SellerExp, recipients
+		}
+	}
+	// The rows in ascending character id (round 743's lock order).
+	paid := append([]partyShareRecipient{{ID: e.CharacterID, Gold: sellerGold}}, others...)
+	sort.Slice(paid, func(a, b int) bool { return paid[a].ID < paid[b].ID })
 	err = txn.For(d.Chars, bags).Run(ctx, func(ctx context.Context) error {
 		if _, err := inventory.Take(ctx, bags, recID, slot, count, held.ItemID, held.Instance()); err != nil {
 			return err
 		}
-		if gold > 0 {
-			return d.Chars.AddGold(ctx, e.CharacterID, gold)
+		for _, o := range paid {
+			if err := addGoldDelta(ctx, d.Chars, o.ID, o.Gold); err != nil {
+				return err
+			}
 		}
 		return nil
 	})
@@ -901,16 +917,23 @@ func handleSellFromCOS(ctx context.Context, sess *gateway.Session, data []byte, 
 		return fail(ItemErrDB)
 	}
 	payFortress(ctx, fortress, levy)
-	// OffsetGold(gold, 0x14 or 0x24, 1, 0): 0x304E unshown. A party's share
-	// (FUN_005bd180 / FUN_005bd510) is OPEN; the seller keeps it all (OURS).
+	// OffsetGold(gold, 0x14 or 0x24, 1, 0): 0x304E unshown.
 	tellGold(ctx, d.Chars, d.Hub, e.CharacterID, false)
+	for _, o := range others {
+		if o.Gold != 0 {
+			tellGold(ctx, d.Chars, d.Hub, o.ID, false)
+		}
+		if o.Exp > 0 {
+			gainJobExp(ctx, o.ID, o.Exp)
+		}
+	}
 	if changed {
 		if q, ok := rt.d.Board.Quote(int64(pl.npc.RefID), it.ID); ok {
 			broadcastPrices(ctx, int64(pl.npc.RefID), []specialty.UnitPrice{{Item: it.ID, Price: q.Price}})
 		}
 	}
-	if isSpecialtyItem(it) && profit > 0 {
-		saleRewards(ctx, e.CharacterID, state, scale, gold, profit)
+	if isSpecialtyItem(it) && sellerProfit > 0 {
+		saleRewards(ctx, e.CharacterID, state, scale, gold, sellerProfit, sellerExp)
 	}
 	out := []byte{itemOpOK, ItemMoveSellFromCOS}
 	out = binary.LittleEndian.AppendUint32(out, o.uid)
@@ -927,12 +950,99 @@ func handleSellFromCOS(ctx context.Context, sess *gateway.Session, data []byte, 
 	return nil
 }
 
+// addGoldDelta adds a positive amount or takes a negative one.
+func addGoldDelta(ctx context.Context, chars character.Store, characterID, amount int64) error {
+	if amount > 0 {
+		return chars.AddGold(ctx, characterID, amount)
+	}
+	if amount < 0 {
+		return chars.DeductGold(ctx, characterID, -amount)
+	}
+	return nil
+}
+
+// partyShareRecipient is one member paid by a party sale (not the seller).
+type partyShareRecipient struct {
+	ID   int64
+	Gold int64
+	Exp  int64
+}
+
+// partySalePlan is the party's share of a specialty sale: the counted
+// members and the split from jobs.SharePartySale. ok is false without a
+// party, or for a job other than trader and thief.
+func partySalePlan(ctx context.Context, sellerID int64, state, scale byte, gold, profit int64, sellerZone string) (jobs.PartySale, []partyShareRecipient, bool) {
+	d := jobDepsNow()
+	if d.parties == nil || d.hub == nil {
+		return jobs.PartySale{}, nil, false
+	}
+	pt, ok := d.parties.Get(sellerID)
+	if !ok || pt == nil {
+		return jobs.PartySale{}, nil, false
+	}
+	se, ok := d.hub.EntityByCharacterID(sellerID)
+	if !ok {
+		return jobs.PartySale{}, nil, false
+	}
+	pos := se.Pos
+	if se.Move != nil {
+		pos, _ = se.Move.At(time.Now())
+	}
+	var traders, hunters, thieves int
+	var hunterIDs, thiefIDs []int64
+	for _, m := range pt.Members {
+		e, found := d.hub.EntityByCharacterID(m.CharacterID)
+		if !found || e.Life != world.LifeAlive || e.Zone != sellerZone {
+			continue
+		}
+		mp := e.Pos
+		if e.Move != nil {
+			mp, _ = e.Move.At(time.Now())
+		}
+		dx, dy, dz := mp.X-pos.X, mp.Y-pos.Y, mp.Z-pos.Z
+		if dx*dx+dy*dy+dz*dz > float64(leveldata.PartyShareRange)*float64(leveldata.PartyShareRange) {
+			continue
+		}
+		switch jobs.Kind(jobStateNow(ctx, m.CharacterID)) {
+		case jobs.KindTrader:
+			traders++
+		case jobs.KindHunter:
+			hunters++
+			if m.CharacterID != sellerID {
+				hunterIDs = append(hunterIDs, m.CharacterID)
+			}
+		case jobs.KindThief:
+			thieves++
+			if m.CharacterID != sellerID {
+				thiefIDs = append(thiefIDs, m.CharacterID)
+			}
+		}
+	}
+	switch jobs.Kind(state) {
+	case jobs.KindTrader:
+		plan := jobs.SharePartySale(state, scale, gold, profit, traders, hunters, thieves)
+		out := make([]partyShareRecipient, 0, len(hunterIDs))
+		for _, id := range hunterIDs {
+			out = append(out, partyShareRecipient{ID: id, Gold: plan.HunterGold, Exp: plan.HunterExp})
+		}
+		return plan, out, true
+	case jobs.KindThief:
+		plan := jobs.SharePartySale(state, scale, gold, profit, traders, hunters, thieves)
+		out := make([]partyShareRecipient, 0, len(thiefIDs))
+		for _, id := range thiefIDs {
+			out = append(out, partyShareRecipient{ID: id, Gold: plan.ThiefGold, Exp: plan.ThiefExp})
+		}
+		return plan, out, true
+	}
+	return jobs.PartySale{}, nil, false
+}
+
 // saleRewards are FUN_006194e0's rewards for a good sold at a profit
 // (s:0x619690..0x6197f2): the job exp (FUN_00410520 -> FUN_004e2830), a
 // trader's contribution (trunc(gold x 0.1), TrijobMgr::FUN_0060e0a0) and
 // the weekly pool (_AddTrijobReward 3 for a trader, 2 for a robber).
-func saleRewards(ctx context.Context, characterID int64, state, scale byte, gold, profit int64) {
-	if exp := jobs.SaleExp(profit, state, scale); exp > 0 {
+func saleRewards(ctx context.Context, characterID int64, state, scale byte, gold, profit, exp int64) {
+	if exp > 0 {
 		gainJobExp(ctx, characterID, exp)
 	}
 	d := jobDepsNow()
