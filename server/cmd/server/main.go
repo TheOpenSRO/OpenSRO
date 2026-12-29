@@ -985,8 +985,6 @@ func main() {
 	npcShopsCSV := flag.String("npc-shops-csv", os.Getenv("OPENSRO_NPC_SHOPS_CSV"),
 		"path to stores for NPCs whose goods the clients' archives may lack (from cmd/export-refdata -mode npcshops; "+
 			"round 1160). Without it such an NPC offers no store")
-	quotationState := flag.String("quotation-state", os.Getenv("OPENSRO_QUOTATION_STATE"),
-		"where the quotation board's stock is written back between restarts (round 1290); empty: not kept")
 	quotationCSV := flag.String("quotation-csv", os.Getenv("OPENSRO_QUOTATION_CSV"),
 		"path to the specialty NPCs' quotations (the shard DB's _ItemQuotation table as CSV; round 801). Without "+
 			"it every good sells at its SellPrice and no NPC lists prices")
@@ -1643,6 +1641,8 @@ func main() {
 		// The timed jobs kept across a restart (round 838, internal/timedjob):
 		// the premium Gold Time and the composite items' grants.
 		timedJobs timedjob.Store
+		// The specialty quotation board's stock (round 1290).
+		stockStore specialty.StockStore
 		// The job records (round 799, internal/jobs): _CharTrijob and its
 		// tables.
 		jobStore jobs.Store
@@ -1729,6 +1729,7 @@ func main() {
 		avatars = avatar.NewMem(memRef)
 		cosStore = cos.NewMemStore()
 		timedJobs = timedjob.NewMemStore()
+		stockStore = specialty.NewMemStockStore()
 		instanceRows = gameworld.NewMemCharStore()
 		jobStore = jobs.NewMemStore()
 		memBags := inventory.NewMemStore(memRef)
@@ -1937,6 +1938,12 @@ func main() {
 			os.Exit(1)
 		}
 		timedJobs = sqlTimed
+		sqlStock, err := specialty.NewSQLStockStore(storePool)
+		if err != nil {
+			logger.Error("opening the quotation stock store", "err", err)
+			os.Exit(1)
+		}
+		stockStore = sqlStock
 		// Round 869: the instance rows (persistence.CharInstanceWorldSchema).
 		sqlInstances, err := gameworld.NewSQLCharStore(storePool)
 		if err != nil {
@@ -2327,7 +2334,7 @@ func main() {
 	}
 	session.StartJobWeekly(ctx, *jobWeekDay, *jobWeekHour, logger)
 	// The specialty trade (round 801).
-	specialtyShops := loadSpecialty(ctx, logger, *specialtyShopsCSV, *quotationCSV, *tradeScale, *specialGoods, *tradeCartLimit, *quotationState, timedJobs, refItems, chars)
+	specialtyShops := loadSpecialty(ctx, logger, *specialtyShopsCSV, *quotationCSV, *tradeScale, *specialGoods, *tradeCartLimit, stockStore, timedJobs, refItems, chars)
 	// The item mall (round 837).
 	mallCatalogue := loadMall(logger, *mallCSV)
 	// Round 844 lane G part 2: the guild stores' GP prices.

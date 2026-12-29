@@ -493,10 +493,11 @@ falls by Fluct (not below 0), held to [MinStock, MaxStock], and every NPC
 sends its whole list. A changed price goes out as a one-entry 0x30E0 to the
 players the NPC sees (`FUN_004c89d0`, INFERRED its +0x1c0 list is the view).
 0x30E0 is `u8 n, n x {u32 ref item, u32 unit price}`, sent only to a player
-whose transport holds goods (s:0x4c8a6c). OURS: the stock is written back to a JSON state file (`-quotation-state`, round 1290),
-not to _ItemQuotation.
-
- MEASURED on the shard: 492 rows over 13 NPCs, BaseQuot =
+whose transport holds goods (s:0x4c8a6c). OURS: the stock is kept in the server's `quotation_stock` table (row_id, npc,
+item, stock), written back only at the ten-minute tick for the rows whose stock
+changed (READ: a sale marks its row, s:0x4cc5a0 bit 4 at +0x8; the tick s:0x4c8b90
+ends at s:0x4c8f90, which writes every marked row; restored rows must match
+_row ID, NPC and item and are held in [MinStock, MaxStock]). MEASURED on the shard: MEASURED on the shard: 492 rows over 13 NPCs, BaseQuot =
 LB = UB on every row (1.1, 1.2 on NPC_KT_SPECIAL's CH goods), so its prices
 never move: 4400 for a 4000 good.
 

@@ -100,6 +100,9 @@ type Quote struct {
 	Base               int64
 	Price              int64
 	MinStock, MaxStock int
+	// dirty is a change not yet written back (the row's +0x8 mark, round
+	// 1290); cleared by the tick's write.
+	dirty bool
 }
 
 // stockBound is the x87 fistp of FUN_004c8220 (round to nearest, ties to
@@ -313,8 +316,8 @@ func (b *Board) Sell(npc, item int64, count int) (gold, profit int64, changed, o
 		return 0, 0, false, false
 	}
 	gold, profit, changed = q.Sell(count)
+	q.dirty = true
 	b.mu.Unlock()
-	b.save()
 	return gold, profit, changed, true
 }
 
@@ -327,14 +330,28 @@ func (b *Board) RecoverAll() map[int64][]UnitPrice {
 	}
 	b.mu.Lock()
 	out := make(map[int64][]UnitPrice, len(b.npcs))
+	var changed []StockRecord
 	for npc, m := range b.npcs {
-		for _, q := range m {
+		for item, q := range m {
 			q.Recover()
+			if q.dirty {
+				changed = append(changed, StockRecord{ID: q.Row.ID, NPC: npc, Item: item, CurStock: q.Row.CurStock})
+				q.dirty = false
+			}
 		}
 		out[npc] = pricesLocked(m)
 	}
+	f := b.persist
 	b.mu.Unlock()
-	b.save()
+	if f != nil && len(changed) > 0 {
+		sort.Slice(changed, func(i, j int) bool {
+			if changed[i].NPC != changed[j].NPC {
+				return changed[i].NPC < changed[j].NPC
+			}
+			return changed[i].Item < changed[j].Item
+		})
+		f(changed)
+	}
 	return out
 }
 
@@ -372,8 +389,11 @@ func (b *Board) stockLocked() []StockRecord {
 	return out
 }
 
-// ApplyStock restores the saved stock over the loaded rows (rows whose
-// NPC/item have no quotation entry are ignored).
+// ApplyStock restores the saved stock over the loaded rows: a row must match
+// the CSV's ID, NPC and item, and the stock is held within the row's bounds.
+
+// ApplyStock restores the saved stock over the loaded rows: a row must
+// match the CSV's ID, NPC and item, and the stock is held within its bounds.
 func (b *Board) ApplyStock(recs []StockRecord) {
 	if b == nil {
 		return
@@ -381,10 +401,19 @@ func (b *Board) ApplyStock(recs []StockRecord) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	for _, r := range recs {
-		if q, ok := b.npcs[r.NPC][r.Item]; ok && r.CurStock >= 0 {
-			q.Row.CurStock = r.CurStock
-			q.Recompute()
+		q, ok := b.npcs[r.NPC][r.Item]
+		if !ok || q.Row.ID != r.ID {
+			continue
 		}
+		stock := r.CurStock
+		if stock < q.MinStock {
+			stock = q.MinStock
+		}
+		if stock > q.MaxStock {
+			stock = q.MaxStock
+		}
+		q.Row.CurStock = stock
+		q.Recompute()
 	}
 }
 
@@ -396,21 +425,6 @@ func (b *Board) SetPersist(f func([]StockRecord)) {
 	b.mu.Lock()
 	b.persist = f
 	b.mu.Unlock()
-}
-
-// persistLocked calls the write-back with the current stock. Caller holds
-// b.mu; f is called after releasing it.
-func (b *Board) save() {
-	b.mu.Lock()
-	f := b.persist
-	var snap []StockRecord
-	if f != nil {
-		snap = b.stockLocked()
-	}
-	b.mu.Unlock()
-	if f != nil {
-		f(snap)
-	}
 }
 
 // ItemPercent is one 0xB4D4 row: a good and its sale price as a percent of

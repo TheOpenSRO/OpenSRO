@@ -17,7 +17,7 @@ import (
 // them (session.SetSpecialtyDeps), starting the quotations' ten-minute
 // recovery. It returns the stores' goods, which the NPC set needs for id 0xc.
 func loadSpecialty(ctx context.Context, logger *slog.Logger, shopsCSV, quotesCSV, scale string, specialGoods bool,
-	tradeCartLimit bool, quotationState string, timed timedjob.Store, items session.ItemLookup, chars character.Store) specialty.Shops {
+	tradeCartLimit bool, stock specialty.StockStore, timed timedjob.Store, items session.ItemLookup, chars character.Store) specialty.Shops {
 	var shops specialty.Shops
 	if shopsCSV != "" {
 		s, err := specialty.LoadShops(shopsCSV)
@@ -51,17 +51,16 @@ func loadSpecialty(ctx context.Context, logger *slog.Logger, shopsCSV, quotesCSV
 			}
 			return it.Price
 		})
-		if quotationState != "" {
-			fs := specialty.FileStockStore{Path: quotationState}
-			recs, err := fs.Load()
+		if stock != nil {
+			recs, err := stock.Load(ctx)
 			if err != nil {
-				logger.Warn("reading the quotation stock failed; starting from the CSV", "path", quotationState, "err", err)
+				logger.Warn("reading the quotation stock failed; starting from the CSV", "err", err)
 			} else {
 				board.ApplyStock(recs)
 			}
 			board.SetPersist(func(recs []specialty.StockRecord) {
-				if err := fs.Save(recs); err != nil {
-					logger.Warn("writing the quotation stock failed", "path", quotationState, "err", err)
+				if err := stock.Save(context.Background(), recs); err != nil {
+					logger.Warn("writing the quotation stock failed", "err", err)
 				}
 			})
 		}
