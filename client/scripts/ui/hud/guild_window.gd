@@ -70,6 +70,7 @@ const GUILD_TOOLTIPS := [
 	[[220], "UIIT_CTL_WK_GUILD"],
 	[[221], "UIIT_STT_SILKMALL_COMMUNITY"],
 	[[47, 250], "UIIT_MSG_GUILD_SP_GP_TOOLTIP"],
+	[[47, 22], "UIIT_STT_GUILD_HELP"],
 ]
 ## The same, from the community window (0x58ed59..0x58ee2a) and the blocking
 ## pane's own OnCreate (0x587ab2), as paths from the community window.
@@ -80,6 +81,7 @@ const COMMUNITY_TOOLTIPS := [
 	[[59, 395], "UIIT_STT_CHATING_SHUT_SAVE_SERVER"],
 	[[59, 396], "UIIT_STT_CHATING_SHUT_SAVE_PC"],
 	[[59, 337], "UIIT_STT_CHATING_SHUT_SAVE_SERVER_HELP"],
+	[[646, 337], "UIIT_STT_FRIEND_HELP"],
 ]
 
 ## Children each slot class hides in its OnCreate, by class name. Every

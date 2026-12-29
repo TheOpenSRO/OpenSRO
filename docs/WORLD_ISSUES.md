@@ -7483,6 +7483,26 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1277 — Long texts whole under the mouse in English too, and missing hover help
+
+**What.** `LabelPeek` left English out, and any number and any overrun up to 8 px. Now every language is cut, numbers
+too, with 3 px left alone: our font measures "Gold", "MP" and "Mag. balance" 1 or 2 px wider than their boxes (OURS).
+The menu's rows keep 8 px, so that the key stays in sight (OURS). READ in the current client: a CIFStatic cuts when its
+field +0x348 is 1 and +0x34c is 0, and its constructor sets the first. MEASURED: buttons are cut as well ("Member" in
+party matching), against the reading of CIFButton's constructor in round 1273. The matching headers overlap, so each is
+cut to the room before the next.
+
+**Hover help.** READ in the current client: the two functions that set a control's help are 0x510c00 (108 calls) and
+0xd010d0 (161 calls). Added from them: Party match with its key (action 1016's text), the empty worn slots (0xaf1a20)
+and avatar slots (0xaf1780), the pet window's tabs, the stall's title and greeting buttons (0xca94d0), the friend and
+guild help marks and the macro's Options (0xed0850).
+
+**OPEN.** Not added: why a pet's pickup is off (0xad7ff0), the job equipment's slots and button (0xaf2130, 0xaea180),
+the alchemy catalyst slot, the world map's pin and party pointer, the pet window's bars, the union party tab, and the
+party window's "Appoint Party master" button (0xf38080), which this client does not have.
+
+**Tests.** `label_peek_test.gd`, `equip_slot_names_test.gd`, `hud_party_pane_test.gd`.
+
 ## Round 1276 — Our own texts in every language
 
 **What.** OURS. The texts OpenSRO adds were English in the code. They are now in `client/locale/<language>.json` by name

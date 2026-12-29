@@ -163,6 +163,8 @@ func _test_geometry(builder: UiBuilder) -> void:
 			["GDR_PTY_PARTYSLOT_0", Vector2(2, 69)], ["GDR_PTY_PARTYSLOT_6", Vector2(2, 267)]]:
 		var n := p.node(pair[0])
 		_check(n != null and n.position == pair[1], "%s at %s (ifparty.txt)" % pair)
+	var match_tip := HelpTips.tip_text(p.node("GDR_PTY_BTN_MATCH"))
+	_check(match_tip.contains("( E )"), "Party match says its key under the mouse (%s)" % match_tip)
 	_check(p.row_node(0, "GDR_PTYSLOT_STATIC_NAME") != null and p.row_node(0, "GDR_PTYSLOT_STATIC_NAME").position == Vector2(63, 4),
 		"each row carries ifpartyslot.txt: the name at 63,4 in the row")
 	_check(p.row_node(3, "GDR_PTYSLOT_BTN_EXITFROMPARTY") != null and p.row_node(3, "GDR_PTYSLOT_BTN_EXITFROMPARTY").position == Vector2(314, 7),

@@ -303,6 +303,7 @@ func _build_search() -> void:
 	var div := node("GDR_PARTYMATCH_SEARCH_LEVEL_DIV_STA")
 	if div != null and _builder != null:
 		_builder.set_static_text(div, "~")
+	_fit_headers()
 	var subject := node("GDR_PARTYMATCH_SLOTLIST_SUBJECT")
 	if subject != null and subject.get_node_or_null("HeaderText") == null:
 		var lbl := Label.new()
@@ -592,6 +593,24 @@ func _on_list_input(e: InputEvent) -> void:
 	var mb := e as InputEventMouseButton
 	if mb != null and mb.pressed and mb.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 		scroll_by(-1 if mb.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
+
+## The headers overlap: each one's text is cut to the room before the next, with
+## no slack ("Member" is cut in the client, MEASURED; round 1277).
+func _fit_headers() -> void:
+	var headers: Array = sort_keys().keys().map(func(n: String) -> Control: return node(n))
+	headers.append(node("GDR_PARTYMATCH_SLOTLIST_SUBJECT"))
+	headers = headers.filter(func(n: Control) -> bool: return n != null)
+	headers.sort_custom(func(a: Control, b: Control) -> bool: return a.position.x < b.position.x)
+	for i in headers.size():
+		var h: Control = headers[i]
+		var words := h.get_node_or_null("ButtonLabel") as Label
+		if words == null:
+			continue
+		var room := h.size.x
+		if i + 1 < headers.size():
+			room = minf(room, (headers[i + 1] as Control).position.x - h.position.x)
+		words.set_meta(UiBuilder.CUT_META, 0.0)
+		UiBuilder.pin_label(words, Rect2(0, 0, room, h.size.y))
 
 ## Each header button and what it sorts by (0x73e050's comparers).
 func sort_keys() -> Dictionary:

@@ -516,6 +516,7 @@ func _fill_avatar_slots() -> void:
 		var icon := slot.get_node_or_null("ItemIcon") as TextureRect
 		if icon == null:
 			continue
+		HelpTips.set_tip(icon, _empty_slot_tip.bind(icon, d, EquipSlotNames.AVATAR))
 		if not shown.has(d):
 			icon.texture = null
 			_set_item_tip(icon, -1)
@@ -10410,6 +10411,16 @@ func _show_equipment_backdrops() -> void:
 		if bd != null:
 			bd.visible = _equipment_avatar_mode
 
+## What an empty worn or avatar slot takes, under the mouse; "" when it is full.
+func _empty_slot_tip(icon: TextureRect, i: int, names: Array) -> String:
+	if icon.texture != null or i >= names.size():
+		return ""
+	var weapon := NetClient.last_equipment_instances.get(EquipSlotNames.WEAPON) as ItemInstance
+	var types: Variant = item_types(weapon.ref_item_id) if weapon != null else null
+	var key := EquipSlotNames.AMMO if names == EquipSlotNames.WORN and i == EquipSlotNames.SHIELD and EquipSlotNames.shoots(types) else String(names[i])
+	var words := _builder.resolve_text(key)
+	return words if words != key else ""
+
 func _fill_equipment_slots(items: Array) -> void:
 	# The equipment is a pane of the main popup, shown with the bag on its
 	# inventory tab; its slots hang under the popup's panel_root, so node() finds them.
@@ -10426,6 +10437,7 @@ func _fill_equipment_slots(items: Array) -> void:
 			if icon != null:
 				icon.texture = null
 				_set_item_tip(icon, -1)
+				HelpTips.set_tip(icon, _empty_slot_tip.bind(icon, i, EquipSlotNames.WORN))
 				_set_item_seal_edge(icon, -1)
 				DurabilityMark.apply(icon, DurabilityMark.State.NONE, null, null)
 			var count_clear := slot.get_node_or_null("CountLabel") as Label

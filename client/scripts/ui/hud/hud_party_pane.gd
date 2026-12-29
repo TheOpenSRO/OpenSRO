@@ -156,6 +156,9 @@ func _wire_buttons() -> void:
 	var match_b := node("GDR_PTY_BTN_MATCH") as BaseButton
 	if match_b != null:
 		match_b.pressed.connect(func() -> void: match_requested.emit())
+		# READ in the current client: child 0x6d's help, with the key.
+		HelpTips.set_tip(match_b, func() -> String:
+			return HudUnderbar._with_key(_text("UIIT_STT_TOGGLE_CONTENTS_MENU_PARTYMATCH", "Party Match ( %s )"), "partymatch"))
 	var dismiss := node("GDR_PTYSLOT_BTN_EXITFROMPARTY") as BaseButton
 	if dismiss != null:
 		dismiss.pressed.connect(press_dismiss)

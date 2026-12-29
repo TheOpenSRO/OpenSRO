@@ -358,8 +358,9 @@ func set_text(node: Control, text: String, r: TwoDtReader.Record = null) -> Labe
 			label.minimum_size_changed.connect(hold)
 			node.resized.connect(hold)
 		var type := int(node.get_meta(META_TYPE, -1))
-		if type == TwoDtReader.TYPE_STATIC or type == TwoDtReader.TYPE_TAB:
-			var cut := _cut.bind(label, 0.0 if type == TwoDtReader.TYPE_TAB else LabelPeek.SLACK)
+		if type in [TwoDtReader.TYPE_STATIC, TwoDtReader.TYPE_TAB, TwoDtReader.TYPE_BUTTON]:
+			var slack: float = {TwoDtReader.TYPE_TAB: 0.0, TwoDtReader.TYPE_BUTTON: LabelPeek.SLACK}.get(type, LabelPeek.SLACK_ROW)
+			var cut := _cut.bind(label, slack)
 			label.minimum_size_changed.connect(cut)
 			node.resized.connect(cut)
 	label.text = text

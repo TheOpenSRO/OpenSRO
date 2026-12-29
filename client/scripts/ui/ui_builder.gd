@@ -633,6 +633,7 @@ func _build_button(def: UiLayoutParser.ControlDef) -> TextureButton:
 		# said (round 630 review).
 		var label := _make_text_label(def)
 		label.name = "ButtonLabel"
+		label.set_meta(CUT_META, LabelPeek.SLACK)
 		label.text = _resolve_text(def.text)
 		btn.add_child(label)
 	# READ (round 848, lane F): a disabled CIFButton draws its caption in
@@ -801,6 +802,7 @@ func set_button_text(node: Control, text: String) -> Label:
 			return null
 		label = _make_text_label(def)
 		label.name = "ButtonLabel"
+		label.set_meta(CUT_META, LabelPeek.SLACK)
 		node.add_child(label)
 		_lay_caption(node, label)
 	label.text = text

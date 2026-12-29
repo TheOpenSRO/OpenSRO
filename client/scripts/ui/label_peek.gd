@@ -9,10 +9,10 @@ class_name LabelPeek
 ## whole text shows on black, from the control's left; to its right edge when
 ## the control's Style has 0x80 or the text would leave the screen.
 ##
-## OURS: only in the languages other than English, whose labels were laid out
-## and measured before; and only for texts with a letter, so that no number is
-## cut. OPEN: the client turns the cutting off for some labels in code, and
-## which ones was not read.
+## In every language (round 1277; English was left out before). A control cuts
+## when its field +0x348 is 1 and +0x34c is 0: CIFStatic's constructor sets the
+## first. A button's caption is cut too: MEASURED on the party window, against
+## the reading of CIFButton's constructor above.
 
 const NODE_NAME := "LabelPeek"
 const PEEK_NAME := "PeekFull"
@@ -24,10 +24,12 @@ const STYLE_RIGHT := 0x80
 const BOX_SIDE := 8.0
 const BOX_HEIGHT := 26.0
 
-## OURS: an overrun this small is left alone. "Mag. balance" is drawn whole 7.7
-## px past its box (MEASURED, UiBuilder._apply_font), and "Gold" and "MP" miss
-## theirs by less. A tab has none.
-const SLACK := 8.0
+## OURS: an overrun this small is left alone, for our font measures a little
+## wider: "Gold", "MP" and "Mag. balance" miss their boxes by 1 or 2 px. A tab
+## has none; the menu's rows keep more, so that the key in "Party Match ( E )"
+## stays in sight.
+const SLACK := 3.0
+const SLACK_ROW := 8.0
 
 static var _node: LabelPeek = null
 
@@ -42,8 +44,8 @@ var _mouse := Vector2(-1, -1)
 static func cut(label: Label, width: float, slack: float = SLACK) -> bool:
 	if label.has_node(CUT_NAME):
 		return true
-	if GameLanguage.code() == GameLanguage.ENGLISH or width < 1.0 or label.autowrap_mode != TextServer.AUTOWRAP_OFF \
-			or label.text.contains("\n") or not _has_letter(label.text) or text_width(label) <= width + slack:
+	if width < 1.0 or label.autowrap_mode != TextServer.AUTOWRAP_OFF \
+			or label.text.contains("\n") or text_width(label) <= width + slack:
 		return false
 	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	label.visible_characters = 0
@@ -100,12 +102,6 @@ static func text_width(label: Label) -> float:
 static func _width(label: Label, text: String) -> float:
 	return label.get_theme_font("font").get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1,
 		label.get_theme_font_size("font_size")).x
-
-static func _has_letter(text: String) -> bool:
-	for i in text.length():
-		if text[i].to_lower() != text[i].to_upper():
-			return true
-	return false
 
 static func _watch(label: Label) -> void:
 	var tree := Engine.get_main_loop() as SceneTree

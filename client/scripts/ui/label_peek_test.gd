@@ -1,7 +1,7 @@
 extends SceneTree
 
 ## Round 1273: a label's text too long for it is cut, and whole under the
-## mouse -- in the languages other than English (LabelPeek).
+## mouse, in every language (LabelPeek).
 
 var _failures := 0
 
@@ -45,7 +45,7 @@ func _initialize() -> void:
 	const LONG := "Meisterschaftslevel insgesamt"
 	GameLanguage.set_for_test("en")
 	var en := _static(LONG)
-	_check(en != null and en.text_overrun_behavior == TextServer.OVERRUN_NO_TRIMMING and en.size.x > 60.0, "English runs over as before")
+	_check(en != null and en.text_overrun_behavior == TextServer.OVERRUN_TRIM_ELLIPSIS and en.size.x == 60.0, "English is cut as the others")
 	GameLanguage.set_for_test("de")
 	for halign in 3:
 		var l := _static(LONG, halign)
@@ -60,7 +60,7 @@ func _initialize() -> void:
 	await process_frame
 	await process_frame
 	_check(short.text_overrun_behavior == TextServer.OVERRUN_TRIM_ELLIPSIS and short.size.x == 60.0, "one that grows later is cut")
-	var near := _static("Kraftpunkt")
+	var near := _static("Kraftpunk.")
 	_check(near.text_overrun_behavior == TextServer.OVERRUN_NO_TRIMMING and LabelPeek.text_width(near) > 60.0 and near.size.x > 60.0,
 		"a small overrun is left alone (%s in 60)" % LabelPeek.text_width(near))
 	near.queue_free()
@@ -78,7 +78,7 @@ func _initialize() -> void:
 	if art != null:
 		art.free()
 	var number := _static("1234567890 / 1234567890")
-	_check(number.text_overrun_behavior == TextServer.OVERRUN_NO_TRIMMING, "a number is never cut")
+	_check(number.text_overrun_behavior == TextServer.OVERRUN_TRIM_ELLIPSIS, "a number is cut too")
 	var full := LabelPeek.show_full(short)
 	_check(full.size.x > LabelPeek.text_width(short) and (full.get_child(0) as Label).text == LONG and full.color == Color.BLACK,
 		"the whole text on black (%s wide)" % full.size.x)

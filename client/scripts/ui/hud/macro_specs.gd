@@ -65,6 +65,10 @@ const SECTIONS := [
 	["party", "", "Auto-Party", "icon\\action\\icon_cha_party.ddj"],
 ]
 
+## What a row's Options button says under the mouse.
+const OPTION_TIPS := {"potion": "UIIT_STT_SRO_MACRO_AUTO_POTION_OPTION", "skills": "UIIT_STT_SRO_MACRO_AUTO_SKILL_OPTION",
+	"hunt": "UIIT_STT_SRO_MACRO_AUTO_HUNTING_OPTION"}
+
 ## The settings window's tabs: [tab, name key, name]. A row's Options opens
 ## the tab of the same name.
 const TABS := [

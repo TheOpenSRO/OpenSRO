@@ -27,10 +27,14 @@ static func wire(panels, window: HudWindow, controller: StallController) -> void
 	var builder: UiBuilder = panels._builder
 	var buttons := {"GDR_BTN_TRADINGSTATE": controller.press_state, "GDR_BTN_CHANGETITLE": controller.press_title,
 		"GDR_BTN_OWNERMSG": controller.press_greeting}
+	# READ in the current client (0xca94d0).
+	var tips := {"GDR_BTN_CHANGETITLE": "UIIT_STT_TOGGLE_STORE_TITLE_CHANGE", "GDR_BTN_OWNERMSG": "UIIT_STT_TOGGLE_STORE_MASTER_MESSAGE"}
 	for n in buttons:
 		var b := window.node(n) as BaseButton
 		if b != null:
 			b.pressed.connect(buttons[n])
+			if tips.has(n) and builder != null:
+				HelpTips.set_tip(b, builder.resolve_text(tips[n]))
 	_add_tab(window, builder)
 	_add_slots(panels, window, builder, controller)
 	_add_chat(window, builder, controller)

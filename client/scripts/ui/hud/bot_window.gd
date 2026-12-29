@@ -490,6 +490,8 @@ func _build_macro_page(right: float) -> void:
 			if b != null:
 				b.pressed.connect(func() -> void: open_settings(which))
 				_macro_buttons[which] = b
+				if MacroSpecs.OPTION_TIPS.has(which): # READ in the current client (0xed0850)
+					HelpTips.set_tip(b, _t(MacroSpecs.OPTION_TIPS[which], ""))
 		y += MACRO_ROW_H + MACRO_ROW_GAP
 	_build_go_row(small, right, y)
 	y += MACRO_ROW_H + MACRO_ROW_GAP
