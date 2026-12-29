@@ -24,6 +24,8 @@ type MemStore struct {
 	Now func() time.Time
 	// startingSilk is the own silk an account gets once (silk.go).
 	startingSilk int64
+	// newAccountSilk is what a new account starts with (silk.go).
+	newAccountSilk int64
 }
 
 func (m *MemStore) now() time.Time {
@@ -54,6 +56,7 @@ func (m *MemStore) Register(_ context.Context, username, password string) (*Acco
 
 	m.nextID++
 	acc := &Account{ID: m.nextID, Username: username, PasswordHash: hash}
+	acc.silk.Own, acc.silkSeeded = m.newAccountSilk, m.newAccountSilk > 0
 	m.byUser[username] = acc
 	return acc, nil
 }

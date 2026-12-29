@@ -81,6 +81,11 @@ type LobbyDeps struct {
 	Defaults *refdata.CharDefaults
 	Skills   CharDefaultSkills
 	Quests   CharDefaultQuests
+	// NewGold and NewItems are what the operator gives every new character
+	// (round 1293, OURS): its gold, 0 keeping character.StartingGold, and what
+	// is put into its bag besides the chosen clothes and weapon.
+	NewGold  int64
+	NewItems []equipment.KitPiece
 	// Hub, when set, is how the lobby tells a session already in the world:
 	// every lobby action is refused there (round 682's review).
 	Hub *world.Hub
@@ -375,7 +380,7 @@ func (d *LobbyDeps) create(ctx context.Context, accountID int64, req *LobbyReque
 	created, err := d.Chars.CreateCharacter(ctx, accountID, character.NewCharacter{
 		Name: req.Name, RefObjID: model.ID, Scale: int(req.Scale),
 		Gender:    character.GenderFor(model.Country, model.Sex),
-		StartZone: zone, StartX: x, StartY: y, StartZ: z,
+		StartZone: zone, StartX: x, StartY: y, StartZ: z, Gold: d.NewGold,
 	})
 	switch {
 	case errors.Is(err, character.ErrNameTaken):
@@ -392,6 +397,11 @@ func (d *LobbyDeps) create(ctx context.Context, accountID int64, req *LobbyReque
 	// failure is logged, not sent.
 	if err := equipment.GiveKit(ctx, d.Inv, d.Eq, created.ID, d.chosenKit(items, model.Country)); err != nil {
 		d.logger().Warn("lobby: character created without all of its chosen items", "character", created.Name, "err", err)
+	}
+	for _, p := range d.NewItems {
+		if err := equipment.GiveKit(ctx, d.Inv, d.Eq, created.ID, []equipment.KitPiece{p}); err != nil {
+			d.logger().Warn("lobby: character created without one of the operator's items", "character", created.Name, "item", p.ItemID, "err", err)
+		}
 	}
 	d.giveDefaults(ctx, created, model.Country)
 	r.OK = true

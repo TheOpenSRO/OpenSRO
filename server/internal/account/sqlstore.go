@@ -83,6 +83,8 @@ type SQLStore struct {
 	Now func() time.Time
 	// startingSilk is the own silk an account gets once (silk.go).
 	startingSilk int64
+	// newAccountSilk is what a new account starts with (silk.go).
+	newAccountSilk int64
 }
 
 func (s *SQLStore) now() time.Time {
@@ -148,8 +150,8 @@ func (s *SQLStore) Register(ctx context.Context, username, password string) (*Ac
 
 	var id int64
 	err = txn.Conn(ctx, s.db).QueryRowContext(ctx,
-		`INSERT INTO accounts (username, password_hash) VALUES ($1, $2) RETURNING id`,
-		username, hash).Scan(&id)
+		`INSERT INTO accounts (username, password_hash, silk_own, silk_seeded) VALUES ($1, $2, $3, $4) RETURNING id`,
+		username, hash, s.newAccountSilk, s.newAccountSilk > 0).Scan(&id)
 	if err != nil {
 		if isUniqueConstraintErr(err) {
 			return nil, ErrUsernameTaken

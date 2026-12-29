@@ -717,6 +717,7 @@ func combatSpeciesOf(spec monsterSpec) combat.Species {
 type refItemStore interface {
 	GetItem(ctx context.Context, id int64) (*refdata.Item, error)
 	ListAll(ctx context.Context) ([]*refdata.Item, error)
+	GetItemByCode(ctx context.Context, code string) (*refdata.Item, error)
 	GetMaxStack(ctx context.Context, itemID int64) (int, error)
 	GetSkill(ctx context.Context, id int64) (*refdata.Skill, error)
 	GetSkillByCode(ctx context.Context, code string) (*refdata.Skill, error)
@@ -1032,6 +1033,7 @@ func main() {
 	startingSilkEnv, startingSilkEnvErr := envInt("OPENSRO_STARTING_SILK", 0)
 	startingSilk := flag.Int64("starting-silk", int64(startingSilkEnv),
 		"own silk an account is given once, the first time its balances are read (round 837, OURS; 0 gives none)")
+	newPlayers := registerNewPlayerFlags(flag.CommandLine)
 	// Round 801: the specialty trade's tables.
 	specialtyShopsCSV := flag.String("specialty-shops-csv", os.Getenv("OPENSRO_SPECIALTY_SHOPS_CSV"),
 		"path to the specialty stores' goods (from cmd/export-refdata -mode specialty on a client's own shop "+
@@ -3139,9 +3141,11 @@ func main() {
 	}
 
 	// The lobby, shared by OpenSRO's connection and the retail agent.
+	newGold, newItems := newPlayers.apply(ctx, logger, accounts, refItems)
 	lobby := session.LobbyHandler(session.LobbyDeps{
 		Chars: lobbyChars, Catalogue: chargen, Inv: inv, Eq: eq, Avatars: avatars, Guilds: guilds, Mana: manaTracker, Hub: hub, Logger: logger,
 		Defaults: charDefaults, Skills: defaultSkills, Quests: defaultQuests,
+		NewGold: newGold, NewItems: newItems,
 	})
 
 	// The packs every client needs (round 789, lane U): checked, hashed and

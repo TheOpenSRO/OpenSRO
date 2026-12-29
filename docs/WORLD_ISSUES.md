@@ -7483,6 +7483,22 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1293 — Silk for new accounts, gold and items for new characters, as options
+
+The user: "can we give every new account 100000 silk, and then character ->  1 billion gold, 25k hp and mp pots, 25k vigors,
+25k universal pills, premium, and boots of speed."
+
+**What (OURS).** Three server options, all off by default: `-new-account-silk`, `-new-character-gold` and
+`-new-character-items` (`cmd/server/newplayers.go`, `server/README.md`). The silk is part of the registration, so older
+accounts get none (`-starting-silk` gives every account some). Gold and items come with the create, to every new character,
+also one on an old account. The items lie in the bag: a premium scroll starts its days when it is used.
+
+**Tests.** The silk on both account stores, once, for later accounts only; a create over a socket with and without
+the options (gold, bag, worn items); the options, the environment and an item list with bad entries.
+
+**OPEN.** Nothing stops somebody from making characters again and again for the gold, but the limit per account and the seven
+days a deletion takes.
+
 ## Round 1292 — Uniques a GM spawns fight back (pull request #92 from Zeidev)
 
 **What.** A unique a GM puts down with `/spawnunique` fights. Until now it had no attack skill and so no ReuseDelay,

@@ -49,6 +49,15 @@ type NewCharacter struct {
 	// The start spawn (Character.StartZone).
 	StartZone              string
 	StartX, StartY, StartZ float64
+	// Gold is what it starts with, StartingGold when 0 (round 1293).
+	Gold int64
+}
+
+func (nc NewCharacter) gold() int64 {
+	if nc.Gold > 0 {
+		return nc.Gold
+	}
+	return StartingGold
 }
 
 // ErrAlreadyDeleting and ErrNotDeleting are the soft delete's refusals.
@@ -58,7 +67,7 @@ var (
 )
 
 func newCharacterRow(id, accountID int64, nc NewCharacter) *Character {
-	return &Character{ID: id, AccountID: accountID, Name: nc.Name, Gold: StartingGold, HP: StartingMaxHP,
+	return &Character{ID: id, AccountID: accountID, Name: nc.Name, Gold: nc.gold(), HP: StartingMaxHP,
 		Gender: nc.Gender, Level: StartingLevel, Str: StartingStr, Int: StartingInt,
 		RefObjID: nc.RefObjID, Scale: nc.Scale,
 		StartZone: nc.StartZone, StartX: nc.StartX, StartY: nc.StartY, StartZ: nc.StartZ}
@@ -206,7 +215,7 @@ func (s *SQLStore) CreateCharacter(ctx context.Context, accountID int64, nc NewC
 	err = tx.QueryRowContext(ctx,
 		`INSERT INTO characters (account_id, name, gold, hp, gender, level, str, intel, ref_obj_id, scale, start_zone, start_x, start_y, start_z)
 		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING id`,
-		accountID, nc.Name, StartingGold, StartingMaxHP, nc.Gender, StartingLevel, StartingStr, StartingInt,
+		accountID, nc.Name, nc.gold(), StartingMaxHP, nc.Gender, StartingLevel, StartingStr, StartingInt,
 		nc.RefObjID, nc.Scale, nc.StartZone, nc.StartX, nc.StartY, nc.StartZ).Scan(&id)
 	if err != nil {
 		if isUniqueConstraintErr(err) {

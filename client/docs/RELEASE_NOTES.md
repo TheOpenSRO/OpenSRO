@@ -1,5 +1,15 @@
 # Release notes
 
+## v0.1.888 (2026-12-29)
+
+Specialty prices survive a restart, and a GM's uniques fight back
+
+- The specialty traders keep their stock when the server restarts, so their prices no longer jump back. As in the original, the server saves what has changed every ten minutes.
+- Uniques that a GM puts down with /spawnunique now attack. They use their own skills, like the uniques out in the world.
+- The notes now say what happens to a transport's goods when its rider dies: they are lost with the transport, as they already were.
+- Thanks to Zeidev for #89, #90, #91 and #92.
+- Only the server changed. Your v0.1.887 game works with it as it is.
+
 ## v0.1.887 (2026-12-29)
 
 Portals and locked doors react exactly where the original's do
@@ -166,13 +176,3 @@ A shorter way between the server and its proxy
 - For server owners: OpenFilter and the server can now talk through a Unix socket when they run on the same machine. On a full server this is much faster than a local network connection. Start the server with -proxy-socket and a path, and give OpenFilter 0.3.4 or later the same path as its upstream. deploy/README.md shows how.
 - The database can be reached the same way with PostgreSQL's own socket. That needs only another connection string.
 - Nothing changes if you don't set it. Only the server changed; your game works with it as it is.
-
-## v0.1.868 (2026-12-28)
-
-A conquered fortress and a trader's special goods have their waiting times
-
-- When a fortress gets a new owner in a war, the waiting time before its structures can be upgraded starts again. Before, the new owner could upgrade at once.
-- After buying special goods, a trader can keep buying them while the store is open. Then there is a ten-minute wait before buying more, as in the original. Other trade goods can still be bought.
-- For server owners: special goods are only on sale when the server runs with `-special-goods`, which is off by default.
-- Thanks to Zeidev for #85 and #86.
-- Only the server changed. Your v0.1.867 game works with it as it is.
