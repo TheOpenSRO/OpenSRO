@@ -621,9 +621,17 @@ var uniqueSpecs = []monsterSpec{
 
 // gmUniques is uniqueSpecs as the GM console's species, with the stats a
 // roster spawn of the same row would get (gmSpecies' conversion, no place).
-func gmUniques() []gm.Species {
+func gmUniques(table *species.Table, lookup species.SkillLookup) []gm.Species {
 	out := make([]gm.Species, 0, len(uniqueSpecs))
 	for _, spec := range uniqueSpecs {
+		// Round 1290: with the monster species table, a unique takes its row's
+		// primary attack (cols 83..92 through the skills table), so its AI
+		// has a skill to swing; without it, the disclosed curve stands in.
+		if table != nil {
+			if row, ok := table.ByID(spec.RefObjID); ok {
+				spec, _ = specFromRow(spec, row, lookup)
+			}
+		}
 		attack, gold := monsterStatsForLevel(spec.Level, spec.Rarity)
 		out = append(out, gm.Species{Species: combatSpeciesOf(spec), MaxHP: spec.MaxHP, Defense: spec.Defense, Attack: attack, Gold: gold})
 	}
@@ -2879,7 +2887,7 @@ func main() {
 		Chars: chars, Inv: inv, Equip: eq, Avatars: avatars, Items: refItems, Skills: skills,
 		Monsters: monsters, World: hub, Mana: manaTracker, Berserk: zerkTracker, Levels: levelTable,
 		Species: gmSpecies(), Zones: gmZones(), Logger: logger,
-		Uniques: gmUniques(), Parties: parties, Guilds: guilds, Silk: silkStore,
+		Uniques: gmUniques(speciesTable, speciesSkills), Parties: parties, Guilds: guilds, Silk: silkStore,
 	}
 	if speciesTable != nil {
 		session.SetMaskSpecies(func(id int64) (session.MaskSpecies, bool) {
