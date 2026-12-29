@@ -60,5 +60,21 @@ For leveling, skills and items, [load the server’s reference data](server/READ
   or [Rust asset readers](native/README.md). Follow the [contribution guide](CONTRIBUTING.md)
   and open pull requests against `dev`.
 
-OpenSRO is an independent, clean-room project released under the [MIT license](LICENSE).
 Please keep game files out of contributions. See the [asset and code policy](docs/LEGAL.md).
+
+## Disclaimer & Acknowledgments
+
+OpenSRO is an independent, community-driven open-source project. It is not affiliated with,
+endorsed by, sponsored by, or officially connected to WEMADE MAX Co., Ltd., Joymax, or any
+official Silkroad Online publisher.
+
+Silkroad Online is a registered trademark of WEMADE MAX Co., Ltd. All original game assets,
+artwork, characters, music, trademarks, and other intellectual property remain the property
+of their respective owners.
+
+OpenSRO's [MIT license](LICENSE) applies exclusively to its original source code. No rights
+to third-party intellectual property are granted.
+
+**With respect and appreciation to the original developers, artists, and creators of
+Silkroad Online, whose work inspired this project and brought together a community
+that continues to thrive today.**
