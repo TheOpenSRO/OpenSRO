@@ -89,7 +89,7 @@ const UNSUPPORTED := {
 ##   panel     {"panel": HudPanels id}
 ##   macro     (the Macro window, round 922)
 ##   emote     {"emote": the 0x3091 byte}
-##   unsupported {"line": the system line}
+##   unsupported {"line": the system line's name in Locale}
 ##   unknown   (no such action)
 static func plan(id: int) -> Dictionary:
 	if EMOTE_BYTE.has(id):

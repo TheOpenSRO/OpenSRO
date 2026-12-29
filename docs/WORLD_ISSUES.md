@@ -7483,6 +7483,35 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1279 — A name is covered letter by letter
+
+**Reported.** Names vanish when their character is a little out of sight; they should stay, behind what stands before them.
+
+**READ.** The text's draw (c:0x8b4d90) writes the projected head point's depth (point +8) into the four corners every glyph is
+drawn with (0x8b4e47..0x8b4e63), and sets blending but no depth state. MEASURED: a post hides the letters behind it and no
+others, a trunk the first letters of a name. So a name is a flat sign at the depth of its owner's head. The model draw flag
+round 993 cites (+0xbc) is the test of the bounds against the view; no obstruction hides a name.
+
+**What.** Round 993 showed or hid a plate whole by rays from the camera to the body. Now `SceneDepth`, a compositor effect on
+the world camera, keeps the finished 3D view's depth and its camera; `OverlayView.cover` fills the overlay viewport's depth
+with it before anything else is drawn there, and the plates (names, titles, guild lines, crests, job, party and fortress
+marks, item names, and `NamePlateBatch`) are drawn with the depth test. No rays are cast; a body outside the view or past the
+Character Sight Range still has no plate.
+
+**OURS.** The overlay viewport is drawn before the main one, so the depth is the last frame's, put where the camera is now: a
+turn is exact, and only something that moves by itself is a frame behind. **OPEN.** Compatibility has no compositor: there
+round 993's rays stay, and three more to the name itself (its middle and both ends), so a name in the clear over a hidden body
+shows. Drawing the names in the 3D view instead would cover them exactly, but the bloom then dims them (255 to 204, round 702). The small HP bars (0x9d0da0) are windows in the original, over everything, as here.
+
+**Tests.** `client/tools/overlay_depth_probe.gd` on the render box: a 20-letter name has 2318 pixels free, 2066 behind a
+pillar (the same with MSAA, after the window changed size, and as the camera turns 1.5 degrees a frame), 2294 before the pillar. `name_plates_test.gd`, `overlay_view_test.gd`.
+
+**Frame gate** (base v0.1.877, medians of 3, RX 7600, 1280x720), ms a frame, base to head: Forward+ jangan 1.35 to 1.44, cross 1.74
+to 1.74, mobs 1.98 to 2.00, crowd (2,500 monsters) 16.51 to 15.74; Compatibility crowd 24.70 to 25.43. All SAME, as are entry,
+freezes and hitches.
+
+**Also.** The Auto Run action wrote its text's name ("world.auto_run") since round 1272's tables; it is read with `Locale.t` now.
+
 ## Round 1278 — Appointing a party master
 
 **What.** READ in the current client: the party window's buttons are Invite, Set, Party match and Appoint, 76x24 at x 9,

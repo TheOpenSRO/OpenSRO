@@ -15,9 +15,15 @@ class_name OverlayView
 ## (BIT), which the main camera leaves out; a transparent SubViewport the
 ## size of the window, sharing the world, renders that layer alone through a
 ## camera that copies the main one every frame, and this layer shows it above
-## the bloom (layer 0: RetailBloom is -1, the world's UI 1). They are all
-## drawn with no depth test. NamePlates.Sight checks the body against the
-## scenery before showing its whole plate. Their colours go through a linear tone map
+## the bloom (layer 0: RetailBloom is -1, the world's UI 1).
+##
+## **What covers a name (round 1279).** READ: the text's draw (c:0x8b4d90)
+## gives all four corners of every glyph the depth of the projected head point
+## (0x8b4e47..0x8b4e63), and MEASURED: a post hides the letters behind it and
+## no others. So `cover` fills this viewport's depth with the scene's
+## (SceneDepth) and the plates are drawn with the depth test. Under
+## Compatibility there is no pass to keep the depth: there they have no depth
+## test, and NamePlates.Sight hides a plate whose body is out of sight. Their colours go through a linear tone map
 ## here (the original draws text colours as they are; under the world's
 ## Filmic they were lifted). The lens-flare sun sprite stays in the 3D view:
 ## it is depth-tested against the scene and is bloomed (OURS, disclosed).
@@ -29,6 +35,11 @@ var _viewport: SubViewport
 var _camera: Camera3D
 var _rect: TextureRect
 var _source: Camera3D = null
+var _depth: SceneDepth = null
+var _fill: MeshInstance3D = null
+
+## Whether the scene covers the overlays; the labels are made by it.
+static var covered := false
 
 func _init() -> void:
 	name = "OverlayView"
@@ -73,6 +84,33 @@ func follow(source: Camera3D) -> void:
 	if source != null:
 		source.cull_mask &= ~BIT
 
+## Lets the scene seen by the followed camera cover what this one draws, where
+## the renderer can.
+func cover() -> void:
+	covered = SceneDepth.possible() and _source != null
+	if not covered or _depth != null:
+		return
+	_depth = SceneDepth.new()
+	SceneDepth.add_effect(_source, _depth)
+	var mat := ShaderMaterial.new()
+	mat.shader = Shader.new()
+	mat.shader.code = SceneDepth.QUAD_SHADER
+	mat.render_priority = Material.RENDER_PRIORITY_MIN
+	mat.set_shader_parameter("scene_far", _depth.far)
+	mat.set_shader_parameter("scene_eye", _depth.eye)
+	var quad := QuadMesh.new()
+	quad.size = Vector2(2, 2)
+	quad.material = mat
+	_fill = MeshInstance3D.new()
+	_fill.name = "SceneDepth"
+	_fill.mesh = quad
+	_fill.layers = BIT
+	_fill.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_fill.extra_cull_margin = 16384.0
+	_fill.position = Vector3(0, 0, -1)
+	_fill.visible = false
+	_camera.add_child(_fill)
+
 ## Stops (or resumes) rendering the overlay viewport: the front-end's 3D
 ## backdrop has nothing on the overlay layer (round 702 final review, L1).
 func set_rendering(on: bool) -> void:
@@ -96,6 +134,8 @@ func _process(_delta: float) -> void:
 	var size := get_viewport().get_window().size if get_viewport().get_window() != null else Vector2i(get_viewport().get_visible_rect().size)
 	if _viewport.size != size:
 		_viewport.size = size
+	if _fill != null and not _fill.visible and _depth.kept:
+		_fill.visible = true
 	_camera.global_transform = _source.global_transform
 	_camera.fov = _source.fov
 	_camera.near = _source.near

@@ -36,6 +36,11 @@ func _run() -> void:
 			"UI scale %.1f: the overlay covers the window's %s UI units (got %s)" % [scale, str(want), str(got)])
 	root.content_scale_factor = 1.0
 	_check((cam.cull_mask & OverlayView.BIT) == 0, "the followed camera leaves the overlay layer out")
+	view.cover()
+	_check(not OverlayView.covered and cam.compositor == null, "without a RenderingDevice the scene covers nothing")
+	SceneDepth.add_effect(cam, CompositorEffect.new())
+	SceneDepth.add_effect(cam, CompositorEffect.new())
+	_check(cam.compositor.compositor_effects.size() == 2, "a camera keeps the effects it had")
 	view.set_rendering(false)
 	_check(not view.shown_rect().visible, "set_rendering(false) hides the overlay")
 	view.set_rendering(true)

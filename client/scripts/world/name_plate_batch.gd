@@ -138,7 +138,7 @@ static func shader_code(msdf: bool, filter: int) -> String:
 		BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS_ANISOTROPIC: tf = "filter_nearest_mipmap_anisotropic"
 		BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC: tf = "filter_linear_mipmap_anisotropic"
 	tf += ",repeat_enable"
-	var c := "shader_type spatial;\nrender_mode blend_mix,depth_draw_opaque,cull_disabled,diffuse_burley,specular_schlick_ggx,unshaded,depth_test_disabled;\n"
+	var c := "shader_type spatial;\nrender_mode blend_mix,depth_draw_opaque,cull_disabled,diffuse_burley,specular_schlick_ggx,unshaded%s;\n" % ("" if OverlayView.covered else ",depth_test_disabled")
 	c += "uniform vec4 albedo : source_color;\n"
 	c += "uniform sampler2D texture_albedo : source_color," + tf + ";\n"
 	if msdf:

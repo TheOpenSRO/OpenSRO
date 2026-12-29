@@ -1,5 +1,23 @@
 # Release notes
 
+## v0.1.877 (2026-12-28)
+
+Appoint a new party master
+
+- The party leader can hand the party to another member: click the member's row in the party window, press Appoint Party master and confirm. An entry in party matching goes along to the new leader.
+- The party window's buttons sit where the original has them now: Invite, Set, Party match and Appoint in one even row.
+- This needs an updated server. On an older one the Appoint button stays grey.
+
+## v0.1.876 (2026-12-28)
+
+Long texts shown whole under the mouse, and more hover help
+
+- A label, column header or button whose text is too long now ends in dots, and pointing at it shows the whole text. English works like the other languages now: "Purpose" and "Member" in party matching, and long entries in the collection book such as Togui Village.
+- Pointing at Party match in the party window shows its key, also when you have changed it.
+- An empty equipment or avatar slot says what goes in it: Head, Chest, Shield, Ring and so on. The shield slot says Arrows/Bolts while you hold a bow or a crossbow.
+- More hover help from the original: the pet window's tabs, the stall's title and greeting buttons, the friend and guild help marks, and the macro window's Options buttons.
+- Only the client changed; no server update is needed.
+
 ## v0.1.875 (2026-12-28)
 
 OpenSRO's own texts in German, Spanish and Turkish
@@ -183,27 +201,3 @@ NPC shops, bot trading and movement fixes
 - A dead character can no longer move, equip or trade items. (Zeidev, #66)
 - Opening an NPC ends the hide buff. (Zeidev, #67)
 - Server owners: publish this client to your players before you update the server. Older clients can lose the use of potions until they teleport.
-
-## v0.1.857 (2026-12-27)
-
-Character inspections and avatar luck
-
-- Your avatar's Luck bonus now increases your chance of successfully reinforcing an item. Thanks to Zeidev for #61.
-- Server operators can inspect a character's appearance, equipment, sockets and bag size in compatible tools such as OpenFilter v0.3.0. Update the server to enable these details.
-
-## v0.1.856 (2026-12-27)
-
-Level-up quests, combat fixes and faster loading
-
-- The level-up quest window fits a single quest. When several unlock, use the scroll bar or mouse wheel to see them all.
-- Following another player during an auto-attack now waits for the attack to finish. (Zeidev, #56)
-- While you have Zombie status, a recovery potion costs HP and restores MP immediately. It cannot kill you. (Zeidev, #57)
-- Stationary uniques ignore attackers beyond their sight range. (Zeidev, #55)
-- The open market closes when you change zones, die or start logging out. (Zeidev, #59)
-- Dimension pillars and their packs of Envies are off by default in the open world. Server owners can turn them back on.
-- The Tomb Snake Mistress appears at her normal size.
-- Portraits and character previews show your equipment without spirit transformations or Berserk hair.
-- The world loads faster on some PCs. During character selection you may see brief pauses while the game prepares effects.
-- Opening the debug panel with Shift+F3 no longer causes repeated pauses.
-- Fixed two audio bugs at startup and when a sound loops.
-- A rare crash while loading on Windows is still under investigation.

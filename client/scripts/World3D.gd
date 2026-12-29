@@ -2192,9 +2192,7 @@ func _setup_efp_pass() -> void:
 		return
 	var p := EfpDisplayPass.new()
 	EfpDisplayPass.active = p
-	var comp := Compositor.new()
-	comp.compositor_effects = [p]
-	camera_3d.compositor = comp
+	SceneDepth.add_effect(camera_3d, p)
 	RenderingServer.frame_pre_draw.connect(_submit_efp_pass)
 
 func _submit_efp_pass() -> void:
@@ -2317,6 +2315,7 @@ func _ready() -> void:
 	_overlay_view = OverlayView.new()
 	add_child(_overlay_view)
 	_overlay_view.follow(camera_3d)
+	_overlay_view.cover()
 	# The sun's energy under Forward+, matched to Compatibility's look (round
 	# 693, WorldPostEffects.sun_scale; 1.0 under Compatibility).
 	directional_light.light_energy *= WorldPostEffects.sun_scale()
@@ -10838,10 +10837,9 @@ func _name_plate(text: String, above: float, swept: bool = true) -> Label3D:
 	label.outline_modulate = NAME_PLATE_OUTLINE_COLOUR
 	# Round 760: 4.2.2's oversampled raster at the UI scale (FontOversampling).
 	FontOversampling.label3d(label, label.font_size, NAME_PLATE_OUTLINE, NAME_PLATE_PIXEL_SIZE)
-	# Names read over whatever they stand in front of, which is what makes a
-	# crowd of NPCs legible -- and retail's name is a screen-space draw over
-	# the scene (NamePlates).
-	label.no_depth_test = true
+	# READ (c:0x8b4d90): the text has the depth of the head's point, so what is
+	# nearer covers it where they overlap (OverlayView.cover).
+	label.no_depth_test = not OverlayView.covered
 	label.render_priority = 1
 	# Drawn after the bloom, as retail's 2D names (OverlayView, round 702).
 	label.layers = OverlayView.BIT
@@ -10874,7 +10872,7 @@ func _party_mark(label: Label3D) -> Sprite3D:
 	mark.texture = tex
 	mark.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	mark.fixed_size = true
-	mark.no_depth_test = true
+	mark.no_depth_test = not OverlayView.covered
 	mark.render_priority = label.render_priority
 	mark.layers = OverlayView.BIT
 	_fit_party_mark(label, mark)
@@ -10957,7 +10955,7 @@ func _job_mark(label: Label3D, holder: Node3D, job_state: int, swept: bool) -> S
 	mark.texture = tex
 	mark.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	mark.fixed_size = true
-	mark.no_depth_test = true
+	mark.no_depth_test = not OverlayView.covered
 	mark.render_priority = label.render_priority
 	mark.layers = OverlayView.BIT
 	mark.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
@@ -11018,7 +11016,7 @@ func _job_plate_decor(label: Label3D, holder: Node3D, job_state: int, job_level:
 		shadow.name = "Shadow"
 		shadow.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		shadow.fixed_size = true
-		shadow.no_depth_test = true
+		shadow.no_depth_test = not OverlayView.covered
 		shadow.outline_size = 0
 		shadow.modulate = Color(0.0, 0.0, 0.0, title_colour.a)
 		shadow.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
@@ -11116,7 +11114,7 @@ func _apply_guild_line(label: Label3D, holder: Node3D, line: Dictionary, job_sta
 		s.texture = crest
 		s.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		s.fixed_size = true
-		s.no_depth_test = true
+		s.no_depth_test = not OverlayView.covered
 		s.shaded = false
 		s.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 		s.render_priority = g.render_priority
@@ -11130,7 +11128,7 @@ func _apply_guild_line(label: Label3D, holder: Node3D, line: Dictionary, job_sta
 		us.texture = ucrest
 		us.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		us.fixed_size = true
-		us.no_depth_test = true
+		us.no_depth_test = not OverlayView.covered
 		us.shaded = false
 		us.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 		us.render_priority = g.render_priority
@@ -11183,7 +11181,7 @@ func _fortress_mark(label: Label3D, holder: Node3D, line: Dictionary, own: bool,
 	mark.texture = tex
 	mark.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	mark.fixed_size = true
-	mark.no_depth_test = true
+	mark.no_depth_test = not OverlayView.covered
 	mark.render_priority = label.render_priority
 	mark.layers = OverlayView.BIT
 	mark.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
@@ -11683,7 +11681,7 @@ func _plate_box_sprite(label: Label3D) -> void:
 		box.name = "NameBox"
 		box.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		box.fixed_size = true
-		box.no_depth_test = true
+		box.no_depth_test = not OverlayView.covered
 		box.shaded = false
 		box.modulate = MONSTER_NAME_BOX_COLOUR
 		# Under the text: a lower render priority among the transparent overlays.
@@ -40657,7 +40655,7 @@ func _run_action(action_id: int) -> String:
 			"macro":
 				what = _hud_panels.toggle_bot_window() if _hud_panels != null else "no HUD"
 			"unsupported":
-				_log_system(String(plan["line"]))
+				_log_system(Locale.t(String(plan["line"])))
 				what = "not available: " + String(plan["line"])
 			"pet_charm":
 				what = _pet_charm()

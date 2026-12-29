@@ -41,6 +41,8 @@ func _test_plan() -> void:
 		var p := ActionCommands.plan(id)
 		_check(String(p["kind"]) == "unsupported" and String(p.get("line", "")) != "",
 			"action %d says why it does nothing (OURS)" % id)
+		_check(Locale.t(String(p["line"])) != String(p["line"]) and FileAccess.get_file_as_string("res://scripts/World3D.gd")
+				.contains('_log_system(Locale.t(String(plan["line"])))'), "... in a sentence, not by its name (round 1279)")
 	_check(String(ActionCommands.plan(1011)["kind"]) == "helper",
 		"action 1011 toggles the helper mark (0x7402 [flags], bit 2)")
 	_check(String(ActionCommands.plan(1017)["kind"]) == "free_pvp",
