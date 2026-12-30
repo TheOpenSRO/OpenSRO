@@ -1929,6 +1929,10 @@ upstream = "unix:/path/to/game.sock"
 proxy_header = true
 ```
 
+From OpenFilter 0.3.6 and OpenSRO v0.1.894 on, `shared_links = 4` on that listener carries all players over four
+connections where each had one of its own (round 1300, `docs/protocol/proxy_link.md`). With an older server the filter
+says so in its log and goes on with one for each. If a link breaks, every player on it is disconnected.
+
 Both must run as the same user. The path must be absolute and at most 103 bytes long. For PostgreSQL's own socket give its
 folder as the host: `postgres://user:password@/opensro?host=/tmp` (Homebrew), `host=/var/run/postgresql` (Debian).
 

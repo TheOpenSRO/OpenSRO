@@ -995,9 +995,11 @@ type Server struct {
 
 	// ProxySocket, when not empty, is a Unix socket the server listens on
 	// beside Addr, for a proxy on the same machine (round 1268, OURS). Every
-	// connection on it must open with a PROXY protocol v2 header. Local TCP
-	// passes the whole network code of the system for every small message.
+	// connection on it must open with a PROXY protocol v2 header, or be a
+	// shared link of such players (proxylink.go). Local TCP passes the whole
+	// network code of the system for every small message.
 	ProxySocket string
+	links       sync.Map // *proxyLink, the open ones
 
 	// TrustedProxies, when not empty, names the proxies in front of this
 	// listener (round 901, OURS: OpenFilter with `proxy_header = true`). A
@@ -1066,16 +1068,17 @@ func (s *Server) ListenAndServe(ctx context.Context) error {
 		ctx, stop := context.WithCancel(ctx)
 		defer stop()
 		go func() {
-			if err := s.accept(ctx, sock, logger); err != nil {
+			if err := s.accept(ctx, sock, logger, s.serveProxy); err != nil {
 				logger.Error("the proxy's socket", "err", err)
 			}
 		}()
 	}
-	return s.accept(ctx, ln, logger)
+	defer s.drainLinks(time.Second)
+	return s.accept(ctx, ln, logger, s.serveConn)
 }
 
-// accept serves ln's connections until ctx is canceled.
-func (s *Server) accept(ctx context.Context, ln net.Listener, logger *slog.Logger) error {
+// accept has serve serve ln's connections until ctx is canceled.
+func (s *Server) accept(ctx context.Context, ln net.Listener, logger *slog.Logger, serve func(context.Context, net.Conn, *slog.Logger)) error {
 	go func() {
 		<-ctx.Done()
 		ln.Close()
@@ -1094,7 +1097,7 @@ func (s *Server) accept(ctx context.Context, ln net.Listener, logger *slog.Logge
 			}
 			return err
 		}
-		go s.serveConn(ctx, conn, logger)
+		go serve(ctx, conn, logger)
 	}
 }
 
@@ -1160,11 +1163,9 @@ func (s *Server) serveConn(ctx context.Context, conn net.Conn, logger *slog.Logg
 	// included) and before the session exists, so a refused one leaves no
 	// session behind and every line the session logs names the client.
 	var client net.Addr
-	if sock, ok := conn.(*net.UnixConn); ok {
+	if fromProxy(conn) {
 		// Round 1268: the proxy's own socket. Its peer has no address, so
 		// the header is all that names the player.
-		_ = sock.SetWriteBuffer(proxySocketBuffer)
-		_ = sock.SetReadBuffer(proxySocketBuffer)
 		addr, err := proxyproto.Require(conn, ProxyHeaderTimeout)
 		if err != nil {
 			metrics.Disconnect(metrics.DisconnectProxyHeader)

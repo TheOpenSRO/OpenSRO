@@ -1,5 +1,13 @@
 # Release notes
 
+## v0.1.893 (2026-12-29)
+
+More room for many players on one server
+
+- For server owners: the server read most of its item, skill and equipment data by copying it each time. It now shares one copy. With 10,000 players in a test, the monsters' part of the work also takes a third less time.
+- Nothing changes in the game itself.
+- Only the server changed. Your v0.1.892 game works with it as it is.
+
 ## v0.1.892 (2026-12-29)
 
 The game in Korean and Arabic
@@ -171,12 +179,4 @@ Labels and tabs closer to the original
 - In German, Spanish and Turkish, long labels are now shortened exactly as the original does it. Tabs are shortened too, so the names of the inventory pages no longer overlap in Spanish.
 - The bar at the bottom names the skill experience in German, Spanish and Turkish.
 - In the skill window the chosen tab is bold and the weapon tabs you have not chosen are grey, in every language.
-- Only the client changed; no server update is needed.
-
-## v0.1.873 (2026-12-28)
-
-Long words fit in German, Spanish and Turkish
-
-- Labels that are too long for their place now end in "..." and no longer run into the number or button beside them, for example in the skill window and the storage. Move the mouse over one to read all of it.
-- English looks the same as before.
 - Only the client changed; no server update is needed.

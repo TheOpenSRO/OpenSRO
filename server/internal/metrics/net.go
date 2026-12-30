@@ -25,6 +25,10 @@ var (
 		"Bytes read from (in) and written to (out) client sockets.", "dir")
 	writes = factory.counter("gateway_writes_total",
 		"Writes to client sockets. gateway_packets_total{dir=\"out\"} over it is how many packets one write carries.")
+	ProxyLinks = factory.gauge("gateway_proxy_links",
+		"Shared links the proxy has open (gateway/proxylink.go).")
+	ProxyLinkWrites = factory.counter("gateway_proxy_link_writes_total",
+		"Writes to shared links. gateway_writes_total over it is how many players' writes one carries, where all players come over links.")
 	soloWrites = factory.counterVec("gateway_solo_writes_total",
 		"Writes to client sockets that carried one packet, by its opcode: which senders cost a write of their own.",
 		"opcode")

@@ -7483,6 +7483,40 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1300 — Many players, a few connections
+
+**Why.** Each message to each player was a write in the server and a read in the proxy. In one second of the test server
+(1,000 players) 4,950 of 8,962 goroutine wake-ups were for one such write each (MEASURED).
+
+**What is new (OURS, nothing a player sees changes, and nothing waits).** A proxy may open its connections on
+`-proxy-socket` as shared links: each carries many players' streams in frames (`docs/protocol/proxy_link.md`,
+`gateway/proxylink.go`). What all the players of a link are sent while its last write is under way leaves in the next one.
+Each player is still a `net.Conn` to the session, with 256 KB of credit in each direction: one who reads slowly fills their own
+window and nobody else's, and the server's limits for slow players hold as before. A connection that opens with a PROXY
+header is one player's, as in round 1268. OpenFilter 0.3.6 has the other end (`shared_links`, off by default). With a server
+from before this round it says so in its log and gives each player a connection. New counters: `gateway_proxy_links`,
+`gateway_proxy_link_writes_total`.
+
+**MEASURED (this gateway and OpenFilter on one Linux machine that also had other work, 10,000 players, 106-byte packets,
+the mean of two runs):**
+
+| Packets a second | Server, own connections | Server, 4 links | Filter, own | Filter, 4 links | p50, own | p50, 4 links |
+|---|---|---|---|---|---|---|
+| 50,000 | 0.59 cores | 0.42 | 1.09 | 0.93 | 0.46 ms | 0.37 ms |
+| 100,000 | 0.96 | 0.62 | 1.92 | 1.57 | 0.72 | 0.57 |
+| 200,000 | 1.63 | 1.14 | 3.10 | 2.70 | 2.71 | 1.60 |
+
+The filter keeps a connection to each player, which is most of its work. At 200,000 one of the two runs with 4 links had a p99 of
+47 ms, the others 18 to 24 with either. With 2,000 players and 20,000 packets a second there was no gain (one run each). In the
+whole game with 400 bots a link write carried 1.4 players' writes. OPEN: the gain on macOS, on the test server.
+
+**The price.** A link that breaks takes its players along. The filter opens a new one for the next player.
+
+**Tests.** `proxylink1300_test.go`, with a proxy's end written from the page and not from the code: 40 players on one link
+with their bytes cut anywhere; a player who reads nothing beside one who goes on; six broken frames; windows; deadlines; a link
+that fails with a player's frame already read; a stream that never runs dry. The whole game: 400 bots over 4 links, none
+dropped, clicks answered in 0.2 ms (p50); the filter killed under them, and all 400 back over four new links.
+
 ## Round 1299 — Records are read, not copied
 
 **MEASURED on the test server (v0.1.890, 1,000 players):** it asked for 124 MB of memory a second, 380,000 objects. Seven
