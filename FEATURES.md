@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.899**, updated 2026-12-30.
+Client **v0.1.900**, updated 2026-12-30.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -101,7 +101,7 @@ Talk to merchants, store your gear and pick up quests.
 
 | Feature | Status | Notes |
 |---|---|---|
-| NPC spawns and models | ✅ Supported | Find familiar NPCs and props, including the storage keeper’s chest. |
+| NPC spawns and models | ✅ Supported | Look for light blue names above NPCs, including the storage keepers on their chests. |
 | NPC facing | 🟡 Partial | Most NPCs face the original direction. 27 still use a fallback. |
 | NPC talk window | ✅ Supported | Talk to NPCs to see their services. |
 | NPC shops | ✅ Supported | Browse 30 items per page, buy back items or Ctrl+click to sell quickly. Stay near the NPC while you trade. |
