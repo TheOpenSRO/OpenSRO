@@ -26,9 +26,12 @@ rounds 1055-1075). Its OPEN points are kept in that document; the ones worth pic
       `ITEM_FORT_FORTRESS_HAMMER_/AXE_06..12` rows is referenced by
       `_RefMonster_AssignedItemDrop`, `_RefMonster_AssignedItemRndDrop` (through
       `_RefDropItemGroup`) or `_RefDropItemAssign`.
-- [ ] Gate collision: who stands more than 100 above the foot (on the wall) is not stopped (OURS).
-      READ again (round 1304): `s:0x4aac00` has no height term; who counts as inside the event
-      zone is decided before it (`docs/protocol/siege.md`).
+- [x] Gate collision: who stands more than 100 above the foot (on the wall) is not stopped — the
+      wall's top is not part of the gate's cells, so that is the original's behaviour, no longer
+      OURS. With a navigation mesh the walk stops at the cells (`eventShut`, round 1286) and
+      `gateStop`'s height is the stand-in without one; for blows an edge with flag 0x80 blocks
+      only when both ends stand on the ground (`s:0x98d960`-`s:0x98d983`), which is what
+      `gateBetween`'s height test stands for.
       Pets, mounts and monsters stop at shut gates (`cosLeg`/`doorStop`, and `monsterAI.startLeg`);
       blows are blocked by a gate's line in any state (`gateBetween`, round 1263: the static mesh
       flag, as `siege.md` "Blows through a gate" reads).

@@ -525,6 +525,27 @@ The database has **nineteen** siege procedures in all — the ten others are
 - `_SiegeFortressStruct`: FortressID, OwnerGuildID, RefEventStructID, RefObjID, HP,
   MakeDate, State
 
+**The procedures' bodies** (MEASURED 2026-12-30, the same copy of the shard DB):
+
+- `_SiegeFortressFinished`: clears the battle records, the sign-ups and the barricades of
+  the fortress and resets its structures. With no temporary holder (or the same one) it
+  only clears `TempGuildID`; otherwise the temporary holder becomes the owner (`GuildID`,
+  `NPCHired = 0`), the structures go to its base level, the item forge and the objects go
+  and the old owner's siege authorities are cleared.
+- `_SiegeFortressTempFinished`: the same clearing for a temporary holder. The heart,
+  towers, gates and positions go back to their base objects under it, whole (state 0,
+  the row's `_RefObjChar.MaxHP`); its objects are deleted and `NPCHired = 0`.
+- `_SiegeFortressTaxCollect`: takes `OffsetGold` out of the tax (`-1002` when more than
+  the tax there is) and adds it to the character's gold.
+- `_UpdateSiegeFortressTaxRatio`: sets the ratio and passes it to the account DB.
+- `_SiegeFortressHireNPC`: the character's gold, the guild's GP, then `NPCHired`.
+- `_SiegeFortressRequestSiege`: the gold, then one sign-up per guild.
+- `_SiegeFortressEntryDungeon`: the first entry's gold and GP.
+- `_InsertSiegeFortressStruct`: an event zone of the fortress's world whose object is the
+  structure, the HP its `_RefObjChar.MaxHP`; an existing row is kept.
+- `_AddSiegeFortressObject`: writes one object and returns its new id.
+- `_Guild_ResetSiegeAuthority`: clears a guild's positions 4, 8 and 0x10.
+
 ## The classes
 
 | class | vtable | slots |
@@ -575,13 +596,17 @@ unnamed non-quest function in the game-logic core**, so two rankings agreed on
 it.
 
 **It is the siege AsyncQuery's `DoWork` dispatcher**: a switch on `param_2[10]`
-with at least eighteen cases (`0`–`0xb`, `0xe`, `0x12`, `0x17`, `0x19`, `0x1a`,
-`0x1c`). **Case 0 is tax collection** — it logs
-`"Before Tax:[%d], After Tax:[%d]"` and
-`"After QUERY_SIEGE_TAX_COLLECT :: CurrentTax = %I64d"`, then sends opcode
-`0x385f`. Two other cases refuse a bad spawn position with
-`"invalid Add Siege Struct gen position is designated! [%d, %f, %f, %f]"` and
-the matching `Add Siege Object` form.
+with cases `0` to `0x1e`, its jump table at `0x6260f8` (READ again 2026-12-30).
+Cases `1`, `4`, `9`, `0xe`, `0x12`, `0x17`, `0x19`, `0x1a` and `0x1c` do nothing.
+**Case 0 is tax collection** —
+it logs `"Before Tax:[%d], After Tax:[%d]"`; case 2 logs
+`"After QUERY_SIEGE_TAX_COLLECT :: CurrentTax = %I64d"` and sends opcode `0x385f`.
+Case 6 is the blessing buff landing (`"QUERY_SIEGE_ENGAGE_BLESS_BUFF_SUCCEEDED…"`).
+Cases `0x10`, `0x13` and `0x16` build or upgrade a structure or an object and
+refuse a bad spawn position with
+`"invalid Add Siege Struct gen position is designated! [%d, %f, %f, %f]"`, the
+matching `Add Siege Object` form and `"invalid Upgrade Siege Struct gen position
+…"`. Case `0x14` logs `"…Not SiegeStruct Pointer"` for a null structure.
 
 **And the engine names every operation.** Twenty-nine `QUERY_*` literals exist,
 **twenty-six of them siege** — the complete list of what the siege system
@@ -929,7 +954,9 @@ A monster called in a war has the same button, for the commander who called it
 (`UIIT_MSG_FORT_SUMMONMON_DISMISS_WINDOW`, since round 1071).
 
 Command 0x0a builds a structure on the server (s:0x6341b0), but no window of
-the client sends it; ours does not take it.
+the client sends it; ours does not take it. READ again 2026-12-30: `s:0x6341b0`
+(412 bytes) looks the object up (`3` when absent), refuses with `0x281e`, `0x281f`
+or `0x2820`, and applies through `s:0x6226b0`.
 
 ### What stops a walker
 
@@ -952,8 +979,12 @@ READ again 2026-12-30 (`s:0x4aac00`, 761 bytes): in this function the test is th
 event's type (`a2[15]`: 1 always, 2 if built, 3 if shut) and whether the walker is
 coming in (`a3 == 1`); it has **no height term**, and it also lets a further test pass
 (`0x4aae0b`-`0x4aae2b`, slots `+0x400` and `+0x4cc`). Who counts as inside the event
-zone is decided before this function is called. OURS: who stands more than 100 above
-the foot, on the wall, is not stopped. The function is slot `+0x4d4` of CGObjChar, and
+zone is decided before this function: the zone is the gate's own cells, so a walker on
+the wall above never reaches the test (MEASURED: with a navigation mesh the walk stops
+at the cells, `eventShut`, round 1286; `gateStop`'s height is the stand-in without a
+mesh). For blows, an edge with flag 0x80 blocks only when both ends stand on the ground
+(`s:0x98d960`-`s:0x98d983`), which is what `gateBetween`'s height test stands for. The
+function is slot `+0x4d4` of CGObjChar, and
 every COS class and CGObjMob have the same one (READ), so pets, mounts and monsters
 are stopped as players are. The rectangles are in
 `session/fortressgates.go` and `world/structure_world.gd` (MEASURED).
