@@ -7483,6 +7483,17 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1305 — The fortress war's server commands and procedures read, and why a gate doesn't stop anybody on the wall (pull request #95 from Zeidev)
+
+**What.** Notes only. `docs/protocol/siege.md` has the siege dispatcher's cases 0 to 0x1e (READ, jump table
+`s:0x6260f8`), what command 0x0a refuses (`s:0x6341b0`), and what the siege procedures do (MEASURED in a private
+server's copy of the shard DB).
+
+**A gate and the wall above it.** Nobody on the wall is stopped, and that is the original's behaviour, not OURS: the
+zone is the gate's own cells. MEASURED on the real meshes with every zone shut, over the five gates of Jangan and the
+bandit fortress: on the ground 78 to 90 walks a gate were stopped, on the wall 120 to 136 up none of 187 changed. For
+blows an edge with flag 0x80 blocks only when both ends stand on the ground (READ, `s:0x98d960`).
+
 ## Round 1304 — The area banner names the guild that holds the town's fortress (pull request #94 from Zeidev)
 
 **What.** Walking into Jangan or the Hotan Palace, the area banner's third line names the guild that holds the town's
