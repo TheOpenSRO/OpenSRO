@@ -7,7 +7,7 @@ extends SceneTree
 ##   godot4 --headless --path client --script res://scripts/ui/help_pages_test.gd
 
 const PAGES := ["HELP_PLAYING", "HELP_BOT"]
-const LANGUAGES := ["de", "es", "tr"]
+const LANGUAGES := ["de", "es", "ko", "tr"]
 
 var _failures := 0
 

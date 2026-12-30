@@ -307,6 +307,16 @@ static func _is_usable(field: String) -> bool:
 	var trimmed := field.strip_edges()
 	return trimmed != "" and trimmed != "0"
 
+## A text whose letters were lost when its table was written: "?? ??? ??". Its
+## Korean column has 370 (MEASURED, round 1297), no other language one.
+static func _is_lost(field: String) -> bool:
+	if not field.begins_with("??") and not field.contains(" ??"):
+		return false
+	for c in field:
+		if c.unicode_at(0) > 0x7F:
+			return false
+	return true
+
 ## True if a field contains at least one Latin letter -- how the English
 ## column is told apart from numeric ids and from the Korean original.
 static func _has_latin_letter(field: String) -> bool:
@@ -326,11 +336,11 @@ static func _has_latin_letter(field: String) -> bool:
 ## that has the languages' columns, and whatever its letters are; else the
 ## English rule above. A text whose placeholders are not the English one's (some
 ## 60 of 170,000, MEASURED) is passed over too: the callers fill the English
-## text's.
+## text's. So is one whose letters are lost.
 static func _pick_language_column(cols: PackedStringArray, preferred: int) -> String:
 	if preferred != COL_ENGLISH:
 		if cols.size() == GameLanguage.ROW_WIDTH and preferred < cols.size() and _is_usable(cols[preferred]) \
-				and _placeholders(cols[preferred]) == _placeholders(cols[COL_ENGLISH]):
+				and not _is_lost(cols[preferred].strip_edges()) and _placeholders(cols[preferred]) == _placeholders(cols[COL_ENGLISH]):
 			return cols[preferred].strip_edges()
 		preferred = COL_ENGLISH
 	if preferred < cols.size() and _is_usable(cols[preferred]) and _has_latin_letter(cols[preferred]):

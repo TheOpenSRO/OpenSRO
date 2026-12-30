@@ -603,6 +603,7 @@ static func _fit_caption(b: BaseButton) -> void:
 func _open_language_window() -> void:
 	if _busy or _language_window != null:
 		return
+	_languages = _with_a_font(_languages)
 	_language_window = LanguageWindow.new()
 	add_child(_language_window)
 	_language_window.chosen.connect(_on_language_chosen)
@@ -814,6 +815,16 @@ func _text_for(key: String, fallback: String) -> String:
 			return t
 	return fallback
 
+## `languages` without Korean where neither the archive nor the machine has a
+## font for it (round 1297): it would be read as empty boxes. Asked only when
+## needed, since a font is read for it.
+func _with_a_font(languages: PackedStringArray) -> PackedStringArray:
+	var at := languages.find("ko")
+	if at >= 0 and not UiBuilder.new(_media, null).can_write(GameLanguage.name_of("ko")):
+		print("LOGIN: no font with Korean letters: Korean is not offered")
+		languages.remove_at(at)
+	return languages
+
 func _load_text_table() -> UiTextTable:
 	if _media == null:
 		return null
@@ -823,6 +834,8 @@ func _load_text_table() -> UiTextTable:
 	var sw := Time.get_ticks_msec()
 	var data := _media.read_file(entry)
 	_languages = GameLanguage.offered(data)
+	if GameLanguage.code() == "ko":
+		_languages = _with_a_font(_languages)
 	GameLanguage.keep_to(_languages)
 	var table := UiTextTable.parse(data)
 	print("LOGIN: text table read in %d ms" % (Time.get_ticks_msec() - sw))

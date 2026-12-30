@@ -121,6 +121,9 @@ func open(media: Pk2Reader, builder: UiBuilder, text: UiTextTable, languages: Pa
 	for i in languages.size():
 		var row := LanguageRow.new(languages[i], languages[i] == in_use)
 		row.position = Vector2(FIELD.position.x, top + h * i)
+		var face := builder.font_for(row.label.text) if builder != null else null
+		if face != null:
+			row.label.add_theme_font_override("font", face)
 		row.size = Vector2(FIELD.size.x, h)
 		row.picked.connect(_on_picked.bind(languages[i]))
 		window.add_child(row)

@@ -1061,12 +1061,17 @@ fn placeholders(text: &str) -> impl Iterator<Item = u8> + '_ {
     })
 }
 
+/// `_is_lost`: a text whose letters became question marks.
+fn is_lost(t: &str) -> bool {
+    (t.starts_with("??") || t.contains(" ??")) && t.is_ascii()
+}
+
 /// `_pick_language_column`.
 fn pick_language_column<'a>(cols: &[&'a str], mut preferred: usize) -> &'a str {
     if preferred != UI_COL_ENGLISH {
         if cols.len() == UI_LANGUAGES_ROW_WIDTH && preferred < cols.len() {
             let t = strip(cols[preferred]);
-            if !t.is_empty() && t != "0" && placeholders(t).eq(placeholders(cols[UI_COL_ENGLISH])) {
+            if !t.is_empty() && t != "0" && !is_lost(t) && placeholders(t).eq(placeholders(cols[UI_COL_ENGLISH])) {
                 return t;
             }
         }
@@ -1584,10 +1589,10 @@ mod tests {
             (c[0], c[1], c[8], c[width - 1]) = ("1", key, "Save", last);
             c.join("\t")
         };
-        let text = [row("A", "Speichern", 16), row("B", "0", 16), row("C", "저장", 16), row("D", "Speichern", 19)].join("\r\n");
+        let text = [row("A", "Speichern", 16), row("B", "0", 16), row("C", "저장", 16), row("D", "Speichern", 19), row("E", "?? ???", 16), row("F", "HP ??", 16)].join("\r\n");
         let data: Vec<u8> = text.encode_utf16().flat_map(u16::to_le_bytes).collect();
-        assert_eq!(ui_text_rows(&data, 15).unwrap().values, ["Speichern", "Save", "저장", "Save"]);
-        assert_eq!(ui_text_rows(&data, 8).unwrap().values, ["Save"; 4]);
+        assert_eq!(ui_text_rows(&data, 15).unwrap().values, ["Speichern", "Save", "저장", "Save", "Save", "Save"]);
+        assert_eq!(ui_text_rows(&data, 8).unwrap().values, ["Save"; 6]);
         let sig = |t| String::from_utf8(placeholders(t).collect()).unwrap();
         assert_eq!(sig("%d of %02d, 5% off, 100%% %s%lu %"), "ddsd");
         assert_eq!(sig("%%d % d %S 50%iger"), "");

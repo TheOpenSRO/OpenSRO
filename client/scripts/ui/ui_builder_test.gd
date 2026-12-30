@@ -96,6 +96,7 @@ Section = Create,"0,0,200,100","0"
 	_check_section_size_measures_what_is_drawn()
 	_check_text_overrun_follows_alignment()
 	_check_client_rect_style_and_captions()
+	_check_korean_face()
 
 	if _failures == 0:
 		print("ALL PASS")
@@ -103,6 +104,42 @@ Section = Create,"0,0,200,100","0"
 	else:
 		push_error("%d failure(s)" % _failures)
 		quit(1)
+
+## An archive without files, so without fonts.
+class NoFiles extends Pk2Reader:
+	func cache_key() -> String:
+		return "no files"
+	func find_entry(_path: String) -> Entry:
+		return null
+
+func _face_with(letters: String) -> FontFile:
+	var font := FontFile.new()
+	font.fixed_size = 12
+	for c in letters:
+		font.set_glyph_advance(0, 12, c.unicode_at(0), Vector2(8, 0))
+	return font
+
+## Round 1297: Korean is drawn with a face that has its letters, else it is
+## said that none has (the first pictures were all empty boxes).
+func _check_korean_face() -> void:
+	var latin := _face_with("OpenSR")
+	var korean := _face_with("OpenSR한국어")
+	var archive := NoFiles.new()
+	var name := UiBuilder.FONT_NAME_BINARY_DEFAULT
+	UiBuilder._font_cache["no files|%s|en" % name] = [latin, "test"]
+	UiBuilder._font_cache["no files|korean"] = [korean, "test"]
+	GameLanguage.set_for_test("en")
+	var b := UiBuilder.new(archive, null)
+	_check(b.font_at(0) == latin and b.font_for("OpenSRO") == latin, "in English the interface keeps its face")
+	_check(b.font_for("한국어") == korean and b.can_write("한국어"), "a Korean name gets the face with its letters")
+	GameLanguage.set_for_test("ko")
+	_check(UiBuilder.new(archive, null).font_at(0) == korean, "in Korean the whole interface has that face")
+	GameLanguage.set_for_test("en")
+	UiBuilder._font_cache["no files|korean"] = [null, ""]
+	b = UiBuilder.new(archive, null)
+	_check(not b.can_write("한국어") and b.font_for("한국어") == latin, "without such a face it says so")
+	for key in ["no files|%s|en" % name, "no files|%s|ko" % name, "no files|korean"]:
+		UiBuilder._font_cache.erase(key)
 
 ## A window is its frame *plus* anything hanging off it. ifinventory's gold
 ## row sits below the frame's bottom edge, and sizing to the frame alone

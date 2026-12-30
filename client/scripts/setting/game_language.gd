@@ -8,8 +8,8 @@ class_name GameLanguage
 ## other rows is read as before, in English, and offers no choice.
 ##
 ## The languages, their names and columns are those of the files in res://locale
-## (Locale). OURS: which ones there are. Arabic waits for windows that run from
-## right to left, Korean for a face with its letters.
+## (Locale). OURS: which ones there are. Korean (round 1297) is the column at 2.
+## Arabic waits for windows that run from right to left.
 
 const KEY := "language" # in ClientSettings' [ui]
 const ENGLISH := "en"

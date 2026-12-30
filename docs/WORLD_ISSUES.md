@@ -7483,6 +7483,26 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1297 — Korean
+
+**What.** Korean is the fifth language at login: the game's own Korean texts (READ: column 2 of the text tables),
+`client/locale/ko.json` for OpenSRO's windows and messages, and the two help pages. The macro knows the Korean names of
+skills and monsters (MEASURED: 863 and 882, one pair of buffs shares a name).
+
+**The font.** The Korean row names 굴림체 (READ, `UIC_STT_FONTNAME`), GulimChe, which not every machine has. In order: that
+face, the archive's TaeUtum, then the machine's own (`UiBuilder.KOREAN_SYSTEM_FACES`: Gulim, Malgun Gothic, Apple SD Gothic
+Neo, Noto, Nanum; OURS). The current client's archive carries no font files (MEASURED): the first pictures were all empty
+boxes. Where no face has the letters, Korean is not offered at login. In the other languages the name 한국어 in the list
+is drawn with that face too.
+
+**Lost texts.** 370 rows of the Korean column are question marks, their letters lost when the table was written (MEASURED;
+no other language has any). They are shown in English (`UiTextTable._is_lost` and its Rust twin; `NATIVE_API` 8).
+
+**Tests.** `ui_builder_test.gd` (the choice of the face), `game_language_test.gd`, `locale_text_test.gd`, `help_pages_test.gd`,
+the Rust `ui_rows`. None of the 549 labels measured that fits its place in English is too wide in Korean.
+
+**OPEN.** Seen on Linux with NanumGothic, not on Windows or macOS. Arabic waits for windows that run from right to left.
+
 ## Round 1295 — The help in German, Spanish and Turkish; the macro understands names in the player's language
 
 **Reported by nobody, found while translating.** The Macro window lists the character's skills in the language of the

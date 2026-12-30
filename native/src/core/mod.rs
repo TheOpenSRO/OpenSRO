@@ -15,7 +15,8 @@
 /// of it, so a library without it is refused rather than probed.
 /// 7: round 1272: `ui_text_rows` reads another language only where a row has the languages'
 /// columns, and English where that language has no text.
-pub const API: i64 = 7;
+/// 8: round 1297: `ui_text_rows` gives the English text for one whose letters are lost ("?? ???").
+pub const API: i64 = 8;
 
 pub mod ban;
 pub mod blowfish;

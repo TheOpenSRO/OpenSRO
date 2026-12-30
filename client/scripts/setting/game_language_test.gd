@@ -32,6 +32,7 @@ func _initialize() -> void:
 	var data := table([
 		row("K_ALL", full),
 		row("K_PART", {2: "부분", 8: "Only English"}),
+		row("K_LOST", {2: "?? ??? ??", 8: "Readable"}),
 		row("K_BLANK", {8: "Blank there", 12: "  ", 15: ""}),
 		row("K_OLD", {8: "Old row", 15: "Other"}, 19),
 		row("K_FILLED", {8: "%d of %s", 12: "%s: %d", 13: "%d de %s", 15: "Nichts"}),
@@ -39,18 +40,20 @@ func _initialize() -> void:
 		row(GameLanguage.TITLE_KEY, {2: "언어 선택", 8: "Select Language", 12: "Dil seçimi", 13: "Seleccionar idioma", 15: "Sprache wählen"})])
 	var want := {
 		"en": ["Save", "Select Language"], "de": ["Speichern", "Sprache wählen"],
-		"es": ["Guardar", "Seleccionar idioma"], "tr": ["Kaydet", "Dil seçimi"]}
+		"es": ["Guardar", "Seleccionar idioma"], "tr": ["Kaydet", "Dil seçimi"],
+		"ko": ["저장", "언어 선택"]}
 	for c in want:
 		GameLanguage.set_for_test(c)
 		var t := UiTextTable.parse(data)
 		_check(t.get_text("K_ALL") == want[c][0], "%s: its own word (%s)" % [c, t.get_text("K_ALL")])
 		_check(t.get_text(GameLanguage.TITLE_KEY) == want[c][1], "%s: the window's title" % c)
-		_check(t.get_text("K_PART") == "Only English" and t.get_text("K_BLANK") == "Blank there",
+		_check(t.get_text("K_PART") == ("부분" if c == "ko" else "Only English") and t.get_text("K_BLANK") == "Blank there",
 			"%s: a text it lacks is the English one" % c)
+		_check(t.get_text("K_LOST") == "Readable", "%s: a text whose letters are lost is the English one" % c)
 		_check(t.get_text("K_OLD") == "Old row", "%s: a row without the languages reads as before" % c)
 		_check(t.get_text("K_FILLED") == ("%d de %s" if c == "es" else "%d of %s"), "%s: only a text with the English one's placeholders (%s)" % [c, t.get_text("K_FILLED").c_escape()])
 		_check(t.get_text("K_HWAN").begins_with("Berserk"), "%s: Berserk (%s)" % [c, t.get_text("K_HWAN")])
-	_check(GameLanguage.offered(data) == PackedStringArray(["en", "de", "es", "tr"]), "all four are offered: %s" % [GameLanguage.offered(data)])
+	_check(GameLanguage.offered(data) == PackedStringArray(["en", "de", "es", "ko", "tr"]), "all five are offered: %s" % [GameLanguage.offered(data)])
 	_check(GameLanguage.offered(table([row(GameLanguage.TITLE_KEY, {8: "Select Language", 15: "Sprache wählen"})])) == PackedStringArray(["en", "de"]),
 		"a language without texts is not offered")
 	_check(GameLanguage.offered(table([row(GameLanguage.TITLE_KEY, {8: "Select Language", 15: "Sprache wählen"}, 19)])) == PackedStringArray(["en"])

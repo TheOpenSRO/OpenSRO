@@ -1695,6 +1695,17 @@ const FONT_NAME_KEY := "UIC_STT_FONTNAME"
 const FONT_NAME_BINARY_DEFAULT := "굴림체"
 ## The face the disclosed fallback file carries, named so a log reads plainly.
 const FONT_FALLBACK_FAMILY := "Arial"
+## The archive's own face with Korean letters (all 1,357 its texts use,
+## MEASURED, round 1297), for a machine without the one named.
+const FONT_KOREAN_FAMILY := "TaeUtum"
+## An archive without font files (the current client's has none, MEASURED)
+## leaves Korean to the machine: the usual faces of Windows, macOS and Linux.
+## OURS: which ones, and that the first with Korean letters is taken.
+const KOREAN_SYSTEM_FACES := ["Gulim", "Malgun Gothic", "Apple SD Gothic Neo", "AppleGothic",
+	"Noto Sans CJK KR", "Noto Sans KR", "NanumGothic", "UnDotum"]
+const KOREAN_SAMPLE := "한국어"
+## A face named in Korean, by the name its file has.
+const FACE_FILE_NAMES := {"굴림체": "GulimChe", "굴림": "Gulim", "돋움체": "DotumChe", "돋움": "Dotum"}
 
 var _ui_font: FontFile = null
 var _ui_font_source := ""
@@ -1742,7 +1753,7 @@ func _scan_face_name_row() -> String:
 		var line_start := text.rfind("\n", at) + 1
 		var line_end := text.find("\n", at)
 		var line := text.substr(line_start, (line_end if line_end != -1 else text.length()) - line_start)
-		var picked := UiTextTable._pick_language_column(line.strip_edges().split("\t"), UiTextTable.COL_ENGLISH)
+		var picked := UiTextTable._pick_language_column(line.strip_edges().split("\t"), GameLanguage.column())
 		if picked != "":
 			return picked
 		at = text.find("\t" + FONT_NAME_KEY + "\t", at + 1)
@@ -1785,15 +1796,72 @@ func _bundled_fonts() -> Dictionary:
 	return found
 
 func _system_font(face: String) -> FontFile:
+	face = FACE_FILE_NAMES.get(face, face)
 	var path := OS.get_system_font_path(face)
 	if path == "" or not FileAccess.file_exists(path):
 		return null
 	var font := _new_font(FileAccess.get_file_as_bytes(path))
-	# Only the face that was asked for; a fontconfig substitute is not it.
-	if font == null or font.get_font_name().to_lower() != face.to_lower():
+	# Only the face that was asked for; a fontconfig substitute is not it. A
+	# collection (gulim.ttc) holds several.
+	if font == null or not _turn_to_face(font, face):
 		return null
 	_ui_font_source = "system font %s" % path
 	return font
+
+static func _turn_to_face(font: FontFile, face: String) -> bool:
+	for i in font.get_face_count():
+		if i > 0:
+			font.set_face_index(0, i)
+		if font.get_font_name().to_lower() == face.to_lower():
+			return true
+	return false
+
+## The face for `text`: the UI's own, or, for letters it lacks, a Korean one (a
+## language's name in the list of languages).
+func font_for(text: String) -> FontFile:
+	_load_fonts()
+	if _ui_font != null and _has_all(_ui_font, text):
+		return _ui_font
+	var korean := _korean_font()
+	return korean if korean != null and _has_all(korean, text) else _ui_font
+
+## Whether there is a face with all letters of `text`.
+func can_write(text: String) -> bool:
+	var font := font_for(text)
+	return font != null and _has_all(font, text)
+
+## A face with Korean letters: the archive's, else the machine's; null without.
+func _korean_font() -> FontFile:
+	if _media_pk2 == null:
+		return null
+	var key := "%s|korean" % _media_pk2.cache_key()
+	if not _font_cache.has(key):
+		_font_cache[key] = _find_korean_font()
+	return _font_cache[key][0]
+
+func _find_korean_font() -> Array:
+	var bundled: FontFile = _bundled_fonts().get(FONT_KOREAN_FAMILY.to_lower())
+	if bundled != null:
+		return [bundled, "the archive's %s" % FONT_KOREAN_FAMILY]
+	for face: String in KOREAN_SYSTEM_FACES:
+		var path := OS.get_system_font_path(face)
+		if path == "" or not FileAccess.file_exists(path):
+			continue
+		var font := _new_font(FileAccess.get_file_as_bytes(path))
+		if font == null:
+			continue
+		# Another face than the one asked for will do when it has the letters.
+		if not _turn_to_face(font, face):
+			font.set_face_index(0, 0)
+		if _has_all(font, KOREAN_SAMPLE):
+			return [font, "system font %s" % path]
+	return [null, ""]
+
+static func _has_all(font: FontFile, text: String) -> bool:
+	for c in text:
+		if not font.has_char(c.unicode_at(0)):
+			return false
+	return true
 
 func _load_fonts() -> void:
 	if _fonts_loaded:
@@ -1804,7 +1872,7 @@ func _load_fonts() -> void:
 	var face := ui_face_name()
 	# Round 789: the archive's cache_key (its file, plus the AssetArchives set
 	# when packs overlay it) -- a pack may carry fonts of its own.
-	var key := "%s|%s" % [_media_pk2.cache_key(), face.to_lower()]
+	var key := "%s|%s|%s" % [_media_pk2.cache_key(), face.to_lower(), GameLanguage.code()]
 	if _font_cache.has(key):
 		var hit: Array = _font_cache[key]
 		_ui_font = hit[0]
@@ -1820,6 +1888,9 @@ func _load_fonts_uncached(face: String) -> void:
 		_ui_font_source = "bundled in the archive"
 	else:
 		_ui_font = _system_font(face)
+	if GameLanguage.code() == "ko" and (_ui_font == null or not _has_all(_ui_font, KOREAN_SAMPLE)) and _korean_font() != null:
+		_ui_font = _korean_font()
+		_ui_font_source = "'%s' not installed -- %s" % [face, _font_cache["%s|korean" % _media_pk2.cache_key()][1]]
 	if _ui_font == null and bundled.has(FONT_FALLBACK_FAMILY.to_lower()):
 		_ui_font = bundled[FONT_FALLBACK_FAMILY.to_lower()]
 		_ui_font_source = "'%s' not installed -- disclosed fallback %s (%s)" % [face, FONT_FALLBACK_FILE, FONT_FALLBACK_FAMILY]

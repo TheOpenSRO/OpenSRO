@@ -1,5 +1,15 @@
 # Release notes
 
+## v0.1.891 (2026-12-29)
+
+Help in German, Spanish and Turkish, and the macro works in every language
+
+- The Help window's Playing and Macro pages are now in German, Spanish and Turkish.
+- The macro now finds the skills you choose when the game is in German, Spanish or Turkish. Before, it only knew their English names and could not use them.
+- You can write monster and skill names in a macro profile in your own language or in English.
+- More texts are translated, such as "Bot on", Auto-Party and the messages of Go to.
+- Only the game changed. It works with the servers that are running now.
+
 ## v0.1.890 (2026-12-29)
 
 The gifts for new players can be changed while the server runs
@@ -167,11 +177,3 @@ Play in German, Spanish or Turkish
 - The login screen has a globe beside the login window. Click it to choose English, Deutsch, Español or Türkçe. The game changes at once and remembers your choice.
 - Windows, items, skills, quests, monsters and places then use the game's own translations. A text without one stays in English, and so do the texts OpenSRO added itself.
 - Only the client changed; no server update is needed.
-
-## v0.1.871 (2026-12-28)
-
-Fortress war entrances keep to the limit
-
-- When many players go through a fortress entrance at the same moment, no more get in than their side has room for. Before, a rush could put far more inside.
-- For server owners: a new counter, gateway_solo_writes_total, shows which messages are sent on their own. deploy/observability/README.md lists it.
-- Only the server changed; your game works with it as it is.
