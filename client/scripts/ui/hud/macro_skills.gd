@@ -106,7 +106,7 @@ static func _known_row(k: Dictionary) -> Dictionary:
 	return {"label": name, "icon": k.get("icon")}
 
 ## The character's skills: [{"id", "ids" (every level's), "name", "icon",
-## "imbue"}].
+## "imbue", "english" (where another skill has the same name)}].
 var known: Array = []
 ## The lists as the page shows them: attack entries as the profile holds
 ## them (tables), buffs as bare names or ids; and as they were at the start.
@@ -235,9 +235,13 @@ func _list(page: Control, node_name: String, at: Vector2, width: float, count: i
 	list.scroll = scroll
 	return list
 
-## The acquired skill an entry names, or {}.
+## The acquired skill an entry names, or {}: first the one whose own English
+## name it is, where two skills share the name shown.
 func _known_of(entry: Variant) -> Dictionary:
 	var ref := MacroSpecs.skill_ref(entry)
+	for k in known:
+		if String(ref[1]) != "" and String(k.get("english", "")).to_lower() == String(ref[1]).to_lower():
+			return k
 	for k in known:
 		if int(ref[0]) >= 0 and (int(k["id"]) == int(ref[0]) or (k.get("ids", PackedInt64Array()) as PackedInt64Array).has(int(ref[0]))):
 			return k
@@ -282,8 +286,10 @@ func _say(line: String) -> void:
 		_parts.call("say", line)
 
 ## A skill's name as a profile holds it: the English one, which holds in every
-## language; where two skills share this one, as it is.
-static func written_name(name: String) -> String:
+## language; where two skills share this one, `own` (the skill's), or as it is.
+static func written_name(name: String, own := "") -> String:
+	if own != "":
+		return own
 	var english := MacroNames.english(name, MacroNames.skills)
 	return english[0] if english.size() == 1 else name
 
@@ -299,7 +305,7 @@ func add_selected(which: String) -> void:
 		if not _known_of(e).is_empty() and _known_of(e)["id"] == k["id"]:
 			_say(Locale.t("macro.in_list", {"skill": String(k["name"])}))
 			return
-	var name := written_name(String(k["name"]))
+	var name := written_name(String(k["name"]), String(k.get("english", "")))
 	if which == "attack":
 		list.append({"name": name} if name != "" else {"id": int(k["id"])})
 	else:

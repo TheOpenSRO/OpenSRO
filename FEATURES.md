@@ -50,7 +50,7 @@ Create a character and pick a server.
 | Login messages | ✅ Supported | See why login failed, how many attempts remain, or when a ban ends. |
 | Server list | ✅ Supported | See how busy each server is before joining. Crowded and FULL appear in red. |
 | Account registration | ✅ Supported | Create an account from the login screen. |
-| Languages | ✅ Supported | Play in English, German, Spanish, Korean or Turkish, OpenSRO's own windows, messages and help included, and the macro understands names in all five. Click the globe on the login screen to change it. |
+| Languages | ✅ Supported | Play in English, Arabic, German, Spanish, Korean or Turkish, OpenSRO's own windows, messages and help included, and the macro understands names in all six. Click the globe on the login screen to change it. |
 | 3D title screen and intro | ✅ Supported | Fly over the world at startup. Servers can choose the intro, logo and music. |
 | Character select | ✅ Supported | Choose from up to four characters on a 3D stage. |
 | Character create: China | ✅ Supported | Choose a Chinese character and adjust height and build. |

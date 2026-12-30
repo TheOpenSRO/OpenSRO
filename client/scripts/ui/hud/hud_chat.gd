@@ -1518,8 +1518,13 @@ class ChatList extends Control:
 		_laid_width = size.x
 		lines.clear()
 		for m in messages:
+			# Round 1298, OURS: every line of a message that runs right to left
+			# starts at the right.
+			var rtl := RtlText.runs_rtl(String(m["text"]))
 			for l in HudChat.wrap(String(m["text"]), font, font_size, size.x, hanging_indent):
-				lines.append({"text": l, "color": m["color"]})
+				if rtl:
+					l = RtlText.marked(l)
+				lines.append({"text": l, "color": m["color"], "x": maxf(0.0, size.x - RtlText.width(font, l, font_size)) if rtl else 0.0})
 
 	func _draw() -> void:
 		if font == null:
@@ -1537,7 +1542,7 @@ class ChatList extends Control:
 				# The bar is the line's text height (+0x384 unset: 0x639ab0
 				# takes the extent's height, not the pitch).
 				draw_rect(Rect2(0, top, size.x, font.get_height(font_size)), HudChat.argb(HudChat.HOVER_COLOR))
-			var at := Vector2(0, top + ascent)
+			var at := Vector2(float(l.get("x", 0.0)), top + ascent)
 			draw_string(font, at + HudChat.SHADOW_OFFSET, String(l["text"]), HORIZONTAL_ALIGNMENT_LEFT, -1,
 				font_size, Color(0, 0, 0, (l["color"] as Color).a))
 			draw_string(font, at, String(l["text"]), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, l["color"])

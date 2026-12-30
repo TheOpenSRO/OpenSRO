@@ -9,7 +9,7 @@ class_name GameLanguage
 ##
 ## The languages, their names and columns are those of the files in res://locale
 ## (Locale). OURS: which ones there are. Korean (round 1297) is the column at 2.
-## Arabic waits for windows that run from right to left.
+## Arabic (round 1298) runs from right to left: RtlText.
 
 const KEY := "language" # in ClientSettings' [ui]
 const ENGLISH := "en"

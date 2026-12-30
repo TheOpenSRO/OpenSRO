@@ -40,6 +40,11 @@ static func parse(json: String) -> Dictionary:
 	if not data is Dictionary or not data.get("language") is Dictionary or not data.get("texts") is Dictionary:
 		return {}
 	var about: Dictionary = data["language"]
+	if RtlText.any(str(about.get("name", ""))):
+		for part in ["texts", "server_texts"]:
+			var texts: Dictionary = data.get(part, {})
+			for key in texts:
+				texts[key] = RtlText.marked(str(texts[key]))
 	return {"name": str(about.get("name", "")), "column": int(about.get("game_text_column", 0)),
 		"texts": data["texts"], "game_texts": data.get("game_texts", {}),
 		"server_texts": data.get("server_texts", {}), "patterns": _patterns(data.get("server_texts", {}))}

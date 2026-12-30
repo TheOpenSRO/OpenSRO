@@ -713,9 +713,11 @@ func _key(k: InputEventKey) -> bool:
 	match code:
 		KEY_LEFT, KEY_RIGHT:
 			# One character, with Shift or Ctrl too; the mark goes.
+			# In a text from right to left the next character is on the left.
 			var at := caret_column
 			deselect()
-			caret_column = clampi(at + (1 if code == KEY_RIGHT else -1), 0, text.length())
+			var onward := (code == KEY_RIGHT) != RtlText.runs_rtl(text)
+			caret_column = clampi(at + (1 if onward else -1), 0, text.length())
 			return true
 		KEY_HOME, KEY_END:
 			deselect()

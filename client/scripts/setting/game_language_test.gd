@@ -28,7 +28,7 @@ static func table(rows: Array) -> PackedByteArray:
 	return ("\r\n".join(PackedStringArray(rows)) + "\r\n").to_utf16_buffer()
 
 func _initialize() -> void:
-	var full := {2: "저장", 8: "Save", 12: "Kaydet", 13: "Guardar", 15: "Speichern"}
+	var full := {2: "저장", 8: "Save", 12: "Kaydet", 13: "Guardar", 14: "حفظ", 15: "Speichern"}
 	var data := table([
 		row("K_ALL", full),
 		row("K_PART", {2: "부분", 8: "Only English"}),
@@ -37,11 +37,11 @@ func _initialize() -> void:
 		row("K_OLD", {8: "Old row", 15: "Other"}, 19),
 		row("K_FILLED", {8: "%d of %s", 12: "%s: %d", 13: "%d de %s", 15: "Nichts"}),
 		row("K_HWAN", {8: "Hwan mode", 15: "Hwan Modus"}),
-		row(GameLanguage.TITLE_KEY, {2: "언어 선택", 8: "Select Language", 12: "Dil seçimi", 13: "Seleccionar idioma", 15: "Sprache wählen"})])
+		row(GameLanguage.TITLE_KEY, {2: "언어 선택", 8: "Select Language", 12: "Dil seçimi", 13: "Seleccionar idioma", 14: "اختر اللغة", 15: "Sprache wählen"})])
 	var want := {
 		"en": ["Save", "Select Language"], "de": ["Speichern", "Sprache wählen"],
 		"es": ["Guardar", "Seleccionar idioma"], "tr": ["Kaydet", "Dil seçimi"],
-		"ko": ["저장", "언어 선택"]}
+		"ko": ["저장", "언어 선택"], "ar": ["حفظ", "اختر اللغة"]}
 	for c in want:
 		GameLanguage.set_for_test(c)
 		var t := UiTextTable.parse(data)
@@ -53,7 +53,7 @@ func _initialize() -> void:
 		_check(t.get_text("K_OLD") == "Old row", "%s: a row without the languages reads as before" % c)
 		_check(t.get_text("K_FILLED") == ("%d de %s" if c == "es" else "%d of %s"), "%s: only a text with the English one's placeholders (%s)" % [c, t.get_text("K_FILLED").c_escape()])
 		_check(t.get_text("K_HWAN").begins_with("Berserk"), "%s: Berserk (%s)" % [c, t.get_text("K_HWAN")])
-	_check(GameLanguage.offered(data) == PackedStringArray(["en", "de", "es", "ko", "tr"]), "all five are offered: %s" % [GameLanguage.offered(data)])
+	_check(GameLanguage.offered(data) == PackedStringArray(["en", "ar", "de", "es", "ko", "tr"]), "all six are offered: %s" % [GameLanguage.offered(data)])
 	_check(GameLanguage.offered(table([row(GameLanguage.TITLE_KEY, {8: "Select Language", 15: "Sprache wählen"})])) == PackedStringArray(["en", "de"]),
 		"a language without texts is not offered")
 	_check(GameLanguage.offered(table([row(GameLanguage.TITLE_KEY, {8: "Select Language", 15: "Sprache wählen"}, 19)])) == PackedStringArray(["en"])
@@ -70,8 +70,13 @@ func _initialize() -> void:
 		print("no native reader here")
 	else:
 		var values: PackedStringArray = native["values"]
-		_check(values[0] == "Speichern" and values[1] == "Only English" and values[2] == "Blank there" and values[3] == "Old row",
-			"the native reader reads the same: %s" % [values])
+		var here := UiTextTable.parse(data)
+		var want_rows := {"K_ALL": "Speichern", "K_PART": "Only English", "K_LOST": "Readable", "K_BLANK": "Blank there", "K_OLD": "Old row"}
+		var same := values.size() == here._strings.size()
+		for key: String in want_rows:
+			var at := (native["keys"] as PackedStringArray).find(key)
+			same = same and at >= 0 and values[at] == want_rows[key]
+		_check(same, "the native reader reads the same: %s" % [values])
 
 	# The window: a click on a language takes it, and closes.
 	var w := LanguageWindow.new()

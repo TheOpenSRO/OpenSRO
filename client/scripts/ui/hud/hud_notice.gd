@@ -423,6 +423,8 @@ static func bold_width(font: Font, bold: Font, s: String, px: int) -> float:
 		return bold.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 	if font == null:
 		return 0.0
+	if RtlText.any(s):
+		return RtlText.width(font, s, px) + 1.0
 	var w := 0.0
 	for ch in s:
 		w += font.get_char_size(ch.unicode_at(0), px).x + 1.0
@@ -436,6 +438,10 @@ static func draw_bold(on: CanvasItem, font: Font, bold: Font, at: Vector2, s: St
 		on.draw_string(bold, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, px, color)
 		return
 	if font == null:
+		return
+	if RtlText.any(s):
+		on.draw_string(font, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, px, color)
+		on.draw_string(font, at + Vector2(1, 0), s, HORIZONTAL_ALIGNMENT_LEFT, -1, px, color)
 		return
 	var x := at.x
 	for ch in s:

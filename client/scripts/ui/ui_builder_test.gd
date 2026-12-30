@@ -127,7 +127,7 @@ func _check_korean_face() -> void:
 	var archive := NoFiles.new()
 	var name := UiBuilder.FONT_NAME_BINARY_DEFAULT
 	UiBuilder._font_cache["no files|%s|en" % name] = [latin, "test"]
-	UiBuilder._font_cache["no files|korean"] = [korean, "test"]
+	UiBuilder._font_cache["no files|for ko"] = [korean, "test"]
 	GameLanguage.set_for_test("en")
 	var b := UiBuilder.new(archive, null)
 	_check(b.font_at(0) == latin and b.font_for("OpenSRO") == latin, "in English the interface keeps its face")
@@ -135,10 +135,10 @@ func _check_korean_face() -> void:
 	GameLanguage.set_for_test("ko")
 	_check(UiBuilder.new(archive, null).font_at(0) == korean, "in Korean the whole interface has that face")
 	GameLanguage.set_for_test("en")
-	UiBuilder._font_cache["no files|korean"] = [null, ""]
+	UiBuilder._font_cache["no files|for ko"] = [null, ""]
 	b = UiBuilder.new(archive, null)
 	_check(not b.can_write("한국어") and b.font_for("한국어") == latin, "without such a face it says so")
-	for key in ["no files|%s|en" % name, "no files|%s|ko" % name, "no files|korean"]:
+	for key in ["no files|%s|en" % name, "no files|%s|ko" % name, "no files|for ko"]:
 		UiBuilder._font_cache.erase(key)
 
 ## A window is its frame *plus* anything hanging off it. ifinventory's gold

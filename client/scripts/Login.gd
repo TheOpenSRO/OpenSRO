@@ -815,14 +815,15 @@ func _text_for(key: String, fallback: String) -> String:
 			return t
 	return fallback
 
-## `languages` without Korean where neither the archive nor the machine has a
-## font for it (round 1297): it would be read as empty boxes. Asked only when
+## `languages` without those whose letters no font of the archive or the machine
+## has (round 1297): they would be read as empty boxes. Asked only when
 ## needed, since a font is read for it.
 func _with_a_font(languages: PackedStringArray) -> PackedStringArray:
-	var at := languages.find("ko")
-	if at >= 0 and not UiBuilder.new(_media, null).can_write(GameLanguage.name_of("ko")):
-		print("LOGIN: no font with Korean letters: Korean is not offered")
-		languages.remove_at(at)
+	for code: String in UiBuilder.SCRIPT_FACES:
+		var at := languages.find(code)
+		if at >= 0 and not UiBuilder.new(_media, null).can_write(GameLanguage.name_of(code)):
+			print("LOGIN: no font with the letters of '%s': it is not offered" % code)
+			languages.remove_at(at)
 	return languages
 
 func _load_text_table() -> UiTextTable:
@@ -834,7 +835,7 @@ func _load_text_table() -> UiTextTable:
 	var sw := Time.get_ticks_msec()
 	var data := _media.read_file(entry)
 	_languages = GameLanguage.offered(data)
-	if GameLanguage.code() == "ko":
+	if UiBuilder.SCRIPT_FACES.has(GameLanguage.code()):
 		_languages = _with_a_font(_languages)
 	GameLanguage.keep_to(_languages)
 	var table := UiTextTable.parse(data)

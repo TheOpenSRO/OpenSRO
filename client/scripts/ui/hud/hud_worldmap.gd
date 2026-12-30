@@ -1116,8 +1116,11 @@ class SignText extends Control:
 		shadow = has_shadow
 		bold_face = HudNotice.bold_file(f) if bold else null
 		text_width = 0.0
-		for ch in text:
-			text_width += advance(ch)
+		if RtlText.any(text):
+			text_width = RtlText.width(bold_face if bold_face != null else font, text, px) + (1.0 if bold and bold_face == null else 0.0)
+		else:
+			for ch in text:
+				text_width += advance(ch)
 		var h := font.get_height(px) if font != null else float(px)
 		var pad := 1.0 if shadow else 0.0
 		size = Vector2(text_width + pad, h + pad)
@@ -1140,6 +1143,12 @@ class SignText extends Control:
 		var y := face.get_ascent(px)
 		var x := 0.0
 		var black := Color(0, 0, 0, color.a)
+		if RtlText.any(text):
+			for dx: float in [0.0, 1.0] if bold and bold_face == null else [0.0]:
+				if shadow:
+					draw_string(face, Vector2(dx + 1.0, y + 1.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, black)
+				draw_string(face, Vector2(dx, y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, color)
+			return
 		for ch in text:
 			if shadow:
 				_glyph(ch, Vector2(x + 1.0, y + 1.0), black)

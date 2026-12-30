@@ -389,8 +389,59 @@ func layout(items: Array, width: int) -> Array:
 			if rest != "":
 				line = _new_line(out, line)
 				x = 0
+	_right_to_left(out)
 	_align(out, limit)
 	return out
+
+## Round 1298 (READ, 0x51d8e0 of the current client): in a text that runs right
+## to left each line ends at the right edge of the widest one, and its pieces
+## follow each other leftwards; neighbouring pieces of other letters keep their
+## own order.
+func _right_to_left(out: Array) -> void:
+	var all := ""
+	for line: Dictionary in out:
+		for r: Dictionary in line["runs"]:
+			all += str(r["text"])
+	if not RtlText.any(all):
+		return
+	var widest := 0
+	for line: Dictionary in out:
+		# The blank a line was wrapped at would push its first letter out.
+		if not (line["runs"] as Array).is_empty():
+			var last: Dictionary = (line["runs"] as Array).back()
+			last["text"] = str(last["text"]).rstrip(" ")
+		# A line may be wrapped before a word of other letters.
+		for r: Dictionary in line["runs"]:
+			r["text"] = RtlText.marked(str(r["text"]))
+		line["w"] = _line_width(line)
+		widest = maxi(widest, int(line["w"]))
+	for line: Dictionary in out:
+		var runs: Array = line["runs"]
+		var w := int(line["w"])
+		var mixed := false
+		for r: Dictionary in runs:
+			mixed = mixed or RtlText.any(str(r["text"]))
+		if mixed:
+			var i := 0
+			while i < runs.size():
+				var j := i
+				if not RtlText.any(str(runs[i]["text"])):
+					while j + 1 < runs.size() and not RtlText.any(str(runs[j + 1]["text"])):
+						j += 1
+				var from := int(runs[i]["x"])
+				var to := int(runs[j + 1]["x"]) if j + 1 < runs.size() else w
+				for k in range(i, j + 1):
+					runs[k]["x"] = w - to + int(runs[k]["x"]) - from
+				i = j + 1
+		if int(line["align"]) == TAG_LEFT:
+			for r: Dictionary in runs:
+				r["x"] = int(r["x"]) + widest - w
+
+func _line_width(line: Dictionary) -> int:
+	var w := 0
+	for r: Dictionary in line["runs"]:
+		w = maxi(w, int(r["x"]) + int(r.get("w", 0)) + int(text_width(str(r["text"]), int(r["style"]))))
+	return w
 
 func _new_line(out: Array, line: Dictionary) -> Dictionary:
 	var next := {"y": int(line["y"]) + int(line["h"]) + LINE_MARGIN, "h": 0, "runs": [],
@@ -407,9 +458,7 @@ func _align(out: Array, limit: int) -> void:
 		var align := int(line["align"])
 		if align == TAG_LEFT or (line["runs"] as Array).is_empty():
 			continue
-		var last: Dictionary = line["runs"][(line["runs"] as Array).size() - 1]
-		var w := int(last["x"]) + int(last.get("w", 0)) + int(text_width(str(last["text"]), int(last["style"])))
-		var slack := limit - w
+		var slack := limit - _line_width(line)
 		var dx := slack / 2 if align == TAG_CENTER else slack
 		for r: Dictionary in line["runs"]:
 			r["x"] = int(r["x"]) + dx
@@ -419,6 +468,8 @@ func _align(out: Array, limit: int) -> void:
 ## the first) breaks after the last space before it, or before it when there
 ## was none. All of `s` when it fits.
 func wrap_index(s: String, style: int, room: int) -> int:
+	if RtlText.any(s):
+		return _wrap_shaped(s, style, room)
 	var sum := 0.0
 	var after_space := -1
 	for i in s.length():
@@ -429,6 +480,22 @@ func wrap_index(s: String, style: int, room: int) -> int:
 		if s[i] == " ":
 			after_space = i + 1
 	return s.length()
+
+## wrap_index for joined letters, whose width only the drawn text has.
+func _wrap_shaped(s: String, style: int, room: int) -> int:
+	if text_width(s, style) <= float(room):
+		return s.length()
+	var cut := 0
+	var at := s.find(" ")
+	while at >= 0 and text_width(s.substr(0, at), style) <= float(room):
+		cut = at + 1
+		at = s.find(" ", at + 1)
+	if cut > 0:
+		return cut
+	var n := 1
+	while n < s.length() and text_width(s.substr(0, n + 1), style) <= float(room):
+		n += 1
+	return n
 
 ## A glyph's advance (no kerning: 0x8b3910 sums the glyph records'). Each
 ## character is shaped alone, so a glyph the face lacks -- the quest texts'
@@ -444,6 +511,10 @@ func advance(ch: String, style: int) -> float:
 	return font.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 
 func text_width(s: String, style: int) -> float:
+	if RtlText.any(s):
+		var bold := (style & STYLE_BOLD) != 0
+		return RtlText.width(bold_face if bold and bold_face != null else font, s, font_size) \
+			+ (1.0 if bold and bold_face == null else 0.0)
 	var w := 0.0
 	for ch in s:
 		w += advance(ch, style)
@@ -553,6 +624,10 @@ func _draw_text(at: Vector2, text: String, bold: bool, colour: Color) -> void:
 	var style := STYLE_BOLD if bold else 0
 	var face: Font = bold_face if bold and bold_face != null else font
 	var x := at.x
+	if RtlText.any(text):
+		for dx: float in [0.0, 1.0] if bold and bold_face == null else [0.0]:
+			draw_string(face, at + Vector2(dx, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, colour)
+		return
 	for ch in text:
 		draw_string(face, Vector2(x, at.y), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, colour)
 		if bold and bold_face == null:

@@ -70,6 +70,9 @@ static func parse(data: PackedByteArray, lang_col: int = -1, keep_first: bool = 
 	for key in replaced:
 		if _out._strings.has(key):
 			_out._strings[key] = str(replaced[key])
+	if lang_col == GameLanguage.column_of("ar"):
+		for key in _out._strings:
+			_out._strings[key] = RtlText.of_table(_out._strings[key])
 	ParseProfile.add("text.ui_table", _pp)
 	return _out
 

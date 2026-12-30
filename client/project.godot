@@ -64,6 +64,12 @@ file_logging/max_log_files=10
 ; Option window's Full screen choice and applies it.
 window/size/enable_toggle_fullscreen_shortcut=false
 
+[internationalization]
+
+; Round 1298: windows are never mirrored, whatever the computer's language
+; (1 = left to right). The original mirrors none for Arabic either; Godot would.
+rendering/root_node_layout_direction=1
+
 [rendering]
 
 ; Forward+ (Vulkan) is the default from round 693 (the user, 2026-10-02:

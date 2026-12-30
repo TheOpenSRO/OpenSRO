@@ -63,6 +63,15 @@ func _initialize() -> void:
 	_check(MacroSkills.written_name("Schlag zu") == "Strike Smash" and MacroSkills.written_name("Seelenkunst") == "Seelenkunst",
 		"a picked skill is written in English, a shared name as it is")
 
+	# Two skills of one name: each is written and found by its own English one.
+	var own := MacroNames.shared_names(skills)
+	_check(own == {"SN_SKILL_C": "Soul Art", "SN_SKILL_D": "Spirit Art"}, "the skills that share a name: %s" % own)
+	page.known = [{"id": 9, "ids": PackedInt64Array([9]), "name": "Seelenkunst", "english": "Soul Art"},
+		{"id": 11, "ids": PackedInt64Array([11]), "name": "Seelenkunst", "english": "Spirit Art"}]
+	_check(MacroSkills.written_name("Seelenkunst", "Spirit Art") == "Spirit Art" and page._known_of("spirit art").get("id") == 11
+		and page._known_of({"name": "Soul Art"}).get("id") == 9 and page._known_of("Seelenkunst").get("id") == 9,
+		"a picked skill of a shared name is that one alone")
+
 	MacroNames.read(null)
 	_check(not MacroNames.skills.is_empty(), "without an archive what was read stays")
 	GameLanguage.set_for_test("en")

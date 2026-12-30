@@ -98,7 +98,10 @@ static func _inline(text: String) -> String:
 		if c == "`":
 			var close := text.find("`", i + 1)
 			if close > i:
-				out += _escape(text.substr(i + 1, close - i - 1))
+				var code := text.substr(i + 1, close - i - 1)
+				# Its signs stay with its letters in a text from right to left.
+				var mark := RtlText.LEFT_MARK if RtlText.any(text) and not RtlText.any(code) else ""
+				out += mark + _escape(code) + mark
 				i = close + 1
 				continue
 		elif c == "[":

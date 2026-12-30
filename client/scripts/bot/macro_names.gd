@@ -15,6 +15,9 @@ const MONSTER := "SN_MOB_"
 ## where two skills share one name), only where they differ.
 static var skills := {}
 static var monsters := {}
+## The key of a skill whose name another shares -> its own English name (round
+## 1298: 21 pairs in Arabic).
+static var shared := {}
 static var _language := GameLanguage.ENGLISH
 
 ## Reads the names of the language in use from `archive`, once for a language.
@@ -25,12 +28,15 @@ static func read(archive) -> void:
 	_language = code
 	skills = {}
 	monsters = {}
+	shared = {}
 	if code == GameLanguage.ENGLISH:
 		return
 	var t0 := Time.get_ticks_usec()
 	var entry = ObjectLoader.find_file(archive, SKILL_TABLE)
 	if entry != null:
-		add(archive.read_file(entry), SKILL, skills)
+		var table: PackedByteArray = archive.read_file(entry)
+		add(table, SKILL, skills)
+		shared = shared_names(table)
 	for path in ItemTableReader.object_name_paths(archive):
 		entry = ObjectLoader.find_file(archive, path)
 		if entry != null:
@@ -46,7 +52,7 @@ static func add(table: PackedByteArray, prefix: String, into: Dictionary) -> voi
 		# A skill's own name, not its descriptions.
 		if not key.begins_with(prefix) or key.contains("_TT_") or key.contains("_STUDY") or key.ends_with("_DESC"):
 			continue
-		var here := str(shown[key]).strip_edges().to_lower()
+		var here := RtlText.plain(str(shown[key])).strip_edges().to_lower()
 		var there := str(english.get(key, "")).strip_edges()
 		if here == "" or there == "" or here == there.to_lower():
 			continue
@@ -55,8 +61,19 @@ static func add(table: PackedByteArray, prefix: String, into: Dictionary) -> voi
 			names.append(there)
 			into[here] = names
 
+## The own English names of the skills that share theirs with another.
+static func shared_names(table: PackedByteArray) -> Dictionary:
+	var out := {}
+	var shown := UiTextTable.parse(table)._strings
+	var own := UiTextTable.parse(table, UiTextTable.COL_ENGLISH)._strings
+	for key: String in shown:
+		if key.begins_with(SKILL) and own.has(key) and english(str(shown[key]), skills).size() > 1:
+			out[key] = str(own[key]).strip_edges()
+	return out
+
 ## The English names of `name`; itself where the languages do not differ.
 static func english(name: String, of: Dictionary) -> PackedStringArray:
+	name = RtlText.plain(name)
 	return of.get(name.strip_edges().to_lower(), PackedStringArray([name]))
 
 ## Whether two names are one skill's, each in the language in use or in English.

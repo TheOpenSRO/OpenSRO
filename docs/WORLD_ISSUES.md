@@ -7483,6 +7483,40 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1298 — Arabic, from right to left
+
+**What.** Arabic is the sixth language at login: the game's own Arabic texts (READ: column 14 of the text tables; 5,358 of
+the interface's 6,944 rows have one, the others stay English), `client/locale/ar.json`, and the two help pages.
+
+**Right to left (READ in the current client, whose Arabic sets one flag that 21 functions ask for).** No window is
+mirrored; only the text parts ask. A text is ordered from right to left (0x51f120), and the lines of a longer one end at
+the right edge of the widest (0x51d8e0). A single label keeps its layout's place. So here: `RtlText` tells which texts
+run that way; Labels of several lines are aligned to the right (`UiBuilder._watch_node`); `PmlText` lays a line's pieces out
+leftwards; what drew letter by letter (notices, map signs, `PmlText`) draws such a text whole, since its letters join. The
+project fixes the layout to left to right: Godot would mirror every window on a computer set to Arabic or Hebrew.
+A text list that makes its own scroll bar has it on the left there (0x53f7e0); ours take their windows' bars, which stay.
+OURS: a chat line that runs right to left starts at the right; the arrow keys of an edit follow the letters.
+
+**The texts.** A text that begins with a Latin word or a number still runs right to left: such texts get a mark (U+200F)
+when a table is read, and a `/command` keeps its slash in front (U+200E). 147 of the 732 pairs of brackets
+are typed as they look, ")text(" (MEASURED); those are turned round (`RtlText.of_table`).
+
+**The font.** The Arabic row names Arial (READ). `UiBuilder.SCRIPT_FACES` now holds, for Korean and Arabic, the archive's
+face, the machine's usual ones (OURS: Arial, Tahoma, Segoe UI, Geeza Pro, Noto, DejaVu Sans) and the letters asked for.
+
+**The macro.** 21 pairs of skills share one Arabic name, such as Healing and Recovery (MEASURED; one pair in Korean).
+Picked in the Macro window, both went to the library. `MacroNames.shared` has each one's own English name, and the window
+writes and finds that. A shared name typed by hand still means both.
+
+**Tests.** `rtl_text_test.gd`, `macro_names_test.gd` (shared names), `game_language_test.gd`, `locale_text_test.gd`, `help_pages_test.gd`.
+Of the 549 labels measured 27 are too wide in Arabic only; four of them wrap, the short ones are cut and show the whole
+text under the mouse, as in the other languages.
+
+**Round 1297's check.** `game_language_test.gd` held the native reader's rows by their place; the row that round added moved
+them, and only GitHub's job with the native library loaded saw it. It now looks a row up by its key. Both rounds ship in v0.1.892.
+
+**OPEN.** Seen on Linux, not on Windows or macOS. No native speaker has read our texts.
+
 ## Round 1297 — Korean
 
 **What.** Korean is the fifth language at login: the game's own Korean texts (READ: column 2 of the text tables),

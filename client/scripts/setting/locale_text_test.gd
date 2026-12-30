@@ -32,7 +32,7 @@ static func scripts(dir: String, out: PackedStringArray) -> PackedStringArray:
 
 func _initialize() -> void:
 	var all := Locale.languages()
-	_check(all.has("en") and all.has("de") and all.has("es") and all.has("tr") and all.has("ko"), "the languages: %s" % [all.keys()])
+	_check(all.has("en") and all.has("de") and all.has("es") and all.has("tr") and all.has("ko") and all.has("ar"), "the languages: %s" % [all.keys()])
 	var en: Dictionary = all["en"]["texts"]
 	for code in all:
 		var texts: Dictionary = all[code]["texts"]
