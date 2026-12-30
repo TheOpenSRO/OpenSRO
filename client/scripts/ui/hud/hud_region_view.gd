@@ -48,8 +48,12 @@ class_name HudRegionView
 ## loads textzonename.txt with the other text tables). The description and
 ## third line are blanked when their text is exactly "xxx" (`0xd81d38`,
 ## compared with length 3). A fortress town's third line is replaced by
-## UIIT_MSG_FORTRESS_TOWN_GUILD_NAME with the owning guild (OPEN here: this
-## client keeps no fortress data, so the line keeps its `_03` text).
+## UIIT_MSG_FORTRESS_TOWN_GUILD_NAME (`Occupying Guild [%s-%s]`) with the guild
+## and its master (READ). The town's code is the fortress's through the table
+## built from `siegefortressreward.txt` (FORTRESS_JANGAN -> RN_CH_JANGAN,
+## FORTRESS_HOTAN -> RN_OA_OASISKINGDOM, FORTRESS_CONSTANTINOPLE ->
+## RN_EU_CONSTANTINOPLE; the Bandit Fortress has no town, "xxx"). A fortress
+## the client has no row for keeps its `_03` line (OURS).
 ##
 ## **Timing (READ).** The fade (0x6552f0) is linear, truncated to a byte:
 ## alpha = from * (1 - t) + to * t over 0.5 s (`0xe1b7e0`). vslot_012
@@ -149,6 +153,17 @@ var _since_set := -1
 ## so a banner raised under it is held and starts -- fade, hold and all --
 ## the frame the screen lifts.
 var covered := Callable()
+
+## A fortress town's third line names the guild that holds it (READ 0x665d00):
+## the town's code is its fortress's, the names come from the fortress list.
+## The codes are the ones `siegefortressreward.txt` gives each fortress's town.
+const FORTRESS_TOWNS := {"RN_CH_JANGAN": 1, "RN_OA_OASISKINGDOM": 3, "RN_EU_CONSTANTINOPLE": 4}
+## The fortress town `code`'s [guild, master] from the list, null when the
+## client has no row for it (World3D sets it; null: no fortress data). OURS:
+## without a row the town keeps its own `_03` line.
+var town_names := Callable()
+## A UIIT_ message's text (World3D's _resolve_any_text; null: the fallback).
+var text_lookup := Callable()
 var _held := false
 
 var _title_layer: Control
@@ -267,6 +282,9 @@ func show_code(code: String) -> void:
 	title = _text(code + "_01")
 	line2 = _blank_xxx(_text(code + "_02"))
 	line3 = _blank_xxx(_text(code + "_03"))
+	var held_line := _fortress_line(code)
+	if held_line != "":
+		line3 = held_line
 	if _is_covered():
 		# Held until the loading screen lifts (see `covered`).
 		_held = true
@@ -304,6 +322,23 @@ func _text(key: String) -> String:
 
 static func _blank_xxx(s: String) -> String:
 	return "" if s == "xxx" else s
+
+## 0x665d00's fortress line: a fortress town replaces its `_03` line with
+## UIIT_MSG_FORTRESS_TOWN_GUILD_NAME and the guild's name and its master. ""
+## when it is no fortress town, or the client has no row for the fortress.
+## A row with empty names gives `Occupying Guild [-]`, as the original does.
+func _fortress_line(code: String) -> String:
+	if not FORTRESS_TOWNS.has(code) or not town_names.is_valid():
+		return ""
+	var names = town_names.call(code)
+	if not (names is Array):
+		return ""
+	var line := "Occupying Guild [%s-%s]"
+	if text_lookup.is_valid():
+		var t := String(text_lookup.call("UIIT_MSG_FORTRESS_TOWN_GUILD_NAME", line))
+		if t != "":
+			line = t
+	return line % [String(names[0]), String(names[1])]
 
 func _start_fade(from: int, to: int) -> void:
 	_fade_from = from

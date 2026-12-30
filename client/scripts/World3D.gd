@@ -3419,6 +3419,11 @@ func _try_initialize_pk2_ui() -> void:
 	ui_control.add_child(_hud_region)
 	_hud_region.setup(_ui_builder)
 	_hud_region.covered = func() -> bool: return _loading_screen != null
+	_hud_region.text_lookup = _resolve_any_text
+	_hud_region.town_names = func(code: String) -> Variant:
+		var id: int = int(HudRegionView.FORTRESS_TOWNS.get(code, 0))
+		var row = NetClient.fortress.rows.get(id, null)
+		return null if row == null else [String(row.get("guild", "")), String(row.get("master", ""))]
 	# The world's set-up runs the same test for the region it starts in
 	# (0x786f30 at 0x787609, READ), which may have loaded before the HUD.
 	if _zone_region.x >= 0:

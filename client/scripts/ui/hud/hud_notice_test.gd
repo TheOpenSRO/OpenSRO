@@ -51,6 +51,7 @@ func _initialize() -> void:
 		await _region_rule_checks(region)
 		_region_timing_checks(region)
 		_region_layout_checks(region)
+		_region_fortress_checks(region)
 	_world_checks()
 	if _failures == 0:
 		print("ALL PASS")
@@ -172,6 +173,9 @@ func _region_codes_bytes() -> PackedByteArray:
 		"1\t25002\tRN_TEST_FIELD\t",
 		"1\t25003\txxx\txxx",
 		"0\t25004\tRN_TEST_OFF\t",
+		"1\t25005\tRN_CH_JANGAN\t",
+		"1\t25006\tRN_OA_OASISKINGDOM\t",
+		"1\t25007\tRN_FORT_JANGAN\t",
 		"1\t25000\tRN_TEST_DUP\t",
 		"1\t\tRN_TEST_NOID\t",
 	]
@@ -190,6 +194,15 @@ func _zone_texts() -> UiTextTable:
 		"1\tRN_TEST_FIELD_01\tk\t0\t0\t0\t0\t0\tTest Field\tTest Field",
 		"1\tRN_TEST_FIELD_02\txxx\t0\t0\t0\t0\t0\txxx\txxx",
 		"1\tRN_TEST_FIELD_03\tk\t0\t0\t0\t0\t0\tLv 10 ~ 20\tLv 10 ~ 20",
+		"1\tRN_FORT_JANGAN_01\tk\t0\t0\t0\t0\t0\tJangan Fortress\tJangan Fortress",
+		"1\tRN_FORT_JANGAN_02\txxx\t0\t0\t0\t0\t0\txxx\txxx",
+		"1\tRN_FORT_JANGAN_03\tk\t0\t0\t0\t0\t0\tLv 1 ~ 10\tLv 1 ~ 10",
+		"1\tRN_CH_JANGAN_01\tk\t0\t0\t0\t0\t0\tJangan\tJangan",
+		"1\tRN_CH_JANGAN_02\txxx\t0\t0\t0\t0\t0\txxx\txxx",
+		"1\tRN_CH_JANGAN_03\tk\t0\t0\t0\t0\t0\tLv 1 ~ 10\tLv 1 ~ 10",
+		"1\tRN_OA_OASISKINGDOM_01\tk\t0\t0\t0\t0\t0\tHotan\tHotan",
+		"1\tRN_OA_OASISKINGDOM_02\txxx\t0\t0\t0\t0\t0\txxx\txxx",
+		"1\tRN_OA_OASISKINGDOM_03\tk\t0\t0\t0\t0\t0\tLv 1 ~ 10\tLv 1 ~ 10",
 	]
 	var text := "\r\n".join(PackedStringArray(rows)) + "\r\n"
 	var data := PackedByteArray([0xFF, 0xFE])
@@ -203,7 +216,7 @@ func _region_code_checks(s: Script) -> void:
 	_check(not codes.has(25003), "an \"xxx\" code is not kept (0x844310)")
 	_check(not codes.has(25004), "a service-0 row is not kept")
 	_check(codes.get(25000) == "RN_TEST_TOWN", "the first row of an id wins (a map insert)")
-	_check(codes.size() == 3, "no row without a region id (got %d codes)" % codes.size())
+	_check(codes.size() == 6, "no row without a region id (got %d codes)" % codes.size())
 
 func _region_view(s: Script) -> Control:
 	var v: Control = s.new()
@@ -280,6 +293,33 @@ func _region_layout_checks(s: Script) -> void:
 	_check(String(c["ART_DDJ"]) == "interface\\game\\area_deco.ddj", "the art is ginterface.txt's area_deco.ddj")
 	v.free()
 
+## 0x665d00: a fortress town's third line names its guild and its master.
+func _region_fortress_checks(s: Script) -> void:
+	var names := func(code: String) -> Variant:
+		match code:
+			"RN_CH_JANGAN": return ["Zeidev", "Master"]
+			"RN_OA_OASISKINGDOM": return ["", ""]
+		return null
+	var lookup := func(key: String, fallback: String) -> String:
+		return "Occupying Guild [%s-%s]" if key == "UIIT_MSG_FORTRESS_TOWN_GUILD_NAME" else fallback
+	var v := _region_view(s)
+	v.set("town_names", names)
+	v.set("text_lookup", lookup)
+	v.call("enter_region", 25005)
+	_check(v.get("line3") == "Occupying Guild [Zeidev-Master]",
+		"a fortress town's third line names its guild and its master (0x665d00)")
+	v.call("enter_region", 25006)
+	_check(v.get("line3") == "Occupying Guild [-]", "a fortress nobody holds is shown with empty names")
+	v.call("enter_region", 25007)
+	_check(v.get("line3") == "Lv 1 ~ 10", "an RN_FORT_ code keeps its own _03 line")
+	v.free()
+	var w := _region_view(s)
+	w.set("town_names", func(_code: String) -> Variant: return null)
+	w.set("text_lookup", lookup)
+	w.call("enter_region", 25005)
+	_check(w.get("line3") == "Lv 1 ~ 10", "a fortress the client has no row for keeps its _03 line (OURS)")
+	w.free()
+
 func _world_checks() -> void:
 	var src := FileAccess.get_file_as_string(WORLD_PATH)
 	var at := src.find("func _update_zone_label_for_region(")
@@ -289,6 +329,8 @@ func _world_checks() -> void:
 	_check(src.contains("_hud_region.setup(_ui_builder)"), "World3D builds the area banner")
 	_check(src.contains("_hud_region.covered = func() -> bool: return _loading_screen != null"),
 		"and holds it while the loading screen is up")
+	_check(src.contains("_hud_region.town_names = "),
+		"and names the guild that holds a fortress town")
 	var routed := true
 	for k in ["gm_notice", "recall_point", "unique", "level_up"]:
 		if not src.contains("_show_banner(\"%s\"" % k):

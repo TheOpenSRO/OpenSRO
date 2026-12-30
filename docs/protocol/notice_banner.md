@@ -108,7 +108,13 @@ black at the text's alpha, then the glyph in its colour. `0x8b2290` samples poin
 - **Texts** `0x665d00`: code + `_01` (`0xda10ac`) -> title (child 1), + `_02` -> line 2 (child 0xb),
   + `_03` -> line 3 (child 0xc), through the text manager `0x8c9bb0` (textzonename.txt). Lines 2
   and 3 are blanked when the text is exactly `xxx` (`0xd81d38`, length 3). A fortress town's line 3
-  becomes UIIT_MSG_FORTRESS_TOWN_GUILD_NAME with the owner guild (not built: no fortress data).
+  becomes UIIT_MSG_FORTRESS_TOWN_GUILD_NAME (`Occupying Guild [%s-%s]`) with the holding guild and
+  its master (`0x939f70`, `0x93a250`). The town's code is the fortress's through the table filled
+  from `siegefortressreward.txt` (`0x8cb7e0`, then `0x517710`; MEASURED: FORTRESS_JANGAN ->
+  RN_CH_JANGAN, FORTRESS_HOTAN -> RN_OA_OASISKINGDOM, FORTRESS_CONSTANTINOPLE ->
+  RN_EU_CONSTANTINOPLE; the Bandit Fortress is `xxx`). A fortress nobody holds is formatted with
+  empty names; one the client has no row for keeps its `_03` line (OURS). Built in
+  `HudRegionView._fortress_line`.
 - **Timing.** The fade `0x6552f0`: alpha = trunc(from * (1 - t) + to * t) over 0.5 s. vslot_012
   `0x6656f0` starts the fade out (255 -> 0, 0.5 s) once more than 3000 ms have passed since the texts
   were set (`+0x388`). The fade's end (`0x652850`) hides the window when its target alpha is 0.

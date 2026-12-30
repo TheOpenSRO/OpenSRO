@@ -21,8 +21,14 @@ rounds 1055-1075). Its OPEN points are kept in that document; the ones worth pic
       `#TARGET` / `#BSR` / `#EFFECT` / `#SOUND` rows (`structure_wear1075_test`).
 - [x] When the original's upgrade time starts again after a lost war: when the owner changes
       (round 1266; READ in a private server's copy of the shard DB, siege.md).
-- [ ] Whether a monster drops the blacksmiths' hammers (no known table names one).
+- [x] Whether a monster drops the blacksmiths' hammers — MEASURED (2026-12-30) in a private
+      server's copy of the shard DB's drop tables: none of the 14
+      `ITEM_FORT_FORTRESS_HAMMER_/AXE_06..12` rows is referenced by
+      `_RefMonster_AssignedItemDrop`, `_RefMonster_AssignedItemRndDrop` (through
+      `_RefDropItemGroup`) or `_RefDropItemAssign`.
 - [ ] Gate collision: who stands more than 100 above the foot (on the wall) is not stopped (OURS).
+      READ again 2026-12-30 (`s:0x4aac00`): the original's test is the event's type and the
+      walker's coming-in bit alone — no height term at all (`docs/protocol/siege.md`).
       Pets, mounts and monsters stop at shut gates (`cosLeg`/`doorStop`, and `monsterAI.startLeg`);
       blows are blocked by a gate's line in any state (`gateBetween`, round 1263: the static mesh
       flag, as `siege.md` "Blows through a gate" reads).
@@ -3055,8 +3061,8 @@ What round 703 read and built is in `docs/protocol/notice_banner.md`: CIFNotify'
 CIFStretchWnd lays it out (the fill over the text, the 40 x 8 fades outside it), the bold notice
 text, and CIFRegionView's area banner from regioncode.txt and textzonename.txt.
 
-- **The fortress town's third line** (`0x665d00`: UIIT_MSG_FORTRESS_TOWN_GUILD_NAME with the owning
-  guild) is not built: this client keeps no fortress data, so the line keeps its `_03` text.
+- [x] **The fortress town's third line** (`0x665d00`: UIIT_MSG_FORTRESS_TOWN_GUILD_NAME with the owning
+  guild) — `HudRegionView._fortress_line`, the code names the fortress (INFERRED); `hud_notice_test`.
 - **The weight-600 face** is the system's bold file of the UI face when it has one (arialbd.ttf on
   Windows and macOS), else GDI's simulated bold drawn by hand: each glyph at x and x + 1, its
   advance one pixel wider (OURS as code). The face asked for is the archive's Arial
