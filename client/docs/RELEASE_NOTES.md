@@ -1,5 +1,23 @@
 # Release notes
 
+## v0.1.897 (2026-12-30)
+
+Copy and paste in the chat
+
+- Paste into the chat with Ctrl+V or Shift+Insert, on a Mac with Cmd+V. A text of several lines becomes one line, and nothing is sent before you press Enter.
+- Ctrl+C copies the line you are typing, Ctrl+X cuts it and Ctrl+A marks it.
+- Right-click a message in the chat to copy all of it. A left click still starts a whisper.
+- This works in the chat line and in the window for a message to all players.
+- Only the game changed. It works with the servers that are running now.
+
+## v0.1.896 (2026-12-30)
+
+Dead monsters no longer stay standing
+
+- In rare cases a monster killed just as you came near it stayed on your screen, and could not be attacked. It now always falls.
+- For server owners with OpenFilter's `shared_links`: the server puts more messages into each send. In a test with 10,000 players over four links, sending took it about 15% less processor time, with no added delay.
+- Only the server changed. Your v0.1.895 game works with it as it is.
+
 ## v0.1.895 (2026-12-30)
 
 Lights and glows no longer vanish when partly covered
@@ -160,22 +178,4 @@ Names stand in the world again
 - The same goes for titles, guild lines and crests, job and party marks, and the names of dropped items.
 - This works with the Vulkan and Direct3D 12 renderer (Forward+). With the OpenGL one (Compatibility), a name still shows or hides as a whole, but it now stays when any part of it is in the clear, even if the character is hidden.
 - The Auto Run action writes its sentence again instead of "world.auto_run" (since v0.1.875).
-- Only the client changed; no server update is needed.
-
-## v0.1.877 (2026-12-28)
-
-Appoint a new party master
-
-- The party leader can hand the party to another member: click the member's row in the party window, press Appoint Party master and confirm. An entry in party matching goes along to the new leader.
-- The party window's buttons sit where the original has them now: Invite, Set, Party match and Appoint in one even row.
-- This needs an updated server. On an older one the Appoint button stays grey.
-
-## v0.1.876 (2026-12-28)
-
-Long texts shown whole under the mouse, and more hover help
-
-- A label, column header or button whose text is too long now ends in dots, and pointing at it shows the whole text. English works like the other languages now: "Purpose" and "Member" in party matching, and long entries in the collection book such as Togui Village.
-- Pointing at Party match in the party window shows its key, also when you have changed it.
-- An empty equipment or avatar slot says what goes in it: Head, Chest, Shield, Ring and so on. The shield slot says Arrows/Bolts while you hold a bow or a crossbow.
-- More hover help from the original: the pet window's tabs, the stall's title and greeting buttons, the friend and guild help marks, and the macro window's Options buttons.
 - Only the client changed; no server update is needed.
