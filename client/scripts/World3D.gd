@@ -11753,8 +11753,7 @@ var _monster_plate_basis := Vector3.ZERO
 
 ## A player's name colour: white (READ, c:0x9cfd50 FUN_009c1920(0xffffffff)
 ## for a player in no PK state; the hostile, PK, party and GM colours are
-## its other branches). Round 811; the pale NAME_PLATE_COLOUR was ours (an NPC's
-## is NPC_NAME_COLOUR from round 848).
+## its other branches).
 const PLAYER_NAME_COLOUR := Color(1.0, 1.0, 1.0)
 
 func _monster_name_look(label: Label3D) -> void:
@@ -11961,19 +11960,11 @@ func _set_plate_bold(label: Label3D, on: bool) -> void:
 const NAME_PLATE_CLEARANCE_FRACTION := 0.12
 const NAME_PLATE_PIXEL_SIZE := 0.0004
 const NAME_PLATE_COLOUR := Color(1.0, 0.94, 0.72)
-## Round 848 (lane R), READ: an NPC's name is white. The name's text item
-## (ICharactor +0x12c, made by FUN_008b4f30 at 0x9c23ae) starts at the
-## constructor's 0xffffffff (FUN_008b46d0); the setters of its colour are
-## FUN_009c1920 (add ecx, 0x12c -> 0x8b2b70), called for players, guards,
-## the party and COS (0x9c7930, 0x9cfd50, 0x9dcf00), and four direct calls
-## of 0x8b2b70 on +0x12c: a COS's 0xffffff55 (CICCos::vslot_025, 0x9c637f),
-## an item's (CIItem::vslot_025, 0x9e212a), and 0xff9ed0ff in 0x9d164b /
-## 0x9d19ef -- only for a CICNPC (IsKindOf 0xef1ac4, "CICNPC" at 0xde2a18)
-## whose spawn carries its own name string (+0x110, its length +0x124 not 0;
-## flag bit 1 of the spawn byte +0x4fc, 0x9d15a0). An NPC named by its
-## object's own text -- every NPC OpenSRO places -- is white. Before round
-## 848 the NPC name was drawn in NAME_PLATE_COLOUR (OURS).
-const NPC_NAME_COLOUR := Color(1.0, 1.0, 1.0)
+## READ: 0x009d153c fills an empty name from the localized text before
+## 0x009d15a0 reads any override. At 0x009d19ef every named CICNPC gets
+## 0xff9ed0ff. The NPC spawn path handles TypeID 1/2/2, including static
+## models. Players, monsters and siege relations have their own colours.
+const NPC_NAME_COLOUR := Color(0x9e / 255.0, 0xd0 / 255.0, 1.0)
 const NAME_PLATE_OUTLINE := 8
 const NAME_PLATE_OUTLINE_COLOUR := Color(0.0, 0.0, 0.0, 0.85)
 ## Names follow their visible owners unless the player requests a shorter range.
@@ -40382,10 +40373,9 @@ func _reset_walk_for_entry() -> void:
 ##   - WM_RBUTTONUP, armed, over a CICUser (FUN_0077b5e0): the player is
 ##     selected (FUN_00778650 + 0x7045) and the menu opens, its top-left at
 ##     the cursor.
-## The name box is filled by the select reply's target-window update, and
-## the select request is not sent for a player already selected with the
-## target window up (0x78f5f0) -- so the box stays empty then (INFERRED from
-## those two READ steps).
+## The original updates the name box on the select reply (0x699e74).
+## OURS: fill it from the clicked body on every open. Reopening the menu
+## on the same player needs no new selection and gets no new reply.
 var _target_menu: TargetMenu = null
 var _target_menu_armed := false
 var _target_menu_press := Vector2.ZERO
@@ -40403,10 +40393,10 @@ func _target_menu_right_button(pressed: bool, at: Vector2) -> void:
 	if who.is_empty():
 		return
 	var id := int(who["id"])
-	var already := _selected_character == id and _hud_target != null and _hud_target.visible
+	var target_name := String(who["name"])
 	if _selected_character != id:
-		_select_character(id, String(who["name"]))
-	_open_target_menu(at, "" if already else String(who["name"]))
+		_select_character(id, target_name)
+	_open_target_menu(at, target_name)
 
 ## The player under the cursor: the first body the click's pick meets
 ## (monsters and other players, as _pick_character), if it is a player.

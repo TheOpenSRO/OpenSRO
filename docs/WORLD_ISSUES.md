@@ -7483,6 +7483,41 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1307 — Blue NPC names and the right-click menu
+
+**READ, NPCs.** Round 848 missed the name lookup in the common character reader. In the
+older client, CICNPC's spawn at 0x009d46c0 calls slot 0x5c before 0x88. At 0x009d153c,
+an empty name takes the localized text for the object's name key (0x008c9bb0, write to
++0x110 at 0x009d1581). The optional spawn string at 0x009d15a0 can replace that name.
+In the final slot 0x6c, a nonempty name and the CICNPC class check at 0x009d19ef give
+the name item 0xff9ed0ff. The newer client's equivalent is 0x009dec66 to 0x009deca4.
+The guard subclass has a subsequent colour pass at 0x009d4069. Ordinary NPCs keep
+the blue. The client's NPC spawn path already separates TypeID 1/2/2 from other
+objects. Both skinned and static models use that path. An unnamed NPC gets no label.
+
+**READ, target menu.** The original sends the player name to child 8 at 0x00699e74
+during a target update. Round 832 inferred an empty box when selection was skipped
+and passed an empty string whenever the same player and target window were still up.
+**OURS.** Use the name from the picked player on every open. A repeat click leaves the
+current selection in place. The menu's actions, position and five-pixel drag limit stay
+as they were.
+
+**MEASURED.** The submitted image has 992 pixels of #9ed0ff in the left herbalist label.
+In two clients in Jangan the fully covered glyph pixels changed from white to #9ed0ff
+and the ordinary player name stayed white. At the same mouse position the old menu
+showed the player name once, then three empty headers. The same four opens now show
+the name every time. The menu test also switches players, opens near a corner and
+checks the text in child 8 and the selection count.
+
+After a world re-entry two more right clicks also showed the name. All 543 client suites passed.
+
+**Performance in Jangan.** 40,000 frames per build, RX 7600, 1280×720, Forward+.
+
+| Build | Frame (ms) | Entry (ms) | Longest work frame (ms) | Frames over 100 ms |
+| --- | ---: | ---: | ---: | ---: |
+| v0.1.899 | 2.48 | 6408 | 682 | 2 |
+| Round 1307 | 2.47 | 6361 | 691 | 2 |
+
 ## Round 1306 — NPC names and circular quest markers
 
 The names over the two seated storage keepers floated far above their heads. The old placement added

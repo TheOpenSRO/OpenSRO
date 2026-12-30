@@ -18,7 +18,7 @@ extends SceneTree
 ## - The image-code window's explanation (READ, CIFPML): built from its record
 ##   (a holder with the record and a PmlText in its FontColor / HAlign), and
 ##   CIFPML's VAlign: the content moved down by half the room left.
-## - NPC_NAME_COLOUR is white (READ).
+## - The ordinary player name stays white when NPC names use blue.
 ##
 ## NEGATIVE (fails before lane R): the theme had no default size (16), the
 ## version line had no size and was left / top aligned, the name label was
@@ -48,8 +48,8 @@ func _initialize() -> void:
 	await _name_label()
 	await _captcha_explain()
 	var world := load("res://scripts/World3D.gd") as GDScript
-	_check(world != null and world.get_script_constant_map().get("NPC_NAME_COLOUR") == Color(1, 1, 1),
-		"an NPC's name is white (READ)")
+	_check(world != null and world.get_script_constant_map().get("PLAYER_NAME_COLOUR") == Color.WHITE,
+		"an ordinary player name stays white")
 	if _failures == 0:
 		print("ALL PASS")
 	else:

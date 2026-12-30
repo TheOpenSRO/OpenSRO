@@ -188,6 +188,7 @@ func _archive() -> void:
 	menu.chosen.connect(func(id: int) -> void: chosen.append(id))
 	menu.button(TargetMenu.ID_TRACE).pressed.emit()
 	_check(chosen == [TargetMenu.ID_TRACE] and not menu.visible, "a button hides it and reports itself")
+	_reopen_menu(menu)
 	menu.queue_free()
 	# Round 834: entries of OpenSRO's own after Trace.
 	var more := TargetMenu.new()
@@ -210,3 +211,37 @@ func _archive() -> void:
 	_check(again.build(builder) and again.size == Vector2(102, 142), "the cached file is left as it was: the plain menu is 102 x 142 again")
 	more.queue_free()
 	again.queue_free()
+
+## The menu can reopen without a selection reply. Stub only the pick and
+## selection side effects, keeping the real press, release and name box.
+func _reopen_menu(menu: TargetMenu) -> void:
+	var script := GDScript.new()
+	script.source_code = """
+extends "res://scripts/World3D.gd"
+var picked := {"id": 42, "name": "Bram"}
+var selections := 0
+func _object_point(at: Vector2) -> Vector2:
+	return at
+func _player_under_cursor(_at: Vector2) -> Dictionary:
+	return picked
+func _select_character(id: int, _name: String) -> void:
+	_selected_character = id
+	_hud_target.show()
+	selections += 1
+"""
+	_check(script.reload() == OK and script.can_instantiate(), "target menu test world loads")
+	if not script.can_instantiate():
+		return
+	var w = script.new()
+	w._target_menu = menu
+	w._hud_target = HudTarget.new()
+	var box := TwoDtBuilder.find_path(menu._root, [TargetMenu.ID_NAME])
+	for who in ["Bram", "Bram", "Lina", "Lina"]:
+		w.picked = {"id": 42 if who == "Bram" else 43, "name": who}
+		var at := Vector2(300, 200) if who == "Bram" else Vector2(1160, 550)
+		w._target_menu_right_button(true, at)
+		w._target_menu_right_button(false, at)
+		_check(menu.visible and TwoDtBuilder.text_of(box) == who, "right click shows %s even on a repeated selection" % who)
+	_check(w.selections == 2, "only a changed player needs another selection")
+	w._hud_target.free()
+	w.free()

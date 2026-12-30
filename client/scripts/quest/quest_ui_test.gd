@@ -168,6 +168,9 @@ func _test_npc_height() -> void:
 		info.size = sample[0]
 		world.call("_npc_overhead", holder, "Keeper", info, sample[1])
 		var plate := holder.get_node_or_null("Name") as Label3D
+		_check(plate != null and plate.modulate.to_html() == "9ed0ffff"
+			and plate.get_meta(GameOptions.PLATE_META) == GameOptions.Plate.NPC,
+			"a named NPC gets the original blue, independent of size or quest state")
 		_check(plate != null and is_equal_approx(plate.position.y, sample[2])
 			and is_equal_approx(QuestMarks.height_of(holder), sample[2] - 2.0),
 			"NPC name and mark use the same body height for size %s" % sample[0])
