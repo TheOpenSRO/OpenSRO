@@ -621,6 +621,19 @@ func monsterWireLock(sess *gateway.Session) *sync.Mutex {
 // physically crossed a cell line. A player without a view uses its current
 // position. The before/after union on a hit must include both kinds.
 func monsterWatchers(hub *world.Hub, monsters *combat.Hub, m combat.Monster) []world.Entity {
+	v := aoiFor(monsters)
+	if v != nil {
+		// Pin one view generation across the lookup. Reconcile snapshots
+		// the world before taking v.mu. No sends under either lock.
+		v.mu.RLock()
+		defer v.mu.RUnlock()
+	}
+	return monsterWatchersLocked(v, hub, m)
+}
+
+// monsterWatchersLocked is monsterWatchers with v.mu held for reading (v nil:
+// no area-of-interest runtime).
+func monsterWatchersLocked(v *monsterAOI, hub *world.Hub, m combat.Monster) []world.Entity {
 	if hub == nil {
 		return nil
 	}
@@ -628,14 +641,7 @@ func monsterWatchers(hub *world.Hub, monsters *combat.Hub, m combat.Monster) []w
 	if m.Structure {
 		return structureWatchers(hub, m.Zone, cell)
 	}
-	v := aoiFor(monsters)
 	var candidates []world.Entity
-	if v != nil {
-		// Pin one view generation across the lookup. Reconcile snapshots
-		// the world before taking v.mu. No sends under either lock.
-		v.mu.RLock()
-		defer v.mu.RUnlock()
-	}
 	if v != nil && v.world == hub {
 		views := v.watchers[cell]
 		ids := make([]uint64, len(views))
@@ -717,9 +723,18 @@ func damageMonsterWatched(hub *world.Hub, monsters *combat.Hub, id, attacker int
 }
 
 func damageRollWatched(hub *world.Hub, monsters *combat.Hub, id, attacker int64, settle func(int) int) (updated combat.Monster, died, ok bool, watchers []world.Entity, hits []combat.Hit) {
+	// No view moves between the two lookups (round 1303): one that came onto
+	// the monster after the first and left it before the second was in neither,
+	// and its client kept the dead monster standing. A step holds the same lock
+	// before the hub's, so the order is the one there is.
+	v := aoiFor(monsters)
+	if v != nil {
+		v.mu.RLock()
+		defer v.mu.RUnlock()
+	}
 	var before []world.Entity
 	if m, alive := monsters.Get(id); alive {
-		before = monsterWatchers(hub, monsters, m)
+		before = monsterWatchersLocked(v, hub, m)
 	}
 	updated, died, ok, hits = monsters.ApplyRolledDamage(id, attacker, settle)
 	if !ok {
@@ -728,5 +743,5 @@ func damageRollWatched(hub *world.Hub, monsters *combat.Hub, id, attacker int64,
 	if died {
 		noteMonsterCorpse(updated, time.Now()) // for a Mask of the Monster (round 1152)
 	}
-	return updated, died, ok, unionWatchers(before, monsterWatchers(hub, monsters, updated)), hits
+	return updated, died, ok, unionWatchers(before, monsterWatchersLocked(v, hub, updated)), hits
 }

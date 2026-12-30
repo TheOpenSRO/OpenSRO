@@ -7483,6 +7483,31 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1303 — No monster left standing dead, and fuller writes on the shared link
+
+**FIXED: a killed monster could stay standing on a client (MEASURED in a test, rare).** A killing blow is told to
+who had the monster in view before it and to who has it in view after it (round 656). A view that came onto the
+monster after the first lookup, and was off it again before the second, was in neither list: the client had been sent
+the monster, heard of no death, and the leave its view move owed did not name a monster that was gone. The stress test
+of the area of interest met it once on a loaded machine; with the two lookups held 0 to 2 ms apart and eight killers
+it came in 2 runs of 13. Now no view moves from the first lookup to the second: `damageRollWatched` holds the views'
+lock for reading over the blow, in the order a monster step takes the two locks. The removals without a death (a
+monster that walks into a town, quest monsters, caravan thieves, dismissed guards) had the same gap between lookup and
+removal and go through `removeWatched`. Test: `TestNoViewMovesDuringABlow` fails without the hold.
+
+**OURS: a shared link gathers what is ready before it writes.** The first message for an idle link woke the writer,
+which wrote it alone while the rest of the same burst was still being queued. The writer now lets every goroutine that
+is ready to run go first, once, and then writes all there is (`proxylink.go`). There is no timer in it: with nobody
+else ready it writes at once. MEASURED in a test: 1,000 messages from 50 senders took 1,000 writes, now 60 at most.
+Test: `TestALinkGathersWhatIsReady`.
+
+MEASURED with the gateway alone and OpenFilter before it, 10,000 connections, packets of 100 bytes, means of four
+runs, processor cores of the server before and after: at 100,000 packets a second 0.58 to 0.50 over four links, 0.51 to
+0.47 over two, 0.46 to 0.45 over one; at 200,000 a second 1.02 to 0.87, 0.89 to 0.81, 0.79 to 0.77. The time to the
+player is the same within the spread (median 0.4 and 0.7 ms, 99 of 100 within 1.8 and 13.8 ms).
+
+**OPEN.** What it saves with ten thousand players in the world, where the game itself runs beside it, is not measured.
+
 ## Round 1301 — A glow is covered only where something stands before it
 
 **Reported.** Lights and particle effects go out completely when they are partly covered.

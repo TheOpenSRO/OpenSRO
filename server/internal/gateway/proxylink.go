@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net"
 	"os"
+	"runtime"
 	"sync"
 	"time"
 
@@ -138,7 +139,10 @@ type proxyLink struct {
 	waiting []*linkConn
 }
 
-// write is the link's writer: all that is queued, in one write.
+// write is the link's writer: all that is queued, in one write. Whoever queues
+// the first frame has it run next, before the others that are about to queue
+// theirs; so it lets every goroutine that is ready go first, once. It waits
+// for nothing: with nobody ready it goes straight on.
 func (l *proxyLink) write() {
 	defer close(l.written)
 	var spare []byte
@@ -146,6 +150,11 @@ func (l *proxyLink) write() {
 		l.mu.Lock()
 		for len(l.out) == 0 && l.err == nil && !l.last {
 			l.wake.Wait()
+		}
+		if l.err == nil && !l.last {
+			l.mu.Unlock()
+			runtime.Gosched()
+			l.mu.Lock()
 		}
 		if l.err != nil || len(l.out) == 0 {
 			l.mu.Unlock()

@@ -61,4 +61,5 @@ error: they crossed the close.
 With a connection for each player, every message to every player is a write in the
 server and a read in the proxy. On a link, what all its players are sent while the
 last write is under way leaves in the next one. Nothing is held back for that: an
-idle link writes at once.
+idle link lets the goroutines that are ready to run queue what they have, once
+(round 1303), and writes, with no timer in it.

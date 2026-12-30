@@ -98,8 +98,7 @@ func (a *monsterAI) removeIfInTown(m combat.Monster, placed bool) bool {
 	// the reconcile -- the monster is no longer in the hub to be named in
 	// its lost cells -- and would keep a ghost body. damageMonsterWatched
 	// takes a death's watchers before and after the blow for the same reason.
-	watchers := a.watchersOf(cell)
-	gone, removed := a.monsters.Remove(m.ID)
+	gone, watchers, removed := a.removeWatched(m.ID, cell)
 	if !removed {
 		return false
 	}
@@ -146,13 +145,29 @@ func (a *monsterAI) logTownPlaced() {
 	a.townPlaced = 0
 }
 
-// watchersOf is the sessions whose window holds cell now: the area of
-// interest's watcher index when it runs, else the zone's players by the cell
-// each stands in -- deliver's two recipient rules.
-func (a *monsterAI) watchersOf(cell combat.Cell) []*gateway.Session {
-	if v := aoiFor(a.monsters); v != nil {
-		return v.appendWatchers(nil, cell)
+// removeWatched takes monster id, filed under cell, out of the hub and answers
+// whose window held it. No view moves between the two (round 1303): one that
+// came onto the monster after the lookup had been sent it and would be named
+// nowhere.
+func (a *monsterAI) removeWatched(id int64, cell combat.Cell) (gone combat.Monster, watchers []*gateway.Session, removed bool) {
+	v := aoiFor(a.monsters)
+	if v == nil {
+		watchers = a.watchersOf(cell)
+		gone, removed = a.monsters.Remove(id)
+		return gone, watchers, removed
 	}
+	v.mu.RLock()
+	defer v.mu.RUnlock()
+	for _, view := range v.watchers[cell] {
+		watchers = append(watchers, view.sess)
+	}
+	gone, removed = a.monsters.Remove(id)
+	return gone, watchers, removed
+}
+
+// watchersOf is the zone's players who stand near cell: whom a push goes to
+// without the area of interest's runtime.
+func (a *monsterAI) watchersOf(cell combat.Cell) []*gateway.Session {
 	if a.world == nil {
 		return nil
 	}

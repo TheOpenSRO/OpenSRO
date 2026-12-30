@@ -312,9 +312,12 @@ func TestQuestUniqueDeath(t *testing.T) {
 }
 
 func TestQuestPlayerKill(t *testing.T) {
-	w := startRuleWorld(t, nil)
-	region, _, _ := regionLocalOf(w.me().Zone, w.me().Pos)
-	w.q.Missions = []quest.Mission{{Type: quest.MissionKillPlayer, Count: 2, Kill: &quest.PlayerKill{Region: region, Level: 5, Jobs: []int{2}}}}
+	// Where startQuestWorld puts Aria. The quest is whole before the server
+	// reads it.
+	region, _, _ := regionLocalOf("jangan", world.Position{X: 50})
+	w := startRuleWorld(t, func(q *quest.Quest) {
+		q.Missions = []quest.Mission{{Type: quest.MissionKillPlayer, Count: 2, Kill: &quest.PlayerKill{Region: region, Level: 5, Jobs: []int{2}}}}
+	})
 	w.start()
 	v := world.Entity{CharacterID: 99, Level: 5, Zone: w.me().Zone, Pos: w.me().Pos}
 	questOnPlayerKill(w.ctx, w.me(), v, 1)

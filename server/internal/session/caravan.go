@@ -360,8 +360,7 @@ func (a *monsterAI) removeLocked(id int64) bool {
 		return true
 	}
 	cell := combat.CellOf(m.Zone, m.X, m.Z)
-	watchers := a.watchersOf(cell)
-	gone, removed := a.monsters.Remove(id)
+	gone, watchers, removed := a.removeWatched(id, cell)
 	if !removed {
 		return true
 	}

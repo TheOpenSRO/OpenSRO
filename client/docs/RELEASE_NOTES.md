@@ -1,5 +1,14 @@
 # Release notes
 
+## v0.1.895 (2026-12-30)
+
+Lights and glows no longer vanish when partly covered
+
+- The glow of a lamp, burner or teleport gate stays when a post, an arch or a person covers part of it. Before, the whole glow went out as soon as its middle was covered, or left the screen.
+- Nothing glows through walls: what stands in front covers exactly what is behind it.
+- The sun's flare fades step by step behind a roof or a tree. Before, it went out at once.
+- Only the game changed. It works with the servers that are running now.
+
 ## v0.1.894 (2026-12-29)
 
 Thousands of players over a few connections
@@ -169,13 +178,4 @@ Long texts shown whole under the mouse, and more hover help
 - Pointing at Party match in the party window shows its key, also when you have changed it.
 - An empty equipment or avatar slot says what goes in it: Head, Chest, Shield, Ring and so on. The shield slot says Arrows/Bolts while you hold a bow or a crossbow.
 - More hover help from the original: the pet window's tabs, the stall's title and greeting buttons, the friend and guild help marks, and the macro window's Options buttons.
-- Only the client changed; no server update is needed.
-
-## v0.1.875 (2026-12-28)
-
-OpenSRO's own texts in German, Spanish and Turkish
-
-- Everything OpenSRO adds to the game now follows your language: the macro window and its settings, the extra options and their explanations, the login, download and update messages, the character PIN, shop and skill messages, the chat commands and most messages from the server.
-- All these texts are in one file for each language (client/locale). Adding a language, or changing any text of the game, only needs an edit there.
-- The help pages, the debug tools and the macro's own log are still in English.
 - Only the client changed; no server update is needed.
