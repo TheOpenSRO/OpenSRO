@@ -426,16 +426,41 @@ static var pass_headless := false
 ## MultiMesh and texture (held, so neither is freed before the frame is
 ## drawn), the particle count, the mesh as a triangle list, the node's
 ## Direct3D blend factors, culling, the depth test (off for a glow draw:
-## READ, FUN_00c43100) and the push constants.
-func pass_items(items: Array, planes: Array, eye: Vector3, display_pass) -> void:
+## READ, FUN_00c43100) and the push constants. Returns the box they draw in,
+## in the world, or an empty one when none is in view.
+##
+## Round 1301: an item is kept and handed over again until something in it
+## changes -- a town's lamps stand still, and a hundred of them are in view
+## at night. Items are never written to again: the render thread reads them.
+func pass_items(items: Array, planes: Array, display_pass) -> AABB:
 	if not _pass_draws:
-		return
+		return AABB()
+	var state := [draw_updates, _glow_alpha, _glow_on, glow_bias, global_transform, _draws.size()]
+	if state != _pass_state:
+		_pass_state = state
+		_make_pass_items(display_pass)
+	if _pass_whole.is_empty() or not WorldAmbientFx.box_in_view(_pass_box, planes):
+		return AABB()
+	if _pass_whole.size() <= 4:
+		items.append_array(_pass_whole)
+		return _pass_box
+	for it in _pass_whole:
+		if WorldAmbientFx.box_in_view(it[4], planes):
+			items.append(it)
+	return _pass_box
+
+## The effect's items as they are now, whether in view or not, and the box
+## round them.
+func _make_pass_items(display_pass) -> void:
+	_pass_whole = []
+	_pass_box = AABB()
 	var counts := PackedInt32Array()
 	var native := sim is EfpSimNative and (sim as EfpSimNative).is_native()
 	if native:
 		counts = (sim as EfpSimNative).draw_counts()
 	if _pass_static.size() != _draws.size():
 		_pass_static.resize(_draws.size())
+		_pass_kept.resize(_draws.size())
 	for di in _draws.size():
 		var mmi := _draws[di][1] as MultiMeshInstance3D
 		var mm := mmi.multimesh
@@ -447,23 +472,35 @@ func pass_items(items: Array, planes: Array, eye: Vector3, display_pass) -> void
 		if n <= 0 or mm.mesh == null:
 			continue
 		var xf := mmi.global_transform
-		var box: AABB = xf * (_draw_boxes[di] if di < _draw_boxes.size() else DRAW_AABB)
-		if not WorldAmbientFx.box_in_view(box, planes):
-			continue
-		var stat = _pass_static[di]
-		if stat == null:
-			stat = _pass_static_of(di, display_pass, xf)
-			if stat == null:
-				continue
-			_pass_static[di] = stat
+		var local: AABB = _draw_boxes[di] if di < _draw_boxes.size() else DRAW_AABB
 		var glow := _glow_on and _glow_materials.has(mmi.material_override)
-		var pc := EfpDisplayPass.transform_bytes(xf)
-		pc.append_array(EfpDisplayPass.tail_bytes((stat as Dictionary)["ops"], clampi(_glow_alpha, 0, 255) if glow else 255,
-			-5 if glow or EfpDisplayPass.qa_no_depth else 5, glow_anchor if glow else EfpDisplayPass.NO_ANCHOR,
-			(stat as Dictionary)["fade"]))
-		# Round 843: the node's template index last, for the pass's ties
-		# (DRAW_ORDER_STEP).
-		items.append([stat, mini(n, mm.instance_count), pc, eye.distance_squared_to(box.get_center()), box, int(_draws[di][0])])
+		var alpha := clampi(_glow_alpha, 0, 255) if glow else 255
+		var bias := glow_bias if glow else EfpDisplayPass.NO_BIAS
+		n = mini(n, mm.instance_count)
+		var kept = _pass_kept[di]
+		if kept == null or kept[1] != n or kept[6] != xf or kept[7] != local or kept[8] != glow or kept[9] != alpha or kept[10] != bias:
+			var stat = _pass_static[di]
+			if stat == null:
+				stat = _pass_static_of(di, display_pass, xf)
+				if stat == null:
+					continue
+				_pass_static[di] = stat
+			var pc := EfpDisplayPass.transform_bytes(xf)
+			pc.append_array(EfpDisplayPass.tail_bytes((stat as Dictionary)["ops"], alpha,
+				-5 if glow or EfpDisplayPass.qa_no_depth else 5, bias, (stat as Dictionary)["fade"]))
+			var box: AABB = xf * local
+			# Round 843: the node's template index, for the pass's ties
+			# (DRAW_ORDER_STEP); then what the item was made from.
+			kept = [stat, n, pc, box.get_center(), box, int(_draws[di][0]), xf, local, glow, alpha, bias]
+			_pass_kept[di] = kept
+		_pass_box = kept[4] if _pass_whole.is_empty() else _pass_box.merge(kept[4])
+		_pass_whole.append(kept)
+
+var _pass_kept: Array = []
+var _pass_whole: Array = []
+var _pass_box := AABB()
+## What _pass_whole was made from.
+var _pass_state: Array = []
 
 ## A draw's unchanging part for the display pass, built once: the MultiMesh
 ## and texture (held, so neither is freed before a frame drawing them is
@@ -628,11 +665,9 @@ func make_glow() -> void:
 	set_glow_alpha(0)
 
 var _glow_materials: Array[ShaderMaterial] = []
-## Round 807 (OURS, the user's report: lamps showed through walls): the glow's
-## occlusion point, tested against the scene's depth every frame on the GPU
-## -- the effect's place (xyz) and the bias the point moves toward the eye by,
-## (byte - 1) (w; below 0 for no test). AmbientParticles.update sets it.
-var glow_anchor := Vector4(0, 0, 0, -1)
+## How far before the glow something must stand to cover it, (byte - 1); below 0
+## nothing does (EfpDisplayPass.GLOW_SEEN). AmbientParticles.attach sets it.
+var glow_bias := -1.0
 var _glow_swaps: Array = [] # of [GeometryInstance3D, its own material, its glow copy]
 var _glow_on := false
 var _glow_alpha := -1
@@ -662,14 +697,10 @@ func set_glow_alpha(a: int) -> void:
 	for m in _glow_materials:
 		m.set_shader_parameter("glow_alpha", a)
 
-## The glow's occlusion point (glow_anchor), set only when it changes.
-func set_glow_anchor(at: Vector3, bias: float) -> void:
-	var v := Vector4(at.x, at.y, at.z, bias)
-	if v == glow_anchor:
-		return
-	glow_anchor = v
+func set_glow_bias(bias: float) -> void:
+	glow_bias = bias
 	for m in _glow_materials:
-		m.set_shader_parameter("glow_anchor", v)
+		m.set_shader_parameter("glow_bias", bias)
 
 ## Every plate, mesh and link shader with its glow twin (round 720's review:
 ## the glow shader's first compile cost 75 ms on the main thread as a gate's
@@ -753,17 +784,17 @@ static func warm(camera: Camera3D) -> int:
 ## `sh` with the depth test off and the glow alpha applied to the particle
 ## colour (EFEffect::FUN_00c893f0 at 0x00c8affd: when the effect's alpha is
 ## not 255, the colour's alpha byte becomes (a x alpha) >> 8). Cached per
-## shader. Round 807 (OURS): and hidden while the scene's depth at its
-## occlusion point (glow_anchor) is nearer than the point (GLOW_TEST_*).
+## shader. OURS: and covered pixel by pixel by what stands before it
+## (GLOW_TEST_FRAGMENT, round 1301).
 static func glow_shader(sh: Shader) -> Shader:
 	var key := "glow|%d" % sh.get_instance_id()
 	if _shaders.has(key):
 		return _shaders[key]
 	var code := sh.code.replace("render_mode unshaded,", "render_mode unshaded, depth_test_disabled,")
 	code = code.replace("uniform int c_op = 4;", GLOW_TEST_DECL + "uniform int glow_alpha = 255;\nuniform int c_op = 4;")
-	code = code.replace("void vertex() {\n", "void vertex() {\n" + GLOW_TEST_VERTEX)
 	code = code.replace("\tvec4 d = COLOR;",
 		GLOW_TEST_FRAGMENT + "\tvec4 d = COLOR;\n\tif (glow_alpha < 255) d.a = floor(floor(d.a * 255.0 + 0.5) * float(glow_alpha) / 256.0) / 255.0;")
+	code = code.replace("\ta *= 1.0 - srr_fog(", "\ta *= srr_seen;\n\ta *= 1.0 - srr_fog(")
 	var g := Shader.new()
 	g.code = code
 	if sh.has_meta(BLEND_CLASS_META):
@@ -2412,37 +2443,23 @@ void fragment() {
 }
 """
 
-## The glow's occlusion test (round 807, OURS; EfpDisplayPass's twin): the
-## point AmbientParticles.query_point names -- the effect's place moved
-## toward the eye by the bias -- in view space, and the scene's depth under
-## it turned back into view space (as WorldFog.PASS_SHADER does); nearer is
-## hidden. Off the screen or behind the eye nothing is decided here (the glow
-## pass fades it, as before).
-const GLOW_TEST_DECL := """uniform vec4 glow_anchor = vec4(0.0, 0.0, 0.0, -1.0);
+## EfpDisplayPass's test of what covers a glow (GLOW_SEEN), for the shaders
+## Godot draws: the scene's depth under the pixel turned back into view space
+## (as WorldFog.PASS_SHADER does).
+const GLOW_TEST_DECL := """uniform float glow_bias = -1.0;
 uniform sampler2D srr_glow_depth : hint_depth_texture, filter_nearest, repeat_disable;
-varying flat vec4 srr_anchor_view;
-"""
-const GLOW_TEST_VERTEX := """	srr_anchor_view = vec4(0.0);
-	if (glow_anchor.w >= 0.0) {
-		vec3 srr_to_eye = INV_VIEW_MATRIX[3].xyz - glow_anchor.xyz;
-		vec3 srr_q = glow_anchor.xyz + (dot(srr_to_eye, srr_to_eye) > 1e-12 ? normalize(srr_to_eye) * glow_anchor.w : vec3(0.0));
-		srr_anchor_view = vec4((VIEW_MATRIX * vec4(srr_q, 1.0)).xyz, 1.0);
-	}
-"""
-const GLOW_TEST_FRAGMENT := """	if (srr_anchor_view.w > 0.5) {
-		vec4 srr_ac = PROJECTION_MATRIX * vec4(srr_anchor_view.xyz, 1.0);
-		if (srr_ac.w > 0.0) {
-			vec2 srr_an = srr_ac.xy / srr_ac.w;
-			if (abs(srr_an.x) <= 1.0 && abs(srr_an.y) <= 1.0) {
-				float srr_sd = textureLod(srr_glow_depth, srr_an * 0.5 + 0.5, 0.0).r;
+""" + EfpDisplayPass.GLOW_SEEN
+const GLOW_TEST_FRAGMENT := """	float srr_seen = 1.0;
+	if (glow_bias >= 0.0) {
+		float srr_sd = textureLod(srr_glow_depth, SCREEN_UV, 0.0).r;
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
-				srr_sd = srr_sd * 2.0 - 1.0;
+		srr_sd = srr_sd * 2.0 - 1.0;
 #endif
-				vec4 srr_sv = INV_PROJECTION_MATRIX * vec4(srr_an, srr_sd, 1.0);
-				if (srr_sv.z / srr_sv.w > srr_anchor_view.z + 0.01) {
-					discard;
-				}
-			}
+		vec4 srr_sv = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, srr_sd, 1.0);
+		float srr_len = length(VERTEX);
+		srr_seen = glow_seen(srr_len, srr_len * (srr_sv.z / srr_sv.w) / VERTEX.z, glow_bias);
+		if (srr_seen <= 0.0) {
+			discard;
 		}
 	}
 """

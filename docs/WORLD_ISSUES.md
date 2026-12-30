@@ -7483,6 +7483,39 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1301 — A glow is covered only where something stands before it
+
+**Reported.** Lights and particle effects go out completely when they are partly covered.
+
+**Why.** A lamp's, burner's or gate's glow is drawn over everything, without the depth test, so that its own lamp does not cut
+through it. READ (round 720): the original asks one occlusion query for one point, the glow's middle moved (byte +0x50 - 1)
+units toward the eye, and fades the whole glow by the answer. Round 807 asked the same point every frame, so the whole glow
+went at once: when a post or a person passed its middle, and also when its middle left the screen.
+
+**What (OURS, as asked).** `EfpDisplayPass.GLOW_SEEN`: every pixel of a glow is measured against the scene's depth at that
+pixel. What stands more than the original's bias before the glow covers it there; the lamp itself, and whoever leans on it,
+are nearer than that and do not. Over the last quarter of the bias it fades, so sloping ground draws no line through it.
+`EfpEffect.glow_shader` does the same where Godot draws the effect. The ray every 500 ms is gone, and with it the fade on its
+answer. One thing still puts out a whole glow, READ: an eye nearer than the bias (`AmbientParticles.in_reach`).
+
+**The sun's flare** was tested at five points 10 pixels apart (READ), so a roof's edge put it out within a step. Sixteen points on
+a spiral reaching 28 pixels out, all weighing the same, dim it bit by bit (OURS).
+
+**The cost.** The lamps behind houses are drawn now, each pixel covered on the graphics card, where the ray left them out: Jangan
+at 21:00 hands over 98 draws instead of 20. Made anew each frame that took the main thread 1.14 ms (0.27 before). So
+`EfpEffect.pass_items` keeps an effect's items until something in it changes, `EfpDisplayPass.ordered` sorts by whole numbers
+instead of a script call for every pair, and the render thread keeps what it made of a list that is the same: 0.36 ms (0.30
+before), render thread 0.15 ms (0.13).
+
+**Tests.** `client/tools/glow_cover_probe.gd` on the render box, lit samples of a glow, the same under both renderers: free 1225;
+behind a post 805 (before: 0); its lamp before it 1225; behind a wall 0; its middle past the screen's edge, the part on the
+screen stays. The flare's light as an edge crosses the sun in steps of 6 pixels, before: 230 230 209 209 94 0; now: 230 215 200 191
+164 141 97 51 0. In Jangan's gate at 21:00 the two lanterns half behind the arch glow again; lamps in plain view are as they
+were. `ambient_particles_test.gd`, `efp_draw_order_test.gd`.
+
+**Frame gate** (base v0.1.894, medians of 4, RX 7600, 1280x720, clock 21:00, the box busy with other work), ms a frame, base to head: jangan 4.45 to 4.63,
+cross 6.55 to 6.15. SAME, as are entry, freezes and hitches.
+
 ## Round 1300 — Many players, a few connections
 
 **Why.** Each message to each player was a write in the server and a read in the proxy. In one second of the test server
@@ -7508,7 +7541,10 @@ the mean of two runs):**
 
 The filter keeps a connection to each player, which is most of its work. At 200,000 one of the two runs with 4 links had a p99 of
 47 ms, the others 18 to 24 with either. With 2,000 players and 20,000 packets a second there was no gain (one run each). In the
-whole game with 400 bots a link write carried 1.4 players' writes. OPEN: the gain on macOS, on the test server.
+whole game with 400 bots a link write carried 1.4 players' writes. MEASURED on the test server (macOS)
+with 9,980 bots, rounds 1299 and 1300 together against v0.1.869: 5.0 to 3.6 cores, a monsters' pass 100 to 50 ms, with 310,000
+to 334,000 messages a second sent. There a link write carries only 1.16 players' writes, and `proxyLink.write` is 28 % of the
+server's time (OPEN: more in one write, without holding any back).
 
 **The price.** A link that breaks takes its players along. The filter opens a new one for the next player.
 

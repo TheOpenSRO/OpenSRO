@@ -74,16 +74,13 @@ class_name AmbientParticles
 ##       is not 255 (EFEffect::FUN_00c893f0, 0x00c8affd).
 ##
 ## OURS:
-## - The occlusion query is a physics ray from the camera to the moved point
-##   (OCCLUDER_MASK: terrain, placed objects and the characters' pick
-##   bodies, not the NPCs), passing through alpha-tested pieces (occluder),
-##   after the frustum test (point_on_screen).
-## - Round 807 (the user's report: lamps showed through walls and went only
-##   "after a bit"): the same point is also tested every frame on the GPU,
-##   against the scene's depth (EfpEffect.glow_anchor), and the glow is not
-##   drawn while it is hidden -- the ray and the fade still decide the alpha.
-##   The original's 500 ms query and 170 ms fade let a glow behind a wall
-##   show through it for up to two thirds of a second.
+## - Round 1301 (the user's report): nothing decides over the whole glow but
+##   the eye standing nearer than its bias (in_reach). What stands before it
+##   covers it pixel by pixel (EfpDisplayPass.GLOW_SEEN), so half a lamp
+##   behind a post is half a glow, and one behind a wall none, at once. The
+##   original's query is of one point: a covered middle, or one past the
+##   screen's edge, put all of it out, and for up to two thirds of a second
+##   a glow showed through a wall.
 ## - "Drawn" is the host's box against the camera's frustum (drawn).
 ## - Which objects play them: the placed objects that stand at a teleport
 ##   structure (World3D._attach_gate_effects), always running. The original
@@ -92,29 +89,19 @@ class_name AmbientParticles
 ##   WorldAmbientFx, with the original's range rules.
 ## - An ambient effect is kept (looping) for as long as its object stands.
 
-## OPENSRO_QA_GLOW (QA A/B only, round 807): "noquery" takes every glow as
-## visible to the 500 ms test -- each frame as the one after a camera turn,
-## before the test has caught up; "noquery,nogpu" also leaves out the GPU's
-## per-frame test (the glow as it drew before round 807).
-static var qa_no_query := OS.get_environment("OPENSRO_QA_GLOW").contains("noquery")
-static var qa_no_gpu := OS.get_environment("OPENSRO_QA_GLOW").contains("nogpu")
+## OPENSRO_QA_GLOW=open (QA A/B only): nothing covers a glow.
+static var qa_open := OS.get_environment("OPENSRO_QA_GLOW") == "open"
 
 ## The meta a committed object carries its ambient entries under
 ## (ObjectLoader._commit_node).
 const META_ENTRIES := "ambient_particles"
-## The query period, ms (0x1f5 = 501: a query when more than 500 ms have
-## gathered, the remainder kept).
-const QUERY_MS := 500
 ## Alpha per millisecond (the double at 0x00e1b7e8).
 const FADE_PER_MS := 1.5
 ## The bias's own offset (the double at 0x00e1b7f0).
 const BIAS_OFFSET := 1.0
-## What the occlusion ray meets (OURS, the closest set to what the
-## original's depth buffer holds): layer 1, the terrain and the placed
-## objects; and the characters' pick bodies -- monsters (layer 6), other
-## players (8) and the player (9), World3D's MONSTER_ / OTHER_PLAYER_ /
-## SELF_CLICK_COLLISION_LAYER. Not the NPCs: their layer is the navmesh
-## walls' (5), which draw nothing.
+## What the QA log's ray meets: layer 1, the terrain and the placed objects,
+## and the characters' pick bodies -- monsters (layer 6), other players (8)
+## and the player (9).
 const OCCLUDER_MASK := 0b1 | 0b100000 | 0b10000000 | 0b100000000
 
 ## The entries of `mods`' `ambient` sets, one Array per mod in file order
@@ -179,13 +166,10 @@ static func step_alpha(alpha: int, visible: bool, frame_ms: float, seen_last: bo
 	var v := alpha - d
 	return v if v >= 1 else 0
 
-## The point the occlusion test draws: the effect's position moved toward
-## the camera by (byte - 1.0).
-static func query_point(at: Vector3, camera: Vector3, byte: int) -> Vector3:
-	var to_cam := camera - at
-	if to_cam.length_squared() < 1e-12:
-		return at
-	return at + to_cam.normalized() * (float(byte) - BIAS_OFFSET)
+## Whether a glow at `at` shows to an eye at `eye`: from nearer than its bias,
+## the original's test point lies behind the eye and never passes.
+static func in_reach(at: Vector3, eye: Vector3, byte: int) -> bool:
+	return at.distance_to(eye) > float(byte) - BIAS_OFFSET
 
 class Glow:
 	var fx: EfpEffect
@@ -195,13 +179,10 @@ class Glow:
 	var alpha: int = 0
 	var visible := false
 	var seen_frame := -1
-	## What the last query's ray met first (the QA log), "" when visible.
-	var blocker := ""
 
 var _glows: Array[Glow] = []
 ## Every effect attach() built (the QA log's screen positions, round 722).
 var _effects: Array = []
-var _gathered_ms := 0.0
 var _frame := 0
 ## Mods whose remaining entries a missing mode-0 bone stopped (tests, log).
 var aborted_mods := 0
@@ -231,11 +212,6 @@ static func drawn(host: Node3D, box: AABB, camera: Camera3D) -> bool:
 		if camera.is_position_in_frustum(box.get_endpoint(i)):
 			return true
 	return false
-
-## Whether the occlusion point can pass at all: not behind the eye and on
-## the screen (D3D clips anything else; READ above).
-static func point_on_screen(p: Vector3, camera: Camera3D) -> bool:
-	return not camera.is_position_behind(p) and camera.is_position_in_frustum(p)
 
 ## Tests only (round 786): builds an effect from its path in place of
 ## EfpEffect.create, as SkillEffects.effect_factory does.
@@ -281,6 +257,7 @@ func attach(host: Node3D, mods_entries: Array, particles: Pk2Reader, display_ble
 			if e.b50 != 0:
 				fx.make_glow()
 				fx.use_glow(light_effect)
+				fx.set_glow_bias(float(e.b50) - BIAS_OFFSET if not qa_open else -1.0)
 				var g := Glow.new()
 				g.fx = fx
 				g.byte = e.b50
@@ -315,7 +292,7 @@ static func _host_box(host: Node3D) -> AABB:
 	return out
 
 ## The glow pass, once a frame.
-func update(frame_ms: float, camera: Camera3D, space: PhysicsDirectSpaceState3D) -> void:
+func update(frame_ms: float, camera: Camera3D) -> void:
 	_frame += 1
 	var alive: Array[Glow] = []
 	for g in _glows:
@@ -323,7 +300,6 @@ func update(frame_ms: float, camera: Camera3D, space: PhysicsDirectSpaceState3D)
 			alive.append(g)
 	_glows = alive
 	if _glows.is_empty() or not light_effect:
-		_gathered_ms = 0.0
 		return
 	var shown: Array[Glow] = []
 	for g in _glows:
@@ -338,28 +314,11 @@ func update(frame_ms: float, camera: Camera3D, space: PhysicsDirectSpaceState3D)
 			shown.append(g)
 	if shown.is_empty():
 		return
-	_gathered_ms += frame_ms
-	if _gathered_ms > QUERY_MS and camera != null and space != null:
-		_gathered_ms = fmod(_gathered_ms, QUERY_MS)
-		var eye := camera.global_position
-		for g in shown:
-			var p := query_point(g.fx.placed_at(), eye, g.byte)
-			if not point_on_screen(p, camera) and not qa_no_query:
-				g.visible = false
-				g.blocker = "off screen or behind the eye"
-				continue
-			var hit := occluder(space, eye, p) if not qa_no_query else {}
-			g.visible = hit.is_empty()
-			g.blocker = "" if g.visible else "%s n.d %.2f" % [_blocker_name(hit),
-				(hit.get("normal", Vector3.ZERO) as Vector3).dot((p - eye).normalized())]
-			if not last_passed.is_empty():
-				g.blocker += " (passed %s)" % ", ".join(last_passed)
 	for g in shown:
+		g.visible = camera == null or in_reach(g.fx.placed_at(), camera.global_position, g.byte)
 		g.alpha = step_alpha(g.alpha, g.visible, frame_ms, g.seen_frame == _frame - 1)
 		g.seen_frame = _frame
 		g.fx.set_glow_alpha(g.alpha)
-		# Round 807: the same point, tested on the GPU every frame.
-		g.fx.set_glow_anchor(g.fx.placed_at(), float(g.byte) - BIAS_OFFSET if not qa_no_gpu else -1.0)
 
 ## The first static-world surface between `from` and `to` that hides a
 ## point, or {} when none does. An alpha-tested piece (an object material
@@ -432,7 +391,7 @@ static func texel_kept(hit: Dictionary) -> int:
 	var y := posmod(int(floor(uv.y * h)), h)
 	return 1 if img.get_pixel(x, y).a >= float(ref) else 0
 
-## A mesh's first surface's arrays, kept (the glow test asks every 500 ms).
+## A mesh's first surface's arrays, kept.
 static var _arrays_cache := {}
 ## Meta a mesh may carry with its arrays, read before any readback.
 const META_ARRAYS := "opensro_texel_arrays"
@@ -540,5 +499,5 @@ func describe() -> String:
 	var parts: Array[String] = []
 	for g in _glows:
 		if is_instance_valid(g.fx):
-			parts.append("%s a%d %s" % [g.fx.path.get_file(), g.alpha, ("vis " + g.blocker) if g.visible else "hid by " + g.blocker])
+			parts.append("%s a%d %s" % [g.fx.path.get_file(), g.alpha, "shown" if g.visible else "too near"])
 	return ", ".join(parts)

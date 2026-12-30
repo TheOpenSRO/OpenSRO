@@ -198,7 +198,7 @@ mod sections do not parse.
   units (`World3D._walk_in_pairs_around`). MEASURED on the box: the cave's at 0.8, the door's at 2.7.
 - **Round 774, dungeons.** Every room and object of a dungeon plays its whole `ambient` set
   (dungeon.md, "Light"): the dungeon portals, flames, lanterns and crystals.
-- The glow pass is `AmbientParticles.update`, once a physics tick: the 500 ms test, the 1.5/ms
+- The glow pass is `AmbientParticles.update`, once a physics tick: the 1.5/ms
   fade, the restart at 0, and the draw without the depth test with the particle alpha scaled
   (`EfpEffect.make_glow` / `glow_shader`), as READ.
 
@@ -208,16 +208,11 @@ mod sections do not parse.
   object's `ambient` set; the other 1,300-odd sets (torches, fountains, banners) are a follow-up
   with its own perf measurement. **Done in round 786** (`WorldAmbientFx`, below).
 - **"Drawn"** is the object's mesh box against the camera's frustum (the original queues an effect
-  as its object draws), and the test point must be on screen and in front of the eye before the ray.
-- **The occlusion query is a physics ray** from the camera to the moved point against the terrain,
-  the placed objects and the characters' pick bodies (monsters, other players, the player; not the
-  NPCs, whose layer is the invisible navmesh walls'). An alpha-tested piece hides the point only
-  where its texel is kept (round 722: the hit's face, its UV, the texture's mip-0 alpha against the
-  material's threshold -- `AmbientParticles.texel_kept`); round 720 **passed through every
-  alpha-tested piece**:
-  the original's depth buffer has holes where a leaf card's texels fail the test, a collision
-  trimesh does not -- a bare tree's leaf cards hid Jangan's glow from 150 units until the ray
-  passed them (MEASURED, the QA log's blocker). Their opaque texels then hide nothing either.
+  as its object draws).
+- **What covers a glow** is decided pixel by pixel against the scene's depth since round 1301
+  (`EfpDisplayPass.GLOW_SEEN`; [night_lights.md](night_lights.md), "Walls"). Rounds 720 to 1300 asked for
+  its middle only, by a physics ray (`AmbientParticles.occluder`, which the name plates still use under
+  Compatibility), as the original's query does, and put the whole glow out when that was covered.
 - **The fade runs per physics tick** (the original's per rendered frame).
 - An ambient effect is **kept** (looping) while its object stands (INFERRED from the gates' steady
   glows in the user's screenshots; the effect's own restart rule in `CRTModParticle` was not read).

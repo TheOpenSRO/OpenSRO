@@ -211,6 +211,8 @@ view() {
 for s in ${sites//,/ }; do view "$s" >/dev/null; done
 
 files="client/scripts client/tools client/scenes client/docs client/project.godot"
+# The texts (round 1272), where the revision has them ('' = working tree).
+files_of() { echo "$files"; if [ -z "$1" ] || git -C "$repo_root" cat-file -e "$1:client/locale" 2>/dev/null; then echo client/locale; fi; }
 # The native readers, when the working tree has them built (round 667).
 # Only in --ab-env mode (see the rule in the header).
 native_files=""
@@ -221,9 +223,9 @@ ship() { # $1 box dir, $2 rev ('' = working tree)
   ssh -n "$RENDER_HOST" "rm -rf '$1' && mkdir -p '$1'"
   if [ -z "$2" ]; then
     # shellcheck disable=SC2086
-    tar cf - -C "$repo_root" $files $native_files
+    tar cf - -C "$repo_root" $(files_of "") $native_files
   else
-    git -C "$repo_root" archive "$2" $files
+    git -C "$repo_root" archive "$2" $(files_of "$2")
   fi | ssh "$RENDER_HOST" "tar xf - -C '$1' --strip-components=1 && chown -R ghidra:ghidra '$1'"
   ssh -n "$RENDER_HOST" "su - ghidra -c \"flock '$work/import.lock' $GODOT --headless --path '$1' --import --quit\"" >/dev/null 2>&1 || true
 }
@@ -248,7 +250,7 @@ if [ -z "$ab_env" ] && [ -z "$ab_renderer" ]; then
 # marked .shipped when complete. A gate that finds it complete (or waits for
 # another lane to finish it) just discards its own stream.
 ssh -n "$RENDER_HOST" "mkdir -p /var/tmp/perf-cache"
-git -C "$repo_root" archive "$base" $files | ssh "$RENDER_HOST" "flock '/var/tmp/perf-cache/ship-${base_full_rev:0:12}.lock' sh -c '
+git -C "$repo_root" archive "$base" $(files_of "$base") | ssh "$RENDER_HOST" "flock '/var/tmp/perf-cache/ship-${base_full_rev:0:12}.lock' sh -c '
   if [ -f \"$box_base/.shipped\" ]; then cat >/dev/null; echo \"perf gate: reusing the shared base copy $box_base\";
   else rm -rf \"$box_base\" && mkdir -p \"$box_base\" && tar xf - -C \"$box_base\" --strip-components=1 &&
     chown -R ghidra:ghidra \"$box_base\" &&

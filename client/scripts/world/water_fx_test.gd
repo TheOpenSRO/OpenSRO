@@ -511,10 +511,10 @@ func _test_night() -> void:
 	g.byte = 11
 	wf.ambient._glows.append(g)
 	night_fx._glow_on = true
-	wf.ambient.update(16.0, cam, null)
+	wf.ambient.update(16.0, cam)
 	_check(g.seen_frame == -1, "the glow pass does not queue a night-only glow by day")
 	EfpEffect.set_night(true, self)
-	wf.ambient.update(16.0, cam, null)
+	wf.ambient.update(16.0, cam)
 	_check(g.seen_frame == wf.ambient._frame, "and does at night")
 	EfpEffect.set_night(false, self)
 	AmbientParticles.effect_factory = Callable()

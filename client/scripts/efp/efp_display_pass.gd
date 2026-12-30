@@ -53,11 +53,11 @@ class_name EfpDisplayPass
 ## - Round 807 (the user's report): every draw fades by the world's fog at its
 ##   vertices (the original's particles draw with FOGENABLE 0), toward what
 ##   its blend leaves unchanged (fog_fade_mode), so an effect deep in the fog
-##   shows no more than the surfaces around it; and a glow draw, which has no
-##   depth test, is not drawn while the scene's depth at its occlusion point
-##   (AmbientParticles.query_point, on the GPU every frame) is nearer than the
-##   point -- the original asks its occlusion query every 500 ms, so a lamp
-##   behind a wall showed through it until the query and the fade caught up.
+##   shows no more than the surfaces around it.
+## - Round 1301 (the user's report: a glow went out whole when a post or a
+##   person covered its middle): a glow draw, which has no depth test, is
+##   covered pixel by pixel by what stands more than its bias in front of it
+##   (GLOW_SEEN). The original asks one occlusion query for the whole glow.
 
 static var qa_off := OS.get_environment("OPENSRO_QA_FX_PASS") == "off"
 ## QA only: no depth test (a probe of the pass's geometry).
@@ -78,6 +78,8 @@ static var active: EfpDisplayPass = null
 var _effects: Array = []
 ## The last frame handed over was empty (an empty one is not sent again).
 var _frame_sent_empty := false
+## The list last handed over.
+var _last_list: Array = []
 var _last_sig := 0
 ## Mesh arrays expanded to a triangle list (pos.xyz, 1, u, v, 0, 0 a
 ## vertex), by mesh RID, built once on the main thread.
@@ -179,19 +181,23 @@ func count() -> int:
 
 # ------------------------------------------------------------------ main thread
 
-## The pass's order (submit): back to front by the draw box's centre; draws
-## at the same distance -- one effect's nodes, whose boxes are the same --
-## the later template node first, so the file's first node draws on top
-## (round 843, EfpEffect.DRAW_ORDER_STEP; before, a tie fell either way, as
-## the list around it changed).
-static func draw_before(a: Array, b: Array) -> bool:
-	var da := float(a[3])
-	var db := float(b[3])
-	if da != db:
-		return da > db
-	if EfpEffect.qa_no_node_order or a.size() <= 5 or b.size() <= 5:
-		return false
-	return int(a[5]) > int(b[5])
+## The items back to front from `eye` by their boxes' centres; at the same
+## distance the later template node first, so the file's first node draws on
+## top (round 843, EfpEffect.DRAW_ORDER_STEP). Sorted as whole numbers (round
+## 1301): the distance's square in 64ths, the node, the place in the list.
+static func ordered(items: Array, eye: Vector3) -> Array:
+	var keys := PackedInt64Array()
+	keys.resize(items.size())
+	for i in items.size():
+		var it: Array = items[i]
+		var node: int = 0 if EfpEffect.qa_no_node_order else mini(it[5], 1023)
+		keys[i] = (mini(int(eye.distance_squared_to(it[3]) * 64.0), 1 << 38) << 24) | (node << 14) | (i & 16383)
+	keys.sort()
+	var out: Array = []
+	out.resize(items.size())
+	for i in keys.size():
+		out[-1 - i] = items[keys[i] & 16383]
+	return out
 
 ## Once a frame, after the effects stepped: what to draw, culled to the
 ## camera's frustum and sorted back to front, handed to the render thread in
@@ -209,9 +215,9 @@ func submit(camera: Camera3D) -> void:
 		return
 	_last_sig = sig
 	var items: Array = []
+	var all := AABB()
 	if camera != null and not _effects.is_empty():
 		var planes := camera.get_frustum()
-		var eye := camera.global_position
 		var alive: Array = []
 		for fx_v in _effects:
 			if not is_instance_valid(fx_v):
@@ -220,24 +226,35 @@ func submit(camera: Camera3D) -> void:
 			alive.append(fx)
 			if not fx.is_inside_tree() or not fx.is_visible_in_tree():
 				continue
-			fx.pass_items(items, planes, eye, self)
+			var before := items.size()
+			if before + fx._draws.size() > 16383:
+				continue
+			var box := fx.pass_items(items, planes, self)
+			if items.size() > before:
+				all = all.merge(box) if before > 0 else box
 		if alive.size() != _effects.size():
 			_effects = alive
-	items.sort_custom(draw_before)
+	items = ordered(items, camera.global_position if camera != null else Vector3.ZERO)
 	last_items = items.size()
 	if items.is_empty() and _frame_sent_empty:
 		main_usec = Time.get_ticks_usec() - t0
 		return
 	var rect := Rect2(0, 0, 1, 1)
 	if not items.is_empty():
-		var all: AABB = items[0][4]
-		for it in items:
-			all = all.merge(it[4])
 		rect = screen_rect(all, camera)
 	_frame_sent_empty = items.is_empty()
 	var fog := PackedFloat32Array([WorldFog.last_params.x, WorldFog.last_params.y, WorldFog.last_params.z * (0.0 if qa_no_fog else 1.0), WorldFog.last_params.w,
 		WorldFog.last_height.x, WorldFog.last_height.y, WorldFog.last_height.z, WorldFog.last_height.w])
-	RenderingServer.call_on_render_thread(_set_frame.bind(items, ObjectLight.current_tonemap, rect, fog))
+	# The same draws in the same order, as while only the camera moves: the
+	# render thread keeps what it made of them.
+	var same := items.size() == _last_list.size()
+	if same:
+		for i in items.size():
+			if not is_same(items[i], _last_list[i]):
+				same = false
+				break
+	_last_list = items
+	RenderingServer.call_on_render_thread(_set_frame.bind(items, not same, ObjectLight.current_tonemap, rect, fog))
 	main_usec = Time.get_ticks_usec() - t0
 	_main_sum += main_usec
 	_main_frames += 1
@@ -326,9 +343,10 @@ func mesh_data(mesh: Mesh) -> PackedFloat32Array:
 
 # ---------------------------------------------------------------- render thread
 
-func _set_frame(items: Array, tonemap: Vector4, rect: Rect2, fog: PackedFloat32Array) -> void:
-	_frame = items
-	_prepared.clear()
+func _set_frame(items: Array, changed: bool, tonemap: Vector4, rect: Rect2, fog: PackedFloat32Array) -> void:
+	if changed:
+		_frame = items
+		_prepared.clear()
 	_tonemap = tonemap
 	_rect = rect
 	_fog = fog
@@ -526,6 +544,11 @@ func _render_callback(type: int, render_data: RenderData) -> void:
 		_set_depth = depth
 		_set_ubo = scene_ubo
 		_prepared.clear()
+	for d_v in _prepared:
+		# Gone with a buffer or a texture it was made of: made anew.
+		if not _rd.uniform_set_is_valid(d_v[1]):
+			_prepared.clear()
+			break
 	if not _prepared.is_empty():
 		for d_v in _prepared:
 			var d: Array = d_v
@@ -541,6 +564,7 @@ func _render_callback(type: int, render_data: RenderData) -> void:
 		_render_sum += render_usec
 		_render_frames += 1
 		return
+	var missing := false
 	for it_v in _frame:
 		var it: Array = it_v
 		var st: Dictionary = it[0]
@@ -552,6 +576,7 @@ func _render_callback(type: int, render_data: RenderData) -> void:
 		var inst := RenderingServer.multimesh_get_buffer_rd_rid(mm.get_rid())
 		var trd := RenderingServer.texture_get_rd_texture(tex.get_rid())
 		if not inst.is_valid() or not trd.is_valid():
+			missing = true
 			continue
 		if qa_dump > 0:
 			qa_dump -= 1
@@ -578,6 +603,9 @@ func _render_callback(type: int, render_data: RenderData) -> void:
 		_rd.draw_list_draw(dl, false, n, mesh.size() / 8)
 		_prepared.append([pipe, uset, pc, n, mesh.size() / 8])
 		drawn_nodes += 1
+	if missing:
+		# Asked for again next frame.
+		_prepared.clear()
 	_rd.draw_list_end()
 	_decode(color, tm, area)
 	render_usec = Time.get_ticks_usec() - t0
@@ -656,26 +684,37 @@ func _uniform_set(scene_ubo: RID, inst: RID, mesh_b: RID, trd: RID, depth: RID) 
 	u5.add_id(_fog_ubo)
 	return UniformSetCacheRD.get_cache(_shader_draw, 0, [u0, u1, u2, u3, u4, u5])
 
-## One draw's push constants (112 bytes): the effect node's world transform
+## One draw's push constants (96 bytes): the effect node's world transform
 ## as three rows, the stage ops, the glow alpha and the instance stride
-## (vec4s); then (round 807) the glow's occlusion anchor -- the effect's
-## place and its bias toward the camera, (byte - 1), w below 0 for none --
-## and the fog fade mode (fog_fade_mode).
+## (vec4s); then the fog fade mode (fog_fade_mode, round 807) and the glow's
+## bias toward the camera, (byte - 1), below 0 for none (round 1301).
 static func push_constants(xf: Transform3D, ops: PackedInt32Array, glow_alpha: int, stride: int,
-		anchor: Vector4 = NO_ANCHOR, fade: int = 0) -> PackedByteArray:
+		bias: float = NO_BIAS, fade: int = 0) -> PackedByteArray:
 	var out := transform_bytes(xf)
-	out.append_array(tail_bytes(ops, glow_alpha, stride, anchor, fade))
+	out.append_array(tail_bytes(ops, glow_alpha, stride, bias, fade))
 	return out
 
-## No glow occlusion test (a draw that is not a glow's).
-const NO_ANCHOR := Vector4(0, 0, 0, -1)
+## Not a glow's draw: it has the depth test instead of a bias.
+const NO_BIAS := -1.0
 
 ## The push constants after the transform (push_constants).
-static func tail_bytes(ops: PackedInt32Array, glow_alpha: int, stride: int, anchor: Vector4, fade: int) -> PackedByteArray:
+static func tail_bytes(ops: PackedInt32Array, glow_alpha: int, stride: int, bias: float, fade: int) -> PackedByteArray:
 	var out := PackedInt32Array([ops[0], ops[1], ops[2], ops[3], ops[4], ops[5], glow_alpha, stride]).to_byte_array()
-	out.append_array(PackedFloat32Array([anchor.x, anchor.y, anchor.z, anchor.w]).to_byte_array())
-	out.append_array(PackedInt32Array([fade, 0, 0, 0]).to_byte_array())
+	out.append_array(PackedFloat32Array([fade, bias, 0, 0]).to_byte_array())
 	return out
+
+## How much of a glow shows at a pixel, 1 to 0 (round 1301, OURS; GLSL, for
+## this pass and EfpEffect's glow twin). `len` is the glow's own distance from
+## the eye there, `scene` that of what the scene has drawn on the same ray.
+## The bias is the original's: its query's point lies that far before the
+## glow, so the lamp the glow belongs to, and whoever leans on it, do not
+## cover it. What stands further in front does. Over the last quarter of the
+## bias it fades, so that ground sloping through it draws no line.
+const GLOW_SEEN := """
+float glow_seen(float len, float scene, float bias) {
+	return clamp((scene - (len - bias)) / max(bias * 0.25, 0.01), 0.0, 1.0);
+}
+"""
 
 ## How a draw fades by the fog (round 807, OURS): toward the source that its
 ## Direct3D blend pair leaves the destination unchanged with, scaled by the
@@ -791,11 +830,12 @@ layout(set = 0, binding = 0, std140) uniform SceneDataBlock {
 layout(set = 0, binding = 1, std430) restrict readonly buffer Instances { vec4 d[]; } inst;
 layout(set = 0, binding = 2, std430) restrict readonly buffer MeshData { vec4 v[]; } mesh;
 layout(set = 0, binding = 5, std140) uniform FogBlock { vec4 params; vec4 height; } fog;
-layout(push_constant, std430) uniform Draw { vec4 m0; vec4 m1; vec4 m2; ivec4 ops0; ivec4 ops1; vec4 anchor; ivec4 ops2; } pc;
+layout(push_constant, std430) uniform Draw { vec4 m0; vec4 m1; vec4 m2; ivec4 ops0; ivec4 ops1; vec4 tail; } pc;
 layout(location = 0) out vec2 v_uv;
 layout(location = 1) out vec4 v_color;
 layout(location = 2) out float v_kept;
-layout(location = 3) flat out vec4 v_anchor;
+layout(location = 3) out vec3 v_view;
+layout(location = 4) flat out vec2 v_depth;
 // The share of the colour the world's fog keeps (WorldFog.SHADER_FN, the
 // same arithmetic on the same values; round 807).
 float fog_kept(vec3 view_v, float world_y) {
@@ -832,19 +872,8 @@ void main() {
 	v_uv = cu.xy + t * cu.zw;
 	v_color = col;
 	v_kept = fog_kept(v, w.y);
-	// A glow's occlusion point (AmbientParticles.query_point): its place moved
-	// toward the eye by the bias, in clip space; w 0 when there is none or it
-	// lies behind the eye.
-	v_anchor = vec4(0.0);
-	if (pc.anchor.w >= 0.0) {
-		vec3 eye = vec3(scene.inv_view_rows[0].w, scene.inv_view_rows[1].w, scene.inv_view_rows[2].w);
-		vec3 to_eye = eye - pc.anchor.xyz;
-		vec3 q = pc.anchor.xyz + (dot(to_eye, to_eye) > 1e-12 ? normalize(to_eye) * pc.anchor.w : vec3(0.0));
-		vec4 c = scene.projection_matrix * vec4(to_view(q), 1.0);
-		if (c.w > 0.0) {
-			v_anchor = vec4(c.xyz / c.w, 1.0);
-		}
-	}
+	v_view = v;
+	v_depth = vec2(scene.projection_matrix[2][2], scene.projection_matrix[3][2]);
 }
 """
 
@@ -855,11 +884,12 @@ void main() {
 const DRAW_FRAGMENT := """#version 450
 layout(set = 0, binding = 3) uniform sampler2D tex;
 layout(set = 0, binding = 4) uniform sampler2D scene_depth;
-layout(push_constant, std430) uniform Draw { vec4 m0; vec4 m1; vec4 m2; ivec4 ops0; ivec4 ops1; vec4 anchor; ivec4 ops2; } pc;
+layout(push_constant, std430) uniform Draw { vec4 m0; vec4 m1; vec4 m2; ivec4 ops0; ivec4 ops1; vec4 tail; } pc;
 layout(location = 0) in vec2 v_uv;
 layout(location = 1) in vec4 v_color;
 layout(location = 2) in float v_kept;
-layout(location = 3) flat in vec4 v_anchor;
+layout(location = 3) in vec3 v_view;
+layout(location = 4) flat in vec2 v_depth;
 layout(location = 0) out vec4 o_color;
 layout(location = 1) out vec4 o_mask;
 vec4 arg(int which, vec4 t, vec4 d) {
@@ -873,19 +903,22 @@ vec4 op(int o, vec4 a, vec4 b) {
 	if (o == 7) return a + b;
 	return a * b;
 }
-void main() {
+""" + GLOW_SEEN + """void main() {
 	// The depth test (LESSEQUAL in the original; Godot's depth is reversed:
 	// nearer is larger). A glow draw has none (stride negative).
 	if (pc.ops1.w > 0 && gl_FragCoord.z < texelFetch(scene_depth, ivec2(gl_FragCoord.xy), 0).r) {
 		discard;
 	}
-	// A glow's occlusion point on the screen behind the scene's depth: the
-	// glow is hidden (round 807, OURS: the original's query, every frame).
-	// Off the screen it is left to the glow pass's fade, as before.
-	if (v_anchor.w > 0.5 && abs(v_anchor.x) <= 1.0 && abs(v_anchor.y) <= 1.0) {
-		ivec2 size = textureSize(scene_depth, 0);
-		ivec2 at = clamp(ivec2((v_anchor.xy * 0.5 + 0.5) * vec2(size)), ivec2(0), size - ivec2(1));
-		if (texelFetch(scene_depth, at, 0).r > v_anchor.z) {
+	// A glow is covered where the scene stands before it (GLOW_SEEN). The
+	// scene's place on this pixel's ray, from its depth: the projection's
+	// third row gives depth = (A z + B) / -z.
+	float seen = 1.0;
+	if (pc.tail.y >= 0.0) {
+		float depth = texelFetch(scene_depth, ivec2(gl_FragCoord.xy), 0).r;
+		float z = -v_depth.y / max(depth + v_depth.x, 1e-9);
+		float len = length(v_view);
+		seen = glow_seen(len, len * z / v_view.z, pc.tail.y);
+		if (seen <= 0.0) {
 			discard;
 		}
 	}
@@ -897,14 +930,15 @@ void main() {
 	}
 	vec3 c = op(pc.ops0.x, arg(pc.ops0.y, t, d), arg(pc.ops0.z, t, d)).rgb;
 	float a = op(pc.ops0.w, arg(pc.ops1.x, t, d), arg(pc.ops1.y, t, d)).a;
-	// The fog's fade (fog_fade_mode, round 807).
-	float k = clamp(v_kept, 0.0, 1.0);
-	if (pc.ops2.x == 1) {
+	// The fog's fade (fog_fade_mode, round 807), and a covered glow's.
+	int mode = int(pc.tail.x + 0.5);
+	float k = clamp(v_kept, 0.0, 1.0) * seen;
+	if (mode == 1) {
 		c *= k;
 		a *= k;
-	} else if (pc.ops2.x == 2) {
+	} else if (mode == 2) {
 		c = mix(vec3(1.0), c, k);
-	} else if (pc.ops2.x == 3) {
+	} else if (mode == 3) {
 		a = 1.0 - (1.0 - a) * k;
 	} else {
 		a *= k;

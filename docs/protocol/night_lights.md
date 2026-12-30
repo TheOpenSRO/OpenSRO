@@ -424,14 +424,11 @@ departure from the original, on purpose:
   nothing.
 - **Walls.** The original draws a glow with ZENABLE off and asks an occlusion query for one point
   every 500 ms, fading by 1.5 alpha a ms (READ, `AmbientParticles`): a lamp that went behind a wall
-  showed through it for up to 500 + 170 ms, and one turned to restarted from the last query's answer.
-  The same point -- the effect's place moved toward the eye by (byte - 1) -- is now also tested
-  against the scene's depth every frame on the GPU (`EfpEffect.glow_anchor`, its glow shader;
-  `EfpDisplayPass`'s fragment shader), and the glow is not drawn while the depth there is nearer.
-  Off the screen the point decides nothing (the fade does, as before). The CPU ray and the fade still
-  set the alpha.
-- QA: `OPENSRO_QA_GLOW=noquery` takes every glow as visible to the 500 ms test (each frame as the one
-  after a turn), `noquery,nogpu` also drops the GPU test (as before round 807);
+  showed through it for up to 500 + 170 ms, and one whose middle was covered went out whole. Since
+  round 1301 each pixel of a glow is measured against the scene's depth there
+  (`EfpDisplayPass.GLOW_SEEN`): what stands further before it than the original's bias covers that
+  part of it, at once, and no more.
+- QA: `OPENSRO_QA_GLOW=open`: nothing covers a glow;
   `OPENSRO_QA_FX_FOG=off` draws the pass's effects unfogged.
 
 Not reproduced: the MTRL-mod shader's night lighting (no night-lit layer reaches it, MEASURED); the

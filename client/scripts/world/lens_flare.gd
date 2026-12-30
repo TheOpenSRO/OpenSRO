@@ -35,6 +35,9 @@ class_name LensFlare
 ##   sky), and the four points a +-10 px x width / 1024 cross (the exact
 ##   offsets of the decompile's walk were not resolved);
 ## - the target is used at once, not eased (the shader keeps no state);
+## - round 1301 (the user's report): sixteen points on a spiral 28 pixels out
+##   (at 1024), every point weighing the same, stand for those
+##   five, so that an edge passing over the sun dims it bit by bit;
 ## - the ghosts lie on the line from the sun through the screen's centre,
 ##   element i at sun + (i - 2) / 19 x 2.2 x (centre - sun) (the constants
 ##   2.2 at 0xde4da0 and 19.0 at 0xdd7c90 are READ; the decompile's operands
@@ -107,12 +110,15 @@ bool sky_at(vec2 uv) {
 void fragment() {
 	float vis = qa_visibility;
 	if (vis < 0.0) {
-		vec2 px = vec2(10.0 * VIEWPORT_SIZE.x / 1024.0) / VIEWPORT_SIZE;
-		vis = (sky_at(sun_uv) ? 0.3 : 0.0)
-			+ (sky_at(sun_uv + vec2(px.x, 0.0)) ? 0.175 : 0.0) + (sky_at(sun_uv - vec2(px.x, 0.0)) ? 0.175 : 0.0)
-			+ (sky_at(sun_uv + vec2(0.0, px.y)) ? 0.175 : 0.0) + (sky_at(sun_uv - vec2(0.0, px.y)) ? 0.175 : 0.0);
+		vec2 px = vec2(VIEWPORT_SIZE.x / 1024.0) / VIEWPORT_SIZE;
+		vis = 0.0;
+		for (int i = 0; i < 16; i++) {
+			float turn = float(i) * 2.3999632;
+			vis += sky_at(sun_uv + vec2(cos(turn), sin(turn)) * 28.0 * sqrt((float(i) + 0.5) / 16.0) * px) ? 1.0 : 0.0;
+		}
+		vis /= 16.0;
 	}
-	if (vis <= 0.1) {
+	if (vis <= 0.0) {
 		discard;
 	}
 	int t = TEX[elem];

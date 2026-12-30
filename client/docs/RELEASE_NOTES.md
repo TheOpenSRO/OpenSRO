@@ -1,5 +1,13 @@
 # Release notes
 
+## v0.1.894 (2026-12-29)
+
+Thousands of players over a few connections
+
+- For server owners: OpenFilter v0.3.6 can carry all players to the server over a few shared connections, where each player had one of their own. In a test with 10,000 players, sending took the server a third less processor time. With a few hundred players there is little difference.
+- It is off until you set `shared_links` in OpenFilter's settings. Everything works as before without it.
+- Only the server changed. Your v0.1.892 game works with it as it is.
+
 ## v0.1.893 (2026-12-29)
 
 More room for many players on one server
@@ -170,13 +178,4 @@ OpenSRO's own texts in German, Spanish and Turkish
 - Everything OpenSRO adds to the game now follows your language: the macro window and its settings, the extra options and their explanations, the login, download and update messages, the character PIN, shop and skill messages, the chat commands and most messages from the server.
 - All these texts are in one file for each language (client/locale). Adding a language, or changing any text of the game, only needs an edit there.
 - The help pages, the debug tools and the macro's own log are still in English.
-- Only the client changed; no server update is needed.
-
-## v0.1.874 (2026-12-28)
-
-Labels and tabs closer to the original
-
-- In German, Spanish and Turkish, long labels are now shortened exactly as the original does it. Tabs are shortened too, so the names of the inventory pages no longer overlap in Spanish.
-- The bar at the bottom names the skill experience in German, Spanish and Turkish.
-- In the skill window the chosen tab is bold and the weapon tabs you have not chosen are grey, in every language.
 - Only the client changed; no server update is needed.

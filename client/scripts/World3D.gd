@@ -13559,7 +13559,7 @@ func _ambient_step(delta: float) -> void:
 	if _ambient.glow_count() == 0:
 		return
 	var t_glow := Time.get_ticks_usec() if _qa_dungeon_fx else 0
-	_ambient.update(delta * 1000.0, camera_3d, get_world_3d().direct_space_state)
+	_ambient.update(delta * 1000.0, camera_3d)
 	if _qa_dungeon_fx:
 		_dungeon_glow_usec += Time.get_ticks_usec() - t_glow
 	# OPENSRO_QA_AMBIENT=1 (round 720): each glow's alpha and visibility,

@@ -63,7 +63,6 @@ func _init() -> void:
 	_test_ambient_set()
 	_test_rotation()
 	_test_alpha()
-	_test_query_point()
 	_test_glow_shader()
 	_test_light_effect()
 	_test_night_and_bones()
@@ -72,7 +71,7 @@ func _init() -> void:
 	process_frame.connect(_in_tree, CONNECT_ONE_SHOT)
 
 func _in_tree() -> void:
-	_test_point_on_screen()
+	_test_in_reach()
 	_test_hidden_glow_still_queued()
 	_texel_setup()
 	# The bodies take a physics step before a ray meets them.
@@ -217,12 +216,6 @@ func _test_alpha() -> void:
 	_check(AmbientParticles.step_alpha(200, false, 16.7, false) == 0, "hidden, not seen the frame before: 0")
 	_check(AmbientParticles.step_alpha(200, true, 16.7, false) == 225, "visible, not seen before: still fades in")
 
-func _test_query_point() -> void:
-	var p := AmbientParticles.query_point(Vector3(0, 10, 0), Vector3(0, 10, 100), 25)
-	_check(_near(p, Vector3(0, 10, 24)), "the test point moves 24 (25 - 1) toward the camera")
-	_check(_near(AmbientParticles.query_point(Vector3(1, 1, 1), Vector3(1, 1, 1), 25), Vector3(1, 1, 1)),
-		"camera at the point: the point itself")
-
 ## An effect with one draw node and its own material, for the glow tests.
 func _fx_with_one_draw() -> Array:
 	var fx := EfpEffect.new()
@@ -256,7 +249,7 @@ func _test_light_effect() -> void:
 	fx.set_glow_alpha(0)
 	_check(not fx.visible, "glow alpha 0: not drawn")
 	ap.light_effect = false
-	ap.update(16.7, null, null)
+	ap.update(16.7, null)
 	_check(g.alpha == 0 and g.seen_frame == -1, "Light Effect off: the pass steps nothing")
 	fx.free()
 
@@ -279,27 +272,46 @@ func _test_hidden_glow_still_queued() -> void:
 	host.add_child(fx)
 	ap._glows.append(g)
 	_check(not fx.visible, "a glow at alpha 0 is hidden")
-	ap.update(16.7, null, null)
+	ap.update(16.7, null)
 	_check(g.seen_frame == ap._frame, "...and still queued by the glow pass, so it can fade in")
-	_check(fx.glow_anchor == Vector4(fx.placed_at().x, fx.placed_at().y, fx.placed_at().z, float(g.byte) - AmbientParticles.BIAS_OFFSET)
-		and (fx._glow_materials[0].get_shader_parameter("glow_anchor") as Vector4) == fx.glow_anchor,
-		"round 807: the pass hands the glow its occlusion point and bias, which its shader tests every frame")
+	_check(g.alpha == 25, "...at once")
 	fx.culled = true
-	ap.update(16.7, null, null)
+	ap.update(16.7, null)
 	_check(g.seen_frame == ap._frame - 1, "a glow its owner culled is not queued")
 	host.free()
 
-func _test_point_on_screen() -> void:
+## Round 1301: only an eye nearer than the bias puts a whole glow out; what
+## stands before it covers it in the shader, pixel by pixel.
+func _test_in_reach() -> void:
 	var cam := Camera3D.new()
 	get_root().add_child(cam)
 	cam.global_transform = Transform3D(Basis.IDENTITY, Vector3.ZERO)
 	var at := Vector3(0, 0, -50)
-	var near := AmbientParticles.query_point(at, cam.global_position, 95)
-	_check(not AmbientParticles.point_on_screen(near, cam),
-		"byte 95, camera 50 away: the test point is behind the eye -- hidden (a camera nearer than byte - 1)")
-	var far := AmbientParticles.query_point(at, cam.global_position, 25)
-	_check(AmbientParticles.point_on_screen(far, cam), "byte 25, camera 50 away: on screen")
-	_check(not AmbientParticles.point_on_screen(Vector3(500, 0, -10), cam), "far to the side: off screen")
+	_check(not AmbientParticles.in_reach(at, cam.global_position, 95), "byte 95, the eye 50 away: hidden (nearer than byte - 1)")
+	_check(AmbientParticles.in_reach(at, cam.global_position, 25), "byte 25, the eye 50 away: shown")
+	var made := _fx_with_one_draw()
+	var fx: EfpEffect = made[0]
+	fx.make_glow()
+	fx.set_glow_bias(24.0)
+	_check((fx._glow_materials[0].get_shader_parameter("glow_bias") as float) == 24.0, "the glow's shader has the bias")
+	var stand := Node3D.new()
+	get_root().add_child(stand)
+	stand.add_child(fx)
+	fx.position = Vector3(500, 0, -10)
+	var ap := AmbientParticles.new()
+	var g := AmbientParticles.Glow.new()
+	g.fx = fx
+	g.host = stand
+	g.box = AABB(at, Vector3.ONE)
+	g.byte = 25
+	ap._glows.append(g)
+	for i in 12:
+		ap.update(16.7, cam)
+	_check(g.alpha == 255 and fx.visible, "a glow whose middle is past the screen's edge stays lit")
+	fx.position = Vector3(0, 0, -20)
+	ap.update(16.7, cam)
+	_check(g.alpha == 230, "...and fades once the eye is nearer than its bias")
+	stand.free()
 	var host := Node3D.new()
 	get_root().add_child(host)
 	host.visible = false
