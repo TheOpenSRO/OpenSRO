@@ -137,6 +137,12 @@ class_name CifEdit
 ## it: Godot's second "focus" box over it while the edit has the keyboard is
 ## not drawn (the draw has no focus look but the caret).
 ##
+## **The clipboard (OURS, the user's request).** The original's edits take
+## nothing from the clipboard (above); an edit with `clipboard` on -- the chat
+## line and the chat to all -- takes Ctrl+V and Shift+Insert (paste), Ctrl+C and
+## Ctrl+Insert (copy), Ctrl+X (cut) and Ctrl+A (the whole-text mark), Cmd for
+## Ctrl on a Mac. Every other edit stays as the original's.
+##
 ## **Not built (OPEN):** the IME composition underline the draw adds
 ## (0x637b70, `0x468` / DAT_0110f9c8: dotted 0xff969696 or solid white; its
 ## y not read through); none is drawn. The composition itself is drawn in the
@@ -168,6 +174,8 @@ var _margins_busy := false
 ## edit takes the keyboard (READ 0x637b50 clears the flag).
 var _blink_on := false
 var _blink_t := 0.0
+## Whether this edit copies and pastes (OURS, the header).
+var clipboard := false
 ## A caret drawn regardless of the blink and the focus (the census's probe).
 var caret_probe := false
 ## What the edit draws (round 860): an internal child the size of the edit,
@@ -702,6 +710,9 @@ func take_keyboard() -> void:
 func _key(k: InputEventKey) -> bool:
 	var code := k.keycode
 	var ctrl := k.ctrl_pressed or k.meta_pressed
+	# AltGr is Ctrl+Alt on Windows: a character of the keyboard, no shortcut.
+	if clipboard and not k.alt_pressed and _clipboard_key(code, ctrl, k.shift_pressed):
+		return true
 	if ctrl and code in [KEY_A, KEY_C, KEY_X, KEY_Z, KEY_V, KEY_Y]:
 		return true
 	if k.shift_pressed and code == KEY_INSERT:
@@ -740,6 +751,67 @@ func _key(k: InputEventKey) -> bool:
 					_replace_all(text.substr(0, at) + text.substr(at + 1), at)
 				return true
 	return false
+
+## A clipboard key of an edit that has them; false for any other key.
+func _clipboard_key(code: Key, ctrl: bool, shift: bool) -> bool:
+	if (ctrl and code == KEY_V) or (shift and not ctrl and code == KEY_INSERT):
+		if editable and _ime_text() == "":
+			paste_text(DisplayServer.clipboard_get())
+		return true
+	if not ctrl:
+		return false
+	match code:
+		KEY_A:
+			if text != "":
+				select_all()
+			return true
+		KEY_C, KEY_INSERT, KEY_X:
+			# The mark is the whole text (the header), so without one the
+			# whole text is meant too. A password is not given away.
+			if text != "" and not secret:
+				DisplayServer.clipboard_set(text)
+				if code == KEY_X and editable:
+					_replace_all("")
+			return true
+	return false
+
+## Puts `s` in at the caret, or in place of the marked text, as far as the
+## limit allows: what is there already is not cut for it.
+func paste_text(s: String) -> void:
+	var before := "" if has_selection() else text.left(caret_column)
+	var after := "" if has_selection() else text.substr(caret_column)
+	var room := max_length - acp_bytes(before + after) if max_length > 0 \
+		else DEFAULT_CHAR_LIMIT - before.length() - after.length()
+	var fits := fitting(one_line(s), room, max_length > 0 and dbcs_code_page())
+	if fits == "":
+		return
+	deselect()
+	_replace_all(before + fits + after, before.length() + fits.length())
+
+## A clipboard's text as one line: line breaks and tabs become a space, those
+## at its ends go, and so do control characters and the marks that turn the
+## direction of the text around them.
+static func one_line(s: String) -> String:
+	var out := ""
+	for part in s.replace("\r", "\n").replace("\t", " ").split("\n", false):
+		out += (" " if out != "" else "") + part
+	var kept := ""
+	for i in out.length():
+		var c := out.unicode_at(i)
+		if c < 0x20 or (c >= 0x7f and c < 0xa0) or c == 0xfeff \
+				or (c >= 0x2028 and c <= 0x202e) or (c >= 0x2066 and c <= 0x2069):
+			continue
+		kept += out[i]
+	return kept
+
+## The head of `s` that is at most `room` bytes of the code page long.
+static func fitting(s: String, room: int, dbcs: bool) -> String:
+	var used := 0
+	for i in s.length():
+		used += acp_bytes(s[i], dbcs)
+		if used > room:
+			return s.left(i)
+	return s
 
 func _replace_all(value: String, caret := 0) -> void:
 	text = value

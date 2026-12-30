@@ -47,6 +47,8 @@ func setup(builder: UiBuilder) -> bool:
 		# the edit, which stores 100 at +0x3fc (READ); that it is the edit's
 		# length limit is INFERRED.
 		_edit.max_length = EDIT_MAX_LENGTH
+		if _edit is CifEdit:
+			(_edit as CifEdit).clipboard = true
 		_edit.text_submitted.connect(func(_t: String) -> void: use())
 	var ok := node("GDR_WHOLE_CHAT_BTN_OK") as BaseButton
 	if ok != null:

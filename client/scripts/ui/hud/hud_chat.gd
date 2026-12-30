@@ -485,6 +485,7 @@ func _install_lists() -> void:
 		list.font = _font
 		list.font_size = _font_size
 		list.line_pressed.connect(_on_line_pressed)
+		list.message_copied.connect(DisplayServer.clipboard_set)
 		list.set_anchors_preset(Control.PRESET_FULL_RECT)
 		# PASS: the list sees the mouse move for its hover bar; clicks and the
 		# wheel carry on to the window.
@@ -658,6 +659,8 @@ func _install_input() -> void:
 	_input.set_colour((box as CifEdit).colour() if box is CifEdit else Color.WHITE)
 	# CIFEInputChatBox's Create (0x65cf30): 0x634f80(100), the edit's limit.
 	_input.max_length = INPUT_MAX
+	# OURS: the original's line knows no clipboard (CifEdit's header).
+	_input.clipboard = true
 	if box is LineEdit:
 		box.focus_mode = Control.FOCUS_NONE
 	if _font != null:
@@ -1383,6 +1386,12 @@ class ChatList extends Control:
 	signal changed
 	## A left press on a line (0x806d).
 	signal line_pressed(text: String)
+	## A right press on a line (OURS, the user's request): the whole message it
+	## is a part of, as it was filed, for the clipboard.
+	signal message_copied(text: String)
+
+	## How long a copied message is barred, as the sign that it was taken.
+	const COPIED_SEC := 0.4
 
 	var font: Font
 	var font_size := 12
@@ -1416,6 +1425,9 @@ class ChatList extends Control:
 	## exchange's log, which does not set it.
 	var hanging_indent := true
 	var _laid_width := -1.0
+	## The message copied last, while it is barred.
+	var _copied := {}
+	var _copied_left := 0.0
 
 	# Text and the untextured hover bar only: glyphs drawn unfiltered, as
 	# every text node is (UiBuilder.crisp_text, round 672).
@@ -1423,7 +1435,18 @@ class ChatList extends Control:
 		set_meta(UiBuilder.TEXT_NODE_META, true)
 		UiBuilder.crisp_text(self)
 
+	func _process(delta: float) -> void:
+		_copied_left -= delta
+		if _copied_left <= 0.0:
+			_copied = {}
+			set_process(false)
+			queue_redraw()
+
+	func is_copied(line: Dictionary) -> bool:
+		return not _copied.is_empty() and is_same(line.get("message"), _copied)
+
 	func _ready() -> void:
+		set_process(false)
 		mouse_exited.connect(func() -> void:
 			hover = -1
 			queue_redraw())
@@ -1513,6 +1536,15 @@ class ChatList extends Control:
 			var row := line_at(mb.position.y)
 			if row >= 0:
 				line_pressed.emit(String(lines[row]["text"]))
+		if mb != null and mb.pressed and mb.button_index == MOUSE_BUTTON_RIGHT and hover_enabled:
+			var row := line_at(mb.position.y)
+			if row >= 0:
+				_copied = lines[row]["message"]
+				_copied_left = COPIED_SEC
+				set_process(true)
+				queue_redraw()
+				message_copied.emit(String(_copied["text"]))
+				accept_event()
 
 	func _relayout() -> void:
 		_laid_width = size.x
@@ -1524,7 +1556,7 @@ class ChatList extends Control:
 			for l in HudChat.wrap(String(m["text"]), font, font_size, size.x, hanging_indent):
 				if rtl:
 					l = RtlText.marked(l)
-				lines.append({"text": l, "color": m["color"], "x": maxf(0.0, size.x - RtlText.width(font, l, font_size)) if rtl else 0.0})
+				lines.append({"text": l, "color": m["color"], "message": m, "x": maxf(0.0, size.x - RtlText.width(font, l, font_size)) if rtl else 0.0})
 
 	func _draw() -> void:
 		if font == null:
@@ -1538,7 +1570,7 @@ class ChatList extends Control:
 				break
 			var l: Dictionary = lines[idx]
 			var top := y0 + i * h
-			if idx == hover:
+			if idx == hover or is_copied(l):
 				# The bar is the line's text height (+0x384 unset: 0x639ab0
 				# takes the extent's height, not the pitch).
 				draw_rect(Rect2(0, top, size.x, font.get_height(font_size)), HudChat.argb(HudChat.HOVER_COLOR))

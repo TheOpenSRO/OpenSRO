@@ -269,6 +269,7 @@ func _window_checks(chat_script: Script) -> void:
 		ev.position = Vector2(20, 1)
 		list._gui_input(ev)
 		_check(list.hover == -1 or n >= 8, "above the stacked lines nothing is hovered")
+		_clipboard_checks(chat, line, list)
 
 	# 0x7ad400's own refusal of a group line with no group.
 	chat.set("group_check", func(_t: int) -> bool: return false)
@@ -491,6 +492,72 @@ func _flood_checks(chat: Control, line: LineEdit, sent: Array, texts: Callable) 
 	_check(sent.back() == "#again", "and lines go out again")
 	(chat.get("_line_times") as Array).clear()
 	line.text = ""
+
+## Copy and paste (OURS): the chat line's keys and a right press on a message.
+func _clipboard_checks(chat: Control, line: LineEdit, list: Control) -> void:
+	var edit := line as CifEdit
+	_check(CifEdit.one_line("a\r\nb\n\nc\td\n") == "a b c d", "a pasted text is one line (got '%s')" % CifEdit.one_line("a\r\nb\n\nc\td\n"))
+	_check(CifEdit.one_line("a" + char(7) + char(0x202e) + "b" + char(0x7f)) == "ab", "without control and turning marks")
+	var world := "h\u00e9 \ud55c\uae00 \u4f60\u597d \u041f\u0440 \u0645"
+	_check(CifEdit.one_line(world) == world, "letters of any language stay (got '%s')" % CifEdit.one_line(world))
+	_check(CifEdit.fitting("ab\ud55c\uae00", 5, true) == "ab\ud55c" and CifEdit.fitting("ab\ud55c\uae00", 4, false) == "ab\ud55c\uae00",
+		"cut before the letter that is over the limit, two bytes a letter in a double-byte code page")
+	_check(edit != null and edit.clipboard, "the chat line has the clipboard")
+	if edit == null:
+		return
+	edit.text = "say friend"
+	edit.caret_column = 4
+	edit.paste_text("hello ")
+	_check(edit.text == "say hello friend" and edit.caret_column == 10, "pasted at the caret (got '%s', %d)" % [edit.text, edit.caret_column])
+	edit.caret_column = 0
+	edit.paste_text("x".repeat(200))
+	_check(edit.text.length() == 100 and edit.text.ends_with("say hello friend"), "a long one is cut, not what was typed (%d long)" % edit.text.length())
+	edit.select_all()
+	edit.paste_text("new")
+	_check(edit.text == "new" and not edit.has_selection(), "a paste replaces the marked text (got '%s')" % edit.text)
+	# A right press copies the whole message, on whichever of its rows.
+	var taken: Array = []
+	var take := func(t: String) -> void: taken.append(t)
+	list.connect("message_copied", take)
+	var long := "one two three ".repeat(12).strip_edges()
+	chat.call("add_chat", 4, "Bram", long)
+	var rows: Array = list.get("lines")
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_RIGHT
+	press.pressed = true
+	press.position = Vector2(30, 14.0 * (int(list.get("rows")) - 1) + 3)
+	edit.text = ""
+	list.call("_gui_input", press)
+	_check(taken == ["Bram(Party):" + long] and edit.text == "", "a right press on a wrapped row takes the whole message and whispers to nobody (got %s)" % [taken])
+	_check(list.call("is_copied", rows.back()) and not list.call("is_copied", rows.front()), "its rows are barred")
+	list.call("_process", 1.0)
+	_check(not list.call("is_copied", rows.back()), "for a moment only")
+	list.disconnect("message_copied", take)
+	# The keys, where there is a clipboard (none under the headless display).
+	DisplayServer.clipboard_set("PASTED\n")
+	if DisplayServer.clipboard_get() != "PASTED\n":
+		print("SKIP the clipboard keys (no clipboard here)")
+		return
+	var key := func(code: Key, shift := false) -> void:
+		var k := InputEventKey.new()
+		k.keycode = code
+		k.ctrl_pressed = not shift
+		k.shift_pressed = shift
+		k.pressed = true
+		edit.call("_gui_input", k)
+	key.call(KEY_V)
+	key.call(KEY_INSERT, true)
+	_check(edit.text == "PASTEDPASTED", "Ctrl+V and Shift+Insert paste (got '%s')" % edit.text)
+	key.call(KEY_A)
+	_check(edit.get_selected_text() == "PASTEDPASTED", "Ctrl+A marks the text")
+	key.call(KEY_X)
+	_check(edit.text == "" and DisplayServer.clipboard_get() == "PASTEDPASTED", "Ctrl+X cuts it")
+	key.call(KEY_C)
+	_check(DisplayServer.clipboard_get() == "PASTEDPASTED", "Ctrl+C on an empty line leaves the clipboard")
+	edit.text = "mine"
+	key.call(KEY_C)
+	_check(edit.text == "mine" and DisplayServer.clipboard_get() == "mine", "Ctrl+C copies the line")
+	edit.text = ""
 
 func _notice_checks() -> void:
 	var s := load(NOTICE_PATH) as Script

@@ -236,7 +236,7 @@ Find a party, start a guild or train apprentices.
 |---|---|---|
 | Chat channels | ✅ Supported | All, whisper, party, guild, union, academy and global chat |
 | GM notices | ✅ Supported | Notice banners from GMs |
-| Chat window | ✅ Supported | Switch between five chat tabs or open the combined chat window. A click on a line or in the whisper list starts a whisper. The command list fills in chat commands; party, trade, stall and pet commands can be typed. Lines with blocked words are not sent. |
+| Chat window | ✅ Supported | Switch between five chat tabs or open the combined chat window. A click on a line or in the whisper list starts a whisper. The command list fills in chat commands; party, trade, stall and pet commands can be typed. Lines with blocked words are not sent. Copy and paste with the usual keys; right-click a message to copy it. |
 | Speech over heads | ✅ Supported | What players, GMs and quest monsters say stands over their heads for ten seconds. |
 | System message filter | ✅ Supported | Choose which kinds of system message are shown. |
 | Party | ✅ Supported | Invite or remove members, or appoint a new party master. Your party survives a disconnect. |

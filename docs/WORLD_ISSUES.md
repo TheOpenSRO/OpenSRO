@@ -7483,6 +7483,29 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1302 — Copy and paste in the chat
+
+**Asked.** Paste into the game's chat and copy out of it; and whether the chat is UTF-8.
+
+**The original has none (READ).** CIFEdit eats Ctrl+A, C, X, Z and V and Shift+Insert; only its developer console pastes
+(`cif_edit.gd`'s header). So all of this is OURS, as asked, and only for the chat line and the chat to all
+(`CifEdit.clipboard`); every other edit stays as the original's.
+
+**What.** Ctrl+V and Shift+Insert paste at the caret or over the mark, Ctrl+C and Ctrl+Insert copy the line, Ctrl+X cuts it,
+Ctrl+A marks it; Cmd for Ctrl on a Mac. With Alt held it is no shortcut: AltGr is Ctrl+Alt on Windows. A pasted text becomes
+one line, so it never sends itself, and loses control characters and the marks that turn the direction of text around them.
+Over the limit of 100 bytes the pasted part is cut, not what was typed. A right press on a message in the log copies the
+whole message, all of its rows, and bars it for 0.4 s; a left press still starts a whisper.
+
+**UTF-8.** The chat's texts are UTF-8 on the wire in both directions (`ChatNet`). The limit counts bytes of the player's
+Windows code page, as the original's: two for a Korean, Chinese or Japanese letter on such a system, one elsewhere.
+
+**Tests.** `hud_chat_test.gd`. Its clipboard keys need a display with a clipboard and are skipped without one; there they pass.
+A picture of the log and the line with twelve languages: what the game's font lacks comes from the fonts of the computer,
+a box where it has none either.
+
+**OPEN.** Selecting a part of a line or message with the mouse.
+
 ## Round 1303 — No monster left standing dead, and fuller writes on the shared link
 
 **FIXED: a killed monster could stay standing on a client (MEASURED in a test, rare).** A killing blow is told to
