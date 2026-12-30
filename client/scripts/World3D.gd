@@ -10907,10 +10907,27 @@ func _refresh_player_name_plate() -> void:
 ## (GroundItems.update_labels, round 608) -- so it is made unswept: the sweep
 ## setting `visible` every frame showed every item name in range.
 func _name_plate(text: String, above: float, swept: bool = true) -> Label3D:
+	return _name_plate_at(text, above * (1.0 + NAME_PLATE_CLEARANCE_FRACTION), swept)
+
+## READ: CICharactor sets +0x228 from characterInfo Size (009c7780).
+## Ordinary NPCs use that height for the * attachment and the name's
+## settled height (+0x22c), with two extra units for the name (009d0a80).
+## A seated NPC's unposed mesh can extend well above its actual head.
+func _npc_overhead(holder: Node3D, npc_name: String, info: SoundTable.CharacterInfo, fallback: float) -> void:
+	var height := GuildWarMark.star_height(info.size) if info != null and info.size > 0.0 else fallback
+	holder.set_meta(QuestMarks.HEIGHT_META, height)
+	if npc_name.is_empty():
+		return
+	var plate := _name_plate_at(npc_name, height + QuestMarks.NAME_RAISE)
+	plate.set_meta(GameOptions.PLATE_META, GameOptions.Plate.NPC)
+	_retail_plate_look(plate, NPC_NAME_COLOUR)
+	holder.add_child(plate)
+
+func _name_plate_at(text: String, height: float, swept: bool = true) -> Label3D:
 	var label := Label3D.new()
 	label.name = "Name"
 	label.text = text
-	label.position = Vector3(0.0, above * (1.0 + NAME_PLATE_CLEARANCE_FRACTION), 0.0)
+	label.position = Vector3(0.0, height, 0.0)
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	# **Fixed size, not world size.** The real client draws a name plate in
 	# screen space from the entity's position, so it reads the same however
@@ -13009,19 +13026,10 @@ func _place_npc_record(rec: NpcSpawnNet.Record, group: Node3D) -> Dictionary:
 	holder.set_meta("npc_code", code)
 	holder.set_meta("npc_interactions", rec.interactions)
 	holder.set_meta("npc_facing_source", facing_source)
-	# The body's height a quest mark stands over (QuestMarks.height_of).
-	holder.set_meta(QuestMarks.HEIGHT_META, bounds.y)
 	# Its round shadow in Circle (round 702, CharacterBlobs: every
 	# CICharactor casts one in the original, NPCs included).
 	CharacterBlobs.register(holder, float(_bc_radius_by_code.get(code, 0.0)))
-	if npc_name != "":
-		var npc_plate := _name_plate(npc_name, bounds.y)
-		npc_plate.set_meta(GameOptions.PLATE_META, GameOptions.Plate.NPC)
-		# Round 811: the original's plate (every CICharactor's name setter
-		# gives it the box); round 848 (lane R): in the NPC's colour, READ
-		# (NPC_NAME_COLOUR).
-		_retail_plate_look(npc_plate, NPC_NAME_COLOUR)
-		holder.add_child(npc_plate)
+	_npc_overhead(holder, npc_name, npc_rec, bounds.y)
 	group.add_child(holder)
 	_light_character(holder)
 	# Round 1175: an NPC fades in as every character does (READ, CICNPC's
@@ -13114,13 +13122,8 @@ func _place_static_npc(rec: NpcSpawnNet.Record, group: Node3D, model: String, co
 	holder.set_meta("npc_interactions", rec.interactions)
 	holder.set_meta("npc_facing_source", facing_source)
 	holder.set_meta("npc_static", true)
-	holder.set_meta(QuestMarks.HEIGHT_META, bounds.y)
 	CharacterBlobs.register(holder, float(_bc_radius_by_code.get(code, 0.0)))
-	if npc_name != "":
-		var npc_plate := _name_plate(npc_name, bounds.y)
-		npc_plate.set_meta(GameOptions.PLATE_META, GameOptions.Plate.NPC)
-		_retail_plate_look(npc_plate, NPC_NAME_COLOUR)
-		holder.add_child(npc_plate)
+	_npc_overhead(holder, npc_name, _monster_char_record(code), bounds.y)
 	group.add_child(holder)
 	_appear_fades.start(holder)
 	_npc_holders[rec.uid] = holder

@@ -4,32 +4,14 @@ class_name QuestMarks
 ## The quest marks over NPCs and the tracked quest's minimap signs (round
 ## 785).
 ##
-## **Over an NPC (READ, GlobalDataManager::FUN_009c75e0 and the system-effect
-## table at 0xec73f8):** 0x30D6's mark type picks the effect drawn over the
-## object -- 0, 1 and anything else SYSTEM_EXCLAMATION_START, 2
-## SYSTEM_EXCLAMATION_GOING, 3 SYSTEM_EXCLAMATION_END, 4 SYSTEM_QUEST_MARK2.
-## The files (MEASURED in Data.pk2): `Res\etc\ex_mark_start.bsr`,
-## `ex_mark_going.bsr`, `ex_mark_end.bsr`, `ex_mark_start_r.bsr` (which
-## effect row names which file is INFERRED from the names). The mark stays
-## with the object id, so an NPC spawned later carries a mark that arrived
-## before it (FUN_009d17e0).
-## **How it is drawn (round 785's client review, finding 3).** The ex_mark
-## files have no mesh: each is a `.bmt`, a `.bsk` and one particle mod --
-## its `ambient` set's one entry, mode 1 (at an offset, no bone),
-## `system\system_questmark_<kind>.efp` at (0, 1.208, 0) (MEASURED,
-## tools/dump_bsr_particles.gd on the four files). Drawn as a still object
-## (rounds before), the mark showed nothing. READ (data): skilleffect.txt's
-## SYSTEM_EXCLAMATION_START / _GOING / _END and SYSTEM_QUEST_MARK2 rows play
-## the .bsr as ACT_L AT_LOOP at StartBone `*`, StartOffset (0, 5, 0); READ
-## (the effects lane, FUN_00a9d0f0 / FUN_009c7730): `*` is the body's turn
-## plus a height, the object's +0x228; for a character that height is
-## FUN_009c7740 x 20.0 (CICharactor slot 28, 0x9c7780; the double at
-## 0x00e1b830) -- INFERRED the body's own height, which this client has as
-## the model's bounds (HEIGHT_META). So the mark holder stands at the body's
-## height + 5 and plays the .bsr's ambient effects at their offsets
-## (AmbientParticles' placement for a mode-1 entry), looping.
-## OURS: the .bsr's ex_mark_stand clip is not played (its .bsk drives no
-## mesh; whether it moves the mod's point was not read).
+## READ: 0x30D6 uses the older mark numbers (009c75e0). Map their
+## meanings to the newer client's effects (009dc6c0, skilleffectset_5000).
+## Its wire numbers differ. EASY (blue) is a separate server state there,
+## absent here. Do not guess it from player level. Keep the older effects
+## for archives without the circles. Both sets play their ambient particle
+## entries at their own offsets from the body's * height + 5, ACT_L AT_LOOP.
+## Marks belong to object ids, including those received before spawn.
+##
 ## **The flicker (round 843, the user's report).** The scroll's glow jumped
 ## between bright and dim from frame to frame. MEASURED (efpcensus -show):
 ## system_questmark_start.efp is a holder, then `quest_sign_shine.ddj`
@@ -55,21 +37,21 @@ class_name QuestMarks
 const MARK_NODE := "QuestMark"
 const NPC_SIGN_DDJ := "interface\\minimap\\mm_sign_questnpc.ddj"
 const ARROW_DDJ := "interface\\minimap\\mm_sign_questarrow.ddj"
-## The holder's meta for the body's height (World3D sets it from the model's
-## bounds as it builds the NPC).
+## World3D sets the NPC body height before placing its name and effects.
+const NAME_RAISE := 2.0
 const HEIGHT_META := "body_height"
 ## READ (data): the SYSTEM_EXCLAMATION_* rows' StartOffset (0, 5, 0).
 const START_OFFSET := Vector3(0.0, 5.0, 0.0)
 
-static func mark_path(mark_type: int) -> String:
+static func mark_path(mark_type: int, legacy: bool = false) -> String:
 	match mark_type:
 		QuestNet.MARK_GOING:
-			return "res\\etc\\ex_mark_going.bsr"
+			return "res\\etc\\ex_mark_going.bsr" if legacy else "res\\etc\\quest_mark_g.bsr"
 		QuestNet.MARK_END:
-			return "res\\etc\\ex_mark_end.bsr"
+			return "res\\etc\\ex_mark_end.bsr" if legacy else "res\\etc\\ex_mark_y.bsr"
 		4:
-			return "res\\etc\\ex_mark_start_r.bsr"
-	return "res\\etc\\ex_mark_start.bsr"
+			return "res\\etc\\ex_mark_start_r.bsr" if legacy else "res\\etc\\quest_mark_r.bsr"
+	return "res\\etc\\ex_mark_start.bsr" if legacy else "res\\etc\\quest_mark_y.bsr"
 
 ## Puts (or removes) the mark of every holder in `holders` (uid -> Node3D)
 ## to match `marks` (object id -> QuestNet.Mark). `models` caches each path's
@@ -98,24 +80,38 @@ static func apply_one(holder: Node3D, mark: QuestNet.Mark, models: Dictionary, l
 		existing.queue_free()
 	if want == "":
 		return false
-	if not models.has(want):
-		models[want] = loader.call(want)
-	var node := Node3D.new()
+	# OURS: pause the looping particles outside the view. The box includes
+	# the offset, the largest halo and a margin so the animation can resume
+	# before the first visible pixel. Keep the notifier itself visible.
+	var node := VisibleOnScreenNotifier3D.new()
+	node.aabb = AABB(Vector3.ZERO, Vector3.ZERO).grow(16.0)
 	node.name = MARK_NODE
 	node.set_meta("mark_path", want)
 	node.position = Vector3(0.0, height_of(holder), 0.0) + START_OFFSET
 	holder.add_child(node)
-	var entries = models[want]
-	if entries is Array and make_fx.is_valid():
+	for path in [want, mark_path(mark.mark_type, true)]:
+		if not models.has(path):
+			models[path] = loader.call(path)
+		var entries = models[path]
+		if not (entries is Array) or not make_fx.is_valid():
+			continue
+		var attached := false
 		for e in entries:
-			var fx = make_fx.call(String(e[0]))
-			if fx == null or not (fx is EfpEffect):
+			var ef := make_fx.call(String(e[0])) as EfpEffect
+			if ef == null:
 				continue
-			var ef := fx as EfpEffect
 			ef.loop = true
 			ef.auto_free = false
 			SkillEffects.attach(ef, node, "none", e[1])
-	return true
+			node.screen_entered.connect(ef.set_process.bind(true))
+			node.screen_exited.connect(ef.set_process.bind(false))
+			ef.set_process(node.is_on_screen())
+			attached = true
+		if attached:
+			return true
+	holder.remove_child(node)
+	node.queue_free()
+	return false
 
 ## The body's height the mark stands over: HEIGHT_META, else the name plate's
 ## height less its clearance, else 20 (OURS, a body with neither).
@@ -123,7 +119,7 @@ static func height_of(holder: Node3D) -> float:
 	if holder.has_meta(HEIGHT_META):
 		return float(holder.get_meta(HEIGHT_META))
 	var plate := holder.get_node_or_null("Name") as Node3D
-	return plate.position.y / 1.12 if plate != null else 20.0
+	return plate.position.y - NAME_RAISE if plate != null else 20.0
 
 ## A mark .bsr's effects: [[efp path, offset], ...] for each entry of its
 ## `ambient` sets (AmbientParticles.ambient_entries) that is not night-only --

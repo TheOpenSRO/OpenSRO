@@ -7483,6 +7483,54 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1306 — NPC names and circular quest markers
+
+The names over the two seated storage keepers floated far above their heads. The old placement added
+12% to the top of the unposed mesh, which includes space the seated figure never occupies.
+
+**READ.** In the older client, 0x009c7740 and 0x009c7780 set the body height (+0x228) to 20 times
+half the characterInfo Size times the model scale. The ordinary state settles +0x22c to that height
+(0x00a5a160), and 0x009d0a80 projects the name two units higher. A seated idle is still an ordinary
+state. The newer client also adds two at 0x009d9fbb after deriving the body height at 0x009d8a40.
+The quest effect attaches at the body's * point plus the row's five units.
+
+**READ.** The older 0x30D6 handler's effect selection (0x009c75e0) and the newer one (0x009dc6c0)
+use different numbers for the same states. In the newer client 0x009e2d50 replaces the effect on a
+state change. Its priority order (0x01017bc0, 0x01018ae0) puts a turn-in above a new offer and a new
+offer above work in progress, as does refreshMarks here. The server supplies the state.
+
+| State | Here | Newer | Newer effect model |
+| --- | --- | --- | --- |
+| Available | 1 | 2 | quest_mark_y.bsr (yellow ?) |
+| In progress | 2 | 4 | quest_mark_g.bsr (gray ?) |
+| Ready to turn in | 3 | 5 | ex_mark_y.bsr (yellow !) |
+| MARK2 | 4 | 3 | quest_mark_r.bsr (red ?) |
+| Easy | absent | 1 | quest_mark_b.bsr (blue ?) |
+
+**OURS.** Animated and static NPCs share the size lookup and keep their existing pick and culling
+bounds. A missing or invalid size after the table's own fallback uses the mesh height. We play the
+newer models' looping ambient particles, falling back to the older scroll for a missing model or
+effect. No level test for blue. The server currently sends only the first three states. Minimap
+and world map signs are unchanged.
+
+**MEASURED.** Both keepers have Size 2.8. All 234 placed records checked have unit scale.
+In the client in Jangan and Donwhang the two names moved from 45.46 to 30 units, the mark holder
+from 45.59 to 33, plus the particle entry's 1.208. Replaying the four mark types and removal over
+each keeper drew 12 layers per circle and none after removal. A click after a zone change reached the
+storage keeper's talk action.
+
+**Performance.** With a new quest assigned to all 35 NPCs in the test scene the twelve layers
+per marker took 3.36 ms a frame in total for the scene. A visibility notifier now pauses each
+loop outside the view, with room around the halo to resume before it comes into view. The same
+scene animates the three markers in view. One 40,000-frame run per build in Jangan, RX 7600,
+1280×720, Forward+, native readers off. The first and final runs use the same base measurement.
+
+| Build | Frame (ms) | Entry (ms) | Longest work frame (ms) | Frames over 100 ms |
+| --- | ---: | ---: | ---: | ---: |
+| 40fa60291 | 2.67 | 6648 | 688 | 3 |
+| Circles, all running | 3.36 | 6574 | 688 | 3 |
+| Circles, offscreen loops paused | 2.67 | 6698 | 702 | 2 |
+
 ## Round 1305 — The fortress war's server commands and procedures read, and why a gate doesn't stop anybody on the wall (pull request #95 from Zeidev)
 
 **What.** Notes only. `docs/protocol/siege.md` has the siege dispatcher's cases 0 to 0x1e (READ, jump table

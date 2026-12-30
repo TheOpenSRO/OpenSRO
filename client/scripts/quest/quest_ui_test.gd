@@ -160,9 +160,28 @@ func _test_guide() -> void:
 	_check(got[0] == 1, "a click is the guide's click")
 	g.free()
 
+func _test_npc_height() -> void:
+	var world: Node = load("res://scripts/World3D.gd").new()
+	var info := SoundTable.CharacterInfo.new()
+	for sample in [[2.8, 40.59, 30.0], [2.0, 19.9, 22.0], [0.7, 14.0, 9.0], [0.0, 17.0, 19.0]]:
+		var holder := Node3D.new()
+		info.size = sample[0]
+		world.call("_npc_overhead", holder, "Keeper", info, sample[1])
+		var plate := holder.get_node_or_null("Name") as Label3D
+		_check(plate != null and is_equal_approx(plate.position.y, sample[2])
+			and is_equal_approx(QuestMarks.height_of(holder), sample[2] - 2.0),
+			"NPC name and mark use the same body height for size %s" % sample[0])
+		holder.free()
+	var unnamed := Node3D.new()
+	world.call("_npc_overhead", unnamed, "", null, 13.0)
+	_check(unnamed.get_child_count() == 0 and QuestMarks.height_of(unnamed) == 13.0, "unnamed NPC keeps its mark anchor without a table")
+	unnamed.free()
+	world.free()
+
 func _test_marks() -> void:
-	_check(QuestMarks.mark_path(1) == "res\\etc\\ex_mark_start.bsr" and QuestMarks.mark_path(2) == "res\\etc\\ex_mark_going.bsr"
-		and QuestMarks.mark_path(3) == "res\\etc\\ex_mark_end.bsr" and QuestMarks.mark_path(0) == "res\\etc\\ex_mark_start.bsr", "the mark files by type")
+	_check(QuestMarks.mark_path(1) == "res\\etc\\quest_mark_y.bsr" and QuestMarks.mark_path(2) == "res\\etc\\quest_mark_g.bsr"
+		and QuestMarks.mark_path(3) == "res\\etc\\ex_mark_y.bsr" and QuestMarks.mark_path(0) == "res\\etc\\quest_mark_y.bsr"
+		and QuestMarks.mark_path(4) == "res\\etc\\quest_mark_r.bsr", "the mark files by type")
 	var holder := Node3D.new()
 	get_root().add_child(holder)
 	# In the tree (the effect places itself on its host from there).
@@ -171,6 +190,7 @@ func _test_marks() -> void:
 	plate.name = "Name"
 	plate.position = Vector3(0, 10, 0)
 	holder.add_child(plate)
+	_check(QuestMarks.height_of(holder) == 8.0, "plate fallback removes the two-unit name offset")
 	holder.set_meta(QuestMarks.HEIGHT_META, 9.0)
 	# Round 785's client review, finding 3: a mark .bsr has no mesh; its mark
 	# is its ambient effect (MEASURED: one mode-1 entry at (0, 1.208, 0)).
@@ -190,13 +210,20 @@ func _test_marks() -> void:
 	m.mark_type = QuestNet.MARK_END
 	_check(QuestMarks.apply({9: holder}, {9: m}, models, loader, make_fx) == 1, "a mark over its NPC")
 	var node := holder.get_node_or_null(QuestMarks.MARK_NODE) as Node3D
-	_check(node != null and str(node.get_meta("mark_path")) == "res\\etc\\ex_mark_end.bsr" and is_equal_approx(node.position.y, 14.0),
+	_check(node != null and str(node.get_meta("mark_path")) == "res\\etc\\ex_mark_y.bsr" and is_equal_approx(node.position.y, 14.0),
 		"the end mark at the body's height + 5 (READ, the row's StartOffset; got %s)" % (str(node.position) if node != null else "none"))
 	var fxs: Array = node.get_children().filter(func(c): return c is EfpEffect) if node != null else []
-	_check(fxs.size() == 1 and str((fxs[0] as Node).get_meta("efp")) == "fx_ex_mark_end.efp"
+	_check(fxs.size() == 1 and str((fxs[0] as Node).get_meta("efp")) == "fx_ex_mark_y.efp"
 		and bool((fxs[0] as EfpEffect).loop), "it plays the .bsr's ambient effect, looping (got %d)" % fxs.size())
 	if fxs.size() == 1:
 		var fx := fxs[0] as EfpEffect
+		var view := node as VisibleOnScreenNotifier3D
+		view.screen_entered.emit()
+		_check(fx.is_processing(), "a marker in view animates")
+		view.screen_exited.emit()
+		_check(not fx.is_processing(), "a marker off screen pauses")
+		view.screen_entered.emit()
+		_check(fx.is_processing(), "the same marker resumes when the camera returns")
 		for i in 6:
 			fx._process(0.05)
 		_check(fx.sim != null and fx.sim.particles.size() > 0 and is_equal_approx((fx.placed_at() - node.global_position).y, 1.208),
@@ -208,11 +235,23 @@ func _test_marks() -> void:
 	QuestMarks.apply({9: holder}, {9: m}, models, loader, make_fx)
 	await process_frame
 	var node2 := holder.get_node_or_null(QuestMarks.MARK_NODE) as Node3D
-	_check(node2 != null and node2 != node and str(node2.get_meta("mark_path")) == "res\\etc\\ex_mark_going.bsr" and made.size() == 2,
+	_check(node2 != null and node2 != node and str(node2.get_meta("mark_path")) == "res\\etc\\quest_mark_g.bsr" and made.size() == 2,
 		"a changed mark replaces the effect")
 	QuestMarks.apply({9: holder}, {}, models, loader, make_fx)
 	await process_frame
 	_check(holder.get_node_or_null(QuestMarks.MARK_NODE) == null, "an unmarked NPC loses its mark")
+	m.mark_type = QuestNet.MARK_START
+	var old_only := func(path: String) -> Array:
+		return loader.call(path) if path.ends_with("ex_mark_start.bsr") else []
+	_check(QuestMarks.apply_one(holder, m, {}, old_only, make_fx) and made.back().get_meta("efp") == "fx_ex_mark_start.efp",
+		"older archives keep a working quest mark")
+	QuestMarks.apply_one(holder, null, {}, loader, make_fx)
+	var old_fx := func(path: String) -> EfpEffect:
+		return make_fx.call(path) if path == "fx_ex_mark_start.efp" else null
+	_check(QuestMarks.apply_one(holder, m, {}, loader, old_fx), "also fall back when only the new particle is missing")
+	QuestMarks.apply_one(holder, null, {}, loader, make_fx)
+	_check(not QuestMarks.apply_one(holder, m, {}, func(_p): return [], make_fx)
+		and not holder.has_node(QuestMarks.MARK_NODE), "no invisible mark left when neither model exists")
 	holder.free()
 	var sp := NpcTableReader.Spawn.new()
 	sp.npc_id = 1000
@@ -274,6 +313,7 @@ func _initialize() -> void:
 	_test_guide()
 	await process_frame
 	_test_info(t)
+	_test_npc_height()
 	await _test_marks()
 	await _test_minimap()
 	if _failures == 0:
