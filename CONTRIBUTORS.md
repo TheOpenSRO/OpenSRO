@@ -78,6 +78,7 @@ Thank you to everyone whose work is part of OpenSRO.
   - Two finished monster items ticked in the to-do list ([#91](https://github.com/TheOpenSRO/OpenSRO/pull/91))
   - The specialty NPCs' stock is kept across a restart ([#90](https://github.com/TheOpenSRO/OpenSRO/pull/90))
   - Uniques a GM spawns fight back ([#92](https://github.com/TheOpenSRO/OpenSRO/pull/92))
+  - The area banner names the guild that holds the town's fortress ([#94](https://github.com/TheOpenSRO/OpenSRO/pull/94))
   - The cursor notices a window opening under a still mouse ([#15](https://github.com/TheOpenSRO/OpenSRO/pull/15))
   - The minimap's signs over its frame ([#14](https://github.com/TheOpenSRO/OpenSRO/pull/14))
   - The exchange trusts the union's allied guilds ([#16](https://github.com/TheOpenSRO/OpenSRO/pull/16))

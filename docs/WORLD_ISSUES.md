@@ -7483,6 +7483,26 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1304 — The area banner names the guild that holds the town's fortress (pull request #94 from Zeidev)
+
+**What.** Walking into Jangan or the Hotan Palace, the area banner's third line names the guild that holds the town's
+fortress and its master: `Occupying Guild [guild-master]`.
+
+**READ.** `c:0x665d00` looks the region's code up in the table filled from `siegefortressreward.txt` (`0x62aba0`), and
+formats `UIIT_MSG_FORTRESS_TOWN_GUILD_NAME` with the guild (`0x939f70`) and its master (`0x93a250`). It has no test
+for a fortress nobody holds, which reads `[-]`. MEASURED in the file: FORTRESS_JANGAN is RN_CH_JANGAN, FORTRESS_HOTAN
+RN_OA_OASISKINGDOM, FORTRESS_CONSTANTINOPLE RN_EU_CONSTANTINOPLE, and FORTRESS_BIJEOKDAN has none (`xxx`).
+
+**OURS.** A town whose fortress is not in the server's list keeps its `_03` line. A banner held under the loading
+screen takes the names when it is raised, so the list that comes with the world's entry counts.
+
+**Also.** `docs/protocol/siege.md` has the siege tables' columns and procedures (MEASURED in a private server's copy of
+the shard DB), the structure's "feature" line and the gate test read again. No table there lets a monster drop the
+blacksmiths' hammers.
+
+**Tests.** `hud_notice_test`: both towns, an unheld fortress, an `RN_FORT_` code, a fortress not in the list, and a list
+that comes under the loading screen.
+
 ## Round 1302 — Copy and paste in the chat
 
 **Asked.** Paste into the game's chat and copy out of it; and whether the chat is UTF-8.

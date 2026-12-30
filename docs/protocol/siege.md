@@ -470,7 +470,10 @@ people in each. `refsiegedungeon.txt`: fortress, world, caves a day (2), gold
 
 ## The database surface
 
-Nine stored procedures, with the argument counts read from their call literals:
+**Column layouts: MEASURED** (2026-12-30) in a private server's copy of the shard DB
+(`INFORMATION_SCHEMA.COLUMNS`); the procedure bodies read there with
+`OBJECT_DEFINITION`. The nine procedures with their argument counts remain what the
+call literals gave:
 
 	_SiegeFortressRequestSiege      4      _SiegeFortressTaxCollect       3
 	_AddSiegeFortressObject        10      _SiegeFortressEngageBlessBuff  3
@@ -478,13 +481,49 @@ Nine stored procedures, with the argument counts read from their call literals:
 	_UpdateSiegeFortressTaxRatio    2      _SiegeFortressFinished         1
 	                                       _SiegeFortressTempFinished     1
 
-Eleven reference tables — `_REFSIEGEBLESSBUFF`, `_REFSIEGEDUNGEON`,
-`_REFSIEGEFORTRESS`, `_REFSIEGEFORTRESSBATTLERANK`, `_REFSIEGEFORTRESSGUARD`,
-`_REFSIEGEFORTRESSITEMFORGE`, `_REFSIEGEFORTRESSREWARDS`,
-`_REFSIEGELVLSUMMONMONSTER`, `_REFSIEGEQUEST`, `_REFSIEGEQUESTREWARD`,
-`_REFSIEGESTRUCTUPGRADE` — and two runtime tables, `_SIEGEFORTRESSSTRUCT` and
-`_LOGEVENTSIEGEFORTRESS`. **None has a column layout recovered**, which is the
-same gap `docs/protocol/refdata_tables.md` records for 77 of the 85.
+The database has **nineteen** siege procedures in all — the ten others are
+`_InsertSiegeFortress`, `_InsertSiegeFortressStruct`,
+`_SiegeFortressCollectForgedItem`, `_SiegeFortressStructInsert`,
+`_SiegeFortressResetStruct_NoTx`, `_SiegeFortressResetStructUpgradeLevel_NoTx`,
+`_SiegeFortressResetTempStruct_NoTx`, `_SiegeFortressResetTempStructAll_NoTx`,
+`_SiegeFortressStatusUpdateForWeb` and `_Guild_ResetSiegeAuthority`.
+
+**The eleven reference tables:**
+
+- `_RefSiegeBlessBuff`: Service, BlessID, FortressID, RefBlessBuffID, NeedGold, NeedGP
+- `_RefSiegeDungeon`: Service, FortressID, WorldID, MaxCreateCount, EntryGold, EntryGP
+- `_RefSiegeFortress`: Service, FortressID, CodeName128, Name, NameID128,
+  LinkedTeleportCodeName, Scale, MaxAdmission, MaxGuard, MaxBarricade, TaxTargets,
+  RequestFee, CrestPath128, RequestNPCName128
+- `_RefSiegeFortressBattleRank`: Service, RankLvl, RankName, ReqPKCount,
+  BindedSkillID, CrestPath128
+- `_RefSiegeFortressGuard`: Service, FortressID, GuardRefObjID
+- `_RefSiegeFortressItemForge`: Service, FortressID, RefItemID, ReqGold, ReqGP,
+  ForgeTimeMin
+- `_RefSiegeFortressRewards`: Service, FortressID, RewardTypeID, RewardValue,
+  RewardCount
+- `_RefSiegeLvlSummonMonster`: Service, RefObjID, RefOrgObjID
+- `_RefSiegeQuest`: Service, QuestID, QuestName, QuestType,
+  RewardConditionTargetCount, IsAccumulation
+- `_RefSiegeQuestReward`: Service, QuestID, RewardType, RewardRefID, RewardValue
+- `_RefSiegeStructUpgrade`: Service, Structname, BaseStructcodename,
+  UpgradeStructname1..4
+
+**The seven runtime tables** (no `_LOGEVENTSIEGEFORTRESS` in this database):
+
+- `_SiegeFortress`: FortressID, GuildID, TaxRatio, Tax, NPCHired, TempGuildID,
+  Introduction, CreatedDungeonTime, CreatedDungeonCount,
+  IntroductionModificationPermission
+- `_SiegeFortressBattleRecord`: FortressID, CharID, KillCount, KilledCount,
+  RankUpDate, CurRank
+- `_SiegeFortressItemForge`: FortressID, ItemRefID, Amount, Finished, StartDate,
+  FinishDate
+- `_SiegeFortressObject`: ID, FortressID, OwnerGuildID, RefObjID, HP, Region, PosX,
+  PosY, PosZ, Direction, OwnerLevel
+- `_SiegeFortressRequest`: FortressID, GuildID, RequestType
+- `_SiegeFortressStoneState`: FortressID, GuildID, AccumulateDamage
+- `_SiegeFortressStruct`: FortressID, OwnerGuildID, RefEventStructID, RefObjID, HP,
+  MakeDate, State
 
 ## The classes
 
@@ -726,8 +765,12 @@ in a private server's copy of the shard DB (`_SiegeFortressFinished` ->
 - The help (READ `c:0x613260`): the holder's side reads condition, level, health and
   defence, but a camp's name only. Everybody else reads the name only, and of their
   own guild's camp its guild, defence and health.
-- OPEN: a structure can have a "feature" line (`c:0x613bb0`). Where its text comes from
-  is not read; the event zones of the archive tested name none.
+- A structure's help can carry a "feature" line (READ `c:0x613bb0`): the tests at
+  `0x613b9c` and `0x613ba6` compare the record's `+0x54` and `+0x70` words, which are the
+  lengths of the two strings at `+0x40` and `+0x5C`. The line shows when both texts are
+  there; the label is `UIIT_STT_FORT_BATTLEAIDE_FEATURE`, the first string is a text id
+  (through `0x8c9bb0`) and the second is printed as it is. Which data file fills those
+  fields is still OPEN (the event zones of the archive tested name none).
 
 ## The blacksmith and the trainer (round 1063)
 
@@ -903,8 +946,14 @@ stopped, walking off is not, and no guild is looked at.
 
 Neither the start nor the end of a war works a gate (READ: the state's setter,
 `s:0x4cf860`, is not called there), so a shut one stays shut in peace until an
-officer of the holder opens it at its pulley. OURS: who stands more than 100 above the
-foot, on the wall, is not stopped. The function is slot `+0x4d4` of CGObjChar, and
+officer of the holder opens it at its pulley.
+
+READ again 2026-12-30 (`s:0x4aac00`, 761 bytes): in this function the test is the
+event's type (`a2[15]`: 1 always, 2 if built, 3 if shut) and whether the walker is
+coming in (`a3 == 1`); it has **no height term**, and it also lets a further test pass
+(`0x4aae0b`-`0x4aae2b`, slots `+0x400` and `+0x4cc`). Who counts as inside the event
+zone is decided before this function is called. OURS: who stands more than 100 above
+the foot, on the wall, is not stopped. The function is slot `+0x4d4` of CGObjChar, and
 every COS class and CGObjMob have the same one (READ), so pets, mounts and monsters
 are stopped as players are. The rectangles are in
 `session/fortressgates.go` and `world/structure_world.gd` (MEASURED).
