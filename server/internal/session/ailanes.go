@@ -6,6 +6,7 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"github.com/TheOpenSRO/OpenSRO/server/internal/ai"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
 )
 
@@ -53,7 +54,7 @@ func (a *monsterAI) newLane() *monsterAI {
 func (l *monsterAI) beginPass() {
 	a := l.laneOf
 	l.now, l.last, l.dt, l.tickN, l.battle, l.aggro = a.now, a.last, a.dt, a.tickN, a.battle, a.aggro
-	l.brains, l.kills, l.players, l.untouchable, l.awake = a.brains, a.kills, a.players, a.untouchable, a.awake
+	l.brains, l.kills, l.players, l.untouchable = a.brains, a.kills, a.players, a.untouchable
 	l.marked, l.targets = a.marked, a.targets
 }
 
@@ -111,6 +112,12 @@ func (l *monsterAI) endPass() {
 	for _, id := range l.killsRead {
 		delete(a.kills, id)
 	}
+	for _, id := range l.hot {
+		a.insistent[id] = struct{}{}
+	}
+	a.gone = append(a.gone, l.gone...)
+	clear(l.gone)
+	l.hot, l.gone = l.hot[:0], l.gone[:0]
 	a.summons += l.summons
 	l.killsRead, l.summons = l.killsRead[:0], 0
 	clear(l.pending)
@@ -132,6 +139,29 @@ func (a *monsterAI) takeKill(id int64) bool {
 		delete(a.kills, id)
 	}
 	return true
+}
+
+// findInsistent notes those of some that are in BATTLE or HOMING.
+func (a *monsterAI) findInsistent(some []*brain) {
+	for _, b := range some {
+		if st := b.machine.State(); st != ai.StateBattle && st != ai.StateHoming {
+			continue
+		}
+		if a.laneOf != nil {
+			a.hot = append(a.hot, b.id)
+		} else {
+			a.insistent[b.id] = struct{}{}
+		}
+	}
+}
+
+// findGone notes those of some that this pass did not see.
+func (a *monsterAI) findGone(some []*brain) {
+	for _, b := range some {
+		if b.seenTick != a.tickN {
+			a.gone = append(a.gone, b)
+		}
+	}
 }
 
 // refresh is the pass's step 2 for the monsters that have a brain: this

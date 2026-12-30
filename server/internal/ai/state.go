@@ -247,6 +247,10 @@ func NewMachine(states [StateCount]Enterer) *Machine {
 	return &Machine{cur: StateSpawn, states: states}
 }
 
+// Reset puts the machine back in SPAWN, as NewMachine makes it, for a brain
+// that is given to another monster. OURS, round 1299.
+func (m *Machine) Reset() { m.cur = StateSpawn }
+
 // State returns the current state.
 func (m *Machine) State() State { return m.cur }
 

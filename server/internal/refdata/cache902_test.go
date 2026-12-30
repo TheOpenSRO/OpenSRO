@@ -9,7 +9,7 @@ import (
 )
 
 // Round 902: the skills table is read once and kept (as the items table is).
-// A caller's copy is its own, the table is not read again, a code resolves to
+// Every reader gets the one record (round 1299), the table is not read again, a code resolves to
 // its lowest id, an unknown id or code is not found, and an import replaces
 // what the cache holds. NEGATIVE: before round 902 GetSkill read the row
 // again on every call, so the UPDATE below showed through.
@@ -28,9 +28,8 @@ func TestSkillTableCache902(t *testing.T) {
 	if err != nil || a.BasicLevel != 1 || len(a.ParamWords) != 3 {
 		t.Fatalf("GetSkill: %+v %v", a, err)
 	}
-	a.BasicLevel = 99 // a caller's change stays the caller's
-	if b, _ := s.GetSkill(ctx, 9021); b.BasicLevel != 1 {
-		t.Fatalf("GetSkill after a caller's change: %d, want 1", b.BasicLevel)
+	if b, _ := s.GetSkill(ctx, 9021); b != a {
+		t.Fatal("a second read made another record")
 	}
 	if _, err := s.db.Exec(`UPDATE skills SET basic_level = 50 WHERE id = 9021`); err != nil {
 		t.Fatal(err)

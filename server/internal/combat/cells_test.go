@@ -57,7 +57,7 @@ func TestCellIndexFollowsSpawnStepAndKill(t *testing.T) {
 	h.SetMotion(a.ID, 1100, 0, 1000, 1)
 	h.SetMotion(b.ID, 1920*3+100, 0, 1000, 1)
 	// B's cell asleep: only A moves, over the line at x = 960 (cell 5 -> 6).
-	changes := h.StepCells(0.5, awakeBelow10, nil)
+	changes := h.StepCells(0.5, &Awake{Times: awakeBelow10, Always: nobody}, nil)
 	if len(changes) != 1 || changes[0].ID != a.ID || changes[0].From != (Cell{"jangan", 5, 3}) || changes[0].To != (Cell{"jangan", 6, 3}) {
 		t.Fatalf("changes %+v, want A from (5,3) to (6,3)", changes)
 	}
@@ -86,11 +86,41 @@ func TestCellIndexFollowsSpawnStepAndKill(t *testing.T) {
 }
 
 // awakeBelow10 steps the cells left of x 10 by one step's time.
-func awakeBelow10(_ int64, cell Cell) float64 {
+func awakeBelow10(cell Cell) float64 {
 	if cell.X < 10 {
 		return 1
 	}
 	return 0
+}
+
+func nobody(int64) bool { return false }
+
+// A step asks once for a cell, however many walk in it, and again in the next
+// step; one that always walks does so in a sleeping cell, by one step's time
+// (round 1299).
+func TestStepCellsAsksOnceForACell(t *testing.T) {
+	h := NewHub()
+	var all []int64
+	for range 5 {
+		m := h.SpawnSpecies("jangan", Species{Name: "m"}, 0, 0, 0, 10, 1, 1, 0)
+		h.SetMotion(m.ID, 100, 0, 16, 1)
+		all = append(all, m.ID)
+	}
+	asked, times := 0, 0.0
+	awake := &Awake{Times: func(Cell) float64 { asked++; return times }, Always: func(id int64) bool { return id == all[2] }}
+	at := func(id int64) float64 { m, _ := h.Get(id); return m.X }
+	h.StepCells(0.1, awake, nil)
+	if asked != 1 {
+		t.Fatalf("asked %d times for one cell, want once", asked)
+	}
+	if at(all[0]) != 0 || math.Abs(at(all[2])-1.6) > 1e-6 {
+		t.Fatalf("asleep at %v, the one that always walks at %v; want 0 and 1.6", at(all[0]), at(all[2]))
+	}
+	times = 20
+	h.StepCells(0.1, awake, nil)
+	if asked != 2 || math.Abs(at(all[0])-32) > 1e-6 || math.Abs(at(all[2])-3.2) > 1e-6 {
+		t.Fatalf("second step: asked %d, at %v and %v; want 2, 32 and 3.2", asked, at(all[0]), at(all[2]))
+	}
 }
 
 // A cell can be given several steps' time at once (round 1195), and still ends
@@ -99,7 +129,7 @@ func TestStepCellsGivesACellMoreTime(t *testing.T) {
 	h := NewHub()
 	m := h.SpawnSpecies("jangan", Species{Name: "m"}, 0, 0, 0, 10, 1, 1, 0)
 	h.SetMotion(m.ID, 100, 0, 16, 1)
-	times := func(n float64) func(int64, Cell) float64 { return func(int64, Cell) float64 { return n } }
+	times := func(n float64) *Awake { return &Awake{Times: func(Cell) float64 { return n }, Always: nobody} }
 	for _, step := range []struct{ times, x float64 }{{0, 0}, {1, 1.6}, {20, 33.6}, {60, 100}} {
 		h.StepCells(0.1, times(step.times), nil)
 		if at, _ := h.Get(m.ID); math.Abs(at.X-step.x) > 1e-6 {

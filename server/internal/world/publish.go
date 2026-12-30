@@ -1,6 +1,7 @@
 package world
 
 import (
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -100,10 +101,14 @@ func (p *published) arrivedSince(through, newest uint64) ([]arrival, bool) {
 // thousands, several times a second: under the hub's lock every step taken
 // meanwhile waited for it (round 1265).
 func (p *published) all(keep func(*Entity) bool) []Entity {
+	return p.appendAll(nil, keep)
+}
+
+// appendAll is all, appended to out.
+func (p *published) appendAll(out []Entity, keep func(*Entity) bool) []Entity {
 	now := p.now()
-	var out []Entity
 	if keep == nil {
-		out = make([]Entity, 0, p.size.Load())
+		out = slices.Grow(out, int(p.size.Load()))
 	}
 	p.sessions.Range(func(_, v any) bool {
 		if e := v.(*atomic.Pointer[Entity]).Load(); keep == nil || keep(e) {

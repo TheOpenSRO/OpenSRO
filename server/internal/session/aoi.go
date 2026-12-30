@@ -448,7 +448,7 @@ func windowDiff(from, to combat.Cell, radius int) (gained, lost []combat.Cell) {
 // the two would have read the monster's new cell in its own difference and
 // then found no crossing to answer for, and the client would have missed an
 // enter or a leave. The monster AI's tick steps through it.
-func (v *monsterAOI) step(dt float64, awake func(int64, combat.Cell) float64, dst []combat.CellChange) ([]combat.CellChange, []viewEvents) {
+func (v *monsterAOI) step(dt float64, awake *combat.Awake, dst []combat.CellChange) ([]combat.CellChange, []viewEvents) {
 	v.mu.RLock()
 	defer v.mu.RUnlock()
 	dst = v.monsters.StepCells(dt, awake, dst)

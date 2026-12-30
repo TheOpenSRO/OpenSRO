@@ -770,9 +770,10 @@ type Hub struct {
 	byID   map[int64]*Monster
 	nextID atomic.Int64
 	// cells, zoneCells and cellOf are the region-cell index (cells.go).
-	cells     map[Cell]cellSet
+	cells     map[Cell]*block
 	zoneCells map[string]map[Cell]struct{}
-	cellOf    map[int64]Cell
+	cellOf    map[int64]*block
+	steps     uint64 // StepCells calls
 	// still is what a script holds (still.go).
 	still map[int64]stillness
 	// moving is every monster on a leg (Monster.Moving), the only ones a
@@ -837,7 +838,7 @@ type Hit struct {
 // NewHub returns an empty Hub.
 func NewHub() *Hub {
 	return &Hub{byID: make(map[int64]*Monster), lastBlow: make(map[int64]time.Time), hits: make(map[int64][]Hit),
-		cells: make(map[Cell]cellSet), zoneCells: make(map[string]map[Cell]struct{}), cellOf: make(map[int64]Cell),
+		cells: make(map[Cell]*block), zoneCells: make(map[string]map[Cell]struct{}), cellOf: make(map[int64]*block),
 		moving: make(map[int64]*Monster), facing: make(map[int64]float64)}
 }
 
@@ -1294,8 +1295,8 @@ func (h *Hub) InZone(zone string) []Monster {
 
 	var out []Monster
 	for c := range h.zoneCells[zone] {
-		for _, m := range h.cells[c] {
-			out = append(out, *m)
+		for _, r := range h.cells[c].monsters() {
+			out = append(out, *r.m)
 		}
 	}
 	return out

@@ -1,5 +1,16 @@
 # Release notes
 
+## v0.1.892 (2026-12-29)
+
+The game in Korean and Arabic
+
+- Korean (한국어) and Arabic (العربية) are new choices under the globe on the login screen. Menus, items, quests, OpenSRO's own windows and the help are in both; what the game has no text for stays in English.
+- Arabic text runs from right to left everywhere, in the chat and while you type too. The windows keep their places, as in the original.
+- Texts that are damaged in the game's Korean files are shown in English, and brackets that are the wrong way round in its Arabic texts are put right.
+- The macro understands Korean and Arabic names. Where two skills have the same name in your language, the one you pick in the Macro window is now the one it uses.
+- Korean and Arabic letters use the font the game asks for, or a font of your computer. If there is none, that language is not in the list.
+- Only the game changed. It works with the servers that are running now.
+
 ## v0.1.891 (2026-12-29)
 
 Help in German, Spanish and Turkish, and the macro works in every language
@@ -168,12 +179,4 @@ Long words fit in German, Spanish and Turkish
 
 - Labels that are too long for their place now end in "..." and no longer run into the number or button beside them, for example in the skill window and the storage. Move the mouse over one to read all of it.
 - English looks the same as before.
-- Only the client changed; no server update is needed.
-
-## v0.1.872 (2026-12-28)
-
-Play in German, Spanish or Turkish
-
-- The login screen has a globe beside the login window. Click it to choose English, Deutsch, Español or Türkçe. The game changes at once and remembers your choice.
-- Windows, items, skills, quests, monsters and places then use the game's own translations. A text without one stays in English, and so do the texts OpenSRO added itself.
 - Only the client changed; no server update is needed.

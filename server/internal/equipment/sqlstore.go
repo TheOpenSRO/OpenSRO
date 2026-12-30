@@ -53,13 +53,10 @@ type SQLStore struct {
 // rowcache, which says when that is right). Called once, before the store is
 // used.
 func (s *SQLStore) CacheRows() {
-	s.rows = rowcache.New(func(worn []Equipped) []Equipped {
-		out := slices.Clone(worn)
-		for i := range out {
-			out[i].MagParams = slices.Clone(out[i].MagParams)
-		}
-		return out
-	})
+	// Every reader gets the same set and none writes to it (round 1299;
+	// systems.TestSharedRecordsAreNotWritten). Clipped, so that an append
+	// makes its own.
+	s.rows = rowcache.New(slices.Clip[[]Equipped])
 }
 
 // ForgetRow drops what the store keeps of the character.
@@ -146,7 +143,7 @@ func validSlot(slot Slot) bool {
 	}
 }
 
-// Get implements Store.
+// Get implements Store. The set is shared with every other reader: read-only.
 func (s *SQLStore) Get(ctx context.Context, characterID int64) ([]Equipped, error) {
 	worn, ticket, ok := s.rows.Get(ctx, characterID)
 	if ok {
@@ -384,7 +381,8 @@ func (s *SQLStore) SpendWorn(ctx context.Context, characterID int64, slot Slot, 
 		return 0, fmt.Errorf("equipment: spending slot %d: %w", slot, err)
 	}
 	change = func(worn []Equipped) []Equipped {
-		for i := range worn { // the cache's own copy
+		worn = slices.Clone(worn) // readers hold the old one
+		for i := range worn {
 			if worn[i].Slot == slot {
 				worn[i].Quantity = left
 			}

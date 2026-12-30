@@ -626,6 +626,14 @@ func (h *Hub) AllEntities() []Entity {
 	return out
 }
 
+// AppendEntities is AllEntities appended to dst, for a caller that asks many
+// times a second and keeps the list's memory.
+func (h *Hub) AppendEntities(dst []Entity) []Entity { return h.pub.appendAll(dst, nil) }
+
+// EntitiesWhere is every entity keep answers true for, in any zone. keep is
+// asked once for each, only reads it and calls nothing of the hub.
+func (h *Hub) EntitiesWhere(keep func(*Entity) bool) []Entity { return h.pub.appendAll(nil, keep) }
+
 // SnapshotWithArrival pairs the roster with an arrival watermark. Any
 // session added after this snapshot has a strictly higher Entity.Arrival.
 func (h *Hub) SnapshotWithArrival() ([]Entity, uint64) {

@@ -24,48 +24,34 @@ func buffTotal(characterID int64, param int) (buff.Totals, bool) {
 	if characterID == 0 {
 		return buff.Totals{}, false
 	}
-	t, ok := charTotals(characterID)[param]
-	return t, ok
+	return statSumsOf(characterID).of(param)
 }
 
-// charTotals merges a character's buff records' sums with its passives'
-// and, since round 789, its worn avatars' (avatarstats.go).
-func charTotals(characterID int64) map[int]buff.Totals {
-	return mergeTotals(buffAndPassiveTotals(characterID), avatarTotals(characterID))
+// statSums is what a character's stats are summed from: its buff records, its
+// passives and, since round 789, its worn avatars (avatarstats.go). Each part
+// is kept where it is made; a stat reads the param it wants from the three
+// (round 1299: merging them all for one param was a seventh of the server's
+// memory traffic).
+type statSums struct {
+	buffs, passives, avatars map[int]buff.Totals
 }
 
-// buffAndPassiveTotals is the buff records' sums merged with the passives'.
-func buffAndPassiveTotals(characterID int64) map[int]buff.Totals {
-	a := buffBooks.ParamTotals(characterID)
-	p := passiveOf(characterID).totals
-	if len(p) == 0 {
-		return a
-	}
-	if len(a) == 0 {
-		return p
-	}
-	out := make(map[int]buff.Totals, len(a)+len(p))
-	for k, v := range a {
-		out[k] = v
-	}
-	for k, v := range p {
-		t, seen := out[k]
-		if !seen {
-			out[k] = v
+func statSumsOf(characterID int64) statSums {
+	return statSums{buffBooks.ParamTotals(characterID), passiveOf(characterID).totals, avatarTotals(characterID)}
+}
+
+// of is one param's sums over the three, and whether any has it.
+func (s statSums) of(param int) (t buff.Totals, ok bool) {
+	for _, part := range [...]map[int]buff.Totals{s.buffs, s.passives, s.avatars} {
+		if v, has := part[param]; !has {
 			continue
+		} else if ok {
+			t = joinTotals(t, v)
+		} else {
+			t, ok = v, true
 		}
-		t.Flat += v.Flat
-		t.Pct += v.Pct
-		if v.HasMult {
-			if !t.HasMult {
-				t.Mult = 1
-			}
-			t.Mult *= v.Mult
-			t.HasMult = true
-		}
-		out[k] = t
 	}
-	return out
+	return t, ok
 }
 
 // buffStat applies characterID's buffs to a param whose gear value is base.
@@ -244,24 +230,22 @@ func ignoreDefenceRoll(characterID int64) bool {
 // (p1/p2 slot 0), max HP and MP flat and percent (p3/p4 slots 0 and 1),
 // evade-critical (p57).
 func buffBonus(characterID int64) character.Bonus {
-	all := charTotals(characterID)
-	if len(all) == 0 {
-		return character.Bonus{}
-	}
-	b := character.Bonus{
-		Str:       int(all[buff.ParamStr].Flat),
-		Int:       int(all[buff.ParamInt].Flat),
-		HP:        int(all[buff.ParamMaxHP].Flat),
-		MP:        int(all[buff.ParamMaxMP].Flat),
-		EvadeCrit: int(all[buff.ParamEvadeCrit].Flat),
-		HPPct:     all[buff.ParamMaxHP].Pct,
-		MPPct:     all[buff.ParamMaxMP].Pct,
+	sums := statSumsOf(characterID)
+	of := func(param int) buff.Totals { t, _ := sums.of(param); return t }
+	hp, mp := of(buff.ParamMaxHP), of(buff.ParamMaxMP)
+	return character.Bonus{
+		Str:       int(of(buff.ParamStr).Flat),
+		Int:       int(of(buff.ParamInt).Flat),
+		HP:        int(hp.Flat),
+		MP:        int(mp.Flat),
+		EvadeCrit: int(of(buff.ParamEvadeCrit).Flat),
+		HPPct:     hp.Pct,
+		MPPct:     mp.Pct,
 		// Round 838: params 52 / 53 slot 1 (a devil's spirit's 'hpna' /
 		// 'mpna', avatarstats.go).
-		StrHPPct: all[52].Pct,
-		IntMPPct: all[53].Pct,
+		StrHPPct: of(52).Pct,
+		IntMPPct: of(53).Pct,
 	}
-	return b
 }
 
 // liveBonus is buffBonus with the states' part (round 881): a panic's and a

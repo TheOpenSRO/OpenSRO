@@ -27,7 +27,7 @@ package session
 // as 'bri' does; its leaf was not followed (OPEN, not applied).
 //
 // OpenSRO adds these entries to the character's param totals beside its
-// buffs' and passives' (charTotals), so every stat that reads a param through
+// buffs' and passives' (statSumsOf), so every stat that reads a param through
 // buffStat / buffBonus sees them: Str and Int, max HP and MP, parry, hit
 // rate, the attacker's damage percent, the regeneration rate (regen.go) and,
 // since round 838, the damage a player takes (174..177, applyPlayerTaken).
@@ -328,18 +328,23 @@ func mergeTotals(a, b map[int]buff.Totals) map[int]buff.Totals {
 			out[k] = v
 			continue
 		}
-		t.Flat += v.Flat
-		t.Pct += v.Pct
-		if v.HasMult {
-			if !t.HasMult {
-				t.Mult = 1
-			}
-			t.Mult *= v.Mult
-			t.HasMult = true
-		}
-		out[k] = t
+		out[k] = joinTotals(t, v)
 	}
 	return out
+}
+
+// joinTotals is one param's sums over two sources.
+func joinTotals(t, v buff.Totals) buff.Totals {
+	t.Flat += v.Flat
+	t.Pct += v.Pct
+	if v.HasMult {
+		if !t.HasMult {
+			t.Mult = 1
+		}
+		t.Mult *= v.Mult
+		t.HasMult = true
+	}
+	return t
 }
 
 // The devil's spirit's expiry while worn (READ s:0x4bbd60, run on every

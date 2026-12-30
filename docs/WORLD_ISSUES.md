@@ -7483,6 +7483,41 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1299 — Records are read, not copied
+
+**MEASURED on the test server (v0.1.890, 1,000 players):** it asked for 124 MB of memory a second, 380,000 objects. Seven
+tenths were copies made only to be read: item records 30%, worn sets 12%, a character's stat sums 9% and passive skills 5%,
+monsters' brains 9%, the list of everybody 6%.
+
+**What is new (OURS, nothing a player sees changes, and nothing waits).**
+- `refdata.GetItem` and `GetSkill` answer the loaded table's own record. Where a live stack size differs from the item's,
+  a changed copy is made once for all readers and again when the setting changes (`refdata/stack.go`).
+- A worn set that is kept goes to every reader as it is; a write replaces it, so one somebody holds stays as it was.
+- A stat reads its param from the buffs, the passives and the avatars (`statSums`). Before, all three were merged into a
+  new table for each number asked for.
+- The monsters' step asks once whether a cell is awake, not once for each monster in it: the question cost more than the
+  walking. The brain of a monster that falls asleep serves the next one that wakes, and the pass keeps its list of players.
+- `Hub.EntitiesWhere` and `AppendEntities`; the regeneration pass takes only those who are due.
+
+**The guard.** `systems.TestSharedRecordsAreNotWritten` reads the whole server with the compiler's own types and fails on
+code that writes into an item, a skill or a worn item it was only given to read. Today there is none outside the stores.
+
+**The monsters' pass, MEASURED (55,000 monsters, 10,000 players in 420 grounds, 8 lanes, `BenchmarkMonsterAIScale`):** 50.4 ms
+before, 33.8 ms now, and 2.0 MB asked for each pass instead of 4.9. Two thirds of it ran on one goroutine. So the cells
+that are awake are marks on pages (`cellmarks.go`), no longer a map by zone name and cell; a cell's monsters are a list; the
+running brains are also kept in a list, and the lanes look through it for those in a fight and those the pass did not see.
+MEASURED with the same dice on the code before and after: 6,000 monsters and 60 walking players, 400 passes; every
+monster's place, leg, state, target and timers are the same. OPEN: the gain on the test server itself.
+
+**The edge of view for items on the ground (round 1269's question).** 36 of 100 items that come into view were there less
+than ten seconds before (MEASURED). The original does the same: it has no margin at the edge, a crossing sends the
+difference of the two 3x3 windows of 320-unit blocks (READ, rounds 664 and 737). So that stays. The items of one crossing
+already leave in one write.
+
+**Tests.** `speed1299_test.go` (the stat sums against a merge, 5,000 mixes; a brain used again against a new one),
+`cellmarks1299_test.go`, `TestSharedItemsFollowTheStackSizes`, `TestStepCellsAsksOnceForACell`; `TestSpentAmmunitionIsKeptRight` now also holds a
+set over the shots. Two tests asked for a copy for each caller; they now ask for the shared record.
+
 ## Round 1298 — Arabic, from right to left
 
 **What.** Arabic is the sixth language at login: the game's own Arabic texts (READ: column 14 of the text tables; 5,358 of
@@ -8064,8 +8099,7 @@ server's work, the rest many passes of 2 to 6% each. Half of all packets sent ar
 
 **New counters.** `gateway_writes_total`, `ground_news_total{why}`, `ground_view_sample_total{back}` (one session in 16).
 
-**OPEN.** How often an item is shown again because a player stepped back over a cell's edge, and how the original treats
-that edge. A removal is also sent for an item the client was not shown; one case needs it: a drop the client holds back
+**The edge of view:** round 1299. **OPEN.** A removal is also sent for an item the client was not shown; one case needs it: a drop the client holds back
 until its monster dies, picked just before a list is built.
 
 **Tests.** `due1269_test.go` (the queues against a look through the whole ground, 4,000 steps), `groundnews1269_test.go`.

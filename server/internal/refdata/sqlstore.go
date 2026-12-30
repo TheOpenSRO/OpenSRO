@@ -346,7 +346,9 @@ type SQLStore struct {
 	// later lookup is a map read. A load that fails is not kept: the reader
 	// falls back to the single-row query and the next one tries again.
 	// ImportItems / ImportSkills drop the table they changed.
-	items  tableCache[Item]
+	items tableCache[Item]
+	// sized is items under the live stack sizes (stack.go).
+	sized  atomic.Pointer[sizedItems]
 	skills tableCache[Skill]
 }
 
@@ -590,20 +592,20 @@ func (s *SQLStore) ImportItems(ctx context.Context, items []Item) error {
 	return tx.Commit()
 }
 
-// GetItem looks up one item by ID in the table in memory (a copy, so a
-// caller's change never reaches another); when the table cannot be loaded,
-// from the database row.
+// GetItem looks up one item by ID in the table in memory; when the table
+// cannot be loaded, from the database row. The record is shared and read-only
+// (round 1299: a copy for each reader was a third of all the memory the server
+// asked for); systems.TestSharedRecordsAreNotWritten holds every caller to it.
 func (s *SQLStore) GetItem(ctx context.Context, id int64) (*Item, error) {
 	t, err := s.itemTable(ctx)
 	if err != nil {
 		return s.queryItem(ctx, id)
 	}
-	it, ok := t.byID[id]
+	it, ok := s.sizedItems(t)[id]
 	if !ok {
 		return nil, fmt.Errorf("refdata: querying item %d: %w", id, ErrItemNotFound)
 	}
-	cp := *it
-	return cp.withStackSize(), nil
+	return it, nil
 }
 
 // queryItem reads one item row.
@@ -904,9 +906,9 @@ func (s *SQLStore) GetSkillByCode(ctx context.Context, code string) (*Skill, err
 	return s.querySkill(ctx, id)
 }
 
-// GetSkill looks up one skill by ID in the table in memory (round 902: a
-// copy of the row; its ParamWords slice is shared and read-only, as
-// MemStore's is); when the table cannot be loaded, from the database row.
+// GetSkill looks up one skill by ID in the table in memory (round 902); when
+// the table cannot be loaded, from the database row. The record is shared and
+// read-only, as GetItem's is (round 1299).
 func (s *SQLStore) GetSkill(ctx context.Context, id int64) (*Skill, error) {
 	t, err := s.skillTable(ctx)
 	if err != nil {
@@ -916,8 +918,7 @@ func (s *SQLStore) GetSkill(ctx context.Context, id int64) (*Skill, error) {
 	if !ok {
 		return nil, fmt.Errorf("refdata: querying skill %d: %w", id, sql.ErrNoRows)
 	}
-	cp := *sk
-	return &cp, nil
+	return sk, nil
 }
 
 // querySkill reads one skill row.

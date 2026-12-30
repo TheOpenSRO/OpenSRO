@@ -89,11 +89,14 @@ func TestKeptWornSetsNeverGoStale(t *testing.T) {
 		}
 	}
 
-	// A caller's changes to its copy stay its own, and a row is really kept.
+	// Readers share the kept set (round 1299), an append makes its own, and a
+	// row is really kept.
 	mine, _ := eq.Get(ctx, 1)
-	mine[0].ItemID, mine[0].MagParams[0] = 5, 5
-	if again, _ := eq.Get(ctx, 1); again[0].ItemID != 100 || again[0].MagParams[0] != 9 {
-		t.Fatalf("a caller changed the kept set: %+v", again)
+	if again, _ := eq.Get(ctx, 1); &again[0] != &mine[0] {
+		t.Fatal("a second read made another set")
+	}
+	if cap(mine) != len(mine) {
+		t.Fatalf("the kept set has room for an append: %d of %d", len(mine), cap(mine))
 	}
 	if _, err := eq.db.ExecContext(ctx, `UPDATE equipment_slots SET durability = 7777 WHERE character_id = 1`); err != nil {
 		t.Fatal(err)
@@ -128,11 +131,15 @@ func TestSpentAmmunitionIsKeptRight(t *testing.T) {
 		}
 	}
 	check("before", 500)
+	held, _ := eq.Get(ctx, 1)
 	for i := range 20 {
 		if left, err := eq.SpendWorn(ctx, 1, SlotShield, 1); err != nil || left != 499-i {
 			t.Fatal(left, err)
 		}
 		check("after a shot", 499-i)
+	}
+	if held[0].Quantity != 500 {
+		t.Errorf("a set somebody holds changed under them: %d", held[0].Quantity)
 	}
 	if _, _, ok := eq.rows.Get(ctx, 1); !ok {
 		t.Error("a shot dropped the kept set")

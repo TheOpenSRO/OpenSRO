@@ -2,6 +2,7 @@ package combat
 
 import (
 	"math"
+	"slices"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/worldmap"
 )
@@ -79,14 +80,31 @@ type CellChange struct {
 	From, To Cell
 }
 
-// cellSet is one cell's monsters, by id.
-type cellSet map[int64]*Monster
+// block is one cell's monsters. A list (round 1299): a pass reads thousands
+// of blocks, and a monster looks through one only when it leaves it.
+type block struct {
+	cell Cell
+	in   []Ref
+	// step is the last StepCells that asked whether the cell is awake, and
+	// times its answer (round 1299: asked for each monster, the answer cost
+	// more than the step).
+	step  uint64
+	times float64
+}
+
+// monsters is the block's, none for the nil block.
+func (b *block) monsters() []Ref {
+	if b == nil {
+		return nil
+	}
+	return b.in
+}
 
 // fileLocked puts m in the index under cell c. Called with h.mu held.
 func (h *Hub) fileLocked(m *Monster, c Cell) {
 	set := h.cells[c]
 	if set == nil {
-		set = cellSet{}
+		set = &block{cell: c}
 		h.cells[c] = set
 		zc := h.zoneCells[c.Zone]
 		if zc == nil {
@@ -95,20 +113,23 @@ func (h *Hub) fileLocked(m *Monster, c Cell) {
 		}
 		zc[c] = struct{}{}
 	}
-	set[m.ID] = m
-	h.cellOf[m.ID] = c
+	set.in = append(set.in, Ref{m.ID, m})
+	h.cellOf[m.ID] = set
 }
 
 // unfileLocked takes monster id out of the index. Called with h.mu held.
 func (h *Hub) unfileLocked(id int64) {
-	c, ok := h.cellOf[id]
+	set, ok := h.cellOf[id]
 	if !ok {
 		return
 	}
+	c := set.cell
 	delete(h.cellOf, id)
-	set := h.cells[c]
-	delete(set, id)
-	if len(set) == 0 {
+	i := slices.IndexFunc(set.in, func(r Ref) bool { return r.ID == id })
+	last := len(set.in) - 1
+	set.in[i], set.in[last] = set.in[last], Ref{}
+	set.in = set.in[:last]
+	if len(set.in) == 0 {
 		delete(h.cells, c)
 		if zc := h.zoneCells[c.Zone]; zc != nil {
 			delete(zc, c)
@@ -122,7 +143,7 @@ func (h *Hub) unfileLocked(id int64) {
 // refileLocked moves m to the cell its position is in now, reporting the
 // change when there was one. Called with h.mu held.
 func (h *Hub) refileLocked(m *Monster) (CellChange, bool) {
-	from := h.cellOf[m.ID]
+	from := h.cellOf[m.ID].cell
 	to := CellOf(m.Zone, m.X, m.Z)
 	if from == to {
 		return CellChange{}, false
@@ -137,8 +158,11 @@ func (h *Hub) refileLocked(m *Monster) (CellChange, bool) {
 func (h *Hub) CellOfMonster(id int64) (Cell, bool) {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
-	c, ok := h.cellOf[id]
-	return c, ok
+	b, ok := h.cellOf[id]
+	if !ok {
+		return Cell{}, false
+	}
+	return b.cell, true
 }
 
 // Exists reports whether monster id is alive, without copying it.
@@ -176,8 +200,8 @@ func (h *Hub) InWindow(dst []Monster, centre Cell, radius int) []Monster {
 	defer h.mu.RUnlock()
 	for x := centre.X - radius; x <= centre.X+radius; x++ {
 		for z := centre.Z - radius; z <= centre.Z+radius; z++ {
-			for _, m := range h.cells[Cell{Zone: centre.Zone, X: x, Z: z}] {
-				dst = append(dst, *m)
+			for _, r := range h.cells[Cell{Zone: centre.Zone, X: x, Z: z}].monsters() {
+				dst = append(dst, *r.m)
 			}
 		}
 	}
@@ -190,8 +214,8 @@ func (h *Hub) IDsInCells(dst []int64, cells []Cell) []int64 {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 	for _, c := range cells {
-		for id := range h.cells[c] {
-			dst = append(dst, id)
+		for _, r := range h.cells[c].monsters() {
+			dst = append(dst, r.ID)
 		}
 	}
 	return dst
@@ -221,9 +245,7 @@ func (h *Hub) RefsInCells(dst []Ref, cells []Cell) []Ref {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 	for _, c := range cells {
-		for id, m := range h.cells[c] {
-			dst = append(dst, Ref{id, m})
-		}
+		dst = append(dst, h.cells[c].monsters()...)
 	}
 	return dst
 }
@@ -238,12 +260,17 @@ func (h *Hub) AllRefs(dst []Ref) []Ref {
 	return dst
 }
 
-// RefOf is live monster id's Ref and the cell it is filed under.
-func (h *Hub) RefOf(id int64) (Ref, Cell, bool) {
+// RefsOutside appends to dst those of ids that are alive and filed under a
+// cell inside answers false for.
+func (h *Hub) RefsOutside(dst []Ref, ids map[int64]struct{}, inside func(Cell) bool) []Ref {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
-	m, ok := h.byID[id]
-	return Ref{id, m}, h.cellOf[id], ok
+	for id := range ids {
+		if b := h.cellOf[id]; b != nil && !inside(b.cell) {
+			dst = append(dst, Ref{id, h.byID[id]})
+		}
+	}
+	return dst
 }
 
 // Read shows do each monster of refs as it is now, under the hub's read lock:

@@ -72,7 +72,9 @@ type Ticket[T any] struct {
 	gen uint64
 }
 
-// New makes a cache. clone copies a value, so no caller holds the cache's own.
+// New makes a cache. clone copies a value, so no caller holds the cache's own;
+// where every caller only reads, it answers the value itself, and an Amend's
+// change makes the copy it changes.
 func New[T any](clone func(T) T) *Cache[T] {
 	c := &Cache[T]{clone: clone, now: time.Now}
 	for i := range c.parts {

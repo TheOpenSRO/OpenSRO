@@ -13,7 +13,7 @@ import (
 
 // Round 902: the character list re-read the skill reference rows one query
 // at a time. Each record's MaxMP / TotalStr / TotalInt reach the character's
-// passive set (character.BonusOf -> liveBonus -> charTotals -> passiveOf),
+// passive set (character.BonusOf -> liveBonus -> statSumsOf -> passiveOf),
 // and computePassives asked GetSkill for every skill id the character ever
 // learned: one SELECT per id, per character, again each time the 30 s
 // passive cache had lapsed. MEASURED on a live deployment: 22,432 skill

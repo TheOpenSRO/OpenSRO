@@ -319,7 +319,7 @@ func TestAvatarNotInEquipmentSlots(t *testing.T) {
 
 // The stats: an avatar's options through the READ table, a sleeping or
 // expired devil's spirit nothing, no set bonus; the character's totals and
-// bonus follow the avatar store (charTotals, buffBonus).
+// bonus follow the avatar store (statSumsOf, buffBonus).
 func TestAvatarStats(t *testing.T) {
 	kinds := []magicopt.Kind{{TypeID3: 13}, {TypeID3: 14}}
 	table := magicopt.New([]*magicopt.Row{

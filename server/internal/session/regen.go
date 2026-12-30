@@ -68,12 +68,7 @@ func regenPass(ctx context.Context, hub *world.Hub, chars character.Store, deps 
 	if hub == nil || chars == nil {
 		return
 	}
-	var due []world.Entity
-	for _, e := range hub.AllEntities() {
-		if all || motions.regenDue(e.CharacterID, now) {
-			due = append(due, e)
-		}
-	}
+	due := hub.EntitiesWhere(func(e *world.Entity) bool { return all || motions.regenDue(e.CharacterID, now) })
 	eachOf(due, func(e world.Entity) { regenOne(ctx, hub, e, chars, deps, logger, now) })
 }
 

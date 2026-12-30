@@ -115,6 +115,17 @@ func (h *Hub) SetShape(id int64, shape uint8) (Monster, bool) {
 	return *m, true
 }
 
+// Awake is what of the world a step moves. Its answers hold for the whole step.
+type Awake struct {
+	// Times is how many times dt the monsters of a cell walk: 0 asleep, 1, or
+	// more for a cell that is stepped only now and then (round 1195). Asked
+	// once a step for each cell somebody walks in.
+	Times func(c Cell) float64
+	// Always is whether monster id walks dt wherever it is (round 656's
+	// review): the monster AI keeps one in BATTLE or HOMING running.
+	Always func(id int64) bool
+}
+
 // stepStride is how many legs StepCells takes in one hold of the lock.
 const stepStride = 256
 
@@ -130,11 +141,8 @@ const stepStride = 256
 // is asleep keeps its leg and its place until its cell wakes (session's
 // monster AI puts a cell to sleep when no player is near it -- OURS).
 //
-// awake is asked with the monster's id as well as its cell (round 656's
-// review): the monster AI keeps a monster in BATTLE or HOMING running wherever
-// it is. It answers how many times dt the monster walks: 0 asleep, 1, or more
-// for one that is stepped only now and then (round 1195).
-func (h *Hub) StepCells(dt float64, awake func(id int64, c Cell) float64, dst []CellChange) []CellChange {
+// awake nil steps every monster by dt.
+func (h *Hub) StepCells(dt float64, awake *Awake, dst []CellChange) []CellChange {
 	h.mu.RLock()
 	under := make([]int64, 0, len(h.moving))
 	for id := range h.moving {
@@ -143,6 +151,8 @@ func (h *Hub) StepCells(dt float64, awake func(id int64, c Cell) float64, dst []
 	h.mu.RUnlock()
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	h.steps++
+	this := h.steps
 	for i, id := range under {
 		if i%stepStride == stepStride-1 {
 			h.mu.Unlock() // the blows that wait get their turn (round 1265)
@@ -154,7 +164,15 @@ func (h *Hub) StepCells(dt float64, awake func(id int64, c Cell) float64, dst []
 		}
 		step := dt
 		if awake != nil {
-			if step *= awake(id, h.cellOf[id]); step <= 0 {
+			b := h.cellOf[id]
+			if b.step != this {
+				b.step, b.times = this, awake.Times(b.cell)
+			}
+			times := b.times
+			if times != 1 && awake.Always(id) {
+				times = 1
+			}
+			if step *= times; step <= 0 {
 				continue
 			}
 		}
