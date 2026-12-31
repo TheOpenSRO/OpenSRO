@@ -19,7 +19,7 @@ Client **v0.1.908**, updated 2026-12-31.
 | [Social](#social) | 29 |  |  |  | 29 |
 | [Job / trade](#job--trade) | 6 |  |  |  | 6 |
 | [Pets & mounts](#pets--mounts) | 5 |  |  |  | 5 |
-| [Events / special](#events--special) | 9 | 1 |  |  | 10 |
+| [Events / special](#events--special) | 10 |  |  |  | 10 |
 | [UI / HUD](#ui--hud) | 25 |  |  |  | 25 |
 | [Graphics & effects](#graphics--effects) | 16 |  |  |  | 16 |
 | [Audio](#audio) | 5 |  |  |  | 5 |
@@ -28,11 +28,11 @@ Client **v0.1.908**, updated 2026-12-31.
 | [Plugins & customization](#plugins--customization) | 7 | 1 |  |  | 8 |
 | [Bots](#bots) | 7 |  |  |  | 7 |
 | [Client platforms](#client-platforms) | 9 |  |  |  | 9 |
-| **All** | 276 | 2 | 1 | 1 | 280 |
+| **All** | 277 | 1 | 1 | 1 | 280 |
 
 ## Biggest gaps
 
-- Fortress War has been tested with bot guilds. A full battle between player guilds still needs testing.
+- Fortress War has been played from start to finish by bot guilds, but not yet by player guilds.
 
 ## Notes
 
@@ -294,7 +294,7 @@ Join team battles, fight for a fortress or explore a dungeon with friends.
 
 | Feature | Status | Notes |
 |---|---|---|
-| Fortress war | 🟡 Partial | Fight daily for your guild. Break through the gates and destroy the fortress heart to take control. The world map shows how the gates and towers are holding. |
+| Fortress war | ✅ Supported | Fight daily for your guild. Break through the gates and destroy the fortress heart to take control. The world map shows how the gates and towers are holding. |
 | Capture the flag | ✅ Supported | From level 20, sign up with So-Ok at 08:00, 20:00 or 22:00 server time. Win the key and bring the flag home. |
 | Battle arena | ✅ Supported | From level 20, see the Arena Manager to fight for points or flags. Trade your Arena Coins in Hotan. |
 | Jupiter temple | ✅ Supported | At level 110, enter each wing up to three times a day without a job suit. The camp has a supply shop. |
