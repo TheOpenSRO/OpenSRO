@@ -122,7 +122,7 @@ const ALLOWED := [
 	["scripts/ui/hud/guild_window.gd", "LineEdit", 3, "references only: original-built edits; creates none"],
 	["scripts/ui/hud/guild_window.gd", "tooltip_text", 2, LT + "the guild window's hints"],
 	["scripts/ui/hud/hud_action_pane.gd", "tooltip_text", 3, LT + "the action window's slots"],
-	["scripts/ui/hud/hud_chat.gd", "LineEdit", 1, "references only: the chat line is a CifEdit (round 848)"],
+	["scripts/ui/hud/hud_chat.gd", "LineEdit", 2, "references only: the chat line is a CifEdit (round 848), and a mark clears that of the line with the keyboard (round 1310)"],
 	["scripts/ui/hud/hud_chat.gd", "tooltip_text", 1, LT + "the chat window's buttons"],
 	["scripts/ui/hud/hud_cos_boxes.gd", "LineEdit", 6, "references only: the original-built edit (GDR_MB_INSERT_MSG_EDIT); creates none"],
 	["scripts/ui/hud/hud_cos_command.gd", "tooltip_text", 2, LT + "the pet command buttons (a helper named tooltip_text)"],
