@@ -8,7 +8,7 @@ Client **v0.1.908**, updated 2026-12-31.
 
 | Area | ✅ | 🟡 | 🔧 | ❌ | Total |
 |---|--:|--:|--:|--:|--:|
-| [Account & login](#account--login) | 17 |  |  |  | 17 |
+| [Account & login](#account--login) | 18 |  |  |  | 18 |
 | [World & movement](#world--movement) | 24 |  |  |  | 24 |
 | [NPCs](#npcs) | 11 |  |  |  | 11 |
 | [Monsters](#monsters) | 17 |  |  |  | 17 |
@@ -23,15 +23,16 @@ Client **v0.1.908**, updated 2026-12-31.
 | [UI / HUD](#ui--hud) | 25 |  |  |  | 25 |
 | [Graphics & effects](#graphics--effects) | 16 |  |  |  | 16 |
 | [Audio](#audio) | 5 |  |  |  | 5 |
-| [OpenFilter](#openfilter) | 13 |  |  |  | 13 |
-| [Server / ops](#server--ops) | 13 |  | 1 |  | 14 |
+| [OpenFilter](#openfilter) | 17 |  |  |  | 17 |
+| [Server / ops](#server--ops) | 16 |  |  |  | 16 |
 | [Plugins & customization](#plugins--customization) | 7 | 1 |  |  | 8 |
 | [Bots](#bots) | 7 |  |  |  | 7 |
 | [Client platforms](#client-platforms) | 9 |  |  |  | 9 |
-| **All** | 277 | 1 | 1 | 0 | 279 |
+| **All** | 285 | 1 | 0 | 0 | 286 |
 
 ## Biggest gaps
 
+- Client plugins can’t add their own windows yet.
 - Fortress War has been played from start to finish by bot guilds, but not yet by player guilds.
 
 ## Notes
@@ -47,6 +48,7 @@ Create a character and pick a server.
 |---|---|---|
 | Login server | ✅ Supported | Sign in through OpenSRO or a server running OpenFilter. |
 | Login messages | ✅ Supported | See why login failed, how many attempts remain, or when a ban ends. |
+| Lost connections | ✅ Supported | If your connection drops or the game freezes, log in again after 30 seconds. |
 | Server list | ✅ Supported | See how busy each server is before joining. Crowded and FULL appear in red. |
 | Account registration | ✅ Supported | Create an account from the login screen. |
 | Languages | ✅ Supported | Play in English, Arabic, German, Spanish, Korean or Turkish, OpenSRO's own windows, messages and help included, and the macro understands names in all six. Click the globe on the login screen to change it. |
@@ -118,7 +120,7 @@ Hunt field monsters, party mobs and uniques.
 
 | Feature | Status | Notes |
 |---|---|---|
-| Field spawns from nests | ✅ Supported | Monsters and uniques appear at about 10,000 spawn points. |
+| Field spawns from nests | ✅ Supported | Monsters and uniques appear at about 12,000 spawn points. |
 | Respawn timing | ✅ Supported | Each nest's own retail respawn window. Monsters wander back into a place you keep hunting in. |
 | Monster models and animations | ✅ Supported | Monsters idle, walk, attack and die with their original animations. |
 | Wander, chase and leash | ✅ Supported | Monsters roam, chase you and return home if pulled too far. |
@@ -391,6 +393,10 @@ OpenFilter is an optional web panel and proxy for OpenSRO servers.
 | Chat filters | ✅ Supported | Filter words and set message length limits. |
 | Auto-equip | ✅ Supported | The minimap button gives Seal gear and upgrades it on teleport. Higher-degree gear stays on. The button hides after the last upgrade with OpenFilter v0.3.1. |
 | Automatic rewards | ✅ Supported | Award silk or items for leveling up, killing uniques or enhancing gear. |
+| Character and guild pages | ✅ Supported | Look up players and guilds, online or offline, with their equipment, bags, pets and storage. |
+| Live maps | ✅ Supported | Follow players on world and dungeon maps, using your own game files. |
+| Discord and webhook alerts | ✅ Supported | Get a message about bans, kicks, GM commands or any event you choose. |
+| Audit trail | ✅ Supported | See who banned, muted or kicked a player, or changed a server rule, and when. |
 
 <details>
 <summary>See OpenFilter screenshots</summary>
@@ -413,7 +419,8 @@ Run a server and manage players, rewards and rules.
 | Docker Compose setup | ✅ Supported | Start the server and database with one command. |
 | Server auto-update | ✅ Supported | Check for updates automatically and roll back if the new server fails to start. |
 | Max players | ✅ Supported | Defaults to 10,000 players. Adjust the player limit in OpenFilter or with `-max-players`. |
-| Rates | ✅ Supported | Tune EXP, SP, party rewards, gold, drops and Berserk gain up to 1,000×. |
+| Gifts for new players | ✅ Supported | Give new accounts silk and new characters gold and items. Off by default; change it in OpenFilter without a restart. |
+| Rates | ✅ Supported | Tune EXP, SP, party rewards, gold and drops up to 1,000×. |
 | Server rules | ✅ Supported | Set level requirements, cooldowns, job limits and other gameplay rules. |
 | Control API | ✅ Supported | Connect optional tools such as OpenFilter to manage a running server. |
 | Control API grants and game events | ✅ Supported | Send players messages, items and currency. Track milestones such as level-ups and unique kills. |
@@ -422,7 +429,8 @@ Run a server and manage players, rewards and rules.
 | Scoped rules | ✅ Supported | Restrict skills, items, trades or PvP in specific areas. |
 | GM commands | ✅ Supported | Teleport, give items, spawn monsters, send notices and remove PINs or lift PIN lockouts. |
 | GM kick and ban commands | ✅ Supported | Kick a player or block and unblock accounts. |
-| Crowd performance | 🔧 In progress | The server needs less than half the processor time it did for 1,000 hunting players. Larger crowds are still being tested. |
+| Monitoring | ✅ Supported | Watch the server with Prometheus metrics and the Grafana dashboards that come with it. |
+| Crowd performance | ✅ Supported | Tested with 10,000 hunting bots on one server, with single-digit ping. |
 
 ## Plugins & customization
 
@@ -451,7 +459,7 @@ Automate hunting and town trips where the server allows it.
 | Declared bots and the bot policy | ✅ Supported | Allow declared bots, limit them or allow only the built-in bot. Undeclared bots can go undetected. |
 | Bot bridge (a bot program beside the client) | ✅ Supported | Connect a local bot to the client when both the player and server allow it. |
 | Built-in bot (oBot inside the client) | ✅ Supported | Set up automatic combat and looting. Track kills, EXP, gold and deaths per hour. |
-| Practice fortress war | ✅ Supported | Run a practice battle between bot guilds on a test server with `swarm war`. |
+| Practice fortress war | ✅ Supported | Run a practice battle between bot guilds on a test server with `swarm war`. `swarm dungeon` and `swarm temple` send bot parties through the Jupiter and Job temples. |
 
 ## Client platforms
 

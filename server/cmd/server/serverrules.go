@@ -62,7 +62,7 @@ func defineRuleFlags() *ruleFlags {
 	f.sp = flag.String("sp-ratio", os.Getenv(rates.EnvSP), "the SP rate of a character not in a party, a percentage like -exp-ratio; "+
 		"empty (the default) follows -exp-ratio, the engine's coupling (OURS; env "+rates.EnvSP+")")
 	f.partySP = flag.String("sp-ratio-party", os.Getenv(rates.EnvPartySP), "the SP rate in a party; empty follows -exp-ratio-party (OURS; env "+rates.EnvPartySP+")")
-	f.dropItem = rate("drop-item-ratio", rates.EnvDropItem, "the drop rate (DropItemRatio; carried, nothing applies it yet)")
+	f.dropItem = rate("drop-item-ratio", rates.EnvDropItem, "the drop rate (DropItemRatio): it scales what monsters drop by their level")
 	f.gold = rate("drop-gold-amount-coef", rates.EnvGold, "the gold a kill drops (DropGoldAmountCoef)")
 
 	num := func(name, env string, def int, what string) *int {
