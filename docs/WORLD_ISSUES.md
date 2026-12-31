@@ -7483,6 +7483,44 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1314 — Copy and paste in every text box; Arabic behind a speaker's name
+
+**Asked.** Copy and paste in the guild notice (subject and body), the academy's and everywhere else outside the chat; and whether text
+that runs left to right and right to left mixes. All OURS: the original's edits take nothing from the clipboard (`cif_edit.gd`).
+
+**What.** `CifEdit.clipboard` is on by default, off for the login's picture code. The edits of several lines (guild and academy
+notice, letter, fortress notice, the collection book's text) go through `CifEdit.style_text_edit`: marked with the mouse, copied, cut,
+pasted with their line breaks. A text that is only read can be copied. A password is pasted, never copied. A paste goes through
+`TextDecode.cleaned`, the check every received text has, and is cut to the room there is, between letters; what was there stays.
+
+**Limits counted in letters.** The original counts bytes of the player's code page: 1,023 letters of two bytes fit its 2,048. In UTF-8 a
+Korean letter takes three, so a notice, letter, stall name or stall greeting that fitted its box was refused by the server, a letter
+to another player from 334 letters on. They are counted in letters now (`guild.CheckNotice`, `friend.MaxLetterText`, `stall.MaxText`, the academy's notice).
+
+**Chat.** MEASURED in the engine: in "Dora:" with Arabic words and "HP" in it, the closing "!" stood at the line's far right and the
+words around "HP" were swapped, since the line's first letter is Latin. The words behind the speaker now run their own way
+(`RtlText.turned_from`), and their further lines end under the first one's edge.
+
+**Tests.** `paste_test.gd`, `hud_chat_test.gd`, `native_gui848h_test.gd`, `frontend_native_test.gd`, `guild.TestRound844CheckNotice`.
+
+**OPEN.** Seen in the engine's own text order, not read by a native speaker. The debug panel's two fields keep Godot's own rules.
+
+## Round 1312 — Seven doors of the Forgotten World stood a region away
+
+**Found** while a party of bots ran the Jupiter temple. MEASURED: 11 field rows of `objectstring.ifo` lie past their region's edge (x = 2172 in a
+region of 1920). The map object of the same region and number stands exactly one region back, on the floor; the 242 rows inside their
+region have their object where they say. Seven are doors of the Togui village (`BIG_GATE_3`, `SMALL_GATE_A_2`, `A_3`, `A_4`, `B_1`, `B_4`,
+`C_3`), four are places in Arabia that nothing uses.
+
+**What it did.** The server showed the door 1,920 units off, in the hills. The walk asks for doors near the way, found none, and let
+everybody through the doorway while it was shut.
+
+**Fixed.** `gameworld.inRegion` and the client's `ObjectStringReader` put such a point back into the region its row names. READ: the
+original's loader (c:0x413ca0) keeps the numbers as they are; where it puts them right was not found (OPEN).
+
+**Tests.** `gameworld.TestAPlacePastItsRegion`, `TestZonePlacesFromObjectStrings`, `object_string_reader_test.gd`. With the game's data all 15
+doors of the village now stand on their own cells.
+
 ## Round 1313 — One place for every text a player sends
 
 **Asked.** Whether UTF-8 everywhere has security implications; then: clean texts, with one central point that always validates, so

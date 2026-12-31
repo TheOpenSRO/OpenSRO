@@ -1011,7 +1011,7 @@ game does then is OPEN.
 | Field | Rules |
 |---|---|
 | `name` | The game's guild name rule: 2 to 12 bytes (400), the name filter (409 `name_not_allowed`), not another guild's in any case (409 `name_taken`). |
-| `notice` | `title` 1 to 128 bytes, `body` 1 to 2048, neither with `'` or `"` (the game drops such a notice). |
+| `notice` | `title` 1 to 128 characters, `body` 1 to 2048, neither with `'` or `"` (the game drops such a notice). |
 | `level` | 1 to 5. A level down is refused while the guild has more members than the level holds (409 `too_many_members`) or an item in a storage slot the level does not keep (409 `storage_over_capacity`). |
 | `gp` | 0 to 4294967295. |
 | `storage_gold` | 0 up; a decrease is `items.take`'s (403). Refused while a member has the storage open (409 `storage_in_use`). |

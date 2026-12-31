@@ -94,6 +94,8 @@ func build(builder: UiBuilder) -> void:
 	edit.name = "CodeIn"
 	edit.placeholder_text = ""
 	edit.max_length = EDIT_MAX
+	if edit is CifEdit:
+		(edit as CifEdit).clipboard = false # the picture's code is typed
 	# Round 848: CIFEdit's caret and rules (CifEdit, READ).
 	CifEdit.style(edit, (edit as CifEdit).colour() if edit is CifEdit else edit.get_theme_color(&"font_color"))
 	edit.text_submitted.connect(func(_t: String) -> void: _on_enter())

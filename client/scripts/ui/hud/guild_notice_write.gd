@@ -86,7 +86,8 @@ func _body_edit() -> void:
 	for style in ["normal", "focus", "read_only"]:
 		body_edit.add_theme_stylebox_override(style, StyleBoxEmpty.new())
 	# The record's FontColor (the hidden CIFEdit's), CIFEdit's caret and rules.
-	CifEdit.style_text_edit(body_edit, (host as CifEdit).colour() if host is CifEdit else Color.WHITE)
+	CifEdit.style_text_edit(body_edit, (host as CifEdit).colour() if host is CifEdit else Color.WHITE,
+		func(s: String) -> bool: return s.length() <= BODY_MAX)
 	if _builder != null and _builder.font_at(0) != null:
 		body_edit.add_theme_font_override("font", _builder.font_at(0))
 	body_edit.add_theme_font_size_override("font_size", UiBuilder.FONT_SIZES[0])

@@ -125,11 +125,11 @@ func TestRound844CheckNotice(t *testing.T) {
 	}{
 		{"", "b", ErrNoticeTitle},
 		{"t", "", ErrNoticeBody},
-		{strings.Repeat("t", NoticeTitleMaxBytes), strings.Repeat("b", NoticeBodyMaxBytes), nil},
-		{strings.Repeat("t", NoticeTitleMaxBytes+1), "b", ErrNoticeTitle},
-		{"t", strings.Repeat("b", NoticeBodyMaxBytes+1), ErrNoticeBody},
-		// Bytes, not characters: 43 three-byte runes are 129 bytes.
-		{strings.Repeat("\uD55C", 43), "b", ErrNoticeTitle},
+		{strings.Repeat("t", NoticeTitleMax), strings.Repeat("b", NoticeBodyMax), nil},
+		{strings.Repeat("제", NoticeTitleMax), strings.Repeat("글", NoticeBodyMax), nil},
+		{strings.Repeat("제", NoticeTitleMax+1), "b", ErrNoticeTitle},
+		{strings.Repeat("t", NoticeTitleMax+1), "b", ErrNoticeTitle},
+		{"t", strings.Repeat("b", NoticeBodyMax+1), ErrNoticeBody},
 	}
 	for _, c := range cases {
 		if got := CheckNotice(c.title, c.body); got != c.want {

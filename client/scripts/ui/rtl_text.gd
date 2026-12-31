@@ -62,9 +62,19 @@ static func of_table(s: String) -> String:
 			s = s.replace(pair[0], "\u0001").replace(pair[1], pair[0]).replace("\u0001", pair[1])
 	return marked(s)
 
+## `s` with what follows its letter `at` running from right to left by itself
+## (round 1314): behind "Dora:" the words' own signs and Latin words stand where
+## they do without a speaker in front.
+static func turned_from(s: String, at: int) -> String:
+	return s if at >= s.length() else s.left(at) + TURN + marked(s.substr(at)) + TURN_END
+
+## A part that runs from right to left by itself, and its end.
+const TURN := "\u2067"
+const TURN_END := "\u2069"
+
 ## `s` without the marks, as it is typed.
 static func plain(s: String) -> String:
-	return s.replace(MARK, "").replace(LEFT_MARK, "")
+	return s.replace(MARK, "").replace(LEFT_MARK, "").replace(TURN, "").replace(TURN_END, "")
 
 ## `s`'s width drawn whole.
 static func width(font: Font, s: String, px: int) -> float:

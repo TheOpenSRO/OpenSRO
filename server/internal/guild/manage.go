@@ -3,6 +3,7 @@ package guild
 import (
 	"context"
 	"errors"
+	"unicode/utf8"
 )
 
 // Round 844: the guild window's and the guild manager's own changes -- the
@@ -65,15 +66,15 @@ const (
 )
 
 // CheckNotice is the GameServer's length test (s:0x5c6480, READ): the title
-// 1..NoticeTitleMaxBytes bytes else 0x4c22 (ErrNoticeTitle), the body
-// 1..NoticeBodyMaxBytes else 0x4c23 (ErrNoticeBody). The write window
+// 1..NoticeTitleMax letters else 0x4c22 (ErrNoticeTitle), the body
+// 1..NoticeBodyMax else 0x4c23 (ErrNoticeBody). The write window
 // refuses an empty one itself (c:0x70b7b0) and caps the edits at 0x7f and
 // 0x3ff characters (c:0x70bbe8 / 0x70bbf5).
 func CheckNotice(title, body string) error {
-	if len(title) == 0 || len(title) > NoticeTitleMaxBytes {
+	if title == "" || utf8.RuneCountInString(title) > NoticeTitleMax {
 		return ErrNoticeTitle
 	}
-	if len(body) == 0 || len(body) > NoticeBodyMaxBytes {
+	if body == "" || utf8.RuneCountInString(body) > NoticeBodyMax {
 		return ErrNoticeBody
 	}
 	return nil
@@ -83,6 +84,6 @@ func CheckNotice(title, body string) error {
 // GUILDERR_INVALID_MASTER_COMMENT_TITLE and 0x4c23
 // GUILDERR_INVALID_MASTER_COMMENT.
 var (
-	ErrNoticeTitle = errors.New("guild: the notice's title must be 1 to 128 bytes")
-	ErrNoticeBody  = errors.New("guild: the notice's body must be 1 to 2048 bytes")
+	ErrNoticeTitle = errors.New("guild: the notice's title must be 1 to 128 characters")
+	ErrNoticeBody  = errors.New("guild: the notice's body must be 1 to 2048 characters")
 )

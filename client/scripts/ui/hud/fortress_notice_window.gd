@@ -53,7 +53,7 @@ func build_notice(builder: UiBuilder, id: int, words: String, master: bool) -> b
 	OriginalScroll.hide_bars(edit)
 	for style in ["normal", "focus", "read_only"]:
 		edit.add_theme_stylebox_override(style, StyleBoxEmpty.new())
-	CifEdit.style_text_edit(edit, Color.WHITE)
+	CifEdit.style_text_edit(edit, Color.WHITE, func(s: String) -> bool: return s.to_utf8_buffer().size() <= MAX_LEN)
 	if builder.font_at(0) != null:
 		edit.add_theme_font_override("font", builder.font_at(0))
 	edit.add_theme_font_size_override("font_size", UiBuilder.FONT_SIZES[0])

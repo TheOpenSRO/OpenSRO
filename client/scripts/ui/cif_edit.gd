@@ -138,10 +138,11 @@ class_name CifEdit
 ## not drawn (the draw has no focus look but the caret).
 ##
 ## **The clipboard (OURS, the user's request).** The original's edits take
-## nothing from the clipboard (above); an edit with `clipboard` on -- the chat
-## line and the chat to all -- takes Ctrl+V and Shift+Insert (paste), Ctrl+C and
-## Ctrl+Insert (copy), Ctrl+X (cut) and Ctrl+A (the whole-text mark), Cmd for
-## Ctrl on a Mac. Every other edit stays as the original's. Such an edit also
+## nothing from the clipboard (above); ours, but for the login's picture code,
+## take Ctrl+V and Shift+Insert (paste), Ctrl+C and Ctrl+Insert (copy), Ctrl+X
+## (cut) and Ctrl+A (the whole-text mark), Cmd for Ctrl on a Mac; a password is
+## pasted but never copied. So do the edits of several lines (style_text_edit).
+## What is pasted goes through TextDecode.cleaned, as every text does. An edit also
 ## marks a part of its text with the mouse (round 1309): the left button held
 ## from one letter to another, or a double click for a word (round 1310). The keys above, Backspace, Delete and a typed
 ## character then act on that part, as they do on the whole-text mark.
@@ -178,7 +179,7 @@ var _margins_busy := false
 var _blink_on := false
 var _blink_t := 0.0
 ## Whether this edit copies and pastes (OURS, the header).
-var clipboard := false
+var clipboard := true
 ## The text marked elsewhere that belongs to this edit (the chat's log): what
 ## Ctrl+C copies while the edit has no mark of its own. Returns "" for none.
 var marked_elsewhere := Callable()
@@ -634,18 +635,20 @@ static func style(edit: LineEdit, colour: Color) -> void:
 
 ## A multi-line CIFEdit (style bit 0x40: the draw's line offset 0x637d6a and
 ## the scroll 0x635070 makes) shown as a TextEdit, given the same rules as far
-## as a TextEdit takes them: the caret, no selection, menu, shortcuts or
-## middle-button paste, and a left press that only gives it the keyboard
-## (accepted in the gui_input signal, which runs before TextEdit's own
-## handling). Its scroll bar is not the original's (OPEN).
-static func style_text_edit(edit: TextEdit, colour: Color) -> void:
+## as a TextEdit takes them: the caret, no menu and no middle-button paste. OURS:
+## its text is marked with the mouse, copied, cut and pasted, a read-only one's
+## copied (the header); `takes`, given a text, tells whether it still fits.
+## Its scroll bar is not the original's (OPEN).
+static func style_text_edit(edit: TextEdit, colour: Color, takes := Callable()) -> void:
 	if edit == null:
 		return
+	edit.set_meta(TAKES, takes)
 	edit.context_menu_enabled = false
-	edit.shortcut_keys_enabled = false
-	edit.selecting_enabled = false
+	edit.shortcut_keys_enabled = true
+	edit.selecting_enabled = true
 	edit.middle_mouse_paste_enabled = false
 	edit.drag_and_drop_selection_enabled = false
+	edit.add_theme_color_override("selection_color", MARK_COLOUR)
 	if "emoji_menu_enabled" in edit:
 		edit.set("emoji_menu_enabled", false)
 	edit.caret_blink = true
@@ -658,11 +661,11 @@ static func style_text_edit(edit: TextEdit, colour: Color) -> void:
 	edit.add_theme_color_override("background_color", Color(0, 0, 0, 0))
 	edit.gui_input.connect(func(event: InputEvent) -> void:
 		var mb := event as InputEventMouseButton
-		if mb != null and mb.button_index != MOUSE_BUTTON_WHEEL_UP and mb.button_index != MOUSE_BUTTON_WHEEL_DOWN:
-			if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT and edit.editable and not edit.has_focus():
-				edit.grab_focus()
+		if mb != null and mb.button_index in [MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE]:
 			edit.accept_event()
-		elif event is InputEventMouseMotion and (event as InputEventMouseMotion).button_mask != 0:
+		elif pastes(event as InputEventKey):
+			if not edit.has_ime_text():
+				paste_lines(edit, DisplayServer.clipboard_get())
 			edit.accept_event())
 
 ## The original's input rules, ahead of LineEdit's own (a handled event never
@@ -853,19 +856,46 @@ func paste_text(s: String) -> void:
 
 ## A clipboard's text as one line: line breaks and tabs become a space, those
 ## at its ends go, and so do control characters and the marks that turn the
-## direction of the text around them.
+## direction of the text around them (TextDecode.cleaned).
 static func one_line(s: String) -> String:
 	var out := ""
-	for part in s.replace("\r", "\n").replace("\t", " ").split("\n", false):
+	for part in s.left(PASTE_MAX).replace("\r", "\n").replace("\t", " ").split("\n", false):
 		out += (" " if out != "" else "") + part
-	var kept := ""
-	for i in out.length():
-		var c := out.unicode_at(i)
-		if c < 0x20 or (c >= 0x7f and c < 0xa0) or c == 0xfeff \
-				or (c >= 0x2028 and c <= 0x202e) or (c >= 0x2066 and c <= 0x2069):
-			continue
-		kept += out[i]
-	return kept
+	return TextDecode.cleaned(out)
+
+## As much of a clipboard as is looked at (OURS): more than any edit holds.
+const PASTE_MAX := 0x10000
+
+## Where an edit of several lines keeps what tells whether a text fits it.
+const TAKES := &"takes"
+
+## A clipboard key that pastes.
+static func pastes(k: InputEventKey) -> bool:
+	return k != null and k.pressed and not k.alt_pressed and ((k.keycode == KEY_V and (k.ctrl_pressed or k.meta_pressed)) \
+		or (k.keycode == KEY_INSERT and k.shift_pressed and not k.ctrl_pressed))
+
+## Puts `s` in at the caret of an edit of several lines, or in place of its
+## marked text, with its line breaks, as far as `takes` (style_text_edit) lets it.
+static func paste_lines(edit: TextEdit, s: String) -> void:
+	var put := TextDecode.cleaned(s.left(PASTE_MAX).replace("\r\n", "\n").replace("\r", "\n").replace("\t", " "))
+	if put == "" or not edit.editable:
+		return
+	var takes: Callable = edit.get_meta(TAKES, Callable())
+	edit.begin_complex_operation()
+	edit.delete_selection()
+	if takes.is_valid() and not takes.call(edit.text + put):
+		var fit := 0
+		var over := put.length()
+		while over - fit > 1:
+			var half := (fit + over) / 2
+			if takes.call(edit.text + put.left(half)):
+				fit = half
+			else:
+				over = half
+		put = put.left(fit)
+	if put != "":
+		edit.insert_text_at_caret(put)
+	edit.end_complex_operation()
 
 ## The head of `s` that is at most `room` bytes of the code page long.
 static func fitting(s: String, room: int, dbcs: bool) -> String:

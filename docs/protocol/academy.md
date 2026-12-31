@@ -74,7 +74,7 @@ manager, `c:` client), **MEASURED** (observed in the running game), **INFERRED**
 | honor rank update | daily at 00:00:00 server time, and at shard start when the last update was not today | MEASURED (the schedule row: daily, start 00:00:00, 60 s); READ m:0x66466e names SCHEDULE_DEF_MENTOR_HONOR_UPDATE |
 | honor ranking | top 50 camps with EvaluationPoint >= 10, ordered by EvaluationPoint desc, then LatestEvaluationDate asc; rank 1 = places 1-5, 2 = 6-15, 3 = 16-30, 4 = 31-50, 5 = unranked | MEASURED as the stored rule |
 | matching join wait | 15 s | READ m:0x79b018 (15.0f) |
-| notice title / content | 1..128 / 1..2048 bytes, else 0x6817; the client's box allows 1023 characters of content | READ s:0x5df070; MEASURED box caption "(0/Max.1023)" |
+| notice title / content | 1..128 / 1..2048 letters (OURS since round 1314; the original counts bytes of the code page), else 0x6817; the client's box allows 1023 characters of content | READ s:0x5df070; MEASURED box caption "(0/Max.1023)" |
 
 ## 3. Persistence
 

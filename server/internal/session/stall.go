@@ -60,6 +60,7 @@ import (
 	"sort"
 	"sync/atomic"
 	"time"
+	"unicode/utf8"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/avatar"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
@@ -427,7 +428,7 @@ func (d *StallDeps) open(ctx context.Context, sess *gateway.Session, data []byte
 		fail(StallErrHasStall)
 		return
 	}
-	if len(name) == 0 || len(name) > stall.MaxText {
+	if name == "" || utf8.RuneCountInString(name) > stall.MaxText {
 		fail(StallErrName)
 		return
 	}
@@ -779,7 +780,7 @@ func (d *StallDeps) applyUpdate(ctx context.Context, s *stall.Stall, kind byte, 
 		if !okStr {
 			return StallErrOperation, nil
 		}
-		if len(msg) > stall.MaxText {
+		if utf8.RuneCountInString(msg) > stall.MaxText {
 			return StallErrWelcome, nil
 		}
 		s.Welcome = msg
@@ -790,7 +791,7 @@ func (d *StallDeps) applyUpdate(ctx context.Context, s *stall.Stall, kind byte, 
 		if !okStr {
 			return StallErrOperation, nil
 		}
-		if len(name) == 0 || len(name) > stall.MaxText {
+		if name == "" || utf8.RuneCountInString(name) > stall.MaxText {
 			return StallErrName, nil
 		}
 		if stallTitleRefused(name) {

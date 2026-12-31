@@ -49,10 +49,15 @@ static var _tower := RegEx.create_from_string(MARK_TOWER)
 ## passes unchanged. The server cleans what players write already; this is for
 ## a server that does not.
 static func wire(data: PackedByteArray) -> String:
-	var s := data.get_string_from_utf8() # text-decode: cleaned below
+	return cleaned(data.get_string_from_utf8(), data.size()) # text-decode: cleaned here
+
+## `s` without what no text needs, as the server's wiretext.Clean leaves it: a
+## message's text (`wire`) and a pasted one (CifEdit). `bytes` is its size in
+## UTF-8 where known: a text of one byte a letter has no marks to look for.
+static func cleaned(s: String, bytes := -1) -> String:
 	if _unwanted.search(s) != null:
 		s = _unwanted.sub(s, "", true)
-	if s.length() > 6 and s.length() != data.size() and _tower.search(s) != null:
+	if s.length() > 6 and s.length() != bytes and _tower.search(s) != null:
 		s = _tower.sub(s, "$1", true)
 	return s
 

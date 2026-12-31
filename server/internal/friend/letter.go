@@ -17,8 +17,9 @@ import (
 // and the client counts " : %d / 20" (c:0x5c32b0).
 const MaxLetters = 20
 
-// MaxLetterText is a letter's longest text in bytes: 1000 (gs:0x5d7890,
-// sm:0x446c00 truncates to it, the client's edit holds 1000).
+// MaxLetterText is a letter's longest text: 1000 (gs:0x5d7890, sm:0x446c00
+// truncates to it, the client's edit holds 1000). OURS (round 1314): letters,
+// not bytes, so that a text the edit holds is taken in every language.
 const MaxLetterText = 1000
 
 // MaxBlocked is the whisper block list's size: 20 (gs:GObjPC::0x4356f0,

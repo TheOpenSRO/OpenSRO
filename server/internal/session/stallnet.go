@@ -46,6 +46,7 @@ import (
 	"sort"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
@@ -367,7 +368,7 @@ func readStallNetTail(b []byte) (StallNetRecord, []byte, bool) {
 	}
 	r.Owner = binary.LittleEndian.Uint32(b)
 	name, rest, ok := stallReadString(b[4:])
-	if !ok || len(name) > stall.MaxText || len(rest) < 20 {
+	if !ok || utf8.RuneCountInString(name) > stall.MaxText || len(rest) < 20 {
 		return r, nil, false
 	}
 	r.Seller = name

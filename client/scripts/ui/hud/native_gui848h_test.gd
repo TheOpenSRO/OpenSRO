@@ -199,6 +199,8 @@ func _cif_edit() -> void:
 	e.position = Vector2(100, 100)
 	root.add_child(e)
 	e.set_colour(Color8(250, 240, 200))
+	_check(e.clipboard, "an edit copies and pastes (OURS)")
+	e.clipboard = false # from here on as the original's, and the picture code's
 	_check(not e.context_menu_enabled and not e.shortcut_keys_enabled and not e.middle_mouse_paste_enabled,
 		"no context menu, no Godot shortcuts, no middle-button paste")
 	_check(e.get_theme_constant("caret_width") == 2 and is_equal_approx(e.caret_blink_interval, 0.2) and e.caret_blink,
@@ -309,8 +311,8 @@ func _cif_edit() -> void:
 	te.position = Vector2(100, 200)
 	root.add_child(te)
 	CifEdit.style_text_edit(te, Color.BLACK)
-	_check(not te.context_menu_enabled and not te.selecting_enabled and not te.shortcut_keys_enabled
-		and te.get_theme_constant("caret_width") == 2, "a multi-line edit: no menu, selection or shortcuts, the 2 px caret")
+	_check(not te.context_menu_enabled and te.selecting_enabled and te.shortcut_keys_enabled
+		and te.get_theme_constant("caret_width") == 2, "a multi-line edit: no menu, the 2 px caret; marking and copying (OURS)")
 	var tp := press.duplicate() as InputEventMouseButton
 	tp.position = Vector2(110, 210)
 	tp.global_position = tp.position

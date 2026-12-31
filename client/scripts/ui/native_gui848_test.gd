@@ -182,7 +182,7 @@ const ALLOWED := [
 	["scripts/CharacterSelect.gd", "Button", 1, "references only: a node name string (\"Button%d\"); the select screen's buttons are CIFButtons (round 848)"],
 	# --- round 848's shared helpers (the merge) ----------------------------------
 	["scripts/ui/cif_edit.gd", "LineEdit", 2, "CifEdit itself: the original's CIFEdit (round 848) built on LineEdit, and style() for a line made elsewhere"],
-	["scripts/ui/cif_edit.gd", "TextEdit", 1, "CifEdit.style_text_edit: the multi-line CIFEdit's rules on a TextEdit"],
+	["scripts/ui/cif_edit.gd", "TextEdit", 2, "CifEdit.style_text_edit and paste_lines: the multi-line CIFEdit's rules and our pasting on a TextEdit"],
 	["scripts/ui/help_tips.gd", "LineEdit", 2, "HelpTips (round 848 lane T): turns off Godot's context menu and middle-button paste on every edit; creates none"],
 	["scripts/ui/help_tips.gd", "TextEdit", 2, "HelpTips (round 848 lane T): turns off Godot's context menu and middle-button paste on every edit; creates none"],
 	["scripts/ui/help_tips.gd", "tooltip_text", 1, "HelpTips (round 848 lane T): reads every tooltip_text into the original's help bubble (CIFHelperBubbleWindow); creates none"],

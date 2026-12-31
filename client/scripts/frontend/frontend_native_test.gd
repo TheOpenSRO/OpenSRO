@@ -6,7 +6,7 @@ extends SceneTree
 ## - CifEdit (READ, CIFEdit; the one shared edit, ui/cif_edit.gd): a 2 px caret in the font's colour blinking
 ##   every 0.2 s; no context menu, no shortcut keys, no selecting; a click
 ##   only focuses the edit (the caret stays put) and typing still types;
-##   Ctrl+V pastes nothing; Up / Down keep the focus; 512 characters by
+##   Ctrl+V pastes and Ctrl+A marks (OURS); Up / Down keep the focus; 512 characters by
 ##   default.
 ## - FrontEndUi.cif_button: a TextureButton with its caption a Label, the
 ##   caption 0xffe6e6e6 while disabled (READ, CIFButton) and the layout's
@@ -124,17 +124,21 @@ func _edit_rules() -> void:
 	await process_frame
 	_check(a.text == "abcx", "typing still types at the caret (got '%s')" % a.text)
 	DisplayServer.clipboard_set("PASTED")
+	var pasted := DisplayServer.clipboard_get() # nothing under the headless display
 	_key(KEY_V, 0, true)
 	await process_frame
-	_check(a.text == "abcx", "Ctrl+V pastes nothing (READ: no 0x200 flag; got '%s')" % a.text)
+	_check(a.text == "abcx" + pasted, "Ctrl+V pastes (OURS; got '%s')" % a.text)
+	a.text = "abcx"
+	a.caret_column = 4
 	_key(KEY_A, 0, true)
 	await process_frame
-	_check(not a.has_selection(), "Ctrl+A selects nothing")
+	_check(a.get_selected_text() == "abcx", "Ctrl+A marks the text (OURS)")
+	a.deselect()
 	_key(KEY_DOWN)
 	await process_frame
 	_check(a.has_focus() and not b.has_focus(), "Down keeps the focus in the edit (READ: a no-op)")
-	# A press, a move and a release across the text select nothing (READ:
-	# 0x637290 case 0x201 only focuses; no mouse selection).
+	# A press, a move and a release across the text mark it (OURS; the original
+	# has no mouse selection, 0x637290 case 0x201 only focuses).
 	for ev in [[true, Vector2(14, 20)], [null, Vector2(150, 20)], [false, Vector2(150, 20)]]:
 		var e: InputEvent
 		if ev[0] == null:
@@ -150,7 +154,7 @@ func _edit_rules() -> void:
 		e.global_position = ev[1]
 		root.push_input(e)
 		await process_frame
-	_check(not a.has_selection(), "a mouse drag selects nothing")
+	_check(a.has_selection(), "a mouse drag marks the text (OURS)")
 	_click(Vector2(50, 20), MOUSE_BUTTON_RIGHT)
 	await process_frame
 	_check(a.get_menu() == null or not a.get_menu().visible, "a right click opens no menu")

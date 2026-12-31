@@ -1,5 +1,17 @@
 # Release notes
 
+## v0.1.905 (2026-12-31)
+
+Text that cannot break the game
+
+- Every text a player sends now goes through one check on the server before anything else reads it: chat, letters, notices, stall and party titles, names and searches.
+- Broken text, control characters, invisible characters and characters that turn a line back to front are taken out. A letter can no longer carry hundreds of accents and cover the screen. Korean, Arabic, Turkish, emoji and every other language work as before.
+- An account name or GM command with an invisible character in it is refused, so nobody can pass for another name.
+- The database has a guard of its own. A damaged text can no longer make saving fail.
+- The game client cleans the texts it receives too, whichever server it plays on.
+- A chat line holds at most 300 characters on the server. The chat box still takes 100.
+- For server owners: update OpenFilter to v0.3.9 as well, so its chat rules read the same text as the server.
+
 ## v0.1.904 (2026-12-31)
 
 Add your own NPCs to a server
@@ -166,11 +178,3 @@ A value limit for trade goods, as an option
 - For server owners: with the new option -trade-cart-limit, a trade transport carries goods only up to a certain value, as in a special mode of the original. The limit grows with the trader's highest level. A purchase past it is cut to what still fits, or refused when nothing fits. The option is off by default, so nothing changes unless you turn it on.
 - Thanks to Zeidev for #88.
 - Only the server changed. Your v0.1.885 game works with it as it is.
-
-## v0.1.885 (2026-12-29)
-
-Fortress gates, doors and towers stop you exactly where the original does
-
-- A shut gate, a barricade and a closed dungeon door now stop you at their own shape, not at a straight line across the way.
-- Hearts, towers, defensive positions and headquarters keep you out at the original's edge. If you already stand there you can walk out.
-- The server has the same rule. It needs an update and a new navigation export to use it.

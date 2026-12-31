@@ -502,7 +502,7 @@ func _clipboard_checks(chat: Control, line: LineEdit, list: Control) -> void:
 	_check(CifEdit.one_line(world) == world, "letters of any language stay (got '%s')" % CifEdit.one_line(world))
 	_check(CifEdit.fitting("ab\ud55c\uae00", 5, true) == "ab\ud55c" and CifEdit.fitting("ab\ud55c\uae00", 4, false) == "ab\ud55c\uae00",
 		"cut before the letter that is over the limit, two bytes a letter in a double-byte code page")
-	_check(edit != null and edit.clipboard, "the chat line has the clipboard")
+	_check(edit != null and edit.clipboard, "the chat line has the clipboard, as every edit")
 	if edit == null:
 		return
 	edit.text = "say friend"
@@ -583,6 +583,17 @@ func _letter_at(list: Control, row: int, col: int) -> Vector2:
 	var l: Dictionary = (list.get("lines") as Array)[row]
 	var x := (list.get("font") as Font).get_string_size(String(l["text"]).left(col), HORIZONTAL_ALIGNMENT_LEFT, -1, int(list.get("font_size"))).x
 	return Vector2(float(l["x"]) + x + 0.5, float(list.call("top_offset")) + 14.0 * (row - int(list.get("first"))) + 6.0)
+
+## Where the letter `at` of `s` is drawn, whichever way it runs.
+func _glyph_x(font: Font, px: int, s: String, at: int) -> float:
+	var line := TextLine.new()
+	line.add_string(s, font, px)
+	var x := 0.0
+	for g: Dictionary in TextServerManager.get_primary_interface().shaped_text_get_glyphs(line.get_rid()):
+		if int(g["start"]) == at:
+			return x
+		x += float(g["advance"]) * int(g["repeat"])
+	return -1.0
 
 func _drag_over(list: Control, from: Vector2, to: Vector2) -> void:
 	list.call("_gui_input", _button(from, true))
@@ -679,6 +690,30 @@ func _mark_checks(chat: Control, edit: CifEdit, list: Control, long: String) -> 
 	list.call("add_line", mixed, Color.WHITE)
 	_drag_over(list, Vector2(0, y), Vector2(list.size.x - 0.5, y))
 	_check(list.call("marked_text") == mixed, "a drag past the end takes the line's last letters, whichever way they run (got '%s')" % list.call("marked_text"))
+	# Round 1314: behind a speaker the words run their own way.
+	var said := "\u0645\u0631\u062d\u0628\u0627 HP \u0628\u0643!"
+	list.call("add_line", "Dora:" + said, Color.WHITE, 5)
+	r = (list.get("lines") as Array).back()
+	_check(String(r["text"]) == "Dora:" + RtlText.TURN + said + RtlText.TURN_END and float(r["x"]) == 0.0, "the words are turned, the speaker stays (got '%s')" % r["text"])
+	var font: Font = list.get("font")
+	var px := int(list.get("font_size"))
+	_check(absf(RtlText.width(font, String(r["text"]), px) - RtlText.width(font, "Dora:" + said, px)) < 2.0, "the turning signs take no room")
+	# The '!' ends the words: it is the first thing behind the speaker.
+	var head := RtlText.width(font, "Dora:", px)
+	var sign := _glyph_x(font, px, String(r["text"]), String(r["text"]).find("!"))
+	_check(absf(sign - head) < 6.0 and _glyph_x(font, px, "Dora:" + said, 5 + said.find("!")) > head + 20.0,
+		"the words' last sign is at their left, not at the line's end (%.1f, the speaker ends at %.1f)" % [sign, head])
+	_drag_over(list, Vector2(0, y), Vector2(list.size.x - 0.5, y))
+	_check(list.call("marked_text") == "Dora:" + said, "and it is copied as it was sent (got '%s')" % list.call("marked_text"))
+	list.call("add_line", "Dora:hello", Color.WHITE, 5)
+	_check(String((list.get("lines") as Array).back()["text"]) == "Dora:hello", "other words are left alone")
+	var had := (list.get("lines") as Array).size()
+	list.call("add_line", "Dora:" + (said + " ").repeat(9).strip_edges(), Color.WHITE, 5)
+	var added := (list.get("lines") as Array).slice(had)
+	var ends := {}
+	for l: Dictionary in added.slice(1):
+		ends[roundi(float(l["x"]) + RtlText.width(font, String(l["text"]), px))] = true
+	_check(added.size() > 2 and ends.size() == 1, "a long one's further lines end at one edge (%d lines, %s)" % [added.size(), ends.keys()])
 	# Messages that are no longer kept leave the mark.
 	for i in int(list.get("max_lines")):
 		list.call("add_line", "filler %d" % i, Color.WHITE)

@@ -680,8 +680,6 @@ func _install_input() -> void:
 	_input.set_colour((box as CifEdit).colour() if box is CifEdit else Color.WHITE)
 	# CIFEInputChatBox's Create (0x65cf30): 0x634f80(100), the edit's limit.
 	_input.max_length = INPUT_MAX
-	# OURS: the original's line knows no clipboard (CifEdit's header).
-	_input.clipboard = true
 	_input.marked_elsewhere = ChatList.marked_anywhere
 	_input.text_marked.connect(ChatList.clear_anywhere)
 	if box is LineEdit:
@@ -944,7 +942,8 @@ func add_chat(type: int, name: String, message: String, sent: bool = false, colo
 	var color: Color = line["color"]
 	if color_argb != 0:
 		color = argb(color_argb)
-	_add_to(lists_for(int(line["type"])), String(line["text"]), color)
+	var text := String(line["text"])
+	_add_to(lists_for(int(line["type"])), text, color, text.length() - message.length() if text.ends_with(message) else 0)
 	if type == TYPE_WHISPER and not sent:
 		whisper_list.add(name, own_name)
 
@@ -982,16 +981,17 @@ func add_message(speaker: String, text: String, color: Color = Color.WHITE) -> v
 	var line := text
 	if speaker != "":
 		line = "%s:%s" % [speaker, text]
-	_add_to(PackedInt32Array([0]), line, color)
+	_add_to(PackedInt32Array([0]), line, color, line.length() - text.length())
 
 ## Kept for callers of the old API: a received whisper.
 func add_whisper(speaker: String, text: String) -> void:
 	add_chat(TYPE_WHISPER, speaker, text)
 
-func _add_to(targets: PackedInt32Array, text: String, color: Color) -> void:
+## `said`: where in `text` the words themselves begin, behind the speaker.
+func _add_to(targets: PackedInt32Array, text: String, color: Color, said := 0) -> void:
 	for i in targets:
 		if i < _lists.size():
-			(_lists[i] as ChatList).add_line(text, color)
+			(_lists[i] as ChatList).add_line(text, color, said)
 
 ## The lines a list holds now, wrapped, for tests and the QA dump.
 func list_lines(index: int) -> Array:
@@ -1714,9 +1714,9 @@ class ChatList extends Control:
 		queue_redraw()
 		changed.emit()
 
-	func add_line(text: String, color: Color) -> void:
+	func add_line(text: String, color: Color, said := 0) -> void:
 		var follow := at_bottom()
-		messages.append({"text": text, "color": color})
+		messages.append({"text": text, "color": color, "said": said})
 		while messages.size() > max_lines:
 			messages.pop_front()
 			_dropped += 1
@@ -1821,15 +1821,27 @@ class ChatList extends Control:
 			# Round 1298, OURS: every line of a message that runs right to left
 			# starts at the right.
 			var rtl := RtlText.runs_rtl(String(m["text"]))
+			# Round 1314, OURS: behind a speaker of other letters the words run
+			# their own way, and their further lines end under the first one's.
+			var said := int(m.get("said", 0))
+			var words_rtl := not rtl and said > 0 and RtlText.runs_rtl(String(m["text"]).substr(said))
+			var block := lines.size()
+			var widest := 0.0
 			spans.clear()
 			var i := -1
 			for l in HudChat.wrap(String(m["text"]), font, font_size, size.x, hanging_indent, spans):
 				i += 1
 				var row := l
-				if rtl:
+				if rtl or (words_rtl and spans[i].y >= said):
 					l = RtlText.marked(l)
+				elif words_rtl:
+					l = RtlText.turned_from(l, spans[i].x + said - spans[i].y)
+				if words_rtl:
+					widest = maxf(widest, RtlText.width(font, l, font_size))
 				lines.append({"text": l, "color": m["color"], "message": m, "n": n, "row": row,
 					"pre": spans[i].x, "from": spans[i].y, "x": maxf(0.0, size.x - RtlText.width(font, l, font_size)) if rtl else 0.0})
+			for r in range(block + 1, lines.size()) if words_rtl else []:
+				lines[r]["x"] = maxf(0.0, widest - RtlText.width(font, lines[r]["text"], font_size))
 
 	func _draw() -> void:
 		if font == null:

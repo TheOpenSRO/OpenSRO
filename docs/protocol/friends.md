@@ -107,7 +107,7 @@ client, so OpenSRO needs none of them; they are in section 5 for reference.
 | Friends per character | 20 | `gs:0x5d7746` asker (`cmp [esi+0x14],0x14; jb`); `sm:0x44776a` target (`0x640f`); `sm:0x447320` both again at accept (`< 0x14`, `0x13 <` refuses); `gs:0x5d6b23` will not send a list above 20; client count text ` : %d / 20` (`c:0x5a9982`) |
 | Friend name in `0x7302` | 1..32 bytes, else code 2 | `gs:0x5d7662..0x5d7670` |
 | Letters per mailbox | 20 | `gs:0x5d79c0` / `0x5d7a90`: index above `0x13` → `0x6411`; `gs:0x5d6550` caps a load at 20; `sm:0x446c00` passes `0x14` to `_Memo_Add` (that this is the box cap is INFERRED); client ` : %d / 20` (`c:0x5c32b0`) |
-| Letter text | 1..1000 bytes, else `0x6410` | `gs:0x5d7890`, `gs:0x5d7900`; `sm:0x446c00` truncates to 1000; the client edit is 1000 (G7) |
+| Letter text | 1..1000 letters (OURS since round 1314; the original counts bytes of the code page), else `0x6410` | `gs:0x5d7890`, `gs:0x5d7900`; `sm:0x446c00` truncates to 1000; the client edit is 1000 (G7) |
 | Names in `_Memo_Add` | 64 bytes (`0x40`) | `sm:0x446c00` `FUN_006e3ca2(…, 0x40)` |
 | Whisper block list | 20 | `gs:GObjPC::0x4356f0`: `count < 0x14`, else result 1 → client 3 "list full" |
 | Request wait | 30 s | float 30.0 at `sm:0x79b01c`, the overlapped job's timeout (`sm:0x447792`) |

@@ -742,7 +742,7 @@ static func style_login_edit(field: LineEdit, d: UiLayoutParser.ControlDef, secr
 	for sb in ["normal", "focus", "read_only"]:
 		field.add_theme_stylebox_override(sb, empty)
 	field.custom_minimum_size = Vector2.ZERO
-	# Round 848: CIFEdit's caret, no selection, no clipboard, no context
+	# Round 848: CIFEdit's caret, no context
 	# menu (CifEdit, READ); the login's two edits keep the class's
 	# 512-character default (CPSTitle sets none: CifEdit.DEFAULT_CHAR_LIMIT).
 	CifEdit.style(field, d.font_color if d != null else Color.WHITE)

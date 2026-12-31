@@ -38,12 +38,14 @@ import (
 	"strings"
 	"sync/atomic"
 	"time"
+	"unicode/utf8"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/friend"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/guild"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/wiretext"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
 
@@ -283,9 +285,9 @@ func (rt *messengerRuntime) remove(ctx context.Context, sess *gateway.Session, d
 // --- sending ----------------------------------------------------------------
 
 // textCode is the text's checks shared by both sends (gs:0x5d7890 /
-// 0x5d7900): the string check and 1..1000 bytes, else 0x6410.
+// 0x5d7900): the string check and 1..1000 letters, else 0x6410.
 func textCode(text string) uint16 {
-	if !letterStringOK(text) || len(text) == 0 || len(text) > friend.MaxLetterText {
+	if !letterStringOK(text) || text == "" || utf8.RuneCountInString(text) > friend.MaxLetterText {
 		return LetterCodeSendErr
 	}
 	return 0
@@ -307,9 +309,7 @@ func (rt *messengerRuntime) deliver(ctx context.Context, from world.Entity, from
 		}
 		return letterCodeFail
 	}
-	if len(text) > friend.MaxLetterText {
-		text = text[:friend.MaxLetterText]
-	}
+	text = wiretext.CutRunes(text, friend.MaxLetterText)
 	l := friend.Letter{Sender: from.Name, SenderRefObjID: fromRef, Text: text, Sent: rt.now()}
 	if _, err := rt.letters.AddLetter(ctx, target.ID, l); err != nil {
 		if errors.Is(err, friend.ErrBoxFull) {

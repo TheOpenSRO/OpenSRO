@@ -29,6 +29,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+	"unicode/utf8"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/academy"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
@@ -959,7 +960,7 @@ func (rt *academyRuntime) giveExp(ctx context.Context, e world.Entity, exp int64
 
 // --- 0x7477 notice ------------------------------------------------------------
 
-// The notice's lengths (READ s:0x5df070).
+// The notice's lengths (READ s:0x5df070), counted in letters (guild.NoticeTitleMax).
 const (
 	academyNoticeTitleMax   = 128
 	academyNoticeContentMax = 2048
@@ -1007,7 +1008,7 @@ func (rt *academyRuntime) handleNotice(ctx context.Context, sess *gateway.Sessio
 		acFail(sess, op, academy.ErrOrderWork)
 		return
 	}
-	if len(title) < 1 || len(title) > academyNoticeTitleMax || len(content) < 1 || len(content) > academyNoticeContentMax {
+	if title == "" || utf8.RuneCountInString(title) > academyNoticeTitleMax || content == "" || utf8.RuneCountInString(content) > academyNoticeContentMax {
 		acFail(sess, op, ErrAcademyNotice)
 		return
 	}

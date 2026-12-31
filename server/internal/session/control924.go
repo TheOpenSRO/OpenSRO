@@ -1193,9 +1193,9 @@ func (w *ctlWrites) patchGuild(ctx context.Context, r control.GuildPatch) (contr
 	if r.Notice != nil {
 		switch guild.CheckNotice(r.Notice.Title, r.Notice.Body) {
 		case guild.ErrNoticeTitle:
-			return out, control.BadRequest(fmt.Sprintf("notice.title: 1..%d bytes", guild.NoticeTitleMaxBytes))
+			return out, control.BadRequest(fmt.Sprintf("notice.title: 1..%d characters", guild.NoticeTitleMax))
 		case guild.ErrNoticeBody:
-			return out, control.BadRequest(fmt.Sprintf("notice.body: 1..%d bytes", guild.NoticeBodyMaxBytes))
+			return out, control.BadRequest(fmt.Sprintf("notice.body: 1..%d characters", guild.NoticeBodyMax))
 		}
 		if guild.NoticeQuoteRefused(r.Notice.Title) || guild.NoticeQuoteRefused(r.Notice.Body) {
 			return out, control.BadRequest(`notice: no ' or " (the game drops a notice with one)`)

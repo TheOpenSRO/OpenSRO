@@ -36,8 +36,8 @@ const (
 	// MaxPrice is 0x2_540BE3FF, the price bound of types 1 and 2
 	// (s:0x472f90, 0x4719c0): 9,999,999,999. A price of 0 is accepted.
 	MaxPrice int64 = 9_999_999_999
-	// MaxText is the name's and the welcome message's bound in bytes
-	// (s:0x471da3, 0x4733fd): 64.
+	// MaxText is the name's and the welcome message's bound (s:0x471da3,
+	// 0x4733fd): 64. OURS (round 1314): letters, not bytes.
 	MaxText = 64
 )
 

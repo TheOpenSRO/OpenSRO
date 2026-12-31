@@ -53,14 +53,15 @@ const (
 	CodeFailed         uint16 = 2      // the job could not be sent; no text
 )
 
-// NoticeTitleMaxBytes and NoticeBodyMaxBytes are the server's limits on the
-// notice (READ s:0x5c64f4 `cmp eax,0x80; ja`, s:0x5c6502 `cmp eax,0x800;
-// ja`): bytes of the string as sent, 1..128 and 1..2048. The engine's are
-// ANSI bytes; OpenSRO's strings are UTF-8 (a non-ASCII notice can be refused
-// here that the engine would take).
+// NoticeTitleMax and NoticeBodyMax are the server's limits on the notice (READ
+// s:0x5c64f4 `cmp eax,0x80; ja`, s:0x5c6502 `cmp eax,0x800; ja`): 1..128 and
+// 1..2048. The engine counts bytes of the player's code page, one or two a
+// letter, so its window's 1,023 letters fit in any language. Our texts are
+// UTF-8, where a Korean letter takes three; counted in letters they fit too
+// (OURS, round 1314).
 const (
-	NoticeTitleMaxBytes = 0x80
-	NoticeBodyMaxBytes  = 0x800
+	NoticeTitleMax = 0x80
+	NoticeBodyMax  = 0x800
 )
 
 // UnionChatMax is the most members holding PermUnionChat (READ s:0x5c4b42

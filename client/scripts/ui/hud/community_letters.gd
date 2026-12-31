@@ -380,7 +380,8 @@ func _build_text_edit() -> void:
 	text_edit.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	for style in ["normal", "focus", "read_only"]:
 		text_edit.add_theme_stylebox_override(style, StyleBoxEmpty.new())
-	CifEdit.style_text_edit(text_edit, (host as CifEdit).colour() if host is CifEdit else Color.WHITE)
+	CifEdit.style_text_edit(text_edit, (host as CifEdit).colour() if host is CifEdit else Color.WHITE,
+		func(s: String) -> bool: return s.length() <= LetterNet.MAX_TEXT)
 	if window._builder != null and window._builder.font_at(0) != null:
 		text_edit.add_theme_font_override("font", window._builder.font_at(0))
 	text_edit.add_theme_font_size_override("font_size", UiBuilder.FONT_SIZES[0])
