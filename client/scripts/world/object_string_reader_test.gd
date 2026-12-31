@@ -37,6 +37,19 @@ func _init() -> void:
 			"the floats from their bit patterns")
 		var b: ObjectStringReader.Entry = got[1]
 		_check(b.region == 0x8001 and b.is_dungeon() and b.position.z == -864.0, "a dungeon row: rz 128, 0x8001")
+	# Round 1312: a field row past its region's edge is one region off; a
+	# dungeon's own space has no such edge.
+	var past := "JMXVOBJI1000\n4\n%s\n%s\n%s\n%s\n" % [
+		_line(228, 125, Vector3(2170.0, 837.0, 802.0), 0.0, "PAST"),
+		_line(228, 125, Vector3(-1230.0, 837.0, -50.0), 0.0, "BEFORE"),
+		_line(228, 125, Vector3(1920.0, 837.0, 0.0), 0.0, "EDGE"),
+		_line(1, 128, Vector3(2170.0, 0.0, -50.0), 0.0, "DUNGEON")]
+	var want := {"PAST": Vector3(250.0, 837.0, 802.0), "BEFORE": Vector3(690.0, 837.0, 1870.0),
+		"EDGE": Vector3(1920.0, 837.0, 0.0), "DUNGEON": Vector3(2170.0, 0.0, -50.0)}
+	var back := ObjectStringReader.parse(past.to_ascii_buffer())
+	_check(back.size() == 4, "four lines, four entries")
+	for e: ObjectStringReader.Entry in back:
+		_check(e.position.is_equal_approx(want[e.name]), "%s lies inside its region: %s" % [e.name, e.position])
 	var short := "JMXVOBJI1000\n3\n%s\n" % _line(1, 2, Vector3.ZERO, 0.0, "X")
 	_check(ObjectStringReader.parse(short.to_ascii_buffer()).is_empty(), "a count the lines do not meet refuses the file")
 	var bad := "JMXVOBJI1000\n1\n0xffff0001 0x0 1 2 0x0 0x0 \"X\"\n"

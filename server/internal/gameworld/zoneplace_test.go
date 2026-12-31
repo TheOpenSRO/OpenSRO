@@ -31,7 +31,7 @@ func TestZonePlacesFromObjectStrings(t *testing.T) {
 		t.Fatalf("places %v, want the one OBJECT zone with an entry", ref.ZonePlaces)
 	}
 	p, ok := ref.ZonePlaces["POS_STRUCTURE_TEST_DOOR_1"]
-	if !ok || p.Region != 30000 || p.X != 100.5 || p.Y != 20.25 || p.Z != -7 {
+	if !ok || p.Region != 30000 || p.X != 100.5 || p.Y != 20.25 || p.Z != 1913 { // 7 before the region's edge
 		t.Errorf("door 1 at %+v", p)
 	}
 	m := NewManager(ManagerConfig{Ref: ref})
@@ -60,5 +60,24 @@ func TestDungeonPlaceYaw(t *testing.T) {
 	}
 	if got := placeYaw(24000, -math.Pi/2); got != -math.Pi/2 {
 		t.Errorf("a field object's yaw became %v", got)
+	}
+}
+
+// Round 1312: a field row past its region's edge stands one region back, where
+// its map object is; a row on the edge and a dungeon's own space stay.
+func TestAPlacePastItsRegion(t *testing.T) {
+	for _, c := range []struct {
+		region       uint16
+		x, z, wx, wz float64
+	}{
+		{32228, 2170, 802, 250, 802},
+		{31717, -1230, 1318, 690, 1318},
+		{31973, 966, -52, 966, 1868},
+		{30000, 0, 1920, 0, 1920},
+		{0x8001, 2170, -864, 2170, -864},
+	} {
+		if x, z := inRegion(c.region, c.x, c.z); x != c.wx || z != c.wz {
+			t.Errorf("region %d (%g, %g) became (%g, %g), want (%g, %g)", c.region, c.x, c.z, x, z, c.wx, c.wz)
+		}
 	}
 }

@@ -62,6 +62,29 @@ func placeYaw(region uint16, yaw float64) float64 {
 	return yaw
 }
 
+// inRegion is a field row's point inside the region the row names. MEASURED
+// (round 1312): 11 of the file's field rows lie past their region's edge, by up
+// to a region and a bit, and the map object of the same region and number
+// stands exactly one region back, on the floor; the 242 rows inside theirs have
+// their object where they say. So the row's region is right and its point was
+// left as the neighbour counted it. Seven of the Forgotten World's doors are
+// among them: taken as written they stood 1,920 units off, in the hills, and
+// their doorways were open. READ: the client's loader (c:0x413ca0) keeps the
+// numbers as they are; where the original puts them right was not found (OPEN).
+func inRegion(region uint16, x, z float64) (float64, float64) {
+	if worldmap.IsDungeonRegion(int(region)) {
+		return x, z // a dungeon counts in its own space
+	}
+	return wrapLocal(x), wrapLocal(z)
+}
+
+func wrapLocal(v float64) float64 {
+	if v >= 0 && v <= worldmap.RegionSpan {
+		return v
+	}
+	return v - math.Floor(v/worldmap.RegionSpan)*worldmap.RegionSpan
+}
+
 // NamedPlace is a named position of objectstring.ifo, without case.
 func (r *Ref) NamedPlace(name string) (StartPos, bool) {
 	if r == nil {
@@ -83,7 +106,9 @@ func buildZonePlaces(ref *Ref, t *reftable.Table) {
 	for _, r := range t.Rows {
 		n := strings.ToLower(t.Get(r, "Name"))
 		byName[n] = r
-		ref.named[n] = StartPos{Region: uint16(t.Int(r, "Region")), X: t.Float(r, "X"), Y: t.Float(r, "Y"), Z: t.Float(r, "Z")}
+		region := uint16(t.Int(r, "Region"))
+		x, z := inRegion(region, t.Float(r, "X"), t.Float(r, "Z"))
+		ref.named[n] = StartPos{Region: region, X: x, Y: t.Float(r, "Y"), Z: z}
 	}
 	for name, z := range ref.EventZones {
 		if !strings.EqualFold(z.Event, ZoneEventObject) && !z.ofFortress() {
@@ -93,9 +118,8 @@ func buildZonePlaces(ref *Ref, t *reftable.Table) {
 		if !ok {
 			continue
 		}
-		region := uint16(t.Int(r, "Region"))
-		yaw := placeYaw(region, t.Float(r, "Yaw"))
-		ref.ZonePlaces[name] = ZonePlace{Region: region, X: t.Float(r, "X"), Y: t.Float(r, "Y"),
-			Z: t.Float(r, "Z"), Angle: angleOfYaw(yaw), Yaw: yaw}
+		at := ref.named[strings.ToLower(name)]
+		yaw := placeYaw(at.Region, t.Float(r, "Yaw"))
+		ref.ZonePlaces[name] = ZonePlace{Region: at.Region, X: at.X, Y: at.Y, Z: at.Z, Angle: angleOfYaw(yaw), Yaw: yaw}
 	}
 }
