@@ -138,6 +138,8 @@ taken as 0.
   original spawns its nests. The difference shows on this shard: six custom world-1 nests in
   Donwhang (`NPC_TITLES`, `AVATARS`, `GOLDMINER`, `QUESTS`, `EGY`, a second `NPC_CH_SPECIAL`) have
   no npcpos row and are not spawned.
+- **Instances (OURS, round 1317):** a world of its own dungeon floors gets the npcpos NPC rows that no nest of it hatches, as the open
+  world does. On this shard those are the Job Temple's `NPC_SD_GUILD_AGENT` and `_AGENT2`.
 - **Retail has no "no angle" form** (read in the review): instance NPCs from `_RefGameWorldNPC`
   hatch with angle 0 (`FUN_00609970`), and the teleportdata row for `GATE_NPC_CH_SOLDIER_EM1` holds
   only an arrival point, no facing. OpNpcFacingUnknown and its stand-in are OpenSRO's alone.

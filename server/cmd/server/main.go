@@ -3008,7 +3008,7 @@ func main() {
 		session.SetClusterParties(parties)
 	}
 	// Round 869: the game worlds (cmd/server/gameworlds.go).
-	gameWorlds := installGameWorlds(logger, wc, *gameWorldDir, *npcsCSV, strings.EqualFold(*dimensionPillars, "on"), npcStores, hub, monsters, ground, nestDB, speciesTable, speciesSkills,
+	gameWorlds := installGameWorlds(logger, wc, *gameWorldDir, *npcsCSV, strings.EqualFold(*dimensionPillars, "on"), npcStores, hub, monsters, ground, nestDB, speciesTable, speciesSkills, npcPlacements,
 		session.GameWorldDeps{Chars: chars, Equipment: eq, Zerk: zerkTracker, Timed: timedJobs, Instances: instanceRows,
 			Parties: parties, Logger: logger})
 	// Round 1025: the Qin-Shi Tomb's event (session/qinshi_event.go).

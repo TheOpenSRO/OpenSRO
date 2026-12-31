@@ -590,7 +590,7 @@ func QuestHandler() gateway.Handler {
 		default:
 			return nil
 		}
-		e, ok := rt.deps.Hub.EntityBySession(sess.ID())
+		e, ok := rt.deps.Hub.For(sess).EntityBySession(sess.ID())
 		if !ok {
 			return nil
 		}
@@ -1154,7 +1154,7 @@ func (rt *questRuntime) payExp(ctx context.Context, sess *gateway.Session, e wor
 	var lu *LevelUp
 	if gained > 0 {
 		if rt.deps.Hub != nil {
-			rt.deps.Hub.SetLevel(id, newLevel)
+			world.HubOf(rt.deps.Hub, id).SetLevel(id, newLevel)
 		}
 		rt.deps.Chars.ResetHP(ctx, id)
 		bonus := character.BonusOf(id)
@@ -1166,7 +1166,7 @@ func (rt *questRuntime) payExp(ctx context.Context, sess *gateway.Session, e wor
 	unlock()
 	g := charmsg.ExpGain{Exp: exp, SkillExp: sp}
 	if lu != nil {
-		announceLevelUp(rt.deps.Hub, e.CharacterID, lu, rt.deps.Chars)
+		announceLevelUp(world.HubOf(rt.deps.Hub, id), e.CharacterID, lu, rt.deps.Chars)
 		sess.Send(&proto.Packet{Opcode: OpLevelUp, Data: lu.Encode()})
 		g.LevelUp = true
 		g.StatPoints = uint16(lu.StatPoints)
@@ -1303,7 +1303,7 @@ func (rt *questRuntime) creditKill(ctx context.Context, sess *gateway.Session, c
 	if len(credits) == 0 {
 		// A level-up by this kill opens quests: the marks follow (OURS).
 		if sess != nil && rt.deps.Hub != nil {
-			if e, ok := entityOf(rt.deps.Hub, characterID); ok {
+			if e, ok := entityOf(world.HubOf(rt.deps.Hub, characterID), characterID); ok {
 				rt.mu.Lock()
 				lv, had := rt.markLevel[sess.ID()]
 				rt.mu.Unlock()
@@ -1353,7 +1353,7 @@ func (rt *questRuntime) creditKill(ctx context.Context, sess *gateway.Session, c
 	if finished {
 		level := 0
 		if rt.deps.Hub != nil {
-			if e, ok := entityOf(rt.deps.Hub, characterID); ok {
+			if e, ok := entityOf(world.HubOf(rt.deps.Hub, characterID), characterID); ok {
 				level = e.Level
 			}
 		}

@@ -193,7 +193,7 @@ func logAcademyReply(sess *gateway.Session, op uint16, data []byte) {
 	if v, ok := sess.Get(academyActorKey); ok {
 		who, _ = v.(academyActor)
 	} else if rt := academyRT.Load(); rt != nil && rt.Hub != nil {
-		if e, ok := rt.Hub.EntityBySession(sess.ID()); ok {
+		if e, ok := rt.Hub.For(sess).EntityBySession(sess.ID()); ok {
 			who = academyActor{id: e.CharacterID, name: e.Name}
 		}
 	}
@@ -229,7 +229,7 @@ func AcademyHandler() gateway.Handler {
 		default:
 			return nil
 		}
-		e, ok := rt.Hub.EntityBySession(sess.ID())
+		e, ok := rt.Hub.For(sess).EntityBySession(sess.ID())
 		if !ok {
 			return nil
 		}

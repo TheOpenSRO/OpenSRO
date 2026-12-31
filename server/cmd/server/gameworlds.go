@@ -10,6 +10,7 @@ package main
 import (
 	"context"
 	"log/slog"
+	"math"
 	"math/rand"
 	"os"
 	"strings"
@@ -22,6 +23,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/npcspawn"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/session"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/spawn"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/species"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/trigger"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
@@ -35,12 +37,14 @@ type gameWorldBuild struct {
 	table  *species.Table
 	lookup species.SkillLookup
 	npcs   npcspawn.Table
+	// rows are the npcpos rows of NPCs (npcRows).
+	rows []npcspawn.Row
 }
 
 // installGameWorlds loads the game-world data and installs the manager. nil
 // when dir is empty: the open world alone, as before round 869.
 func installGameWorlds(logger *slog.Logger, wc *worldCluster, dir, npcsCSV string, pillars bool, stores map[string]bool, hub *world.Hub, monsters *combat.Hub, ground *grounditem.Hub,
-	db *nest.DB, table *species.Table, lookup species.SkillLookup, deps session.GameWorldDeps) *gameworld.Manager {
+	db *nest.DB, table *species.Table, lookup species.SkillLookup, placements spawn.Table, deps session.GameWorldDeps) *gameworld.Manager {
 	if dir == "" {
 		logger.Info("no game-world data (-gameworld-dir / OPENSRO_GAMEWORLD_DIR): the open world only, no instances")
 		return nil
@@ -58,6 +62,7 @@ func installGameWorlds(logger *slog.Logger, wc *worldCluster, dir, npcsCSV strin
 		if t, err := npcspawn.LoadCSV(npcsCSV); err == nil {
 			b.npcs = t
 			markShops(b.npcs, stores)
+			b.rows = npcRows(placements, table, t)
 		}
 	}
 	hooks := session.SessionWorldHooks()
@@ -200,6 +205,7 @@ func (b *gameWorldBuild) build(w *gameworld.World) {
 		w.AddNest(sl, n.HiveID)
 		slots++
 	}
+	npcs = append(npcs, b.unnested(w.Ref, npcs)...)
 	placed := session.SetInstanceNPCs(w, npcs, b.logger)
 	b.logger.Info("instance built", "world", w.ID.String(), "code", w.Ref.Code, "nests", slots, "dormant", dormant,
 		"npcs", placed, "unplaced", missing, "triggers", len(w.Mgr().Ref().Triggers.ForWorld(int(w.ID.World))))
@@ -228,6 +234,35 @@ func (b *gameWorldBuild) npcOf(n nest.NestRow, obj int64) (npcspawn.NPC, bool) {
 	return npcspawn.NPC{Record: npcspawn.Record{RefID: uint32(obj), UID: session.NextInstanceNPCUID(), Region: uint16(n.Region),
 		X: float32(n.X), Y: float32(n.Y), Z: float32(n.Z), Angle: n.Dir, Flags: flags, Interact: ids},
 		Code: r.Code, Shop: r.Shop, Source: npcspawn.FromNest, NestID: n.ID}, true
+}
+
+// unnested is the NPCs npcpos stands on w's dungeon floors that no nest of w
+// hatches there (have is what the nests gave): the open world's rule for such
+// rows (npcspawn.Place, OURS), for a world of its own ground. On the shard's
+// tables these are the Job Temple's two guild agents, whose quests decide who
+// Anubis' and Isis' rooms open to. A field region is not looked at: quest
+// instances stand on copies of the open world's, whose NPCs are not theirs.
+func (b *gameWorldBuild) unnested(w *gameworld.WorldRef, have []npcspawn.NPC) (out []npcspawn.NPC) {
+	own := map[uint16]bool{}
+	for _, r := range w.Regions {
+		own[r] = worldmap.IsDungeonRegion(int(r))
+	}
+rows:
+	for _, r := range b.rows {
+		if !own[uint16(r.Region)] {
+			continue
+		}
+		for _, n := range have {
+			if int64(n.RefID) == r.RefID && n.Region == uint16(r.Region) && math.Hypot(float64(n.X)-r.X, float64(n.Z)-r.Z) < npcspawn.NearRadius {
+				continue rows
+			}
+		}
+		if n, ok := b.npcOf(nest.NestRow{Region: r.Region, X: r.X, Y: r.Y, Z: r.Z}, r.RefID); ok {
+			n.Source, n.NestID = npcspawn.FromNpcpos, 0
+			out = append(out, n)
+		}
+	}
+	return out
 }
 
 // npcAt is a trigger's NPC_LOAD (round 1039): the NPC of a codename at a

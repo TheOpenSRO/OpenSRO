@@ -99,6 +99,8 @@ all.
   Anubis' rooms to all and Haroeris' to nobody: his room runs without a gate in the hall. A switch of the
   shard manager's opens both to all at every hour.
 - The points and the side are kept in the database.
+- The quests for Anubis are the guild agents' at the two ends of the hall, those for Haroeris the third agent's in its middle. The
+  first two have no nest; the server stands them where `npcpos` does (round 1317, npc_spawn.md).
 
 | message | payload |
 |---|---|

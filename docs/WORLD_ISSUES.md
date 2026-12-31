@@ -7483,6 +7483,28 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1317 — Nobody could take the Job Temple's quests
+
+**Found** while two parties of bots in job suits played the temple. Anubis' and Isis' rooms open to the side whose quests won more
+reputation; the count stood at 0 to 0 for good, so they opened to everybody.
+
+**Two faults.**
+
+- The two guild agents of the hall, whose quests win Anubis' reputation, were not there. MEASURED: `npcpos` names five NPCs of the hall,
+  the nests of its world three. The open world places such a row without a nest (OURS, npc_spawn.md); an instance took its NPCs from
+  its nests alone.
+- The answer to a talk page looked the player up in the open world. Whoever stood in another world was not found and the answer was
+  lost: the list of quests opened, and choosing one did nothing. That was so at every NPC of every instance, for giving a quest up and
+  taking its reward too. The academy's requests had the same fault.
+
+**Fixed.** `gameWorldBuild.unnested` adds the `npcpos` NPCs of an instance's own dungeon floors that no nest of it hatches; on the
+shard's tables that is those two and nobody else. Quest instances on copies of the open world's regions get none. The quests and the
+academy ask the world the player is in.
+
+**Tests.** `TestInstanceNPCsWithoutANest`, `TestQuestInAnotherWorld`.
+
+**OPEN.** The way the two agents face: their rows have no angle, as the open world's 27.
+
 ## Round 1316 — The client brings its own emoji
 
 **Reported.** U+1FAEA (distorted face, Unicode 17) was a box with its code in it on Windows 11, whose own programs draw it.

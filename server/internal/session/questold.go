@@ -44,7 +44,7 @@ func (rt *questRuntime) exchangeKill(ctx context.Context, sess *gateway.Session,
 	ql.mu.Unlock()
 	for _, q := range due {
 		r := q.Rule
-		e, in := entityOf(rt.deps.Hub, id)
+		e, in := entityOf(world.HubOf(rt.deps.Hub, id), id)
 		if !in || e.Level < q.Level || r.Grant && !questGrant(id, q.ID) {
 			continue
 		}
