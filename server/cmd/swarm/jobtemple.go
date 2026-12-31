@@ -10,6 +10,7 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"encoding/binary"
 	"encoding/csv"
 	"errors"
@@ -126,10 +127,16 @@ func templeUp(cfg config) error {
 		if err := s.templeGround(dir, mesh, cat); err != nil {
 			return err
 		}
+		if cfg.dungeon.opened == j.name {
+			if i := slices.IndexFunc(j.rooms, s.ofGod); i >= 0 {
+				j.call = j.rooms[i]
+			}
+		}
 		region, x, y, z, err := teleportRow(dir, j.gate)
 		if err != nil {
 			return err
 		}
+		kept := map[string]string{}
 		err = s.recruit(ctx, db, trainSpot{Region: region, X: x, Y: y, Z: z}, func(p *huntPlan, id int64) error {
 			race := "CH"
 			if p.Build.Race == 1 {
@@ -151,16 +158,32 @@ func templeUp(cfg config) error {
 				VALUES ($1, $2, $3, 0, -1, 0, ''::bytea, 0, 1)`, id, int(equipment.SlotJobSuit), suit); err != nil {
 				return err
 			}
-			for _, q := range []string{`DELETE FROM char_trijob WHERE char_id = $1`, `DELETE FROM character_quest_state WHERE character_id = $1`} {
-				if _, err := db.ExecContext(ctx, q, id); err != nil {
+			if _, err := db.ExecContext(ctx, `DELETE FROM char_trijob WHERE char_id = $1`, id); err != nil {
+				return err
+			}
+			if cfg.dungeon.resume {
+				var counts string
+				err := db.QueryRowContext(ctx, `SELECT counts FROM character_quest_state WHERE character_id = $1 AND quest_id = $2 AND status <> $3`,
+					id, j.quest.ID, int(quest.StatusAchieved)).Scan(&counts)
+				if err != nil && !errors.Is(err, sql.ErrNoRows) {
 					return err
 				}
+				if err == nil {
+					kept[p.Name] = counts
+				}
+			} else if _, err := db.ExecContext(ctx, `DELETE FROM character_quest_state WHERE character_id = $1`, id); err != nil {
+				return err
 			}
 			_, err := db.ExecContext(ctx, `INSERT INTO char_trijob (char_id, job_type, lvl, alias) VALUES ($1, $2, 1, $3)`, id, j.job, p.Name)
 			return err
 		})
 		if err != nil {
 			return err
+		}
+		for _, b := range s.bots {
+			if counts, ok := kept[b.p.Name]; ok {
+				b.keep(j.quest, counts)
+			}
 		}
 		sides = append(sides, s)
 	}
@@ -445,7 +468,7 @@ func (b *raidBot) jobFrame(op uint16, d []byte) bool {
 			s.say("notice %s", key)
 			if binary.LittleEndian.Uint16(d) == gameworld.NoticeTempleOpen {
 				for _, r := range j.rooms {
-					if r.notice == d[2] && strings.HasPrefix(r.code, "INS_TEMPLE_"+strings.ToUpper(s.cfg.dungeon.god)[:4]) {
+					if r.notice == d[2] && d[3] != 0 && s.ofGod(r) {
 						r.turned, j.call = 0, r
 						s.say("to the gate of %s, open to side %d", r.code, d[3])
 						break
@@ -459,6 +482,11 @@ func (b *raidBot) jobFrame(op uint16, d []byte) bool {
 		return false
 	}
 	return true
+}
+
+// ofGod says whether a room is the one the run is about.
+func (s *raid) ofGod(r *jobRoom) bool {
+	return strings.HasPrefix(r.code, "INS_TEMPLE_"+strings.ToUpper(s.cfg.dungeon.god)[:4])
 }
 
 // answer is the line to choose on a talk page: the quest's in a list, else
@@ -506,8 +534,25 @@ func (j *jobSide) answer(d []byte) byte {
 	return 0
 }
 
+// keep gives the bot back the quest it had in its last run, with the kills
+// counted for each mission ("100,34").
+func (b *raidBot) keep(q *quest.Quest, counts string) {
+	b.taken, b.full, b.asks = true, true, map[string]bool{}
+	had := strings.Split(counts, ",")
+	for i, m := range q.Missions {
+		n := 0
+		if i < len(had) {
+			n, _ = strconv.Atoi(had[i])
+		}
+		if n < m.Count {
+			b.full = false
+			b.asks[m.Targets[0]] = true
+		}
+	}
+}
+
 // missionsLeft reads a quest update's body (quest.View): the missions still
-// open.
+// open, counted from 0 as in the catalog.
 func missionsLeft(b []byte) (left []int, ok bool) {
 	if len(b) < 4 {
 		return nil, false
@@ -530,7 +575,7 @@ func missionsLeft(b []byte) (left []int, ok bool) {
 			return nil, false
 		}
 		if b[1] != 0 {
-			left = append(left, int(b[0]))
+			left = append(left, int(b[0])-1) // counted from 1 there
 		}
 		text := int(binary.LittleEndian.Uint16(b[2:]))
 		if len(b) < 5+text {
@@ -566,6 +611,21 @@ func (b *raidBot) templar(tick int, at warPoint, reach float64) {
 		}
 		s.mu.Unlock()
 		b.want = nil
+		// Seth's gate before anything else: the guards of the room come back
+		// faster than a party empties it.
+		for _, r := range j.rooms {
+			if r.code != "INS_TEMPLE_SETH" || r.space == sp {
+				continue
+			}
+			if uid := s.near(sp, r.gate); uid != 0 {
+				if r.gate.flat(at) > 80 {
+					b.walkTo(r.gate, at)
+				} else if tick%4 == 0 {
+					b.portal(uid, 0)
+				}
+				return
+			}
+		}
 		if b.fight(at, reach, seeing) {
 			return
 		}
@@ -586,10 +646,12 @@ func (b *raidBot) templar(tick int, at warPoint, reach float64) {
 		b.toRoom(tick, call, at)
 		return
 	}
+	// A side held back keeps its finished quests: a draw opens no room.
+	held := s.cfg.dungeon.hold == j.name
 	errand, full := false, 0
 	for _, o := range s.bots {
 		o.mu.Lock()
-		if o.space == sp && o.full {
+		if o.space == sp && o.full && !held {
 			full++
 		}
 		errand = errand || o.dead.IsZero() && o.space == sp && !o.taken
@@ -601,7 +663,7 @@ func (b *raidBot) templar(tick int, at warPoint, reach float64) {
 	errand = errand || j.back
 	s.mu.Unlock()
 	b.mu.Lock()
-	mine := !b.taken || b.full
+	mine := !b.taken || b.full && !held
 	b.mu.Unlock()
 	if errand {
 		if j.agent.flat(at) > 60 {
@@ -630,19 +692,24 @@ func (b *raidBot) templar(tick int, at warPoint, reach float64) {
 	// Round the nests of what the quest wants, the nearest not seen lately
 	// first; a hall that was seen whole fills again.
 	dist := j.space.nav.away(at)
-	need := map[string]bool{}
+	asked, need := map[string]int{}, "" // what most of the party still needs
 	for _, o := range s.bots {
 		o.mu.Lock()
 		for c := range o.asks {
-			need[c] = true
+			asked[c]++
 		}
 		o.mu.Unlock()
+	}
+	for c, n := range asked {
+		if need == "" || n > asked[need] || n == asked[need] && c < need {
+			need = c
+		}
 	}
 	s.mu.Lock()
 	var goal *raidSite
 	best := math.MaxFloat64
 	for _, x := range s.sites {
-		if x.space != sp || !need[x.code] || time.Since(x.since) < 90*time.Second {
+		if x.space != sp || x.code != need || time.Since(x.since) < 90*time.Second {
 			continue
 		}
 		if x.at.flat(at) < nearSite && math.Abs(x.at.Y-at.Y) < 90 {

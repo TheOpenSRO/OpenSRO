@@ -7483,6 +7483,19 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1318 — A nest table with holes
+
+**Found** while looking for the angle of the 27 NPCs that face by a stand-in. MEASURED: a complete `Tab_RefNest` has a nest for each of
+them. The table the test server runs on had lost these rows, and with them every nest of the Qin-Shi Tomb's floors B1 to B4: 1,589.
+
+**What it did.** The tomb's monsters stood where `npcpos` puts them, each on the stand-in's numbers: no respawn time, count, roaming radius
+or temper of its own. Seven of rank 8, the Tomb Generals among them, were left out, since a boss without a nest is not placed.
+
+**How to see it.** The server's start says it: `from_npcpos` of "NPCs spawned by the server" and `stand_in` of "full map: npcpos joined to
+nests". Both are 0 with a complete table. Rows are added by their own ids; tactics and hives must be there too.
+
+**OPEN.** The tomb was not yet played with its own nests.
+
 ## Round 1317 — Nobody could take the Job Temple's quests
 
 **Found** while two parties of bots in job suits played the temple. Anubis' and Isis' rooms open to the side whose quests won more
@@ -7505,9 +7518,11 @@ academy ask the world the player is in.
 
 **Played.** `swarm temple` has a party of hunters and one of thieves play it on a test server, eight each. In by their desert gates in their
 suits; the quest taken, its 100 monsters killed, handed in, taken again. The thieves led 800 to 400 at 13:00: Anubis' room let them in
-and turned the hunters away, the points were spent, and Anubis fell. Isis', Selkis' and Neith's rooms were not played.
+and turned the hunters away, the points were spent, and Anubis fell. For Haroeris the two stood at 1600 to 1600 at one opening, and his
+room opened to nobody; at the next the hunters led 4000 to 2400 and got in, the thieves were turned away. Haroeris fell, and Seth's gate
+stood in his room at once; it took the hunters to Seth, who fell as well. Isis', Selkis' and Neith's rooms were not played.
 
-**OPEN.** The way the two agents face: their rows have no angle, as the open world's 27.
+The way the two agents face came with round 1318: their nests say it.
 
 ## Round 1316 — The client brings its own emoji
 

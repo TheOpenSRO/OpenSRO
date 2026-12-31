@@ -10,7 +10,7 @@ Client **v0.1.908**, updated 2026-12-31.
 |---|--:|--:|--:|--:|--:|
 | [Account & login](#account--login) | 17 |  |  |  | 17 |
 | [World & movement](#world--movement) | 24 |  |  |  | 24 |
-| [NPCs](#npcs) | 10 | 1 |  |  | 11 |
+| [NPCs](#npcs) | 11 |  |  |  | 11 |
 | [Monsters](#monsters) | 17 |  |  |  | 17 |
 | [Combat](#combat) | 18 |  |  |  | 18 |
 | [Skills & masteries](#skills--masteries) | 10 |  |  |  | 10 |
@@ -28,7 +28,7 @@ Client **v0.1.908**, updated 2026-12-31.
 | [Plugins & customization](#plugins--customization) | 5 |  |  | 3 | 8 |
 | [Bots](#bots) | 7 |  |  |  | 7 |
 | [Client platforms](#client-platforms) | 9 |  |  |  | 9 |
-| **All** | 273 | 2 | 1 | 4 | 280 |
+| **All** | 274 | 1 | 1 | 4 | 280 |
 
 ## Biggest gaps
 
@@ -101,7 +101,7 @@ Talk to merchants, store your gear and pick up quests.
 | Feature | Status | Notes |
 |---|---|---|
 | NPC spawns and models | ✅ Supported | Look for light blue names above NPCs, including the storage keepers on their chests. |
-| NPC facing | 🟡 Partial | Most NPCs face the original direction. 27 still use a fallback. |
+| NPC facing | ✅ Supported | NPCs stand and face as their nests say. |
 | NPC talk window | ✅ Supported | Talk to NPCs to see their services. |
 | NPC shops | ✅ Supported | Browse 30 items per page, buy back items or Ctrl+click to sell quickly. Stay near the NPC while you trade. |
 | Storage (warehouse) | ✅ Supported | Store items and gold for other characters on your account. It has five pages, or seven with two expansion items. |

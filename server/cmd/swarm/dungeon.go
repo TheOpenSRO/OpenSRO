@@ -55,6 +55,8 @@ type dungeonConfig struct {
 	// at the last hall, for an instance that is still open.
 	resume bool
 	god    string // temple: whose reputation the quests win
+	hold   string // the party that hands nothing in
+	opened string // the party whose room is open already
 }
 
 // The way to the instance: the gate in the open world, the field it leads to
@@ -644,7 +646,7 @@ func (b *raidBot) frame(op uint16, d []byte) {
 			b.dry = b.dry || strings.Contains(r.Error, "mana")
 			b.short = b.short || strings.Contains(r.Error, "too far")
 			b.mu.Unlock()
-			if strings.Contains(r.Error, "no such monster") {
+			if strings.Contains(r.Error, "no such monster") || r.Error == "target not found" { // it died out of sight
 				s.mu.Lock()
 				delete(s.mobs, r.MonsterID)
 				s.mu.Unlock()
@@ -704,7 +706,7 @@ func (s *raid) hallList() (out []*raidSpace) {
 func (b *raidBot) click(p warPoint) {
 	m := &proto.Movement{Kind: 1}
 	if b.space.rid != 0 {
-		m.Region, m.X, m.Y, m.Z = uint16(b.space.rid), int32(p.X), int32(p.Y), int32(p.Z)
+		m.Region, m.X, m.Y, m.Z = uint16(b.space.rid), int32(math.Round(p.X)), int32(math.Round(p.Y)), int32(math.Round(p.Z))
 	} else {
 		rx, ry, lx, lz := worldmap.FromWorld(p.X, p.Z, worldmap.WorldOrigin[0], worldmap.WorldOrigin[1])
 		m.Region, m.LocalX, m.LocalY, m.LocalZ = uint16(worldmap.RegionID(rx, ry)), int16(lx), int16(p.Y), int16(lz)

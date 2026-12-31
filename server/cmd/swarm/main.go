@@ -690,6 +690,8 @@ func main() {
 	fs.IntVar(&cfg.dungeon.plus, "plus", 7, "dungeon: the plus of the bots' gear")
 	fs.BoolVar(&cfg.dungeon.resume, "resume", false, "dungeon: go on where the last run's characters stand, for an instance still open")
 	fs.StringVar(&cfg.dungeon.god, "god", "anubis", "temple: whose reputation the quests win, anubis or haroeris")
+	fs.StringVar(&cfg.dungeon.hold, "hold", "", "temple: the party that keeps its finished quests, hunters or thieves, so that the other side wins the next opening")
+	fs.StringVar(&cfg.dungeon.opened, "opened", "", "temple: the party the room is open to already, hunters or thieves, for a run started after the opening")
 	switch cmd {
 	case "up", "down", "status", "items", "probe", "war", "dungeon", "temple":
 	default:

@@ -28,7 +28,7 @@ func TestJobTempleTalk(t *testing.T) {
 }
 
 func TestJobTempleMissions(t *testing.T) {
-	v := quest.View{Timed: true, Left: 60, Missions: []quest.MissionView{{Text: "SN_A", Values: []uint32{100, 100}}, {Index: 1, Open: true, Text: "SN_B"}}}
+	v := quest.View{Timed: true, Left: 60, Missions: []quest.MissionView{{Index: 1, Text: "SN_A", Values: []uint32{100, 100}}, {Index: 2, Open: true, Text: "SN_B"}}}
 	if left, ok := missionsLeft(v.EncodeBody(nil)); !ok || len(left) != 1 || left[0] != 1 {
 		t.Error("the mission open is", left, ok)
 	}
@@ -43,5 +43,16 @@ func TestJobTempleMissions(t *testing.T) {
 	}
 	for cut := range b {
 		missionsLeft(b[:cut])
+	}
+}
+
+func TestJobTempleKeeps(t *testing.T) {
+	q := &quest.Quest{Missions: []quest.Mission{{Targets: []string{"MOB_A"}, Count: 100}, {Index: 1, Targets: []string{"MOB_B"}, Count: 100}}}
+	b := &raidBot{}
+	if b.keep(q, "100,34"); !b.taken || b.full || b.asks["MOB_A"] || !b.asks["MOB_B"] {
+		t.Errorf("kept with 100,34: %+v", b.jobErrand)
+	}
+	if b.keep(q, "100,100"); !b.full || len(b.asks) != 0 {
+		t.Errorf("kept with 100,100: %+v", b.jobErrand)
 	}
 }

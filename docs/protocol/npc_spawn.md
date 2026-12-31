@@ -121,19 +121,15 @@ taken as 0.
   through the same `FUN_008a6bd0`), but with their own body reader (CITeleportGate slot 25, not read
   here) and from teleportbuilding, not npcpos. They stay client-bound (`_bind_region_gates`); filed
   in docs/TODO.md.
-- The npcpos NPC rows with no nest at their spot in the shard (EXTERNAL, MEASURED round 708 and its
-  review): 29 at JoinTolerance. Every one has its `Tab_RefTactics` row (Jangan's
-  `NPC_CH_SOLDIER_EM1` "Soldier Choiyoung [Teleport]" is tactics 1027, beside `_EM2`'s 1028 whose
-  nest is 51); four have own-species nests elsewhere -- `NPC_CH_EVENT_KISAENG1` (nest 21022, its own
-  region 26265, 58 units off), `NPC_BATTLE_ARENA_MANAGER` (nest 29729, the same region, 178 off),
-  `NPC_CH_GACHA_MACHINE` and `_OPERATOR` (nests only in other regions); the other 25 have none. The
-  nest ids around `_EM2`'s run 44, 45, 46, then 51: 47-50 are missing, which fits the shard having
-  deleted the soldiers' nests (INFERRED).
+- The npcpos NPC rows with no nest at their spot (MEASURED round 708, solved in round 1318): 27 on the shard this
+  was read from. A complete nest table has a nest for each, at the row's own place and with its angle; the shard
+  had lost those rows, not the game. With them all 260 NPCs stand and turn as their nests say. The server says at
+  its start how many are left (`from_npcpos`).
 - **The second pass (OURS, INFERRED):** a row with no nest at its spot takes the nearest unclaimed
   nest of its own species in its own region within `npcspawn.NearRadius` = 200 units, since the
   original's NPCs ARE its nests (npcpos is the client's table). On this shard that places exactly the
   two above (KISAENG1 at 58, ARENA_MANAGER at 178); no other row has an own-species nest in its
-  region at any distance. 230 rows are placed from a nest, 27 at their npcpos position.
+  region at any distance. Without the 27 rows above 230 are placed from a nest.
 - **Where the NPC list comes from (OURS):** OpenSRO's server spawns the npcpos NPC rows, where the
   original spawns its nests. The difference shows on this shard: six custom world-1 nests in
   Donwhang (`NPC_TITLES`, `AVATARS`, `GOLDMINER`, `QUESTS`, `EGY`, a second `NPC_CH_SPECIAL`) have
