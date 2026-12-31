@@ -145,6 +145,22 @@ updated in either order: a client from before round 786 ignores 0x00BB and shows
 stone of luck (Lvl.11) 15,000,000 on the box's archive): with it on, a player can make gold. Switch it
 off (remove the line) to close that.
 
+## NPCs of your own (round 1311)
+
+Put a file as `docs/CUSTOM_NPCS.md` describes beside `docker-compose.yml`, and in `docker-compose.override.yml`:
+
+```
+services:
+  server:
+    environment:
+      OPENSRO_CUSTOM_NPCS: /custom/npcs.json
+    volumes:
+      - ./npcs.json:/custom/npcs.json:ro
+```
+
+then `docker compose up -d`; after a change of the file, `docker compose restart server`. The boot log has a
+`custom NPC` line for each, or says what is wrong with it.
+
 ## Avatars (round 789)
 
 The avatar inventory is a new table, `avatar_inventory_slots` (the bag's columns, serial included);

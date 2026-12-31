@@ -51,16 +51,14 @@ func resolveTestItemsNPC(ctx context.Context, logger *slog.Logger, items interfa
 
 // appendTestItemsNPC adds the Test Items NPC to npcs -- its body the NPC
 // table's row for the definition's model code, its unique id the next after
-// the placed NPCs' -- and installs its shop definition (OpNpcShopDef).
-func appendTestItemsNPC(logger *slog.Logger, npcs []npcspawn.NPC, table npcspawn.Table, spec *testItemsNPCSpec) []npcspawn.NPC {
+// the placed NPCs' -- and its shop definition (OpNpcShopDef) to defs.
+func appendTestItemsNPC(logger *slog.Logger, npcs []npcspawn.NPC, table npcspawn.Table, spec *testItemsNPCSpec, defs map[uint32]session.NPCShopDef) []npcspawn.NPC {
 	if spec == nil {
-		session.InstallNPCShopDefs(nil)
 		return npcs
 	}
 	refID := testnpc.ModelRefID(table, spec.def.Model)
 	if refID == 0 {
 		logger.Error("-test-items-npc: the NPC table names no " + spec.def.Model + " (its body); no Test Items NPC")
-		session.InstallNPCShopDefs(nil)
 		return npcs
 	}
 	uid := npcspawn.UIDBase + uint32(len(npcs))
@@ -79,9 +77,9 @@ func appendTestItemsNPC(logger *slog.Logger, npcs []npcspawn.NPC, table npcspawn
 	for _, a := range spec.shop.Actions {
 		actions[a.ID] = a.Do
 	}
-	session.InstallNPCShopDefs(map[uint32]session.NPCShopDef{uid: {
+	defs[uid] = session.NPCShopDef{
 		Payload: spec.shop.Encode(uid), GoodsPayloads: listed, Goods: goods, Free: spec.shop.Free,
-		ActionsPayload: spec.shop.EncodeActions(uid), Actions: actions}})
+		ActionsPayload: spec.shop.EncodeActions(uid), Actions: actions}
 	logger.Info("Test Items NPC spawned (round 783, OURS)", "name", spec.def.Name, "uid", uid, "body", spec.def.Model,
 		"ref", refID, "region", spec.def.Region, "x", spec.def.X, "y", spec.def.Y, "z", spec.def.Z, "angle", spec.def.Angle, "free", spec.shop.Free,
 		"listed_instance_messages", len(listed), "actions", len(actions))

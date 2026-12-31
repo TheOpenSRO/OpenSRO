@@ -1385,6 +1385,10 @@ func main() {
 			"own prices. Its goods are rules (server/internal/testnpc/test_items.json) resolved at boot "+
 			"against the loaded item reference data; needs -npcpos-csv and -npcs-csv (the NPC table names the "+
 			"body). Default OFF. See docs/protocol/test_items_npc.md.")
+	customNPCsPath := flag.String("custom-npcs", os.Getenv("OPENSRO_CUSTOM_NPCS"),
+		"a JSON file with NPCs of your own (env OPENSRO_CUSTOM_NPCS, round 1311; OURS): name, look, place, greeting, "+
+			"a store with your prices, and trips to other places. Needs -npcpos-csv and -npcs-csv. Empty: none. "+
+			"See docs/CUSTOM_NPCS.md.")
 	persistPositionEnv, persistPositionEnvErr := envBool("OPENSRO_PERSIST_POSITION")
 	persistPosition := flag.Bool("persist-position", persistPositionEnv,
 		"a character logs back in where it left off (env OPENSRO_PERSIST_POSITION): its zone label, "+
@@ -2764,9 +2768,10 @@ func main() {
 	if *testItemsNPC {
 		testItems = resolveTestItemsNPC(ctx, logger, refItems)
 	}
+	customNPCs := loadCustomNPCs(ctx, logger, *customNPCsPath, refItems)
 	gachaTable := loadGacha(logger, *gachaCSV)
 	npcStores := loadNPCShops(ctx, logger, *npcShopsCSV, refItems)
-	installNPCs(logger, npcPlacements, speciesTable, nestDB, teleportNetwork, *npcsCSV, testItems, specialtyShops, gachaTable, npcStores)
+	installNPCs(logger, npcPlacements, speciesTable, nestDB, teleportNetwork, *npcsCSV, testItems, customNPCs, specialtyShops, gachaTable, npcStores)
 	// The monsters' area of interest (round 656): each player hears about the
 	// monsters of the 3x3 message blocks around it (retail's, READ in round
 	// 664: 320-unit blocks and their 8 neighbours), and is told as they come

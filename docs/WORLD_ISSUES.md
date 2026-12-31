@@ -7483,6 +7483,31 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1311 — NPCs of the server owner's own
+
+**Asked.** Work on what FEATURES.md lacks. This closes "Custom NPCs", until now only the built-in Test Items NPC. All OURS.
+
+**What.** `-custom-npcs FILE` (`docs/CUSTOM_NPCS.md`): NPCs with a name, a listed NPC's body, a place, a greeting, a store with up to
+four tabs a line, and trips. `internal/customnpc` reads and checks the file; a key it does not know is an error. They use
+the Test Items NPC's messages (0x00BA, 0x00BD, 0x00BE), so a client needs nothing new.
+
+**Prices.** A good's own price, else free or a percentage, else the item's own. A price counts only while that NPC's
+store is open (`priceAtOpenStore`), in the list and in the buy. The log warns of goods that cost less than a store pays for them.
+Guild, honor and coin goods keep their second cost only without a price here; a percentage skips goods that no gold buys.
+
+**Trips.** `teleporter.trip` has a gate's tests in a gate's order: dead, a scroll at work, a transport out, the level, the scoped
+rules, the fee; then the receipt and `warpVia`. The fee goes back if nothing moved. The fee is taken below level 21 too, where
+the gates ask none.
+
+**No borrowed duties.** The server gives such an NPC a code name of its own, so quests, events and taxes that go by the code
+name do not take it for the NPC whose body it has.
+
+**Tests.** `internal/customnpc` (also parses the guide's example), `session.TestCustomNPCSellsAndTravels` over a socket,
+`cmd/server.TestCustomNPCsFromAFile`. In the real client: greeting, both kinds of lines, a good bought for its price here, and a trip after its question.
+
+**OPEN.** The file is read at boot only. The client goes by the body for what it adds itself, so a look with a special menu of
+its own (the arena's, the temple's) may show that line, which the server refuses.
+
 ## Round 1310 — Mark and copy in the system messages and the trade's log
 
 **Asked.** The marking of round 1309 in the system message window, and a double click for a word. All OURS.

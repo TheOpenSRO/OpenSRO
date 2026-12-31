@@ -19,6 +19,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"sync"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
@@ -158,6 +159,18 @@ func (s *Service) BuyTaxed(ctx context.Context, characterID, itemID int64, quant
 	}
 	cost := Price(item) * int64(quantity)
 	return s.buy(ctx, characterID, itemID, quantity, cost+tax.on(cost))
+}
+
+// BuyAt is Buy at a price of the store's own for one piece (round 1311, OURS:
+// the server owner's NPCs, internal/customnpc).
+func (s *Service) BuyAt(ctx context.Context, characterID, itemID int64, quantity int, each int64) error {
+	if _, err := s.Items.GetItem(ctx, itemID); err != nil {
+		return ErrItemNotFound
+	}
+	if quantity <= 0 || each < 0 || each > 0 && int64(quantity) > math.MaxInt64/each {
+		return fmt.Errorf("shop: %d pieces at %d", quantity, each)
+	}
+	return s.buy(ctx, characterID, itemID, quantity, each*int64(quantity))
 }
 
 // BuyFree is Buy at no cost (round 783, OURS): the Test Items NPC's goods,

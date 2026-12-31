@@ -180,6 +180,7 @@ func TeleportHandler(chars character.Store, eq equipment.Store, hub *world.Hub, 
 	InstallDungeonEntries(network)
 	installStructureRefs(network)
 	installWalkIns(t)
+	npcTraveller.Store(t) // round 1311
 	return func(ctx context.Context, sess *gateway.Session, p *proto.Packet) error {
 		switch p.Opcode {
 		case OpTeleportUse:

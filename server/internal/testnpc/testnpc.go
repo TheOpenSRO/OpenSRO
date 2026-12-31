@@ -220,42 +220,56 @@ func Parse(b []byte) (*Definition, error) {
 	if d.Name == "" || d.Model == "" {
 		return nil, errors.New("testnpc: a definition needs a name and a model")
 	}
-	if len(d.Lines) == 0 || len(d.Lines) > 255 {
-		return nil, fmt.Errorf("testnpc: %d lines", len(d.Lines))
+	if len(d.Lines) == 0 {
+		return nil, errors.New("testnpc: no lines")
 	}
+	for i, a := range d.Actions {
+		if !knownActions[a.Do] {
+			return nil, fmt.Errorf("testnpc: action %d: no such do %q", i, a.Do)
+		}
+	}
+	if err := d.Compile(); err != nil {
+		return nil, err
+	}
+	return &d, nil
+}
+
+// Compile checks a definition's lines, tabs, rules and actions and makes its
+// rules ready for Resolve.
+func (d *Definition) Compile() error {
 	if len(d.Lines)+len(d.Actions) > 255 {
-		return nil, fmt.Errorf("testnpc: %d lines and %d actions", len(d.Lines), len(d.Actions))
+		return fmt.Errorf("testnpc: %d lines and %d actions", len(d.Lines), len(d.Actions))
 	}
 	seen := map[uint8]bool{}
 	for i, a := range d.Actions {
-		if a.ID == 0 || seen[a.ID] || a.Label == "" || !knownActions[a.Do] {
-			return nil, fmt.Errorf("testnpc: action %d (id %d, do %q) needs a unique id 1..255, a label and a known do", i, a.ID, a.Do)
+		if a.ID == 0 || seen[a.ID] || a.Label == "" || a.Do == "" {
+			return fmt.Errorf("testnpc: action %d (id %d, do %q) needs a unique id 1..255, a label and a do", i, a.ID, a.Do)
 		}
 		seen[a.ID] = true
 	}
 	for i, l := range d.Lines {
 		if len(l.Tabs) == 0 || len(l.Tabs) > MaxTabs {
-			return nil, fmt.Errorf("testnpc: line %d has %d tabs (1..%d)", i, len(l.Tabs), MaxTabs)
+			return fmt.Errorf("testnpc: line %d has %d tabs (1..%d)", i, len(l.Tabs), MaxTabs)
 		}
 		for j, t := range l.Tabs {
 			if len(t.Rules) == 0 {
-				return nil, fmt.Errorf("testnpc: line %d tab %d has no rule", i, j)
+				return fmt.Errorf("testnpc: line %d tab %d has no rule", i, j)
 			}
 			for k, r := range t.Rules {
 				if _, err := parseType(r.Type); err != nil {
-					return nil, err
+					return err
 				}
 				if r.Code != "" {
 					re, err := regexp.Compile(r.Code)
 					if err != nil {
-						return nil, fmt.Errorf("testnpc: line %d tab %d: code %q: %w", i, j, r.Code, err)
+						return fmt.Errorf("testnpc: line %d tab %d: code %q: %w", i, j, r.Code, err)
 					}
 					d.Lines[i].Tabs[j].Rules[k].code = re
 				}
 			}
 		}
 	}
-	return &d, nil
+	return nil
 }
 
 // parseType turns "3/1/6/*" into four values, -1 for "*" (or a missing part).

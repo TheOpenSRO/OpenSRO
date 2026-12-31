@@ -58,6 +58,7 @@ import (
 	"sort"
 	"time"
 
+	"github.com/TheOpenSRO/OpenSRO/server/internal/customnpc"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gameworld"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
@@ -310,6 +311,12 @@ func handleNPCAction(ctx context.Context, sess *gateway.Session, data []byte, hu
 	switch do {
 	case testnpc.ActionResetForgottenWorld:
 		_ = runFGWReset(ctx, sess, e.CharacterID, fmt.Sprintf("npc %#x", uid))
+	case customnpc.ActionTrip:
+		if tr, known := npcTripOf(uid, id); known {
+			if t := npcTraveller.Load(); t != nil {
+				_ = t.trip(ctx, sess, tr)
+			}
+		}
 	}
 }
 

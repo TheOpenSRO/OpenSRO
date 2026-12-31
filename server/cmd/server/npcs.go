@@ -43,7 +43,7 @@ func npcRows(placements spawn.Table, monsters *species.Table, table npcspawn.Tab
 // installNPCs builds and installs the NPCs (session.InstallNPCs). Without
 // placements -- or without a way to tell an NPC row from a monster's -- there
 // are none, and the boot log says so.
-func installNPCs(logger *slog.Logger, placements spawn.Table, monsters *species.Table, db *nest.DB, tp *teleport.Table, npcsCSV string, testItems *testItemsNPCSpec, shops specialty.Shops, machines *gacha.Table, stores map[string]bool) {
+func installNPCs(logger *slog.Logger, placements spawn.Table, monsters *species.Table, db *nest.DB, tp *teleport.Table, npcsCSV string, testItems *testItemsNPCSpec, custom []customNPC, shops specialty.Shops, machines *gacha.Table, stores map[string]bool) {
 	var table npcspawn.Table
 	if npcsCSV != "" {
 		t, err := npcspawn.LoadCSV(npcsCSV)
@@ -56,6 +56,9 @@ func installNPCs(logger *slog.Logger, placements spawn.Table, monsters *species.
 		logger.Info("NPC table loaded", "path", npcsCSV, "rows", len(t))
 	}
 	if placements == nil {
+		if len(custom) > 0 {
+			logger.Warn("-custom-npcs: no NPC is spawned without -npcpos-csv, so neither are these")
+		}
 		if testItems != nil {
 			logger.Warn("-test-items-npc: no NPC is spawned without -npcpos-csv, so neither is the Test Items NPC")
 		}
@@ -105,7 +108,10 @@ func installNPCs(logger *slog.Logger, placements spawn.Table, monsters *species.
 			OwnsShop: table[id].Shop, SellsSpecialty: table[id].Shop && shops.SellsSpecialty(code), GachaMachine: isMachine(id)})
 	}
 	npcs, rep := npcspawn.Place(npcRows(placements, monsters, table), db, info, interactions)
-	npcs = appendTestItemsNPC(logger, npcs, table, testItems)
+	defs := map[uint32]session.NPCShopDef{}
+	npcs = appendTestItemsNPC(logger, npcs, table, testItems, defs)
+	npcs = appendCustomNPCs(logger, npcs, table, custom, defs)
+	session.InstallNPCShopDefs(defs)
 	filed := session.InstallNPCs(npcs, logger)
 	// Round 1103: the event NPCs, in while their season is on.
 	byCode := make(map[string]int64, len(table))

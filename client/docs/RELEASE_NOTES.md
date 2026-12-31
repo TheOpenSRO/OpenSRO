@@ -1,5 +1,13 @@
 # Release notes
 
+## v0.1.903 (2026-12-30)
+
+Copy system messages and trade texts too
+
+- Marking and copying now also works in the system message window and in the trade window's log: drag over the text and press Ctrl+C, or right click a message to copy all of it.
+- A double click marks a single word, in the chat, in the chat line and in those two windows.
+- Only the game changed. It works with the servers that are running now.
+
 ## v0.1.902 (2026-12-30)
 
 Mark part of a chat message with the mouse
@@ -167,11 +175,3 @@ Walls, bridges and doorways work as in the original
 - Your pets stop where you do. Monsters and other players are drawn stopping where the original draws them.
 - Dungeon rooms join as in the original.
 - The server has the same walk. It needs an update and a new navigation export to use it.
-
-## v0.1.883 (2026-12-29)
-
-A deleted character's record is kept
-
-- When a character's seven days after deletion are over, the server marks its record as deleted for good and no longer removes it. For players nothing changes: the character is gone, can't be restored, and its name is free again.
-- For server owners: take a database backup before this update. An older server started on the updated database removes the marked records again.
-- Only the server changed. Your v0.1.882 game works with it as it is.

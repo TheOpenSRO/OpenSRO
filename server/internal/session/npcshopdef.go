@@ -64,6 +64,11 @@ type NPCShopDef struct {
 	ActionsPayload []byte
 	// Actions is what each of its action ids runs (testnpc.Action.Do).
 	Actions map[uint8]string
+	// Prices is what a good costs at this store where that is not its own
+	// price (round 1311, internal/customnpc).
+	Prices map[int64]int64
+	// Trips is where its actions "trip" lead, by action id (round 1311).
+	Trips map[uint8]NPCTrip
 }
 
 // InstallNPCShopDefs installs the definitions (nil or empty: none).
@@ -97,6 +102,22 @@ func freeAtOpenStore(id uint64, itemID int64) bool {
 	return ok && d.Free && d.Goods[itemID]
 }
 
+// priceAtOpenStore is what itemID costs session id, when the store it has open
+// is an NPC's that has a price of its own for it (round 1311, OURS).
+func priceAtOpenStore(id uint64, itemID int64) (int64, bool) {
+	p := npcShopDefs.Load()
+	if p == nil {
+		return 0, false
+	}
+	entity, mode := NPCInteractionMode(id)
+	if mode != 6 {
+		return 0, false
+	}
+	d := (*p)[entity]
+	price, ok := d.Prices[itemID]
+	return price, ok && d.Goods[itemID]
+}
+
 // sendNPCShopDef sends uid's definition, if it has one, and then the
 // instances its goods are listed as (OpNpcShopGoods, round 786).
 func sendNPCShopDef(sess *gateway.Session, uid uint32, code string) {
@@ -118,6 +139,16 @@ func sendNPCShopDef(sess *gateway.Session, uid uint32, code string) {
 			sess.Send(&proto.Packet{Opcode: testnpc.OpNpcActionDef, Data: d.ActionsPayload})
 		}
 	}
+}
+
+// npcTripOf is where action id of the NPC uid leads.
+func npcTripOf(uid uint32, id uint8) (NPCTrip, bool) {
+	p := npcShopDefs.Load()
+	if p == nil {
+		return NPCTrip{}, false
+	}
+	t, ok := (*p)[uid].Trips[id]
+	return t, ok
 }
 
 // npcActionOf is what action id of the NPC with unique id uid runs ("" for

@@ -291,6 +291,19 @@ func ShopHandler(chars character.Store, svc *shop.Service, trades *trade.Hub, hu
 	}
 }
 
+// shopBuyResult is the reply to a buy that ended with err.
+func shopBuyResult(err error) *ShopBuyResult {
+	switch {
+	case err == nil:
+		return &ShopBuyResult{OK: true}
+	case errors.Is(err, shop.ErrItemNotFound):
+		return &ShopBuyResult{Reason: "no such item"}
+	case errors.Is(err, character.ErrInsufficientGold):
+		return &ShopBuyResult{Reason: "insufficient gold"}
+	}
+	return &ShopBuyResult{Reason: "purchase failed"}
+}
+
 func handleShopBuy(ctx context.Context, sess *gateway.Session, p *proto.Packet, chars character.Store, svc *shop.Service, trades *trade.Hub, hub *world.Hub) error {
 	req, err := DecodeShopBuyRequest(p.Data)
 	if err != nil {
@@ -326,6 +339,11 @@ func handleShopBuy(ctx context.Context, sess *gateway.Session, p *proto.Packet, 
 		})
 	}
 
+	// Round 1311: a store of the server owner's own with a price of its own.
+	if price, ok := priceAtOpenStore(sess.ID(), req.ItemID); ok {
+		return sess.Send(&proto.Packet{Opcode: OpShopBuyResult,
+			Data: shopBuyResult(svc.BuyAt(ctx, characterID, req.ItemID, int(req.Quantity), price)).Encode()})
+	}
 	free := freeAtOpenStore(sess.ID(), req.ItemID)
 	// Round 844 lane G part 2 (guildgoods.go): a guild store good costs the
 	// guild's GP as well, the master's alone.
@@ -341,7 +359,6 @@ func handleShopBuy(ctx context.Context, sess *gateway.Session, p *proto.Packet, 
 	if coins := coinGoodsPrice(req.ItemID); coins > 0 && !free {
 		return buyCoinGoods(ctx, sess, svc, characterID, req.ItemID, int(req.Quantity), coins)
 	}
-	result := &ShopBuyResult{OK: true}
 	// Round 1055: the store's fortress taxes the price (READ s:0x617000).
 	npc, _ := NPCInteractionMode(sess.ID())
 	tax, payTax := taxedTrade(ctx, sess, npc)
@@ -362,17 +379,7 @@ func handleShopBuy(ctx context.Context, sess *gateway.Session, p *proto.Packet, 
 			}
 		}
 	}
-	if err := buy(ctx, characterID, req.ItemID, int(req.Quantity)); err != nil {
-		result.OK = false
-		switch {
-		case errors.Is(err, shop.ErrItemNotFound):
-			result.Reason = "no such item"
-		case errors.Is(err, character.ErrInsufficientGold):
-			result.Reason = "insufficient gold"
-		default:
-			result.Reason = "purchase failed"
-		}
-	}
+	result := shopBuyResult(buy(ctx, characterID, req.ItemID, int(req.Quantity)))
 	if free {
 		slog.Info("Test Items NPC: free buy (round 783)", "character_id", characterID, "item", req.ItemID,
 			"quantity", req.Quantity, "ok", result.OK, "reason", result.Reason)
@@ -447,6 +454,9 @@ func handleShopList(ctx context.Context, sess *gateway.Session, p *proto.Packet,
 		price := c.Price
 		if freeAtOpenStore(sess.ID(), c.ItemID) {
 			price = 0 // the Test Items NPC's goods (round 783, OURS)
+		}
+		if own, ok := priceAtOpenStore(sess.ID(), c.ItemID); ok {
+			price = own // round 1311
 		}
 		entries[i] = ShopCatalogEntry{
 			ItemID: c.ItemID, Price: price, ItemClass: int32(c.ItemClass),

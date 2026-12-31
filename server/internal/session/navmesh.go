@@ -1,6 +1,7 @@
 package session
 
 import (
+	"fmt"
 	"log/slog"
 	"math"
 	"os"
@@ -345,6 +346,34 @@ func SurfaceNear(zone string, x, y, z float64) float64 {
 		return h
 	}
 	return y
+}
+
+// GroundAt is the walkable height at a place in a region's own coordinates,
+// the one nearest to near, or to 0 when near is nil. With no ground known there
+// it is near itself, and false (round 1311).
+func GroundAt(region int, x float64, near *float64, z float64) (float64, bool) {
+	y := 0.0
+	if near != nil {
+		y = *near
+	}
+	var zone string
+	if worldmap.IsDungeonRegion(region) {
+		zone = worldmap.DungeonZone(region)
+		x, y, z = worldmap.DungeonToWorld(x, y, z)
+	} else {
+		rx, ry := worldmap.RegionXY(region)
+		zone = fmt.Sprintf("%d/%d", rx, ry)
+		fx, fy, ok := entityFrame(zone)
+		if !ok {
+			return y, false
+		}
+		x, z = worldmap.ToWorld(rx, ry, x, z, fx, fy)
+	}
+	h, ok := navArrivalHeight(zone, world.Position{X: x, Y: y, Z: z})
+	if !ok {
+		h = y
+	}
+	return h, ok
 }
 
 // navLegEnd is a leg's end after the walk (round 812: where the first wall

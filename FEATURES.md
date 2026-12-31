@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.903**, updated 2026-12-31.
+Client **v0.1.904**, updated 2026-12-31.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -25,10 +25,10 @@ Client **v0.1.903**, updated 2026-12-31.
 | [Audio](#audio) | 5 |  |  |  | 5 |
 | [OpenFilter](#openfilter) | 13 |  |  |  | 13 |
 | [Server / ops](#server--ops) | 13 |  | 1 | 1 | 15 |
-| [Plugins & customization](#plugins--customization) | 4 | 1 |  | 3 | 8 |
+| [Plugins & customization](#plugins--customization) | 5 |  |  | 3 | 8 |
 | [Bots](#bots) | 7 |  |  |  | 7 |
 | [Client platforms](#client-platforms) | 9 |  |  |  | 9 |
-| **All** | 263 | 6 | 1 | 4 | 274 |
+| **All** | 264 | 5 | 1 | 4 | 274 |
 
 ## Biggest gaps
 
@@ -434,7 +434,7 @@ Customize game data, branding and asset packs.
 | Plugin API and SDK | ❌ Not yet | Tools and documentation for plugin developers are planned. |
 | Data-driven game tables | ✅ Supported | Customize items, monsters, skills, shops, teleports and quests through data files. |
 | Server options | ✅ Supported | Choose which gameplay systems your server runs. |
-| Custom NPCs | 🟡 Partial | The Test Items NPC is built in. Loading custom NPCs is still planned. |
+| Custom NPCs | ✅ Supported | Add your own NPCs from a file: name, look and greeting, a store with your prices, and trips to other places. |
 | Asset packs (.pk3) | ✅ Supported | Add custom content with .pk3 packs while keeping the original archives intact. |
 | Client server list | ✅ Supported | Customize the server list, addresses and login screen. |
 
