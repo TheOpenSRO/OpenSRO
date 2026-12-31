@@ -164,40 +164,28 @@ static func shown(owner: Vector3, player: Vector3, within: float = RANGE) -> boo
 
 ## READ: FUN_009d20d0 checks the model draw flag (+0xbc, FUN_009c4aa0)
 ## before FUN_009d0a80 draws the plate. The scene then covers the plate pixel by
-## pixel (OverlayView.cover). OURS, only where that cannot be done (the
-## Compatibility renderer): test the owner against visible scenery from
-## the camera, preserving the whole label when a body peeks around a corner.
-## Layer 1 is terrain and scenery. Actor pick shapes and invisible navigation
-## walls must never mask names. Use the glow pass's alpha test for leaf cards.
+## pixel (OverlayView.cover), so no rays are cast (rounds 1279 and 1308).
 class Sight:
-	var _space: PhysicsDirectSpaceState3D
 	var _camera: Camera3D
 	var _characters: Node3D
 	var _reach_squared: float
 	var _eye: Vector3
-	var _right: Vector3
 	var _seen := {}
-
-	## Half a name's width over its distance (OURS, a name of middle length).
-	const NAME_REACH := 0.04
 
 	func begin(camera: Camera3D, characters: Node3D, character_range: float) -> void:
 		_seen.clear()
-		_space = null
+		_camera = null
 		if camera == null or not camera.is_inside_tree():
 			return
 		_camera = camera
 		_characters = characters
 		_reach_squared = character_range * character_range
-		var view := camera.get_camera_transform()
-		_eye = view.origin
-		_right = view.basis.x
-		_space = camera.get_world_3d().direct_space_state
+		_eye = camera.get_camera_transform().origin
 
 	func allows(body: Node3D, height: float) -> bool:
 		if not body.is_visible_in_tree():
 			return false
-		if _space == null:
+		if _camera == null:
 			return true
 		# Name, guild, job and owner lines share one result this frame.
 		if not _seen.has(body):
@@ -212,24 +200,7 @@ class Sight:
 		var up := Vector3.UP * height
 		var head := feet + up * 0.82
 		var middle := feet + up * 0.48
-		if not _camera.is_position_in_frustum(head) and not _camera.is_position_in_frustum(middle):
-			return false
-		if OverlayView.covered:
-			return true
-		if _clear(head) or _clear(middle):
-			return true
-		var shoulder := feet + up * 0.65
-		var side := _right * (height * 0.11)
-		if _clear(shoulder - side) or _clear(shoulder + side) or _clear(feet + up * 0.12):
-			return true
-		# Round 1279: the name itself, over a body that is hidden. It keeps its
-		# size on the screen, so its reach in the world grows with the distance.
-		var name_at := feet + up
-		var reach := _right * (_eye.distance_to(name_at) * NAME_REACH)
-		return _clear(name_at) or _clear(name_at - reach) or _clear(name_at + reach)
-
-	func _clear(point: Vector3) -> bool:
-		return AmbientParticles.occluder(_space, _eye, point, 1).is_empty()
+		return _camera.is_position_in_frustum(head) or _camera.is_position_in_frustum(middle)
 
 ## How many frames a full pass over the plates is spread across. OURS: retail
 ## measures every object every frame; a GDScript pass over a crowd's 2,500

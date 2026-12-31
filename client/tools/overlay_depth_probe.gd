@@ -1,9 +1,10 @@
 extends SceneTree
 
 ## Box tool (round 1279): a name plate half behind a pillar, drawn through
-## OverlayView under Forward+; counts its pixels free, beside the pillar and
+## OverlayView; counts its pixels free, beside the pillar and
 ## in front of it, standing and with the camera turning, with MSAA and after
-## the window's size changed.
+## the window's size changed. --bloom puts the original's bloom under it, --grey
+## gives the label an NPC's colour and outline (round 1308).
 ##   ... --script res://tools/overlay_depth_probe.gd -- --out=/var/tmp/x.png
 
 func _init() -> void:
@@ -32,12 +33,28 @@ func _run() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color(0.2, 0.3, 0.4)
+	# A back wall, for the clear is not tone mapped alike in both renderers.
+	var wall := MeshInstance3D.new()
+	var wall_mesh := QuadMesh.new()
+	wall_mesh.size = Vector2(2000, 2000)
+	var wall_mat := StandardMaterial3D.new()
+	wall_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	wall_mat.albedo_color = Color(0.55, 0.5, 0.4)
+	wall_mesh.material = wall_mat
+	wall.mesh = wall_mesh
+	wall.position.z = -200
+	root.add_child(wall)
 	cam.environment = env
+	# As the world's: Filmic, and with --bloom the original's bloom over it.
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	var bloom := RetailBloom.new()
+	bloom.visible = "--bloom" in OS.get_cmdline_user_args()
+	root.add_child(bloom)
 	var view := OverlayView.new()
 	root.add_child(view)
 	view.follow(cam)
-	view.cover()
-	print("PROBE covered %s" % OverlayView.covered)
+	view.cover(bloom)
+	print("PROBE twice %s" % OverlayView.twice)
 	var pillar := MeshInstance3D.new()
 	var box := BoxMesh.new()
 	box.size = Vector3(4, 60, 4)
@@ -55,8 +72,13 @@ func _run() -> void:
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.modulate = Color(1, 0, 1)
 	label.outline_size = 0
-	label.no_depth_test = not OverlayView.covered
-	label.layers = OverlayView.BIT
+	if "--grey" in OS.get_cmdline_user_args():
+		label.modulate = Color(0.62, 0.82, 1.0)
+		label.outline_size = 8
+		label.outline_modulate = Color(0, 0, 0, 0.85)
+		label.outline_render_priority = label.render_priority - 2
+	label.layers = OverlayView.layers()
+	label.render_priority = OverlayView.priority()
 	label.position = Vector3(0, 10, -30)
 	root.add_child(label)
 	var all := Rect2i(0, 0, 1280, 720)

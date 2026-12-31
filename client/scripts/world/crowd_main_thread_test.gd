@@ -239,7 +239,7 @@ func _test_plate_batch_unit() -> void:
 	var batch := NamePlateBatch.new()
 	_check(batch.ok, "the batch starts")
 	var code := NamePlateBatch.shader_code(false, BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS)
-	_check(code.contains("render_mode blend_mix,depth_draw_opaque,cull_disabled,diffuse_burley,specular_schlick_ggx,unshaded,depth_test_disabled;"), "the material's render modes are Label3D's (get_material_for_2d's)")
+	_check(code.contains("render_mode blend_mix,depth_draw_opaque,cull_disabled,diffuse_burley,specular_schlick_ggx,unshaded;"), "the material's render modes are Label3D's with the depth test (get_material_for_2d's; round 1308)")
 	_check(code.contains("vec4(plate_point, 1.0)") and not code.contains("MODEL_MATRIX[3]);"), "the billboard turns about the plate's point, not the instance's origin")
 	_check(code.contains("distance(plate_a.xyz, plate_player) >= plate_range"), "the 300 rule is the shader's: hidden at the range itself")
 	_check(code.contains("float sc = -(MODELVIEW_MATRIX)[3].z;"), "fixed size, as BaseMaterial3D writes it")

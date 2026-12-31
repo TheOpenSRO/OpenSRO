@@ -19,7 +19,7 @@ class_name NamePlateBatch
 ## each glyph becomes the same quad with the same UVs into the same font-cache
 ## texture (`_generate_glyph_surfaces`). The material is the one Label3D asks
 ## for (BaseMaterial3D.get_material_for_2d's flags: unshaded, alpha, billboard
-## keeping scale, fixed size, no depth test, the label's texture filter),
+## keeping scale, fixed size, the label's texture filter),
 ## written out from Godot 4.2.2's generator (`shader_code`), with one change:
 ## the billboard's origin is the plate's point read from an anchor texture by
 ## the vertex's plate slot (UV2.x), not the instance's MODEL_MATRIX[3]. So a
@@ -138,7 +138,7 @@ static func shader_code(msdf: bool, filter: int) -> String:
 		BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS_ANISOTROPIC: tf = "filter_nearest_mipmap_anisotropic"
 		BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC: tf = "filter_linear_mipmap_anisotropic"
 	tf += ",repeat_enable"
-	var c := "shader_type spatial;\nrender_mode blend_mix,depth_draw_opaque,cull_disabled,diffuse_burley,specular_schlick_ggx,unshaded%s;\n" % ("" if OverlayView.covered else ",depth_test_disabled")
+	var c := "shader_type spatial;\nrender_mode blend_mix,depth_draw_opaque,cull_disabled,diffuse_burley,specular_schlick_ggx,unshaded;\n"
 	c += "uniform vec4 albedo : source_color;\n"
 	c += "uniform sampler2D texture_albedo : source_color," + tf + ";\n"
 	if msdf:

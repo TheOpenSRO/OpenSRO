@@ -229,43 +229,16 @@ func _test_sight() -> void:
 	var sight := NamePlates.Sight.new()
 	await physics_frame
 	await physics_frame
+	# The wall covers what it covers, and none is hidden whole (round 1279).
 	sight.begin(camera, actors, 0.0)
 	sweep.step(Vector3.ZERO, sight)
 	batch.update_sight(sight)
 	batch.flush_all(Vector3.ZERO)
 	batch.moved(label)
-	_check(not guild.visible and batch._anchors[3] < -1.0e8, "a wall hides the guild and batched name through rebuild and movement")
-	_check(not npc_label.visible and not mark.visible, "a solid wall hides the NPC name and quest marker")
-	# Round 1279: where the scene's depth covers the plates, the wall covers what
-	# it covers and none is hidden whole.
-	OverlayView.covered = true
-	sight.begin(camera, actors, 0.0)
-	sweep.step(Vector3.ZERO, sight)
-	batch.update_sight(sight)
 	_check(guild.visible and batch._anchors[3] == 18.0 and npc_label.visible and mark.visible,
 		"with the scene's depth a name behind a wall is drawn, for the depth test to cover")
 	_check(not NamePlateBatch.shader_code(false, BaseMaterial3D.TEXTURE_FILTER_NEAREST).contains("depth_test_disabled"),
 		"... and the batch's names are tested")
-	OverlayView.covered = false
-	# Without it: a wall up to the head, the name (18 high) in the clear above.
-	wall.position.y = -19.1
-	await physics_frame
-	await physics_frame
-	sight.begin(camera, actors, 0.0)
-	_check(not sight._clear(actor.global_position + Vector3.UP * 18.0 * 0.82) and sight.allows(actor, 18.0),
-		"a name in the clear over a hidden body shows")
-	wall.position.y = -20.0
-	await physics_frame
-	await physics_frame
-	sight.begin(camera, actors, 0.0)
-	sweep.step(Vector3.ZERO, sight)
-	batch.update_sight(sight)
-	_check(guild.visible and batch._anchors[3] == 18.0 and npc_label.visible and mark.visible,
-		"a visible head restores the entire overhead display beyond 300")
-	wall.position.y = 10.0
-	wall.collision_layer = 16
-	await physics_frame
-	await physics_frame
 	sight.begin(camera, actors, 300.0)
 	sweep.step(Vector3.ZERO, sight)
 	batch.update_sight(sight)

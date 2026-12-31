@@ -1,5 +1,31 @@
 # Release notes
 
+## v0.1.900 (2026-12-30)
+
+Blue NPC names and player names in the right-click menu
+
+- NPC names now appear in the original light blue, whether the name comes from the game files or the server.
+- Right-clicking a player you already selected now shows their name in the menu every time.
+- Only the client needs an update.
+
+## v0.1.899 (2026-12-30)
+
+NPC names and circular quest markers
+
+- Irina and Sansan now have their names just above their heads. All NPCs use the height in the game data, including those who sit down.
+- A yellow question mark means a new quest is available. A gray question mark means a quest is in progress. A yellow exclamation mark means you can turn one in. Older game files without the circles still show scrolls.
+- Thanks to Zeidev for documenting the fortress war commands in #95.
+- Only the client needs an update.
+
+## v0.1.898 (2026-12-30)
+
+The town banner names the guild that holds the fortress
+
+- When you walk into Jangan or the Hotan Palace, the banner now also names the guild that holds the town's fortress, and its guild master. That is how the original shows it.
+- If nobody holds the fortress, the line is still there with empty names, also as in the original.
+- Thanks to Zeidev for #94.
+- Only the game changed. The server doesn't need an update for it.
+
 ## v0.1.897 (2026-12-30)
 
 Copy and paste in the chat
@@ -150,32 +176,3 @@ Monster attacks show their skill effects
 - Earth Ghost Bug now shows both hits of its attack. Soil Ghost Bug shows its single hit.
 - Monsters play their windup and impact effects. Damage numbers follow each hit, including when a projectile reaches you.
 - Update the client only. No server update is needed.
-
-## v0.1.880 (2026-12-28)
-
-A party shares the profit of a trade run
-
-- When a trader sells goods at a profit in a party, hunters of the party who are near get a part of the profit and job experience, as in the original. Each further trader near raises the profit by 5 %.
-- Thieves in a party share the price and the job experience of the goods they sell evenly, with 5 % more for each further thief near.
-- Only members count who are alive, in the same area, near the seller and in their job suit. Before, the seller kept everything.
-- If a member's share can't be saved, the sale is undone and the goods stay on the transport.
-- Thanks to Zeidev for #87.
-- Only the server changed. Your v0.1.879 game works with it as it is.
-
-## v0.1.879 (2026-12-28)
-
-A pickup pet says why it takes nothing
-
-- The icon of a pickup pet turns dark blue when it cannot pick anything up. Hover over it for the reason: pickup is switched off, the pet's inventory is full, or yours is. It turns normal again once there is room or pickup is switched on.
-- The world map button on the minimap has its hover text.
-- Only the client changed; no server update is needed.
-
-## v0.1.878 (2026-12-28)
-
-Names stand in the world again
-
-- A name no longer disappears when its character is partly out of sight. A post, wall or tree covers only the letters behind it, and the rest stays readable, as in the original.
-- The same goes for titles, guild lines and crests, job and party marks, and the names of dropped items.
-- This works with the Vulkan and Direct3D 12 renderer (Forward+). With the OpenGL one (Compatibility), a name still shows or hides as a whole, but it now stays when any part of it is in the clear, even if the character is hidden.
-- The Auto Run action writes its sentence again instead of "world.auto_run" (since v0.1.875).
-- Only the client changed; no server update is needed.

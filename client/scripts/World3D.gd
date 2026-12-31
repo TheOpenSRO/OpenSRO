@@ -2380,7 +2380,7 @@ func _ready() -> void:
 	_overlay_view = OverlayView.new()
 	add_child(_overlay_view)
 	_overlay_view.follow(camera_3d)
-	_overlay_view.cover()
+	_overlay_view.cover(_retail_bloom)
 	# The sun's energy under Forward+, matched to Compatibility's look (round
 	# 693, WorldPostEffects.sun_scale; 1.0 under Compatibility).
 	directional_light.light_energy *= WorldPostEffects.sun_scale()
@@ -10945,10 +10945,10 @@ func _name_plate_at(text: String, height: float, swept: bool = true) -> Label3D:
 	FontOversampling.label3d(label, label.font_size, NAME_PLATE_OUTLINE, NAME_PLATE_PIXEL_SIZE)
 	# READ (c:0x8b4d90): the text has the depth of the head's point, so what is
 	# nearer covers it where they overlap (OverlayView.cover).
-	label.no_depth_test = not OverlayView.covered
-	label.render_priority = 1
+	label.render_priority = OverlayView.priority()
+	label.outline_render_priority = label.render_priority - 2
 	# Drawn after the bloom, as retail's 2D names (OverlayView, round 702).
-	label.layers = OverlayView.BIT
+	label.layers = OverlayView.layers()
 	label.add_to_group("name_plates")
 	# Hidden until the sweep first tests the owner against the world.
 	if swept:
@@ -10978,9 +10978,8 @@ func _party_mark(label: Label3D) -> Sprite3D:
 	mark.texture = tex
 	mark.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	mark.fixed_size = true
-	mark.no_depth_test = not OverlayView.covered
 	mark.render_priority = label.render_priority
-	mark.layers = OverlayView.BIT
+	mark.layers = OverlayView.layers()
 	_fit_party_mark(label, mark)
 	# A child of the plate: shown and hidden with it (round 673).
 	return mark
@@ -11061,9 +11060,8 @@ func _job_mark(label: Label3D, holder: Node3D, job_state: int, swept: bool) -> S
 	mark.texture = tex
 	mark.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	mark.fixed_size = true
-	mark.no_depth_test = not OverlayView.covered
 	mark.render_priority = label.render_priority
-	mark.layers = OverlayView.BIT
+	mark.layers = OverlayView.layers()
 	mark.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	mark.position = label.position if holder != label else Vector3.ZERO
 	holder.add_child(mark)
@@ -11122,12 +11120,11 @@ func _job_plate_decor(label: Label3D, holder: Node3D, job_state: int, job_level:
 		shadow.name = "Shadow"
 		shadow.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		shadow.fixed_size = true
-		shadow.no_depth_test = not OverlayView.covered
 		shadow.outline_size = 0
 		shadow.modulate = Color(0.0, 0.0, 0.0, title_colour.a)
 		shadow.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 		shadow.render_priority = label.render_priority
-		shadow.layers = OverlayView.BIT
+		shadow.layers = OverlayView.layers()
 		title.add_child(shadow)
 		holder.add_child(title)
 		if swept:
@@ -11220,11 +11217,10 @@ func _apply_guild_line(label: Label3D, holder: Node3D, line: Dictionary, job_sta
 		s.texture = crest
 		s.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		s.fixed_size = true
-		s.no_depth_test = not OverlayView.covered
 		s.shaded = false
 		s.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 		s.render_priority = g.render_priority
-		s.layers = OverlayView.BIT
+		s.layers = OverlayView.layers()
 		g.add_child(s)
 	# The union crest is the left half of the combined badge.
 	var ucrest := NetClient.crest_cache.union_texture_for(String(line.get("guild_name", "")))
@@ -11234,11 +11230,10 @@ func _apply_guild_line(label: Label3D, holder: Node3D, line: Dictionary, job_sta
 		us.texture = ucrest
 		us.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		us.fixed_size = true
-		us.no_depth_test = not OverlayView.covered
 		us.shaded = false
 		us.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 		us.render_priority = g.render_priority
-		us.layers = OverlayView.BIT
+		us.layers = OverlayView.layers()
 		g.add_child(us)
 	_layout_guild_line(label, holder)
 
@@ -11287,9 +11282,8 @@ func _fortress_mark(label: Label3D, holder: Node3D, line: Dictionary, own: bool,
 	mark.texture = tex
 	mark.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	mark.fixed_size = true
-	mark.no_depth_test = not OverlayView.covered
 	mark.render_priority = label.render_priority
-	mark.layers = OverlayView.BIT
+	mark.layers = OverlayView.layers()
 	mark.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	mark.pixel_size = label.pixel_size * fk * FORTRESS_MARK_PX / float(tex.get_height())
 	var top := NamePlates.box_rect(label).position.y + (JOB_MARK_PX * 0.5 + raise) * fk
@@ -11786,13 +11780,12 @@ func _plate_box_sprite(label: Label3D) -> void:
 		box.name = "NameBox"
 		box.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		box.fixed_size = true
-		box.no_depth_test = not OverlayView.covered
 		box.shaded = false
 		box.modulate = MONSTER_NAME_BOX_COLOUR
 		# Under the text: a lower render priority among the transparent overlays.
 		box.render_priority = label.render_priority - 1
 		box.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-		box.layers = OverlayView.BIT
+		box.layers = OverlayView.layers()
 		label.add_child(box)
 	_fit_monster_name_box(label)
 
@@ -12448,7 +12441,7 @@ var _plate_scan_at := 0
 
 func _plate_batch_get() -> NamePlateBatch:
 	if _plate_batch == null and plate_batch_on and is_inside_tree() and get_world_3d() != null:
-		_plate_batch = NamePlateBatch.new(get_world_3d().scenario, OverlayView.BIT)
+		_plate_batch = NamePlateBatch.new(get_world_3d().scenario, OverlayView.layers())
 		_plate_batch.set_range(_name_plate_range)
 		if GameOptions.hides_names():
 			_plate_batch.set_hides(_plate_hidden)

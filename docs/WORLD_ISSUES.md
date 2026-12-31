@@ -7483,6 +7483,33 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1308 — Under OpenGL too, a name is covered letter by letter
+
+**Reported.** Names disappear when something stands a little in front of them. Round 1279 fixed it under Forward+ and left it
+OPEN under Compatibility (OpenGL), which has no compositor to keep the scene's depth: there a name was shown or hidden whole, by rays.
+
+**What.** Under Compatibility the names are drawn twice. Once in the 3D view, after everything else and with the depth test,
+so the scene covers them exactly; and once in the overlay viewport as before, with nothing before them and with the 3D view's own
+tone map. The pass that lays the overlay over the picture (`OverlayView.SHOW`, in the bloom's shader, or in the overlay's own without
+the bloom) compares the two for each pixel: a name came through only where the 3D view's pixel can be the name's colour over
+something between black and white. There the name is laid, in its own colour, over the bloomed scene. The bloom leaves the names
+out, so they have no glow, as in the original. The rays of round 993 are gone (`NamePlates.Sight` keeps the view and the
+Character Sight Range).
+
+**OURS.** The whole method; the picture is the one Forward+ gives. Where a name is covered by something of exactly its own colour, that
+pixel is drawn in the name's colour: the difference is at most the bloom's (198/255). The sun's flare moved from priorities
+126 and 127 to 122 and 123, under the names, as under Forward+.
+
+**Tests.** `client/tools/overlay_depth_probe.gd` on the render box, a 20-letter name, pixels free, behind a pillar, before the pillar:
+OpenGL 2137, 1907, 2115 with the bloom and 2134, 1907, 2114 without; the same with MSAA (1901), with the camera turning and after the
+window changed size. A row of monsters at the Jangan spawn looks the same in both renderers. `overlay_view_test.gd`, `name_plates_test.gd`.
+
+**Frame gate** (base v0.1.900, both sides OpenGL, RX 7600, 1280x720), ms a frame, base to head: crowd (2,500 monsters) 100.59 to 77.20, FASTER, with
+188.5 frames over 100 ms a run before and 9.5 after; the walk (cross) 23.01 to 15.20, FASTER (medians of 4). Jangan 15.78 to 14.65 (medians
+of 3 single runs, the gate stopped before its verdict). Entry and freezes SAME. INFERRED: what is saved is the rays, the
+player's own name's included, each of which reads the leaves' textures. The pictures without names are the same before and after
+(mean difference 0.05 of 255, at the spawn and on the walk's road).
+
 ## Round 1307 — Blue NPC names and the right-click menu
 
 **READ, NPCs.** Round 848 missed the name lookup in the common character reader. In the
@@ -8172,7 +8199,7 @@ marks, item names, and `NamePlateBatch`) are drawn with the depth test. No rays 
 Character Sight Range still has no plate.
 
 **OURS.** The overlay viewport is drawn before the main one, so the depth is the last frame's, put where the camera is now: a
-turn is exact, and only something that moves by itself is a frame behind. **OPEN.** Compatibility has no compositor: there
+turn is exact, and only something that moves by itself is a frame behind. **OPEN (closed in round 1308).** Compatibility has no compositor: there
 round 993's rays stay, and three more to the name itself (its middle and both ends), so a name in the clear over a hidden body
 shows. Drawing the names in the 3D view instead would cover them exactly, but the bloom then dims them (255 to 204, round 702). The small HP bars (0x9d0da0) are windows in the original, over everything, as here.
 

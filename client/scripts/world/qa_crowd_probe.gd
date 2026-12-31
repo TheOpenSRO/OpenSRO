@@ -1210,7 +1210,7 @@ func _switch(step: String, off: bool) -> void:
 			for b in bodies:
 				var plate := (b["node"] as Node).get_node_or_null("Name") as VisualInstance3D
 				if plate != null:
-					plate.layers = 0 if off else OverlayView.BIT
+					plate.layers = 0 if off else OverlayView.layers()
 			# Round 757: the batched plates (NamePlateBatch) shown within 0.
 			var batch = world.get("_plate_batch")
 			if batch != null:

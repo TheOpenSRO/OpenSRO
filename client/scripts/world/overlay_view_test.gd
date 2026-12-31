@@ -37,7 +37,24 @@ func _run() -> void:
 	root.content_scale_factor = 1.0
 	_check((cam.cull_mask & OverlayView.BIT) == 0, "the followed camera leaves the overlay layer out")
 	view.cover()
-	_check(not OverlayView.covered and cam.compositor == null, "without a RenderingDevice the scene covers nothing")
+	_check(OverlayView.twice and cam.compositor == null and OverlayView.layers() == OverlayView.BIT | OverlayView.SCENE_BIT
+		and (cam.cull_mask & OverlayView.SCENE_BIT) != 0, "without a RenderingDevice the names are drawn in the 3D view too")
+	_check(OverlayView.priority() > 123, "... after the fog, the effects and the sun's flare")
+	var env := Environment.new()
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_white = 6.0
+	cam.environment = env
+	var bloom := RetailBloom.new(false)
+	root.add_child(bloom)
+	view.cover(bloom)
+	await process_frame
+	var mine: Environment = view._camera.environment
+	_check(mine.tonemap_mode == env.tonemap_mode and mine.tonemap_white == 6.0, "... and here with the 3D view's tone map")
+	_check(not view.shown_rect().visible and bloom._material.get_shader_parameter("overlay_on") == true, "the bloom's pass shows them")
+	bloom.visible = false
+	await process_frame
+	_check(view.shown_rect().visible, "without the bloom the overlay shows them itself")
+	bloom.free()
 	SceneDepth.add_effect(cam, CompositorEffect.new())
 	SceneDepth.add_effect(cam, CompositorEffect.new())
 	_check(cam.compositor.compositor_effects.size() == 2, "a camera keeps the effects it had")

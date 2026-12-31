@@ -59,7 +59,7 @@ func _test_plate(world: Node) -> void:
 	_check(label.modulate == Color(1.0, 1.0, 1.0), "an item's name is white (got %s)" % str(label.modulate))
 	_check(label.outline_size == 0, "with no outline (the original's plate look)")
 	_check(not label.has_meta(NamePlates.BOX_META) and label.get_node_or_null("NameBox") == null, "and no box behind it")
-	_check(label.fixed_size and label.no_depth_test, "drawn at a fixed size over the scene, as every plate")
+	_check(label.fixed_size and not label.no_depth_test and label.layers == OverlayView.layers(), "drawn at a fixed size on the overlay and covered by the scene, as every plate")
 	label.free()
 
 ## The hook: a model whose .bsr carries an `ambient` set reaches it once it

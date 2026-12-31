@@ -152,6 +152,7 @@ const float THRESHOLD = 40.0 / 255.0;
 const float SCREEN_KEEP = 198.0 / 255.0;
 const float BLUR_ADD = 192.0 / 255.0;
 const float T = 512.0;
+{SHOW}
 float w(int i) {
 	int a = abs(i);
 	return a == 0 ? 80.0 / 255.0 : (a == 1 ? 70.0 / 255.0 : 50.0 / 255.0);
@@ -178,18 +179,32 @@ void fragment() {
 	// This pixel in texels of the 512 target (texel centres at integers).
 	vec2 t = SCREEN_UV * T - 0.5;
 	vec3 blur = vec3(0.0);
+	// Round 1308: a name in the 3D view has no glow. The taps on names are left
+	// out, and the others count for them.
+	float used = 0.0;
 	for (int j = -2; j <= 2; j++) {
 		vec3 row = vec3(0.0);
 		for (int i = -2; i <= 2; i++) {
 			// The downsampled target there (x 128/255), read clamped at its edge.
 			vec2 tap = clamp(t + vec2(o(i), o(j)), vec2(0.0), vec2(T - 1.0));
-			vec3 d = screen_at((tap + 0.5) * scale, hi) * DOWNSAMPLE;
+			vec3 d = screen_at((tap + 0.5) * scale, hi);
+			if (overlay_on) {
+				vec4 o = textureLod(overlay, (tap + 0.5) / T, 0.0);
+				if (o.a > 0.02 && srr_through(o, d, 0.1)) {
+					continue;
+				}
+			}
+			used += w(i) * w(j);
+			d *= DOWNSAMPLE;
 			row += w(i) * max(d - vec3(THRESHOLD), vec3(0.0));
 		}
 		// The horizontal pass's 8-bit target clamps at 1.
 		blur += w(j) * min(row, vec3(1.0));
 	}
-	COLOR = vec4(min(blur, vec3(1.0)) * BLUR_ADD, 1.0 - SCREEN_KEEP);
+	const float ALL = 320.0 * 320.0 / (255.0 * 255.0);
+	blur = min(blur * ALL / max(used, 0.1), vec3(1.0)) * BLUR_ADD;
+	vec4 names = srr_overlay(UV, texelFetch(screen_tex, clamp(ivec2(SCREEN_UV * vec2(size)), ivec2(0), hi), 0).rgb, SCREEN_KEEP, blur);
+	COLOR = mix(vec4(blur, 1.0 - SCREEN_KEEP), vec4(names.rgb, 1.0), names.a);
 }
 """
 
@@ -203,7 +218,7 @@ func _init(use_grid: bool = RenderingServer.get_rendering_device() != null) -> v
 	layer = LAYER_INDEX
 	_grid_used = use_grid
 	var sh := Shader.new()
-	sh.code = SHADER if use_grid else COMPAT_SHADER
+	sh.code = SHADER if use_grid else COMPAT_SHADER.replace("{SHOW}", OverlayView.show_code())
 	_material = ShaderMaterial.new()
 	_material.shader = sh
 	if use_grid:
@@ -222,6 +237,13 @@ func _init(use_grid: bool = RenderingServer.get_rendering_device() != null) -> v
 ## Whether the 512 grid (Forward+) draws the pass, or the per-pixel rect.
 func uses_grid() -> bool:
 	return _grid_used
+
+## Compatibility: this pass shows the names too (OverlayView, round 1308),
+## `texture` null for none.
+func show_overlay(texture: Texture2D, env: Environment) -> void:
+	_material.set_shader_parameter("overlay_on", texture != null)
+	_material.set_shader_parameter("overlay", texture)
+	OverlayView.tone_map(_material, env)
 
 func _process(_delta: float) -> void:
 	if _grid_used and visible and is_inside_tree():

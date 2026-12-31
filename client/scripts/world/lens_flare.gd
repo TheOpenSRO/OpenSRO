@@ -151,8 +151,8 @@ func setup(textures: Dictionary) -> void:
 	_ghost_mat = ShaderMaterial.new()
 	_ghost_mat.shader = ghost_sh
 	# After everything 3D, as retail draws it last (Z off).
-	_sun_mat.render_priority = 126
-	_ghost_mat.render_priority = 127
+	_sun_mat.render_priority = 122
+	_ghost_mat.render_priority = 123
 	for m in [_sun_mat, _ghost_mat]:
 		m.set_shader_parameter("reverse_z", WorldFog.reverse_z())
 		for n in range(3, 8):
