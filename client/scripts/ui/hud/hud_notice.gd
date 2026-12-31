@@ -439,7 +439,7 @@ static func draw_bold(on: CanvasItem, font: Font, bold: Font, at: Vector2, s: St
 		return
 	if font == null:
 		return
-	if RtlText.any(s):
+	if RtlText.any(s) or UiBuilder.joined_emoji(s):
 		on.draw_string(font, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, px, color)
 		on.draw_string(font, at + Vector2(1, 0), s, HORIZONTAL_ALIGNMENT_LEFT, -1, px, color)
 		return
@@ -466,4 +466,5 @@ static func _system_bold(font: Font) -> Font:
 	bold.hinting = ff.hinting
 	bold.force_autohinter = ff.force_autohinter
 	bold.subpixel_positioning = ff.subpixel_positioning
+	UiBuilder.give_emoji(bold)
 	return bold

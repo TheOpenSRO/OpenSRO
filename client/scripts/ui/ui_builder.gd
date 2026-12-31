@@ -1761,6 +1761,34 @@ func _scan_face_name_row() -> String:
 		at = text.find("\t" + FONT_NAME_KEY + "\t", at + 1)
 	return ""
 
+## The emoji every client brings along (round 1316, OURS): the original's faces
+## have none, and what a machine finds for a new one is not to be relied on --
+## U+1FAEA was a box on a Windows whose own programs draw it. Asked only for
+## what the face itself lacks.
+const EMOJI_FONT := "res://fonts/NotoColorEmoji.ttf"
+static var _emoji_font: Font = null
+
+static func emoji_font() -> Font:
+	if _emoji_font == null and ResourceLoader.exists(EMOJI_FONT):
+		_emoji_font = load(EMOJI_FONT)
+	return _emoji_font
+
+## Whether `s` has an emoji of several signs (a family, a flag, a skin tone),
+## which cannot be drawn sign by sign.
+static func joined_emoji(s: String) -> bool:
+	for i in s.length():
+		var c := s.unicode_at(i)
+		if c == 0x200d or c == 0xfe0f or c >= 0x1f1e6 and c <= 0x1f1ff or c >= 0x1f3fb and c <= 0x1f3ff:
+			return true
+	return false
+
+## The fonts `font` turns to for a letter it lacks, before the machine's.
+static func give_emoji(font: Font) -> void:
+	var emoji := emoji_font()
+	if emoji != null:
+		var others: Array[Font] = [emoji]
+		font.fallbacks = others
+
 func _new_font(data: PackedByteArray) -> FontFile:
 	if data.is_empty():
 		return null
@@ -1775,6 +1803,7 @@ func _new_font(data: PackedByteArray) -> FontFile:
 	font.hinting = TextServer.HINTING_NORMAL
 	font.force_autohinter = false
 	font.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
+	give_emoji(font)
 	return font
 
 func _bundled_fonts() -> Dictionary:

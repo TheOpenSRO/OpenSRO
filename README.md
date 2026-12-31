@@ -76,6 +76,9 @@ of their respective owners.
 OpenSRO's [MIT license](LICENSE) applies exclusively to its original source code. No rights
 to third-party intellectual property are granted.
 
+The client ships Google's [Noto Color Emoji](https://github.com/googlefonts/noto-emoji) font under
+the [SIL Open Font License 1.1](client/fonts/OFL.txt).
+
 **With respect and appreciation to the original developers, artists, and creators of
 Silkroad Online, whose work inspired this project and brought together a community
 that continues to thrive today.**

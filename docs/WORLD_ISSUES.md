@@ -7483,6 +7483,23 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1316 — The client brings its own emoji
+
+**Reported.** U+1FAEA (distorted face, Unicode 17) was a box with its code in it on Windows 11, whose own programs draw it.
+
+**Why.** The UI's face has no emoji. The engine then asks the machine for a font; where that gives none with the letter, it draws the box.
+MEASURED on a machine without an emoji font: the box for U+1FAEA and every other emoji the text faces lack. Why the machine's answer
+missed this one on Windows 11 was not found (OPEN).
+
+**What.** OURS: `client/fonts/NotoColorEmoji.ttf` (Noto Color Emoji, SIL Open Font License 1.1, `client/fonts/OFL.txt`) is the first
+fallback of every face `UiBuilder` makes and of the notices' bold one. Only what the face lacks comes from it, so letters, digits and
+the original's signs look as before. Notices are drawn sign by sign; one with an emoji of several signs is drawn as a whole.
+
+**Tests.** `ui/emoji_test.gd`.
+
+**OPEN.** Seen on Linux only. The flags of England, Scotland and Wales stay a black flag: the engine does not hand their hidden signs to
+the emoji font (and the text check takes them out). The font is as new as its Unicode version; a later emoji needs a later font.
+
 ## Round 1314 — Copy and paste in every text box; Arabic behind a speaker's name
 
 **Asked.** Copy and paste in the guild notice (subject and body), the academy's and everywhere else outside the chat; and whether text

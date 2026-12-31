@@ -1,5 +1,17 @@
 # Release notes
 
+## v0.1.906 (2026-12-31)
+
+Copy and paste everywhere
+
+- Copy, cut and paste work in every text box now, not only in the chat: guild and academy notices (subject and text), letters, stall and party titles, searches, names, amounts and the login. Pasted notices and letters keep their line breaks.
+- Mark text with the mouse, double-click a word, or press Ctrl+A for all of it. A letter you received can be copied too. A password can be pasted but never copied.
+- Pasted text gets the same safety check as all other text and is cut to the space that is left.
+- Long notices, letters, stall names and greetings in Korean, Arabic and other languages are no longer refused although they fit the box.
+- Arabic chat messages read correctly behind a player's name: the closing sign and any English words stand where they belong.
+- Seven doors in the Forgotten World's Togui Village stood far from their doorways, and players could walk through the shut passage. They are in their place now and block the way until they open.
+- For server owners: the longer texts and the doors need the new server.
+
 ## v0.1.905 (2026-12-31)
 
 Text that cannot break the game
@@ -170,11 +182,3 @@ Portals and locked doors react exactly where the original's do
 - Capture the Flag's locked doors now stop you at the door's own shape, from both sides.
 - In places like the Zealots Hideout, a room's monsters now wake when you walk through its doorway, not already when you come near it.
 - The server has the same rules. It needs an update to use them.
-
-## v0.1.886 (2026-12-29)
-
-A value limit for trade goods, as an option
-
-- For server owners: with the new option -trade-cart-limit, a trade transport carries goods only up to a certain value, as in a special mode of the original. The limit grows with the trader's highest level. A purchase past it is cut to what still fits, or refused when nothing fits. The option is off by default, so nothing changes unless you turn it on.
-- Thanks to Zeidev for #88.
-- Only the server changed. Your v0.1.885 game works with it as it is.
