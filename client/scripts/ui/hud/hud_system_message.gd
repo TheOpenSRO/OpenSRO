@@ -365,6 +365,8 @@ func _install_list() -> void:
 	_list.font = _font
 	_list.font_size = _font_size
 	_list.hover_enabled = false
+	_list.markable = true
+	_list.message_copied.connect(DisplayServer.clipboard_set)
 	_list.max_lines = MAX_LINES
 	_list.mouse_filter = Control.MOUSE_FILTER_PASS
 	_list.changed.connect(_sync_scroll)

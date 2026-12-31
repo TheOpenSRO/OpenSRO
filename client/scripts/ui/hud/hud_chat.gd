@@ -486,9 +486,8 @@ func _install_lists() -> void:
 		list.font_size = _font_size
 		list.line_pressed.connect(_on_line_pressed)
 		list.message_copied.connect(DisplayServer.clipboard_set)
-		list.mark_begun.connect(func() -> void:
-			if _input != null:
-				_input.deselect())
+		list.markable = true
+		list.word_marked.connect(_take_whisper_back)
 		list.set_anchors_preset(Control.PRESET_FULL_RECT)
 		# PASS: the list sees the mouse move for its hover bar; clicks and the
 		# wheel carry on to the window.
@@ -596,6 +595,11 @@ func _place_command_list() -> void:
 	if edge != null:
 		command_list.place(edge.position)
 
+## The chat line's text, caret and whether it had the keyboard before a click
+## put a whisper in it, and that whisper.
+var _before_whisper := []
+var _whisper_begun := ""
+
 ## A click on a line of a list starts a whisper to who said it (0x7ac310); on
 ## the player's own line only the chat line gets the keyboard (0x7ab470).
 func _on_line_pressed(text: String) -> void:
@@ -605,7 +609,21 @@ func _on_line_pressed(text: String) -> void:
 	if who == own_name or (spoken_name.is_valid() and who == String(spoken_name.call())):
 		focus_input()
 	else:
-		open_with("$%s " % who)
+		var before := [_input.text, _input.caret_column, _input.has_focus()] if _input != null else []
+		if open_with("$%s " % who):
+			_before_whisper = before
+			_whisper_begun = _input.text
+
+## OURS (round 1310): the first click of a double click that marks a word began
+## a whisper; the chat line gets back what it had.
+func _take_whisper_back() -> void:
+	if _before_whisper.is_empty() or _input.text != _whisper_begun:
+		return
+	_input.text = _before_whisper[0]
+	_input.caret_column = _before_whisper[1]
+	if not _before_whisper[2]:
+		_input.release_focus()
+	_before_whisper = []
 
 ## Who said a line, or "" (0x7ac310): what stands before the first ":",
 ## without a channel's "(...)" -- any other bracket makes it no name -- and
@@ -664,10 +682,8 @@ func _install_input() -> void:
 	_input.max_length = INPUT_MAX
 	# OURS: the original's line knows no clipboard (CifEdit's header).
 	_input.clipboard = true
-	_input.marked_elsewhere = marked_text
-	_input.text_marked.connect(func() -> void:
-		for l in _lists:
-			(l as ChatList).clear_mark())
+	_input.marked_elsewhere = ChatList.marked_anywhere
+	_input.text_marked.connect(ChatList.clear_anywhere)
 	if box is LineEdit:
 		box.focus_mode = Control.FOCUS_NONE
 	if _font != null:
@@ -830,11 +846,6 @@ func _place(control_name: String, y: float, h: float = -1.0) -> void:
 
 func _current_list() -> ChatList:
 	return _lists[_tab] if _tab < _lists.size() else null
-
-## The text marked with the mouse in the shown list, or "" (round 1309).
-func marked_text() -> String:
-	var list := _current_list()
-	return list.marked_text() if list != null and list.is_visible_in_tree() else ""
 
 # --- Lines ---------------------------------------------------------------
 
@@ -1379,11 +1390,11 @@ func input_text() -> String:
 ## (LineEdit submits on the press). Not while the chat is hidden.
 func _unhandled_key_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
-	# OURS (round 1309): Ctrl+C copies what is marked in the log, without the
-	# chat line having the keyboard.
+	# OURS (round 1309): Ctrl+C copies what is marked in this log, the system
+	# window's or the trade's, without the chat line having the keyboard.
 	if key != null and key.pressed and not key.echo and (key.ctrl_pressed or key.meta_pressed) \
 			and not key.alt_pressed and not key.shift_pressed and key.keycode in [KEY_C, KEY_INSERT]:
-		var marked := marked_text()
+		var marked := ChatList.marked_anywhere()
 		if marked != "":
 			DisplayServer.clipboard_set(marked)
 			get_viewport().set_input_as_handled()
@@ -1412,8 +1423,8 @@ class ChatList extends Control:
 	## marked text if the line has some of it, else the whole message the line is
 	## a part of, as it was filed.
 	signal message_copied(text: String)
-	## The mouse began to mark text in this list.
-	signal mark_begun
+	## A double click marked a word.
+	signal word_marked
 
 	## How far the pointer moves with the button held before it marks: less is
 	## a click by an unsteady hand.
@@ -1446,6 +1457,10 @@ class ChatList extends Control:
 	## Whether the hover bar is drawn: the chat's Create sets its colour
 	## (0x638cf0); the system window's (0x7bc150) does not (round 639).
 	var hover_enabled := true
+	## Whether the mouse marks and copies text here (OURS, rounds 1302, 1309).
+	var markable := false
+	## The list that has marked text; there is one mark on the screen.
+	static var _marking: ChatList = null
 	## Lines kept (+0x3a0): 100 in both the chat and the system window.
 	var max_lines := HudChat.MAX_LINES
 	## +0x3a8, lines stacked from the bottom (0x638b50(1)); the chat and the
@@ -1505,6 +1520,40 @@ class ChatList extends Control:
 		if _mark_to < _mark_from:
 			return [_mark_to, _mark_from]
 		return [_mark_from, _mark_to]
+
+	## The text marked in whichever list is on the screen, or "".
+	static func marked_anywhere() -> String:
+		if not is_instance_valid(_marking) or not _marking.is_visible_in_tree():
+			return ""
+		return _marking.marked_text()
+
+	static func clear_anywhere() -> void:
+		if is_instance_valid(_marking):
+			_marking.clear_mark()
+
+	## This list is about to hold the mark: the other list's goes, and that of
+	## the text line with the keyboard.
+	func _begin_mark() -> void:
+		if _marking != self:
+			clear_anywhere()
+			_marking = self
+		var edit := get_viewport().gui_get_focus_owner() as LineEdit if is_inside_tree() else null
+		if edit != null:
+			edit.deselect()
+
+	## Marks the word under `at`; false when there is none.
+	func _mark_word(at: Vector2) -> bool:
+		var place := place_at(at)
+		if place == NO_MARK or line_at(at.y) < 0:
+			return false
+		var word := CifEdit.word_at(HudChat.unbroken(String(messages[place.x - _dropped]["text"])), place.y)
+		if word.x >= word.y:
+			return false
+		_begin_mark()
+		_mark_from = Vector2i(place.x, word.x)
+		_mark_to = Vector2i(place.x, word.y)
+		queue_redraw()
+		return true
 
 	func clear_mark() -> void:
 		if _mark_from != NO_MARK:
@@ -1706,9 +1755,12 @@ class ChatList extends Control:
 				hover = h
 				queue_redraw()
 		var mb := event as InputEventMouseButton
-		if mb != null and mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT and hover_enabled:
+		if mb != null and mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT and markable:
 			var row := line_at(mb.position.y)
 			clear_mark()
+			if mb.double_click and _mark_word(mb.position):
+				word_marked.emit()
+				return
 			_held = true
 			_press_at = mb.position
 			_press_line = String(lines[row]["text"]) if row >= 0 else ""
@@ -1722,7 +1774,7 @@ class ChatList extends Control:
 				clear_mark()
 				if _press_line != "":
 					line_pressed.emit(_press_line)
-		if mb != null and mb.pressed and mb.button_index == MOUSE_BUTTON_RIGHT and hover_enabled:
+		if mb != null and mb.pressed and mb.button_index == MOUSE_BUTTON_RIGHT and markable:
 			var row := line_at(mb.position.y)
 			var columns := marked_columns(lines[row]) if row >= 0 else Vector2i.ZERO
 			if columns.x != columns.y:
@@ -1753,7 +1805,7 @@ class ChatList extends Control:
 			_dragging = true
 			_scroll_wait = 0.0
 			set_process(true)
-			mark_begun.emit()
+			_begin_mark()
 		var to := place_at(_pointer)
 		if to != _mark_to:
 			_mark_to = to

@@ -7483,6 +7483,21 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1310 — Mark and copy in the system messages and the trade's log
+
+**Asked.** The marking of round 1309 in the system message window, and a double click for a word. All OURS.
+
+**What.** `ChatList.markable` turns on the drag, the right press and the double click; the chat's lists, the system
+message window's and the trade's log have it. Neither of the last two gets the hover bar or the whisper click, which are the
+chat's. One mark stands on the screen: a new one in another list or in the line with the keyboard takes the old one away,
+and Ctrl+C copies it from whichever list has it.
+
+**Double click.** It marks the word under the pointer, as the text server divides words, in the lists and in edits with
+the clipboard. In the chat the first of the two clicks has begun a whisper by then, so the line gets back its text, its caret
+and its lack of the keyboard.
+
+**Tests.** `hud_chat_test.gd`, `hud_system_message_test.gd`; the real windows with the mouse events put in at the top.
+
 ## Round 1309 — A part of the chat marked with the mouse
 
 **Asked.** Go on with what round 1302 left: marking a part of a message. The original marks nothing with the mouse
@@ -7506,7 +7521,7 @@ log do not stand together: the later one stays.
 scrolling, Arabic, the line's own mark. The clipboard keys were run on a display. In a picture of the real window, with
 the mouse events put in at the top, the copied text was the marked text.
 
-**OPEN.** A double click does not mark a word. The system message window and the trade's log cannot be marked.
+A double click for a word, the system message window and the trade's log: round 1310.
 
 ## Round 1308 — Under OpenGL too, a name is covered letter by letter
 

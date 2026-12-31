@@ -188,6 +188,8 @@ The first character of a line picks who hears it, as in the original game:
 To copy from the chat, hold the left button and drag over the text, then press **Ctrl+C** or
 right-click the marked text. A right click on unmarked text copies the whole message. In the
 chat line you can mark, copy, cut and paste the same way (**Ctrl+C**, **Ctrl+X**, **Ctrl+V**).
+A double click marks a word. The system messages and the log of the trade window can be copied
+the same way.
 
 The original's chat commands work as well:
 

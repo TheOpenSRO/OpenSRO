@@ -620,9 +620,10 @@ func _mark_checks(chat: Control, edit: CifEdit, list: Control, long: String) -> 
 	list.call("_gui_input", _button(_letter_at(list, first_row, 3), false))
 	_check(edit.text == "$Bram ", "a click whispers when the button is let go (got '%s')" % edit.text)
 	edit.text = "typed"
+	edit.grab_focus()
 	edit.select_all()
 	_drag_over(list, _letter_at(list, first_row, 5), _letter_at(list, first_row, 10))
-	_check(list.call("marked_text") == "Party" and chat.call("marked_text") == "Party" and edit.text == "typed" and not edit.has_selection(),
+	_check(list.call("marked_text") == "Party" and HudChat.ChatList.marked_anywhere() == "Party" and edit.text == "typed" and not edit.has_selection(),
 		"a drag marks the letters it goes over, whispers to nobody and takes the line's mark away (got '%s')" % list.call("marked_text"))
 	_drag_over(list, _letter_at(list, first_row, 10), _letter_at(list, first_row, 5))
 	_check(list.call("marked_text") == "Party", "backwards too")
@@ -684,6 +685,23 @@ func _mark_checks(chat: Control, edit: CifEdit, list: Control, long: String) -> 
 	_check(list.call("marked_text") == "", "a mark goes with its message")
 	list.disconnect("message_copied", take)
 	# The chat line.
+	_check(CifEdit.word_at("Bram(Party):yes, go", 7) == Vector2i(5, 10) and CifEdit.word_at("Bram(Party):yes, go", 15) == Vector2i(12, 15)
+		and CifEdit.word_at("a  b", 2) == Vector2i.ZERO and CifEdit.word_at("", 0) == Vector2i.ZERO, "a word, at its end too, and none between two spaces")
+	edit.text = "kept"
+	edit.caret_column = 2
+	edit.release_focus()
+	chat.call("add_chat", 4, "Bram", "meet at Hotan")
+	lines = list.get("lines")
+	var here := _letter_at(list, lines.size() - 1, 22)
+	list.call("_gui_input", _button(here, true))
+	list.call("_gui_input", _button(here, false))
+	_check(edit.text == "$Bram " and edit.has_focus(), "the first click of two whispers")
+	var twice := _button(here, true)
+	twice.double_click = true
+	list.call("_gui_input", twice)
+	list.call("_gui_input", _button(here, false))
+	_check(list.call("marked_text") == "Hotan", "a double click marks the word (got '%s')" % list.call("marked_text"))
+	_check(edit.text == "kept" and edit.caret_column == 2 and not edit.has_focus(), "and the chat line has back what it had (got '%s')" % edit.text)
 	edit.text = "say hello friend"
 	var x_of := func(col: int) -> float:
 		edit.caret_column = col
@@ -698,6 +716,11 @@ func _mark_checks(chat: Control, edit: CifEdit, list: Control, long: String) -> 
 	_check(list.call("marked_text") == "", "and the log's mark goes")
 	edit.call("_gui_input", _moved(Vector2(0, 5)))
 	_check(edit.get_selected_text() == "hello", "a move after the button is up marks nothing")
+	twice.position = Vector2(to + 20, 5)
+	edit.call("_gui_input", twice)
+	edit.call("_gui_input", _button(twice.position, false))
+	_check(edit.get_selected_text() == "friend", "a double click marks a word of the line (got '%s')" % edit.get_selected_text())
+	edit.select(4, 9)
 	edit.paste_text("my")
 	_check(edit.text == "say my friend" and edit.caret_column == 6, "a paste replaces the part (got '%s')" % edit.text)
 	edit.select(3, 6)

@@ -187,6 +187,8 @@ El primer carácter de una línea decide quién la oye, como en el juego origina
 Para copiar del chat, arrastra sobre el texto con el botón izquierdo pulsado y luego pulsa **Ctrl+C** o
 haz clic derecho en el texto marcado. Un clic derecho en texto sin marcar copia el mensaje entero. En la
 línea de chat puedes marcar, copiar, cortar y pegar igual (**Ctrl+C**, **Ctrl+X**, **Ctrl+V**).
+Un doble clic marca una palabra. Los mensajes del sistema y el texto de la ventana de intercambio
+se copian igual.
 
 Los comandos de chat del original también funcionan:
 

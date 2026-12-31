@@ -5384,6 +5384,8 @@ func _install_exchange_extras(window: HudWindow) -> void:
 		_exchange_log.font = _builder.font_at(0) if _builder != null else ThemeDB.fallback_font
 		_exchange_log.font_size = UiBuilder.FONT_SIZES[0]
 		_exchange_log.hover_enabled = false
+		_exchange_log.markable = true
+		_exchange_log.message_copied.connect(DisplayServer.clipboard_set)
 		_exchange_log.stack_from_bottom = false
 		_exchange_log.hanging_indent = false
 		_exchange_log.rows = int(floor(float(box.size.y if box.size.y > 0.0 else 87.0) / EXCHANGE_LOG_PITCH))

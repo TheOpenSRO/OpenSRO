@@ -156,7 +156,44 @@ func _window_checks(sys: Script) -> void:
 	_check(msgs.size() == 100 and msgs[99]["text"] == "line 119" and msgs[0]["text"] == "line 20", "100 lines kept, the oldest dropped")
 	var lst: Control = w.call("list")
 	_check(lst != null and not bool(lst.get("hover_enabled")), "no hover bar (Create sets no hover colour)")
+	_mark_checks(lst)
 	w.queue_free()
+
+## Round 1310 (OURS): the lines can be marked and copied, as the chat's.
+func _mark_checks(lst: Control) -> void:
+	var taken: Array = []
+	var told: Array = []
+	lst.connect("message_copied", func(t: String) -> void: taken.append(t))
+	lst.connect("line_pressed", func(t: String) -> void: told.append(t))
+	var send := func(at: Vector2, down: bool, button: MouseButton, twice := false) -> void:
+		var e := InputEventMouseButton.new()
+		e.button_index = button
+		e.pressed = down
+		e.double_click = twice
+		e.position = at
+		lst.call("_gui_input", e)
+	send.call(Vector2(3, 75), true, MOUSE_BUTTON_RIGHT)
+	_check(taken == ["line 119"], "a right press copies a system line (got %s)" % [taken])
+	send.call(Vector2(3, 75), true, MOUSE_BUTTON_LEFT, true)
+	send.call(Vector2(3, 75), false, MOUSE_BUTTON_LEFT)
+	_check(HudChat.ChatList.marked_anywhere() == "line", "a double click marks a word of it (got '%s')" % HudChat.ChatList.marked_anywhere())
+	send.call(Vector2(0, 61), true, MOUSE_BUTTON_LEFT)
+	var m := InputEventMouseMotion.new()
+	m.button_mask = MOUSE_BUTTON_MASK_LEFT
+	m.position = Vector2(300, 75)
+	lst.call("_gui_input", m)
+	send.call(m.position, false, MOUSE_BUTTON_LEFT)
+	_check(HudChat.ChatList.marked_anywhere() == "line 118\nline 119", "a drag marks its lines (got '%s')" % HudChat.ChatList.marked_anywhere())
+	var other := HudChat.ChatList.new()
+	other.font = lst.get("font")
+	other.markable = true
+	other.size = Vector2(300, 28)
+	root.add_child(other)
+	other.add_line("another list", Color.WHITE)
+	other.call("_mark_word", Vector2(3, 20 if other.rows == 2 else int(other.top_offset()) + 5))
+	_check(HudChat.ChatList.marked_anywhere() == "another" and lst.call("marked_text") == "", "one mark on the screen: the other list's goes")
+	other.free()
+	_check(HudChat.ChatList.marked_anywhere() == "", "and none when its list is gone")
 
 ## The chat's own 0x7781b0 lines go to the system window: the group refusals
 ## with type 4 (0x7ad866), the server's refusals with type 0 (0x877798).

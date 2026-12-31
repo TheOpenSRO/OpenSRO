@@ -188,6 +188,8 @@ Das erste Zeichen einer Zeile bestimmt, wer sie hört, wie im Originalspiel:
 Um aus dem Chat zu kopieren, ziehe mit gedrückter linker Maustaste über den Text und drücke dann
 **Strg+C** oder klicke mit rechts auf die Markierung. Ein Rechtsklick auf nicht markierten Text kopiert die
 ganze Nachricht. In der Chatzeile geht Markieren, Kopieren, Ausschneiden und Einfügen genauso (**Strg+C**, **Strg+X**, **Strg+V**).
+Ein Doppelklick markiert ein Wort. Die Systemmeldungen und der Text im Handelsfenster lassen sich
+ebenso kopieren.
 
 Die Chatbefehle des Originals funktionieren auch:
 

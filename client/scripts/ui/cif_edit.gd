@@ -143,7 +143,7 @@ class_name CifEdit
 ## Ctrl+Insert (copy), Ctrl+X (cut) and Ctrl+A (the whole-text mark), Cmd for
 ## Ctrl on a Mac. Every other edit stays as the original's. Such an edit also
 ## marks a part of its text with the mouse (round 1309): the left button held
-## from one letter to another. The keys above, Backspace, Delete and a typed
+## from one letter to another, or a double click for a word (round 1310). The keys above, Backspace, Delete and a typed
 ## character then act on that part, as they do on the whole-text mark.
 ##
 ## **Not built (OPEN):** the IME composition underline the draw adds
@@ -680,6 +680,13 @@ func _gui_input(event: InputEvent) -> void:
 			deselect()
 			caret_column = column_at_x(mb.position.x)
 			_drag_from = caret_column if clipboard else -1
+			if clipboard and mb.double_click and _ime_text() == "":
+				_drag_from = -1
+				var word := word_at(text, caret_column)
+				if word.x < word.y:
+					select(word.x, word.y)
+					caret_column = word.y
+					text_marked.emit()
 		elif mb.button_index == MOUSE_BUTTON_LEFT:
 			_drag_from = -1
 		if mb.button_index != MOUSE_BUTTON_WHEEL_UP and mb.button_index != MOUSE_BUTTON_WHEEL_DOWN:
@@ -779,6 +786,18 @@ func _mark_to(col: int) -> void:
 		select(mini(from, col), maxi(from, col))
 		text_marked.emit()
 	caret_column = col
+
+## The word of `s` that the place before its letter `col` is in or beside, as
+## its first letter and the one after its last; both 0 for none.
+static func word_at(s: String, col: int) -> Vector2i:
+	var ends := TextServerManager.get_primary_interface().string_get_word_breaks(s)
+	var beside := Vector2i.ZERO
+	for i in range(0, ends.size() - 1, 2):
+		if ends[i] <= col and col < ends[i + 1]:
+			return Vector2i(ends[i], ends[i + 1])
+		if col == ends[i + 1]:
+			beside = Vector2i(ends[i], ends[i + 1])
+	return beside
 
 ## Takes the marked text out; the caret stays where it was.
 func _drop_mark() -> void:

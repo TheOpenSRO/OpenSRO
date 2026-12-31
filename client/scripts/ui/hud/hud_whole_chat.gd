@@ -49,6 +49,8 @@ func setup(builder: UiBuilder) -> bool:
 		_edit.max_length = EDIT_MAX_LENGTH
 		if _edit is CifEdit:
 			(_edit as CifEdit).clipboard = true
+			(_edit as CifEdit).marked_elsewhere = HudChat.ChatList.marked_anywhere
+			(_edit as CifEdit).text_marked.connect(HudChat.ChatList.clear_anywhere)
 		_edit.text_submitted.connect(func(_t: String) -> void: use())
 	var ok := node("GDR_WHOLE_CHAT_BTN_OK") as BaseButton
 	if ok != null:

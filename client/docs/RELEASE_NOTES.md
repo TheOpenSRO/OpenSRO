@@ -1,5 +1,14 @@
 # Release notes
 
+## v0.1.902 (2026-12-30)
+
+Mark part of a chat message with the mouse
+
+- Hold the left button and drag over the chat to mark text, across several messages if you like. Ctrl+C or a right click on the mark copies it.
+- The chat line works the same way: drag to mark a part, then copy, cut, replace or delete it.
+- A click on a message still starts a whisper, now when you let go of the button. A right click on unmarked text still copies the whole message.
+- Only the game changed. It works with the servers that are running now.
+
 ## v0.1.901 (2026-12-30)
 
 Names in OpenGL mode are covered letter by letter, and it runs faster
@@ -166,13 +175,3 @@ A deleted character's record is kept
 - When a character's seven days after deletion are over, the server marks its record as deleted for good and no longer removes it. For players nothing changes: the character is gone, can't be restored, and its name is free again.
 - For server owners: take a database backup before this update. An older server started on the updated database removes the marked records again.
 - Only the server changed. Your v0.1.882 game works with it as it is.
-
-## v0.1.882 (2026-12-28)
-
-The camera matches the original, and infinite zoom
-
-- You now enter the world with the original's view: almost level and a little closer, instead of looking down from above. Teleports keep the view you have.
-- On a horse or another mount the camera sits higher, as in the original.
-- Two spots with a camera view of their own have it again when you arrive there.
-- New under Option, Extra Settings: Infinite camera zoom. It is off by default. With it on, the mouse wheel zooms out as far as you like.
-- Only the client changed; no server update is needed.
