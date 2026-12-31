@@ -25,10 +25,10 @@ Client **v0.1.908**, updated 2026-12-31.
 | [Audio](#audio) | 5 |  |  |  | 5 |
 | [OpenFilter](#openfilter) | 13 |  |  |  | 13 |
 | [Server / ops](#server--ops) | 13 |  | 1 | 1 | 15 |
-| [Plugins & customization](#plugins--customization) | 5 |  |  | 3 | 8 |
+| [Plugins & customization](#plugins--customization) | 7 | 1 |  |  | 8 |
 | [Bots](#bots) | 7 |  |  |  | 7 |
 | [Client platforms](#client-platforms) | 9 |  |  |  | 9 |
-| **All** | 274 | 1 | 1 | 4 | 280 |
+| **All** | 276 | 2 | 1 | 1 | 280 |
 
 ## Biggest gaps
 
@@ -427,13 +427,13 @@ Run a server and manage players, rewards and rules.
 
 ## Plugins & customization
 
-Customize game data, branding and asset packs.
+Extend the server and the bot, and customize game data, branding and asset packs.
 
 | Feature | Status | Notes |
 |---|---|---|
-| Server plugins | ❌ Not yet | Planned support for server extensions. |
-| Client plugins | ❌ Not yet | Planned support for custom client windows and actions. |
-| Plugin API and SDK | ❌ Not yet | Tools and documentation for plugin developers are planned. |
+| Server plugins | ✅ Supported | Run your own programs beside the server through the [control API](docs/CONTROL_API.md). They can follow game events, give rewards, and show players menus and windows. OpenFilter works this way. |
+| Client plugins | 🟡 Partial | [oBot plugins](https://github.com/TheOpenSRO/oBot/blob/dev/docs/PLUGINS.md) run in a sandbox and act for your character. Name them in the built-in macro’s profile, or in oBot’s when it plays beside the client. They can’t add their own windows yet. |
+| Plugin API and SDK | ✅ Supported | Write oBot plugins in Rust or Python, [OpenFilter rules](https://github.com/TheOpenSRO/OpenFilter/blob/dev/docs/EXTENDING.md) in Rust, or use the control API from any language. |
 | Data-driven game tables | ✅ Supported | Customize items, monsters, skills, shops, teleports and quests through data files. |
 | Server options | ✅ Supported | Choose which gameplay systems your server runs. |
 | Custom NPCs | ✅ Supported | Add your own NPCs from a file: name, look and greeting, a store with your prices, and trips to other places. |
