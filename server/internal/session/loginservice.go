@@ -17,6 +17,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/metrics"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/wiretext"
 )
 
 // LoginAttempt is one login as any front door sees it: OpenSRO's own
@@ -232,6 +233,9 @@ func loginRefusal(code uint8, close bool) LoginOutcome {
 func (s *LoginService) Login(ctx context.Context, a LoginAttempt) LoginOutcome {
 	if a.Device.IsZero() {
 		a.Device, _ = SessionDevice(a.Session)
+	}
+	if !wiretext.IsClean(a.Username) {
+		a.Username = "" // nobody's name: refused as an unknown one (errHiddenText)
 	}
 	out := s.login(ctx, a)
 	result := out.why

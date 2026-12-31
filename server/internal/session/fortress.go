@@ -6,7 +6,6 @@ import (
 	"errors"
 	"log/slog"
 	"slices"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -19,6 +18,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/shop"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/siege"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/wiretext"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
 
@@ -273,7 +273,7 @@ func (rt *fortressRuntime) command(ctx context.Context, sess *gateway.Session, d
 			refuse(siege.ErrFailed)
 			return
 		}
-		notice := string(body[2 : 2+int(binary.LittleEndian.Uint16(body))])
+		notice := wiretext.String(body[2 : 2+int(binary.LittleEndian.Uint16(body))])
 		f, err := rt.store.Get(ctx, id)
 		if err != nil {
 			refuse(siege.ErrNotFound)
@@ -287,7 +287,6 @@ func (rt *fortressRuntime) command(ctx context.Context, sess *gateway.Session, d
 			refuse(siege.ErrNoticeTooLong)
 			return
 		}
-		notice = strings.ToValidUTF8(notice, "")
 		if err := rt.store.SetNotice(ctx, id, notice); err != nil {
 			slog.Warn("fortress: writing the notice", "fortress", id, "err", err)
 			refuse(siege.ErrFailed)

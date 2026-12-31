@@ -65,6 +65,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/testnpc"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/wiretext"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
 
@@ -135,7 +136,7 @@ func DecodeTimersReset(b []byte) (*TimersReset, error) {
 	if len(b) < n {
 		return nil, bad
 	}
-	r.Text, b = string(b[:n]), b[n:]
+	r.Text, b = wiretext.String(b[:n]), b[n:]
 	for _, list := range []*[]uint32{&r.CoolGroups, &r.WorldGroups} {
 		if len(b) < 1 || len(b) < 1+4*int(b[0]) {
 			return nil, bad

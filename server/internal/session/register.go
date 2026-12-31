@@ -8,6 +8,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/account"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/wiretext"
 )
 
 // Opcodes for account registration, our own protocol (see login.go).
@@ -27,9 +28,15 @@ type RegisterRequest struct {
 func (r *RegisterRequest) Encode() []byte { return encodeStrings(r.Username, r.Password) }
 
 func DecodeRegisterRequest(data []byte) (*RegisterRequest, error) {
-	fields, err := decodeStrings(data, 2)
+	fields, rest, err := decodeRawStrings(data, 2)
 	if err != nil {
 		return nil, err
+	}
+	if len(rest) != 0 {
+		return nil, fmt.Errorf("session: decoding RegisterRequest: %d unexpected trailing byte(s)", len(rest))
+	}
+	if !wiretext.IsClean(fields[0]) {
+		return nil, fmt.Errorf("session: decoding RegisterRequest: %w", errHiddenText)
 	}
 	return &RegisterRequest{Username: fields[0], Password: fields[1]}, nil
 }

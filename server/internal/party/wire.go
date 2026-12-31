@@ -14,6 +14,8 @@ package party
 import (
 	"encoding/binary"
 	"errors"
+
+	"github.com/TheOpenSRO/OpenSRO/server/internal/wiretext"
 )
 
 // The opcodes (READ, party_protocol.md "Opcode table"). C->S from the client,
@@ -474,7 +476,7 @@ func AppendEntry(b []byte, e *Entry) []byte {
 func ReadEntry(b []byte) (Entry, []byte, error) {
 	rd := reader{b: b}
 	e := Entry{Number: rd.u32(), PartyID: rd.u32(), Flags: Flags(rd.u8()), Purpose: rd.u8(), MinLevel: rd.u8(), MaxLevel: rd.u8()}
-	e.Title = rd.str()
+	e.Title = wiretext.Line(rd.str())
 	return e, rd.b, rd.err
 }
 
@@ -510,7 +512,7 @@ func ReadListEntry(b []byte) (ListEntry, []byte, error) {
 	e := ListEntry{Number: rd.u32(), Time: rd.u32()}
 	e.Name = rd.str()
 	e.Race, e.Count, e.Flags, e.Purpose, e.MinLevel, e.MaxLevel = rd.u8(), rd.u8(), Flags(rd.u8()), rd.u8(), rd.u8(), rd.u8()
-	e.Title = rd.str()
+	e.Title = wiretext.Line(rd.str())
 	return e, rd.b, rd.err
 }
 
@@ -648,7 +650,7 @@ func (r *reader) str() string {
 	if !r.need(n) {
 		return ""
 	}
-	s := string(r.b[:n])
+	s := wiretext.String(r.b[:n])
 	r.b = r.b[n:]
 	return s
 }

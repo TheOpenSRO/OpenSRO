@@ -102,5 +102,5 @@ static func _decode_string(data: PackedByteArray, offset: int) -> Array:
 	offset += 2
 	if offset + n > data.size():
 		return ["", -1]
-	var text := data.slice(offset, offset + n).get_string_from_utf8()
+	var text := TextDecode.wire(data.slice(offset, offset + n))
 	return [text, offset + n]

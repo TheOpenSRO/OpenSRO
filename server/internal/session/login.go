@@ -34,7 +34,10 @@ func (r *LoginRequest) Encode() []byte {
 
 // DecodeLoginRequest parses an OpLogin payload.
 func DecodeLoginRequest(data []byte) (*LoginRequest, error) {
-	fields, err := decodeStrings(data, 2)
+	fields, rest, err := decodeRawStrings(data, 2) // LoginService.Login refuses an unclean name
+	if err == nil && len(rest) != 0 {
+		err = fmt.Errorf("%d unexpected trailing byte(s)", len(rest))
+	}
 	if err != nil {
 		return nil, fmt.Errorf("session: decoding LoginRequest: %w", err)
 	}

@@ -28,6 +28,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/TheOpenSRO/OpenSRO/server/internal/wiretext"
 )
 
 // The messages (OURS; OpenSRO's own low range, 0x0140..0x0145 free before
@@ -792,7 +794,7 @@ func (r *reader) str(max int) string {
 		r.bad = true
 		return ""
 	}
-	s := string(r.b[:n])
+	s := wiretext.String(r.b[:n])
 	r.b = r.b[n:]
 	return s
 }

@@ -3658,7 +3658,7 @@ func _dispatch(p: Packet) -> void:
 		OP_BIG_NOTICE:
 			if p.data.size() >= 2:
 				var bn := p.data.decode_u16(0)
-				var bt := p.data.slice(2, 2 + bn).get_string_from_utf8()
+				var bt := TextDecode.wire(p.data.slice(2, 2 + bn))
 				if big_notice.get_connections().is_empty():
 					pending_big_notice = bt
 				else:

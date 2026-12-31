@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.904**, updated 2026-12-31.
+Client **v0.1.905**, updated 2026-12-31.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -16,7 +16,7 @@ Client **v0.1.904**, updated 2026-12-31.
 | [Skills & masteries](#skills--masteries) | 10 |  |  |  | 10 |
 | [Items](#items) | 25 |  |  |  | 25 |
 | [Economy](#economy) | 10 |  |  |  | 10 |
-| [Social](#social) | 25 |  |  |  | 25 |
+| [Social](#social) | 26 |  |  |  | 26 |
 | [Job / trade](#job--trade) | 6 |  |  |  | 6 |
 | [Pets & mounts](#pets--mounts) | 5 |  |  |  | 5 |
 | [Events / special](#events--special) | 7 | 3 |  |  | 10 |
@@ -28,7 +28,7 @@ Client **v0.1.904**, updated 2026-12-31.
 | [Plugins & customization](#plugins--customization) | 5 |  |  | 3 | 8 |
 | [Bots](#bots) | 7 |  |  |  | 7 |
 | [Client platforms](#client-platforms) | 9 |  |  |  | 9 |
-| **All** | 264 | 5 | 1 | 4 | 274 |
+| **All** | 265 | 5 | 1 | 4 | 275 |
 
 ## Biggest gaps
 
@@ -237,6 +237,7 @@ Find a party, start a guild or train apprentices.
 | Chat channels | ✅ Supported | All, whisper, party, guild, union, academy and global chat |
 | GM notices | ✅ Supported | Notice banners from GMs |
 | Chat window | ✅ Supported | Switch between five chat tabs or open the combined chat window. A click on a line or in the whisper list starts a whisper. The command list fills in chat commands; party, trade, stall and pet commands can be typed. Lines with blocked words are not sent. Copy and paste with the usual keys; right-click a message to copy it. |
+| Safe texts | ✅ Supported | Every text a player sends is checked in one place. Broken, invisible and direction-changing characters are taken out; every language works. |
 | Speech over heads | ✅ Supported | What players, GMs and quest monsters say stands over their heads for ten seconds. |
 | System message filter | ✅ Supported | Choose which kinds of system message are shown. |
 | Party | ✅ Supported | Invite or remove members, or appoint a new party master. Your party survives a disconnect. |

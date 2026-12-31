@@ -94,7 +94,7 @@ static func _read_str(data: PackedByteArray, at: int) -> Array:
 	var n := data.decode_u16(at)
 	if at + 2 + n > data.size():
 		return []
-	return [data.slice(at + 2, at + 2 + n).get_string_from_utf8(), at + 2 + n]
+	return [TextDecode.wire(data.slice(at + 2, at + 2 + n)), at + 2 + n]
 
 static func encode_ask(target_name: String) -> PackedByteArray:
 	return _str(target_name)

@@ -77,7 +77,7 @@ static func decode_buy_result(data: PackedByteArray) -> BuyResult:
 		return result
 
 	result.ok = ok
-	result.reason = data.slice(3, 3 + reason_len).get_string_from_utf8()
+	result.reason = TextDecode.wire(data.slice(3, 3 + reason_len))
 	return result
 
 ## Encodes an OpShopSell request: sell `quantity` from inventory `slot`.
@@ -109,7 +109,7 @@ static func decode_sell_result(data: PackedByteArray) -> SellResult:
 	if 3 + reason_len > data.size():
 		result.error = "declared reason length %d exceeds remaining bytes" % reason_len
 		return result
-	result.reason = data.slice(3, 3 + reason_len).get_string_from_utf8()
+	result.reason = TextDecode.wire(data.slice(3, 3 + reason_len))
 	var offset := 3 + reason_len
 	if offset + 8 <= data.size():
 		result.gold_received = data.decode_s64(offset)
@@ -158,7 +158,7 @@ static func decode_list_result(data: PackedByteArray) -> ListResult:
 	if offset > data.size():
 		result.error = "truncated error field"
 		return result
-	result.error = data.slice(2, offset).get_string_from_utf8()
+	result.error = TextDecode.wire(data.slice(2, offset))
 	if result.error != "":
 		return result
 

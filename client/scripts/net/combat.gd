@@ -560,7 +560,7 @@ static func decode_attack_result(data: PackedByteArray) -> AttackResult:
 	if offset > data.size():
 		result.error = "truncated error field"
 		return result
-	result.error = data.slice(2, offset).get_string_from_utf8()
+	result.error = TextDecode.wire(data.slice(2, offset))
 
 	if offset + 18 > data.size():
 		result.error = "truncated result fields"
@@ -685,7 +685,7 @@ static func _decode_monster_snapshot(data: PackedByteArray, offset: int) -> Arra
 	offset += 2
 	if offset + name_len > data.size():
 		return [null, -1]
-	m.monster_name = data.slice(offset, offset + name_len).get_string_from_utf8()
+	m.monster_name = TextDecode.wire(data.slice(offset, offset + name_len))
 	offset += name_len
 
 	if offset + 2 > data.size():
@@ -694,7 +694,7 @@ static func _decode_monster_snapshot(data: PackedByteArray, offset: int) -> Arra
 	offset += 2
 	if offset + code_len > data.size():
 		return [null, -1]
-	m.code_name = data.slice(offset, offset + code_len).get_string_from_utf8()
+	m.code_name = TextDecode.wire(data.slice(offset, offset + code_len))
 	offset += code_len
 
 	if offset + 12 > data.size():
@@ -730,7 +730,7 @@ static func decode_monster_list_result(data: PackedByteArray) -> MonsterListResu
 	if offset > data.size():
 		result.error = "truncated error field"
 		return result
-	result.error = data.slice(2, offset).get_string_from_utf8()
+	result.error = TextDecode.wire(data.slice(2, offset))
 	if result.error != "":
 		return result
 

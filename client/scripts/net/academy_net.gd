@@ -211,7 +211,7 @@ class Reader:
 		if bad or not _need(n):
 			return ""
 		at += n
-		return data.slice(at - n, at).get_string_from_utf8()
+		return TextDecode.wire(data.slice(at - n, at))
 
 	## A 16-byte TIMESTAMP_STRUCT as [y, mo, d, h, mi, s, fraction].
 	func ts() -> Array:

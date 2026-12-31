@@ -50,6 +50,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/friend"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/wiretext"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
 
@@ -157,7 +158,7 @@ func readFriendStr(b []byte) (string, []byte, bool) {
 	if len(b) < 2+n {
 		return "", nil, false
 	}
-	return string(b[2 : 2+n]), b[2+n:], true
+	return wiretext.String(b[2 : 2+n]), b[2+n:], true
 }
 
 // EncodeFriendAskFailed is 0xB302 {2, code}; FriendCodeRefused carries the

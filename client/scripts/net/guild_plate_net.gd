@@ -150,4 +150,4 @@ static func _take_string(data: PackedByteArray, at: Array):
 	if i + 2 + n > data.size():
 		return null
 	at[0] = i + 2 + n
-	return data.slice(i + 2, i + 2 + n).get_string_from_utf8()
+	return TextDecode.wire(data.slice(i + 2, i + 2 + n))

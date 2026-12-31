@@ -318,3 +318,38 @@ func TestBackoff(t *testing.T) {
 		t.Fatal("backoff waited on an ended context")
 	}
 }
+
+// Round 1313: a text PostgreSQL would refuse is repaired on the way, on a
+// plain statement, a prepared one and one inside a transaction.
+func TestPoolRepairsText(t *testing.T) {
+	db, err := OpenPool(testDSN(), 2)
+	if err != nil {
+		t.Skip(err)
+	}
+	defer db.Close()
+	if err := db.Ping(); err != nil {
+		t.Skipf("no test database: %v", err)
+	}
+	ctx := context.Background()
+	const bad, want = "a\x00b\xff가", "ab가"
+	var got string
+	if err := db.QueryRowContext(ctx, `SELECT $1::text`, bad).Scan(&got); err != nil || got != want {
+		t.Errorf("query: %q, %v", got, err)
+	}
+	st, err := db.PrepareContext(ctx, `SELECT $1::text`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	if err := st.QueryRowContext(ctx, bad).Scan(&got); err != nil || got != want {
+		t.Errorf("prepared: %q, %v", got, err)
+	}
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
+	if err := tx.QueryRowContext(ctx, `SELECT array_to_string($1::text[], '|')`, []string{bad, "x"}).Scan(&got); err != nil || got != want+"|x" {
+		t.Errorf("list: %q, %v", got, err)
+	}
+}

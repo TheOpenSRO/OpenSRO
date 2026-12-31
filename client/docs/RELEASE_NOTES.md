@@ -1,5 +1,14 @@
 # Release notes
 
+## v0.1.904 (2026-12-31)
+
+Add your own NPCs to a server
+
+- Server owners can add NPCs of their own from one file: a name, any NPC's look, a place and a greeting.
+- They can run a store with prices you choose, and take players to other places for a fee and from a level you set.
+- The file is explained in docs/CUSTOM_NPCS.md, with an example to start from. Mistakes in it are named in the server's log, and the server starts anyway.
+- Only the server changed. Players see these NPCs without an update.
+
 ## v0.1.903 (2026-12-30)
 
 Copy system messages and trade texts too
@@ -165,13 +174,3 @@ Fortress gates, doors and towers stop you exactly where the original does
 - A shut gate, a barricade and a closed dungeon door now stop you at their own shape, not at a straight line across the way.
 - Hearts, towers, defensive positions and headquarters keep you out at the original's edge. If you already stand there you can walk out.
 - The server has the same rule. It needs an update and a new navigation export to use it.
-
-## v0.1.884 (2026-12-29)
-
-Walls, bridges and doorways work as in the original
-
-- You stop at walls, buildings and rocks where the original stops you, and walk over every bridge, stair and doorway it lets you walk over.
-- You no longer end up under a bridge you are crossing, or inside a rock or building with no way out.
-- Your pets stop where you do. Monsters and other players are drawn stopping where the original draws them.
-- Dungeon rooms join as in the original.
-- The server has the same walk. It needs an update and a new navigation export to use it.

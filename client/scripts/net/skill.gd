@@ -275,7 +275,7 @@ static func decode_learn_result(data: PackedByteArray) -> LearnResult:
 		return result
 
 	result.ok = ok
-	result.reason = data.slice(3, 3 + reason_len).get_string_from_utf8()
+	result.reason = TextDecode.wire(data.slice(3, 3 + reason_len))
 	return result
 
 ## Encodes an OpSkillList request.
@@ -315,7 +315,7 @@ static func _decode_skill_snapshot(data: PackedByteArray, offset: int) -> Array:
 	offset += 2
 	if offset + name_len > data.size():
 		return [null, -1]
-	s.skill_name = data.slice(offset, offset + name_len).get_string_from_utf8()
+	s.skill_name = TextDecode.wire(data.slice(offset, offset + name_len))
 	offset += name_len
 
 	if offset + 13 > data.size():
@@ -340,7 +340,7 @@ static func decode_list_result(data: PackedByteArray) -> SkillListResult:
 		return result
 	var offset := 2 + error_len
 	if error_len > 0:
-		result.error = data.slice(2, offset).get_string_from_utf8()
+		result.error = TextDecode.wire(data.slice(2, offset))
 		return result
 
 	if offset + 2 > data.size():
@@ -382,7 +382,7 @@ static func decode_state_result(data: PackedByteArray) -> SkillState:
 		return s
 	var offset := 2 + error_len
 	if error_len > 0:
-		s.error = data.slice(2, offset).get_string_from_utf8()
+		s.error = TextDecode.wire(data.slice(2, offset))
 		return s
 	if offset + 10 > data.size():
 		s.error = "truncated state header"
@@ -434,7 +434,7 @@ static func decode_raise_mastery_result(data: PackedByteArray) -> RaiseMasteryRe
 		return r
 	var offset := 2 + error_len
 	if error_len > 0:
-		r.error = data.slice(2, offset).get_string_from_utf8()
+		r.error = TextDecode.wire(data.slice(2, offset))
 	if offset + 16 > data.size():
 		if r.error == "":
 			r.error = "truncated raise result"

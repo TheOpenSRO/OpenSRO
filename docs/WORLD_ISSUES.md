@@ -7483,6 +7483,36 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1313 — One place for every text a player sends
+
+**Asked.** Whether UTF-8 everywhere has security implications; then: clean texts, with one central point that always validates, so
+that no text can crash the server, the client, the database or the filter. All OURS.
+
+**Found.** 23 decoders made a string of received bytes on their own, and two of the texts were checked later (READ). PostgreSQL refuses a text that is
+not UTF-8 or holds a zero byte, and the statement fails with it (MEASURED). `encodeStrings` wrote a wrapped length for a text over
+65,535 bytes, which shifts every field after it.
+
+**What.** `internal/wiretext`. `String` is the only way from received bytes to a text: ASCII passes without a copy, everything else
+loses what is not UTF-8, control characters but tab and line ends, invisible and direction-forcing characters, blank Hangul
+letters, non-characters, and marks beyond six in a row. Joiners and direction marks stay (Arabic, Hebrew and emoji need them).
+`Line` also makes line ends spaces: chat (cut at 300 characters), stall, party and custom titles.
+
+**Refused, not cleaned.** A login's or a registration's name and a GM's command. A filter in front of the server compares names and
+commands with its own lists; a name the server quietly cleaned would be another name there. A password stays as it was sent.
+
+**Kept that way.** `wiretext.TestEveryDecoderReadsItsTextsHere` reads every package that decodes messages and fails on a string made
+of received bytes elsewhere, unless it is listed with its reason. In the client `text_decode_lint_test.gd` does the same for
+`TextDecode.wire`.
+
+**The database.** Every query of every pool passes the metrics driver's `CheckNamedValue`; there `wiretext.ForDatabase` repairs what
+came some other way, and logs it. **The filter.** OpenFilter v0.3.9 reads chat by the same rule, so a banned word with an invisible
+character in it is still that word.
+
+**Tests.** 50,000 random texts; languages that must pass unchanged; logins, commands, chat and stall texts over the wire; three kinds
+of statement on a real database; the client's twin.
+
+**OPEN.** Names stay `[0-9A-Za-z_]` without a word list. Names in other scripts would need a rule against look-alike letters first.
+
 ## Round 1311 — NPCs of the server owner's own
 
 **Asked.** Work on what FEATURES.md lacks. This closes "Custom NPCs", until now only the built-in Test Items NPC. All OURS.

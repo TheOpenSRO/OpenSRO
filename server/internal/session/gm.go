@@ -14,6 +14,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gm"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/metrics"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/wiretext"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
 
@@ -53,7 +54,10 @@ func (r *GMCommandRequest) Encode() []byte {
 }
 
 func DecodeGMCommandRequest(data []byte) (*GMCommandRequest, error) {
-	fields, rest, err := decodeStringsPrefix(data, 2)
+	fields, rest, err := decodeRawStrings(data, 2)
+	if err == nil && !(wiretext.IsClean(fields[0]) && wiretext.IsClean(fields[1])) {
+		err = errHiddenText
+	}
 	if err != nil {
 		return nil, fmt.Errorf("session: decoding GMCommandRequest: %w", err)
 	}

@@ -109,7 +109,7 @@ class Data:
 	var error := ""
 
 static func _str(r: NpcSpawnNet.Reader) -> String:
-	return r.bytes(r.u16()).get_string_from_utf8()
+	return TextDecode.wire(r.bytes(r.u16()))
 
 ## Reads the bag block: u8 size, then [u8 n, n x (u8 slot, item record)].
 static func _read_bag(data: PackedByteArray, r: NpcSpawnNet.Reader, into: Dictionary) -> int:

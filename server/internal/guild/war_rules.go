@@ -3,6 +3,8 @@ package guild
 import (
 	"encoding/binary"
 	"time"
+
+	"github.com/TheOpenSRO/OpenSRO/server/internal/wiretext"
 )
 
 // Round 844 (lane V): the whole war, READ in SR_GameServer.exe (s:) and
@@ -333,7 +335,7 @@ func DecodeWarDeclaration(data []byte) (WarDeclaration, bool) {
 	if len(data) < 2+n+10 {
 		return d, false
 	}
-	d.Target = string(data[2 : 2+n])
+	d.Target = wiretext.String(data[2 : 2+n])
 	r := data[2+n:]
 	d.Type = r[0]
 	d.Period = binary.LittleEndian.Uint32(r[1:])

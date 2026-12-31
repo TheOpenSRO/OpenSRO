@@ -368,7 +368,7 @@ class Reader:
 		var n := u16()
 		if not _take(n):
 			return ""
-		var s := data.slice(pos, pos + n).get_string_from_utf8()
+		var s := TextDecode.wire(data.slice(pos, pos + n))
 		pos += n
 		return s
 

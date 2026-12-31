@@ -3,6 +3,8 @@ package jobs
 import (
 	"encoding/binary"
 	"errors"
+
+	"github.com/TheOpenSRO/OpenSRO/server/internal/wiretext"
 )
 
 // The job guild's messages (READ both sides; docs/protocol/jobs.md "The job
@@ -74,7 +76,7 @@ func DecodeRequest(op uint16, b []byte) (Request, error) {
 		if len(b) < 3+n {
 			return r, ErrShort
 		}
-		r.Alias = string(b[3 : 3+n])
+		r.Alias = wiretext.String(b[3 : 3+n])
 	case OpRanking:
 		if len(b) < 2 {
 			return r, ErrShort

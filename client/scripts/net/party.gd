@@ -258,7 +258,7 @@ class Reader:
 		if not _need(n):
 			return ""
 		pos += n
-		return data.slice(pos - n, pos).get_string_from_utf8()
+		return TextDecode.wire(data.slice(pos - n, pos))
 
 	func done() -> bool:
 		return not bad and pos == data.size()

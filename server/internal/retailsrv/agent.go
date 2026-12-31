@@ -13,6 +13,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/retailgw"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/session"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/wiretext"
 )
 
 // agentCodec is the agent's framing (READ): every 0xA103 encrypted
@@ -72,6 +73,9 @@ func DecodeAgentLogin(b []byte) (*AgentLogin, error) {
 		}
 		*dst = string(b[2 : 2+n])
 		b = b[2+n:]
+	}
+	if !wiretext.IsClean(a.ID) {
+		return nil, errors.New("0x6103: the id holds a character that is not text")
 	}
 	if len(b) != 7 {
 		return nil, fmt.Errorf("0x6103: %d bytes where the content id and six bytes end it", len(b))

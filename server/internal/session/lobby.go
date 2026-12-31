@@ -19,6 +19,8 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+
+	"github.com/TheOpenSRO/OpenSRO/server/internal/wiretext"
 )
 
 // The lobby opcodes (READ: ShardManager registers 0x7001 -> 0x40e2c0 and
@@ -475,7 +477,7 @@ func (r *lobbyReader) u64() uint64 {
 func (r *lobbyReader) str() string {
 	n := int(r.u16())
 	if v := r.take(n); v != nil {
-		return string(v)
+		return wiretext.String(v)
 	}
 	return ""
 }

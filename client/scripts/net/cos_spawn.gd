@@ -141,13 +141,13 @@ static func read_record(r: NpcSpawnNet.Reader, kind: int) -> Record:
 		return null
 	rec.flags = r.u8()
 	if rec.flags & NpcSpawnNet.FLAG_NAME:
-		rec.name = r.bytes(r.u16()).get_string_from_utf8()
+		rec.name = TextDecode.wire(r.bytes(r.u16()))
 	if rec.flags & NpcSpawnNet.FLAG_INTERACTIONS:
 		r.bytes(r.u8())
 	if kind == KIND_GROWTH or kind == KIND_ABILITY:
-		rec.name = r.bytes(r.u16()).get_string_from_utf8()
+		rec.name = TextDecode.wire(r.bytes(r.u16()))
 	if kind >= KIND_TRANSPORT and kind <= 6:
-		rec.owner_name = r.bytes(r.u16()).get_string_from_utf8()
+		rec.owner_name = TextDecode.wire(r.bytes(r.u16()))
 	if kind >= KIND_TRANSPORT and kind <= KIND_SOLDIER:
 		rec.owner_job = r.u8()
 	if kind == KIND_TRANSPORT or kind == KIND_GROWTH or kind == KIND_SOLDIER:

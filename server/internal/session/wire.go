@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"math"
+
+	"github.com/TheOpenSRO/OpenSRO/server/internal/wiretext"
 )
 
 // This file holds payload encoding helpers shared across this package's
@@ -42,10 +44,7 @@ func decodeOKReason(data []byte) (ok bool, reason string, err error) {
 func encodeStrings(fields ...string) []byte {
 	var out []byte
 	for _, f := range fields {
-		lenBuf := make([]byte, 2)
-		binary.LittleEndian.PutUint16(lenBuf, uint16(len(f)))
-		out = append(out, lenBuf...)
-		out = append(out, f...)
+		out = wiretext.Append(out, f)
 	}
 	return out
 }
@@ -114,8 +113,27 @@ func decodeFloat32(data []byte) (v float32, rest []byte, err error) {
 // decodeStringsPrefix parses count length-prefixed strings from the front
 // of data and returns them along with whatever bytes remain — for payloads
 // that have more structure after the strings (e.g. CharacterListResult's
-// name count + names, which follow a single Error string).
+// name count + names, which follow a single Error string). The strings are
+// cleaned (package wiretext).
 func decodeStringsPrefix(data []byte, count int) (fields []string, rest []byte, err error) {
+	if fields, rest, err = decodeRawStrings(data, count); err != nil {
+		return nil, nil, err
+	}
+	for i, f := range fields {
+		fields[i] = wiretext.Clean(f)
+	}
+	return fields, rest, nil
+}
+
+// errHiddenText refuses a name or command that decides about rights and holds
+// what wiretext takes out: a filter in front of the server, with its own list
+// of names and commands, read something else than the server would.
+var errHiddenText = errors.New("a character that is not text")
+
+// decodeRawStrings is decodeStringsPrefix with the strings as they were sent:
+// for a password, which is only ever hashed, and for what is refused rather
+// than cleaned.
+func decodeRawStrings(data []byte, count int) (fields []string, rest []byte, err error) {
 	out := make([]string, 0, count)
 	for i := 0; i < count; i++ {
 		if len(data) < 2 {

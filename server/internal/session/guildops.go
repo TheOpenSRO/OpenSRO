@@ -16,6 +16,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/guildstorage"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/party"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/wiretext"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
 
@@ -145,7 +146,7 @@ func handleRetailGuildCreate(ctx context.Context, sess *gateway.Session, p *prot
 	if len(p.Data) < 6+n {
 		return nil
 	}
-	name := string(p.Data[6 : 6+n])
+	name := wiretext.String(p.Data[6 : 6+n])
 	e, ok := d.hub.EntityBySession(sess.ID())
 	if !ok {
 		return nil
@@ -331,7 +332,7 @@ func handleGuildExpel(ctx context.Context, sess *gateway.Session, p *proto.Packe
 	if len(p.Data) < 2+n {
 		return nil
 	}
-	name := string(p.Data[2 : 2+n])
+	name := wiretext.String(p.Data[2 : 2+n])
 	e, ok := d.hub.EntityBySession(sess.ID())
 	if !ok {
 		return nil

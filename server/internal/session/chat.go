@@ -15,6 +15,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/party"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/wiretext"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
 
@@ -118,7 +119,7 @@ func DecodeChatSendRequest(data []byte) (*ChatSendRequest, error) {
 	if err != nil {
 		return nil, fmt.Errorf("session: decoding ChatSendRequest: %w", err)
 	}
-	return &ChatSendRequest{Type: data[0], Index: data[1], Target: fields[0], Message: fields[1]}, nil
+	return &ChatSendRequest{Type: data[0], Index: data[1], Target: fields[0], Message: chatLine(fields[1])}, nil
 }
 
 // ChatUpdate is OpChatUpdate: one line for the receiver's chat. Sender is ""
@@ -253,8 +254,14 @@ func DecodeChatGlobalRequest(data []byte) (*ChatGlobalRequest, error) {
 	if err != nil {
 		return nil, fmt.Errorf("session: decoding ChatGlobalRequest: %w", err)
 	}
-	return &ChatGlobalRequest{InventorySlot: int32(slot), Message: fields[0]}, nil
+	return &ChatGlobalRequest{InventorySlot: int32(slot), Message: chatLine(fields[0])}, nil
 }
+
+// chatMaxRunes is the longest line taken from a client, in characters (OURS):
+// the chat box lets a player type 100. One line goes to everybody near.
+const chatMaxRunes = 300
+
+func chatLine(s string) string { return wiretext.CutRunes(wiretext.Line(s), chatMaxRunes) }
 
 // ChatDeps are what the chat channels reach. Any may be nil: a channel whose
 // group store is missing answers as if the sender were in no such group.

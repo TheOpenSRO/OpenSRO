@@ -16,7 +16,7 @@ static func name_head(data: PackedByteArray) -> Array:
 	var n := int(data.decode_u16(0))
 	if data.size() < 2 + n:
 		return []
-	return [data.slice(2, 2 + n).get_string_from_utf8(), 2 + n]
+	return [TextDecode.wire(data.slice(2, 2 + n)), 2 + n]
 
 ## name_head when exactly `tail` bytes follow the name; [] otherwise.
 static func named(data: PackedByteArray, tail: int) -> Array:

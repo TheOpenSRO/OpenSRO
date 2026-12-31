@@ -66,7 +66,7 @@ static func decode_move_result(data: PackedByteArray) -> MoveResult:
 	if 3 + reason_len > data.size():
 		result.error = "declared reason length %d exceeds remaining bytes" % reason_len
 		return result
-	result.reason = data.slice(3, 3 + reason_len).get_string_from_utf8()
+	result.reason = TextDecode.wire(data.slice(3, 3 + reason_len))
 	return result
 
 ## The list result is the inventory list shape.
@@ -112,7 +112,7 @@ static func decode_gold_result(data: PackedByteArray) -> GoldResult:
 	if offset > data.size():
 		result.error = "declared reason length %d exceeds remaining bytes" % reason_len
 		return result
-	result.reason = data.slice(3, offset).get_string_from_utf8()
+	result.reason = TextDecode.wire(data.slice(3, offset))
 	if offset + 16 <= data.size():
 		result.carried = data.decode_s64(offset)
 		result.stored = data.decode_s64(offset + 8)

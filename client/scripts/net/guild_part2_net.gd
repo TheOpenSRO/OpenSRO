@@ -244,7 +244,7 @@ func _history(data: PackedByteArray) -> void:
 		at += 6
 		if at + ln + 5 > data.size():
 			break
-		var who := data.slice(at, at + ln).get_string_from_utf8()
+		var who := TextDecode.wire(data.slice(at, at + ln))
 		at += ln
 		var gp := data.decode_u32(at)
 		var k := data[at + 4]

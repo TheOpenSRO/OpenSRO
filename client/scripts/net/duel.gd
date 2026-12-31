@@ -79,7 +79,7 @@ static func decode_invite(data: PackedByteArray) -> Invite:
 	if 2 + name_len > data.size():
 		return null
 	var invite := Invite.new()
-	invite.challenger_name = data.slice(2, 2 + name_len).get_string_from_utf8()
+	invite.challenger_name = TextDecode.wire(data.slice(2, 2 + name_len))
 	return invite
 
 ## Decodes an OpDuelStarted payload.
@@ -90,7 +90,7 @@ static func decode_started(data: PackedByteArray) -> Started:
 	if 2 + name_len > data.size():
 		return null
 	var started := Started.new()
-	started.opponent_name = data.slice(2, 2 + name_len).get_string_from_utf8()
+	started.opponent_name = TextDecode.wire(data.slice(2, 2 + name_len))
 	return started
 
 ## Decodes an OpDuelDeclined payload.
@@ -101,7 +101,7 @@ static func decode_declined(data: PackedByteArray) -> Declined:
 	if 2 + name_len > data.size():
 		return null
 	var declined := Declined.new()
-	declined.target_name = data.slice(2, 2 + name_len).get_string_from_utf8()
+	declined.target_name = TextDecode.wire(data.slice(2, 2 + name_len))
 	return declined
 
 ## Decodes an OpDuelAttackResult payload.
@@ -116,7 +116,7 @@ static func decode_attack_result(data: PackedByteArray) -> AttackResult:
 	if offset > data.size():
 		result.error = "truncated error field"
 		return result
-	result.error = data.slice(2, offset).get_string_from_utf8()
+	result.error = TextDecode.wire(data.slice(2, offset))
 	if result.error != "":
 		return result
 
@@ -145,5 +145,5 @@ static func decode_ended(data: PackedByteArray) -> Ended:
 	if 2 + name_len > data.size():
 		return null
 	var ended := Ended.new()
-	ended.winner_name = data.slice(2, 2 + name_len).get_string_from_utf8()
+	ended.winner_name = TextDecode.wire(data.slice(2, 2 + name_len))
 	return ended

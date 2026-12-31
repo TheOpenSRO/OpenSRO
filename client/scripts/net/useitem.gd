@@ -153,7 +153,7 @@ static func decode_reverse_saved(data: PackedByteArray) -> Dictionary:
 	if data.size() < at + 1:
 		return {}
 	var out := {"ok": data[0] != 0, "registered": data[1] != 0,
-		"reason": data.slice(4, at).get_string_from_utf8(), "slots": []}
+		"reason": TextDecode.wire(data.slice(4, at)), "slots": []}
 	var n := data[at]
 	at += 1
 	if data.size() < at + n * 16:
@@ -209,7 +209,7 @@ static func decode_result(data: PackedByteArray) -> Result:
 	if offset > data.size():
 		res.error = "truncated error field"
 		return res
-	res.error = data.slice(2, offset).get_string_from_utf8()
+	res.error = TextDecode.wire(data.slice(2, offset))
 	if offset + 28 > data.size():
 		return res
 	res.hp = data.decode_s32(offset)

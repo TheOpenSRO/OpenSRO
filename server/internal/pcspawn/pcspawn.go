@@ -14,6 +14,8 @@ import (
 	"encoding/binary"
 	"fmt"
 	"math"
+
+	"github.com/TheOpenSRO/OpenSRO/server/internal/wiretext"
 )
 
 // JobStateNone is the job state of a character wearing no job suit in equip
@@ -318,7 +320,7 @@ func (r *reader) u32() uint32 {
 	return 0
 }
 func (r *reader) f32() float32 { return math.Float32frombits(r.u32()) }
-func (r *reader) str() string  { return string(r.take(int(r.u16()))) }
+func (r *reader) str() string  { return wiretext.String(r.take(int(r.u16()))) }
 
 // Types answers what the client's own item table says of a RefItemID, which
 // is what its reader decides two things by: whether a plus byte follows an

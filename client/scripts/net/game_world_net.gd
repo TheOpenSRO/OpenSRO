@@ -349,7 +349,7 @@ static func decode_timers_reset(data: PackedByteArray) -> Dictionary:
 	var at := 3 + n
 	if at > data.size():
 		return {}
-	var out := {"status": int(data[0]), "text": data.slice(3, at).get_string_from_utf8()}
+	var out := {"status": int(data[0]), "text": TextDecode.wire(data.slice(3, at))}
 	for key in ["cool_groups", "world_groups"]:
 		if at + 1 > data.size():
 			return {}

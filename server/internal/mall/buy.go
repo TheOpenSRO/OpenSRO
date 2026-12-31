@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/wiretext"
 )
 
 // The buy on the retail wire (item_mall_wire.md §1, §3; READ):
@@ -79,7 +80,7 @@ func DecodeBuy(b []byte) (BuyRequest, error) {
 	if len(b) < n+14 {
 		return r, ErrShort
 	}
-	r.Code = string(b[:n])
+	r.Code = wiretext.String(b[:n])
 	b = b[n:]
 	r.Quantity = binary.LittleEndian.Uint16(b)
 	r.Points = binary.LittleEndian.Uint64(b[2:])

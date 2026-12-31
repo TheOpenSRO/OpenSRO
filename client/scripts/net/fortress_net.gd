@@ -230,7 +230,7 @@ class Cursor:
 		if not has(n):
 			return ""
 		at += n
-		return data.slice(at - n, at).get_string_from_utf8()
+		return TextDecode.wire(data.slice(at - n, at))
 
 func _row(c: Cursor) -> Dictionary:
 	var row := {"guild": c.text(), "guild_id": c.u32(), "master": c.text(), "notice": c.text()}

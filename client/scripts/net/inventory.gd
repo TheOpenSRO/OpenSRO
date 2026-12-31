@@ -99,7 +99,7 @@ static func decode_list_result(data: PackedByteArray) -> ListResult:
 	if offset > data.size():
 		result.error = "truncated error field"
 		return result
-	result.error = data.slice(2, offset).get_string_from_utf8()
+	result.error = TextDecode.wire(data.slice(2, offset))
 
 	if offset + 2 > data.size():
 		result.error = "truncated slot count"

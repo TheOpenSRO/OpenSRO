@@ -26,6 +26,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/guild"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/skill"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/wiretext"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
 
@@ -101,7 +102,7 @@ func readStr(b []byte) (string, []byte, bool) {
 	if len(b) < 2+n {
 		return "", nil, false
 	}
-	return string(b[2 : 2+n]), b[2+n:], true
+	return wiretext.String(b[2 : 2+n]), b[2+n:], true
 }
 
 // --- the notice (0x70F9) -----------------------------------------------------

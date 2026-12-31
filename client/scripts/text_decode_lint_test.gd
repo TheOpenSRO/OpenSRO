@@ -18,7 +18,7 @@ func _check(cond: bool, msg: String) -> void:
 		print("FAIL " + msg)
 		_failures += 1
 
-static func bare_decodes(src: String) -> PackedInt32Array:
+static func bare_decodes(src: String, call: String = "get_string_from_utf16(") -> PackedInt32Array:
 	var out := PackedInt32Array()
 	var lines := src.split("\n")
 	for i in range(lines.size()):
@@ -29,7 +29,7 @@ static func bare_decodes(src: String) -> PackedInt32Array:
 		if h >= 0:
 			code = line.substr(0, h)
 			note = line.substr(h)
-		if code.find("get_string_from_utf16(") >= 0 and note.find("text-decode:") < 0:
+		if code.find(call) >= 0 and note.find("text-decode:") < 0:
 			out.append(i + 1)
 	return out
 
@@ -62,6 +62,17 @@ func _initialize() -> void:
 	_check(bad == 0, "no bare get_string_from_utf16 (%d found)" % bad)
 	_check(FileAccess.get_file_as_string("res://scripts/npc/npc_table_reader.gd").find("TextDecode.utf16(raw)") >= 0,
 		"NpcTableReader._lines decodes through TextDecode")
+	# Round 1313: a message's text goes through TextDecode.wire.
+	_check(bare_decodes("\tvar n := d.slice(2).get_string_from_utf8()", "get_string_from_utf8(").size() == 1, "detector flags a bare UTF-8 decode")
+	var nets: Array = ["res://scripts/bot/bot_bridge_proto.gd", "res://scripts/text_decode.gd"]
+	_scripts("res://scripts/net", nets)
+	var bare := 0
+	for path in nets:
+		for ln in bare_decodes(FileAccess.get_file_as_string(path), "get_string_from_utf8("):
+			print("  bare UTF-8 decode: %s:%d" % [path, ln])
+			bare += 1
+	_check(nets.size() > 60, "scanned %d network scripts" % nets.size())
+	_check(bare == 0, "no network script decodes UTF-8 itself (%d found)" % bare)
 	if _failures == 0:
 		print("ALL PASS")
 	else:

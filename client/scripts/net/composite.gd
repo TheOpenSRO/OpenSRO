@@ -135,7 +135,7 @@ static func decode_use_result(data: PackedByteArray) -> UseResult:
 	if off + 17 > data.size():
 		r.error = "truncated"
 		return r
-	r.error = data.slice(2, off).get_string_from_utf8()
+	r.error = TextDecode.wire(data.slice(2, off))
 	r.item_id = data.decode_s64(off)
 	r.remaining = data.decode_s32(off + 8)
 	r.berserk_gauge = data.decode_s32(off + 12)

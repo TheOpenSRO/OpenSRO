@@ -95,7 +95,7 @@ static func decode(data: PackedByteArray) -> Dictionary:
 	var text := func() -> String:
 		var n: int = u16.call()
 		var b: PackedByteArray = take.call(n)
-		return b.get_string_from_utf8()
+		return TextDecode.wire(b)
 	var out := {"uid": u32.call(), "greeting": text.call(), "lines": []}
 	var nlines: int = u8.call()
 	for _i in range(nlines):
@@ -194,7 +194,7 @@ static func decode_actions(data: PackedByteArray) -> Dictionary:
 			at += 2
 			if at + ln > data.size():
 				return {}
-			texts.append(data.slice(at, at + ln).get_string_from_utf8())
+			texts.append(TextDecode.wire(data.slice(at, at + ln)))
 			at += ln
 		actions.append({"id": id, "label": String(texts[0]), "confirm": String(texts[1])})
 	if at != data.size():

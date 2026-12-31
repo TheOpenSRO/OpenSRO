@@ -125,7 +125,7 @@ static func _decode_member(data: PackedByteArray, offset: int) -> Array:
 	offset += 2
 	if offset + name_len > data.size():
 		return [null, -1]
-	m.member_name = data.slice(offset, offset + name_len).get_string_from_utf8()
+	m.member_name = TextDecode.wire(data.slice(offset, offset + name_len))
 	offset += name_len
 
 	if offset + 4 > data.size():
@@ -147,7 +147,7 @@ static func decode_result(data: PackedByteArray) -> Result:
 	if offset > data.size():
 		result.error = "truncated error field"
 		return result
-	result.error = data.slice(2, offset).get_string_from_utf8()
+	result.error = TextDecode.wire(data.slice(2, offset))
 	if result.error != "":
 		return result
 
@@ -165,7 +165,7 @@ static func decode_result(data: PackedByteArray) -> Result:
 	if offset + name_len > data.size():
 		result.error = "truncated guild name"
 		return result
-	result.guild_name = data.slice(offset, offset + name_len).get_string_from_utf8()
+	result.guild_name = TextDecode.wire(data.slice(offset, offset + name_len))
 	offset += name_len
 
 	if offset + 8 > data.size():
@@ -204,7 +204,7 @@ static func decode_points_result(data: PackedByteArray) -> PointsResult:
 	if offset > data.size():
 		result.error = "truncated error field"
 		return result
-	result.error = data.slice(2, offset).get_string_from_utf8()
+	result.error = TextDecode.wire(data.slice(2, offset))
 	if result.error != "":
 		return result
 
@@ -232,7 +232,7 @@ static func decode_points_result(data: PackedByteArray) -> PointsResult:
 			result.error = "truncated member %d" % i
 			return result
 		var m := PointsMember.new()
-		m.member_name = data.slice(offset, offset + name_len).get_string_from_utf8()
+		m.member_name = TextDecode.wire(data.slice(offset, offset + name_len))
 		offset += name_len
 		m.gp_donation = data.decode_s64(offset)
 		offset += 8
@@ -255,7 +255,7 @@ static func decode_level_result(data: PackedByteArray) -> LevelResult:
 	if offset + 2 > data.size():
 		result.error = "truncated error field"
 		return result
-	result.error = data.slice(2, offset).get_string_from_utf8()
+	result.error = TextDecode.wire(data.slice(2, offset))
 	result.code = data.decode_u16(offset)
 	offset += 2
 	if result.error != "":

@@ -167,7 +167,7 @@ static func _decode_string(data: PackedByteArray, offset: int) -> Array:
 	var n := data.decode_u16(offset)
 	if offset + 2 + n > data.size():
 		return ["", -1]
-	return [data.slice(offset + 2, offset + 2 + n).get_string_from_utf8(), offset + 2 + n]
+	return [TextDecode.wire(data.slice(offset + 2, offset + 2 + n)), offset + 2 + n]
 
 static func decode_list_result(data: PackedByteArray) -> ListResult:
 	var result := ListResult.new()

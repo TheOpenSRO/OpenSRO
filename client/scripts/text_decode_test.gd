@@ -111,6 +111,31 @@ func _initialize() -> void:
 		_check(_codes(NpcTableReader._lines(table)[0]) == [0x31, 0x09, 0xFFFD, 0x41, 0x09, 0x32],
 			"the GDScript reader's first line reads the lone lead as U+FFFD")
 
+	# Round 1313: a message's text, the same rule as server/internal/wiretext.
+	for s in ["", "hello, world", "two\nlines\tand a tab", "안녕하세요", "مُحَمَّدٌ رَسُولٌ", "Straße ğüş", "👩‍👧 ❤️", "%s [b]x[/b]"]:
+		_check(TextDecode.wire(s.to_utf8_buffer()) == s, "passes unchanged: %s" % s.replace("\n", " "))
+	var dirty := {
+		"ad" + char(0x200b) + "min": "admin",
+		char(0x202e) + "gnp.exe": "gnp.exe",
+		char(0x2066) + "a" + char(0x2069) + char(0xfeff) + "b": "ab",
+		char(0x3164) + char(0x115f): "",
+		"a" + char(1) + "b" + char(0x7f) + char(0x85) + "c" + char(0xe0041): "abc",
+	}
+	for s in dirty:
+		_check(TextDecode.wire(s.to_utf8_buffer()) == dirty[s], "cleaned to '%s'" % dirty[s])
+	var tower := "a"
+	for i in range(400):
+		tower += char(0x301) + char(0x200d)
+	_check(TextDecode.wire((tower + "b").to_utf8_buffer()).length() == 8, "a tower of accents keeps six")
+	var broken := 0
+	for i in range(300):
+		var d := PackedByteArray()
+		for k in range(rng.randi() % 24):
+			d.append(rng.randi() & 0xFF)
+		if TextDecode.wire(d).length() > d.size():
+			broken += 1
+	_check(broken == 0, "300 texts of random bytes come out no longer (%d)" % broken)
+
 	if _failures == 0:
 		print("ALL PASS")
 	else:

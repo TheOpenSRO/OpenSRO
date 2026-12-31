@@ -208,7 +208,7 @@ class Cursor:
 	func text() -> String:
 		var n := u16()
 		var i := _take(n)
-		return data.slice(i, i + n).get_string_from_utf8() if i >= 0 else ""
+		return TextDecode.wire(data.slice(i, i + n)) if i >= 0 else ""
 
 	func item() -> ItemInstance:
 		if bad:

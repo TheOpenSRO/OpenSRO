@@ -101,7 +101,7 @@ static func decode_open_result(data: PackedByteArray) -> Dictionary:
 	if int(out.code) == CODE_IN_USE and data.size() >= 5:
 		var n := data.decode_u16(3)
 		if data.size() >= 5 + n:
-			out.name = data.slice(5, 5 + n).get_string_from_utf8()
+			out.name = TextDecode.wire(data.slice(5, 5 + n))
 	return out
 
 ## 0xB251 / 0xB252: {"ok": true} or {"ok": false, "code"} ({} malformed).

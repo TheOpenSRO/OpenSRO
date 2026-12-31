@@ -69,7 +69,7 @@ static func decode(data: PackedByteArray) -> Notice:
 	var name_len := data.decode_u16(6)
 	if 8 + name_len != data.size():
 		return null
-	n.killer = data.slice(8, 8 + name_len).get_string_from_utf8()
+	n.killer = TextDecode.wire(data.slice(8, 8 + name_len))
 	return n
 
 ## The line 0x874ea0 shows for `n`. `name_key` is the monster's SN_ key

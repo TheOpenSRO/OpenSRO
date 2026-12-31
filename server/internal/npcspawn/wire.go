@@ -16,6 +16,8 @@ import (
 	"encoding/binary"
 	"fmt"
 	"math"
+
+	"github.com/TheOpenSRO/OpenSRO/server/internal/wiretext"
 )
 
 // The retail opcodes (READ: the client's handler table, docs/protocol/
@@ -296,7 +298,7 @@ func DecodeRecord(b []byte) (Decoded, []byte, error) {
 	d.Flags = r.u8()
 	if d.Flags&FlagName != 0 {
 		n := int(r.u16())
-		d.Name = string(r.take(n))
+		d.Name = wiretext.String(r.take(n))
 	}
 	if d.Flags&FlagInteractions != 0 {
 		n := int(r.u8())

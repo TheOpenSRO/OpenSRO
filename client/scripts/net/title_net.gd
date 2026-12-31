@@ -125,4 +125,4 @@ static func decode_custom_title(d: PackedByteArray) -> Dictionary:
 	var n := d.decode_u16(4)
 	if 6 + n > d.size():
 		return {}
-	return {"uid": d.decode_u32(0), "text": d.slice(6, 6 + n).get_string_from_utf8()}
+	return {"uid": d.decode_u32(0), "text": TextDecode.wire(d.slice(6, 6 + n))}

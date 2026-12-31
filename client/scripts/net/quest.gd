@@ -175,7 +175,7 @@ class Cursor:
 		if not need(n):
 			return ""
 		at += n
-		return data.slice(at - n, at).get_string_from_utf8()
+		return TextDecode.wire(data.slice(at - n, at))
 
 static func _read_view(c: Cursor) -> View:
 	var v := View.new()

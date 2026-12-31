@@ -11,6 +11,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/siege"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/wiretext"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
 
@@ -242,7 +243,7 @@ func handleCOSName(ctx context.Context, sess *gateway.Session, owner int64, data
 	if n == 0 || n > cos.MaxNameLength || len(data) < 6+n {
 		return cosReply(sess, cos.OpCOSNameAck, cos.ErrRideGeneric)
 	}
-	name := string(data[6 : 6+n])
+	name := wiretext.String(data[6 : 6+n])
 	if !cos.ValidPetName(name) {
 		return cosReply(sess, cos.OpCOSNameAck, cos.ErrPetNameNotAllowed)
 	}

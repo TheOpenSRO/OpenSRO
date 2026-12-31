@@ -75,6 +75,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/stall"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/trade"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/wiretext"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
 
@@ -243,7 +244,7 @@ func stallReadString(b []byte) (string, []byte, bool) {
 	if len(b) < 2+n {
 		return "", nil, false
 	}
-	return string(b[2 : 2+n]), b[2+n:], true
+	return wiretext.String(b[2 : 2+n]), b[2+n:], true
 }
 
 // EncodeStallAppear is 0x30B8.
@@ -785,6 +786,7 @@ func (d *StallDeps) applyUpdate(ctx context.Context, s *stall.Stall, kind byte, 
 		return 1, stallAppendString(ok, msg)
 	case StallUpdateRename: // s:0x472eb7: {str}
 		name, _, okStr := stallReadString(b)
+		name = wiretext.Line(name)
 		if !okStr {
 			return StallErrOperation, nil
 		}

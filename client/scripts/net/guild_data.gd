@@ -384,7 +384,7 @@ class _Reader:
 		if not need(n):
 			return ""
 		at += n
-		return d.slice(at - n, at).get_string_from_utf8()
+		return TextDecode.wire(d.slice(at - n, at))
 
 ## Parses a block (FUN_009965e0's order); false, the record unchanged, for a
 ## short one.

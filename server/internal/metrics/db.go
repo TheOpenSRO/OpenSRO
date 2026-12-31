@@ -5,7 +5,9 @@ import (
 	"database/sql"
 	"database/sql/driver"
 	"errors"
+	"log/slog"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -13,6 +15,8 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/collectors"
+
+	"github.com/TheOpenSRO/OpenSRO/server/internal/wiretext"
 )
 
 // The database's families. Every statement the stores run goes through one
@@ -255,6 +259,7 @@ func (c *conn_) IsValid() bool {
 }
 
 func (c *conn_) CheckNamedValue(nv *driver.NamedValue) error {
+	nv.Value = textFor(nv.Value)
 	if ch, ok := c.Conn.(driver.NamedValueChecker); ok {
 		return ch.CheckNamedValue(nv)
 	}
@@ -303,10 +308,50 @@ func (s *stmt_) QueryContext(ctx context.Context, args []driver.NamedValue) (dri
 }
 
 func (s *stmt_) CheckNamedValue(nv *driver.NamedValue) error {
+	nv.Value = textFor(nv.Value)
 	if ch, ok := s.Stmt.(driver.NamedValueChecker); ok {
 		return ch.CheckNamedValue(nv)
 	}
 	return driver.ErrSkip
+}
+
+// textFor is a query's argument with its text as PostgreSQL takes it
+// (wiretext.ForDatabase): one that is not UTF-8, or holds a zero byte, would
+// fail the whole statement and with it whatever was being saved. Every query
+// of every pool passes here.
+func textFor(v any) any {
+	switch t := v.(type) {
+	case string:
+		return repaired(t)
+	case *string:
+		if t != nil {
+			if s := repaired(*t); s != *t {
+				return &s
+			}
+		}
+	case sql.NullString:
+		t.String = repaired(t.String)
+		return t
+	case []string:
+		for i, s := range t {
+			if repaired(s) != s {
+				out := slices.Clone(t)
+				for k := i; k < len(out); k++ {
+					out[k] = repaired(out[k])
+				}
+				return out
+			}
+		}
+	}
+	return v
+}
+
+func repaired(s string) string {
+	out := wiretext.ForDatabase(s)
+	if out != s {
+		slog.Warn("a text was no text: repaired before the database", "bytes", len(s), "kept", len(out))
+	}
+	return out
 }
 
 func namedToValues(args []driver.NamedValue) ([]driver.Value, error) {

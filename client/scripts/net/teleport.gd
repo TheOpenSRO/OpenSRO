@@ -125,4 +125,4 @@ static func _decode_string(data: PackedByteArray, offset: int) -> Array:
 	offset += 2
 	if offset + n > data.size():
 		return ["", -1]
-	return [data.slice(offset, offset + n).get_string_from_utf8(), offset + n]
+	return [TextDecode.wire(data.slice(offset, offset + n)), offset + n]

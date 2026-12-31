@@ -146,7 +146,7 @@ class Reader:
 	func text() -> String:
 		var n := u16()
 		var p := _take(n)
-		return data.slice(p, p + n).get_string_from_utf8() if p >= 0 else ""
+		return TextDecode.wire(data.slice(p, p + n)) if p >= 0 else ""
 
 ## One news message, {} when it is short or not known.
 static func decode(data: PackedByteArray) -> Dictionary:

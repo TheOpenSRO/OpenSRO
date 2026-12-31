@@ -250,7 +250,7 @@ static func _decode_entity_snapshot(data: PackedByteArray, offset: int) -> Array
 	offset += 2
 	if offset + name_len > data.size():
 		return [null, -1]
-	snap.char_name = data.slice(offset, offset + name_len).get_string_from_utf8()
+	snap.char_name = TextDecode.wire(data.slice(offset, offset + name_len))
 	offset += name_len
 
 	if offset + 12 > data.size():
@@ -279,7 +279,7 @@ static func _decode_entity_snapshot(data: PackedByteArray, offset: int) -> Array
 	offset += 2
 	if offset + gender_len > data.size():
 		return [null, -1]
-	snap.gender = data.slice(offset, offset + gender_len).get_string_from_utf8()
+	snap.gender = TextDecode.wire(data.slice(offset, offset + gender_len))
 	offset += gender_len
 
 	return [snap, offset]
@@ -302,7 +302,7 @@ static func decode_enter_world_result(data: PackedByteArray) -> EnterWorldResult
 	if offset + reason_len > data.size():
 		result.error = "truncated reason"
 		return result
-	result.reason = data.slice(offset, offset + reason_len).get_string_from_utf8()
+	result.reason = TextDecode.wire(data.slice(offset, offset + reason_len))
 	offset += reason_len
 
 	if not result.ok:
@@ -316,7 +316,7 @@ static func decode_enter_world_result(data: PackedByteArray) -> EnterWorldResult
 	if offset + zone_len > data.size():
 		result.error = "truncated zone"
 		return result
-	result.zone = data.slice(offset, offset + zone_len).get_string_from_utf8()
+	result.zone = TextDecode.wire(data.slice(offset, offset + zone_len))
 	offset += zone_len
 
 	if offset + 12 > data.size():
@@ -335,7 +335,7 @@ static func decode_enter_world_result(data: PackedByteArray) -> EnterWorldResult
 	if offset + gender_len > data.size():
 		result.error = "truncated gender"
 		return result
-	result.gender = data.slice(offset, offset + gender_len).get_string_from_utf8()
+	result.gender = TextDecode.wire(data.slice(offset, offset + gender_len))
 	offset += gender_len
 
 	if offset + 8 > data.size():
@@ -517,7 +517,7 @@ static func _decode_frame(data: PackedByteArray, offset: int) -> Array:
 	offset += 2
 	if offset + frame_len > data.size():
 		return ["", "truncated frame", offset]
-	return [data.slice(offset, offset + frame_len).get_string_from_utf8(), "", offset + frame_len]
+	return [TextDecode.wire(data.slice(offset, offset + frame_len)), "", offset + frame_len]
 
 ## Decodes an OpEntityEntered broadcast payload (a single EntitySnapshot),
 ## and the heading after it when the server sends one (round 637's review
@@ -710,7 +710,7 @@ static func decode_change_zone_result(data: PackedByteArray) -> ChangeZoneResult
 	if offset + reason_len > data.size():
 		result.error = "truncated reason"
 		return result
-	result.reason = data.slice(offset, offset + reason_len).get_string_from_utf8()
+	result.reason = TextDecode.wire(data.slice(offset, offset + reason_len))
 	offset += reason_len
 
 	if not result.ok:
@@ -724,7 +724,7 @@ static func decode_change_zone_result(data: PackedByteArray) -> ChangeZoneResult
 	if offset + zone_len > data.size():
 		result.error = "truncated zone"
 		return result
-	result.zone = data.slice(offset, offset + zone_len).get_string_from_utf8()
+	result.zone = TextDecode.wire(data.slice(offset, offset + zone_len))
 	offset += zone_len
 
 	if offset + 12 > data.size():
@@ -797,7 +797,7 @@ static func decode_revive_result(data: PackedByteArray) -> ReviveResult:
 	if offset > data.size():
 		result.error = "truncated error field"
 		return result
-	result.error = data.slice(2, offset).get_string_from_utf8()
+	result.error = TextDecode.wire(data.slice(2, offset))
 	if result.error != "":
 		return result
 	if offset + 8 > data.size():

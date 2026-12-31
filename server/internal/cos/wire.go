@@ -4,6 +4,8 @@ import (
 	"encoding/binary"
 	"errors"
 	"math"
+
+	"github.com/TheOpenSRO/OpenSRO/server/internal/wiretext"
 )
 
 // The retail COS messages (round 795; READ from both binaries, the tables
@@ -332,7 +334,7 @@ func ReadItemTail(b []byte, kindOf func(ref uint32) int) (ItemTail, []byte, erro
 		return t, nil, errors.New("cos item: short name")
 	}
 	n := int(binary.LittleEndian.Uint16(b))
-	t.Name, b = string(b[2:2+n]), b[2+n:]
+	t.Name, b = wiretext.String(b[2:2+n]), b[2+n:]
 	if t.TypeID4 == KindAbility {
 		if len(b) < 4 {
 			return t, nil, errors.New("cos item: short rent")

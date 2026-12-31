@@ -100,7 +100,7 @@ static func encode_reward(npc: int, op: int) -> PackedByteArray:
 
 static func _read_string(r: NpcSpawnNet.Reader) -> String:
 	var n := r.u16()
-	return r.bytes(n).get_string_from_utf8()
+	return TextDecode.wire(r.bytes(n))
 
 static func _head(r: NpcSpawnNet.Reader) -> Dictionary:
 	var ok := r.u8() == 1

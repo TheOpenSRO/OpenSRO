@@ -217,4 +217,4 @@ static func _string_at(data: PackedByteArray, at: int) -> Array:
 	var n := int(data.decode_u16(at))
 	if at + 2 + n > data.size():
 		return []
-	return [data.slice(at + 2, at + 2 + n).get_string_from_utf8(), at + 2 + n]
+	return [TextDecode.wire(data.slice(at + 2, at + 2 + n)), at + 2 + n]

@@ -259,7 +259,7 @@ static func read_record(r: NpcSpawnNet.Reader, types: Types) -> Record:
 	if r.u8() != 0 and r.error == "":
 		r.error = "buffs in a player record"
 		return null
-	rec.name = r.bytes(r.u16()).get_string_from_utf8()
+	rec.name = TextDecode.wire(r.bytes(r.u16()))
 	rec.job_kind = r.u8()
 	rec.job_level = r.u8()
 	rec.pvp_state = r.u8()
@@ -272,11 +272,11 @@ static func read_record(r: NpcSpawnNet.Reader, types: Types) -> Record:
 	r.u8() # teleport state
 	var interact := r.u8()
 	rec.trade_rank = r.u8()
-	rec.guild_name = r.bytes(r.u16()).get_string_from_utf8()
+	rec.guild_name = TextDecode.wire(r.bytes(r.u16()))
 	rec.job_state = types.job_state(rec.items) if types != null else JOB_STATE_NONE
 	if rec.job_state == JOB_STATE_NONE:
 		rec.guild_id = r.u32()
-		rec.nickname = r.bytes(r.u16()).get_string_from_utf8()
+		rec.nickname = TextDecode.wire(r.bytes(r.u16()))
 		rec.crest_rev = r.u32()
 		# Round 842: the union's id and crest revision.
 		rec.union_id = r.u32()
@@ -287,7 +287,7 @@ static func read_record(r: NpcSpawnNet.Reader, types: Types) -> Record:
 		rec.fortress_role = r.u8()
 	rec.interact = interact
 	if interact == 4:
-		rec.stall_name = r.bytes(r.u16()).get_string_from_utf8()
+		rec.stall_name = TextDecode.wire(r.bytes(r.u16()))
 		rec.stall_decoration = r.u32()
 	r.u8() # timer byte
 	rec.team = r.u8() # its team in an event's match, 0xff none (round 1041)

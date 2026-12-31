@@ -4,6 +4,8 @@ import (
 	"encoding/binary"
 	"errors"
 	"time"
+
+	"github.com/TheOpenSRO/OpenSRO/server/internal/wiretext"
 )
 
 // Round 865 stage 2: the academy's wire, docs/protocol/academy.md sections
@@ -396,7 +398,7 @@ func (r *reader) u8() byte    { return r.take(1)[0] }
 func (r *reader) u32() uint32 { return binary.LittleEndian.Uint32(r.take(4)) }
 func (r *reader) str() string {
 	n := int(binary.LittleEndian.Uint16(r.take(2)))
-	return string(r.take(n))
+	return wiretext.String(r.take(n))
 }
 
 // DecodeU32 is a request of one u32 (0x7470, 0x7472, 0x7478, 0x747C, 0x747E).

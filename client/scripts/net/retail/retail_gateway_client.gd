@@ -567,7 +567,7 @@ static func decode_name(b: PackedByteArray, max_bytes: int = NAME_MAX_BYTES) -> 
 	var out: Variant = _utf8_clean(b, capped)
 	if out == null:
 		out = _latin1_clean(b)
-	return (out as PackedByteArray).get_string_from_utf8()
+	return TextDecode.wire((out as PackedByteArray))
 
 ## b's valid UTF-8 re-encoded without control characters, or null when b is
 ## not UTF-8. A truncated last sequence is dropped (the cap may cut one).

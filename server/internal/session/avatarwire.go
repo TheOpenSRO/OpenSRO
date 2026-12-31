@@ -9,6 +9,8 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+
+	"github.com/TheOpenSRO/OpenSRO/server/internal/wiretext"
 )
 
 const (
@@ -213,7 +215,7 @@ func DecodeAvatarGrantRequest(b []byte) (*AvatarGrantRequest, error) {
 	if len(b) != 3+n {
 		return nil, fmt.Errorf("session: avatar grant: a %d-byte name in %d bytes", n, len(b)-3)
 	}
-	return &AvatarGrantRequest{Slot: b[0], Code: string(b[3:])}, nil
+	return &AvatarGrantRequest{Slot: b[0], Code: wiretext.String(b[3:])}, nil
 }
 
 // Encode is the client's form.

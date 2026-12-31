@@ -13,6 +13,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/guild"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/wiretext"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
 
@@ -72,7 +73,7 @@ func DecodeGuildGrantNameRequest(b []byte) (*GuildGrantNameRequest, error) {
 	if len(b) != 6+n {
 		return nil, fmt.Errorf("session: grant name request: a %d-byte name in %d bytes", n, len(b)-6)
 	}
-	return &GuildGrantNameRequest{TargetID: binary.LittleEndian.Uint32(b), Nickname: string(b[6:])}, nil
+	return &GuildGrantNameRequest{TargetID: binary.LittleEndian.Uint32(b), Nickname: wiretext.String(b[6:])}, nil
 }
 
 // GuildGrantNameResult is 0xB256: OK with the guild, the target and the name,

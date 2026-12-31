@@ -131,7 +131,7 @@ static func read_record(data: PackedByteArray, at: int) -> Array:
 	at += 6
 	if at + n + 20 > data.size():
 		return [null, -1]
-	r.seller = data.slice(at, at + n).get_string_from_utf8()
+	r.seller = TextDecode.wire(data.slice(at, at + n))
 	at += n
 	r.slot = data[at]
 	r.count = data.decode_u16(at + 1)

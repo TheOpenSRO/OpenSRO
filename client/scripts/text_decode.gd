@@ -35,6 +35,27 @@ class_name TextDecode
 
 const REPLACEMENT := 0xFFFD
 
+## What no text needs (round 1313, OURS; server/internal/wiretext holds what
+## players send to the same rule): control characters other than tab and line
+## ends, invisible and direction-forcing characters, blank Hangul letters.
+const UNWANTED := "[\\x{0}-\\x{8}\\x{b}\\x{c}\\x{e}-\\x{1f}\\x{7f}-\\x{9f}\\x{ad}\\x{115f}\\x{1160}\\x{180e}\\x{200b}\\x{2028}-\\x{202e}\\x{2060}-\\x{206f}\\x{3164}\\x{fdd0}-\\x{fdef}\\x{feff}\\x{ffa0}\\x{fff9}-\\x{fffb}\\x{fffe}\\x{ffff}\\x{e0000}-\\x{e0fff}]"
+## More than six combining marks in a row: a letter covering the screen.
+const MARK_TOWER := "([\\p{Mn}\\p{Me}\\x{200c}-\\x{200f}\\x{61c}]{6})[\\p{Mn}\\p{Me}\\x{200c}-\\x{200f}\\x{61c}]+"
+static var _unwanted := RegEx.create_from_string(UNWANTED)
+static var _tower := RegEx.create_from_string(MARK_TOWER)
+
+## The text of a message from the server: every client/scripts/net decoder
+## reads its texts here (text_decode_lint_test.gd). Text of every language
+## passes unchanged. The server cleans what players write already; this is for
+## a server that does not.
+static func wire(data: PackedByteArray) -> String:
+	var s := data.get_string_from_utf8() # text-decode: cleaned below
+	if _unwanted.search(s) != null:
+		s = _unwanted.sub(s, "", true)
+	if s.length() > 6 and s.length() != data.size() and _tower.search(s) != null:
+		s = _tower.sub(s, "$1", true)
+	return s
+
 ## `data` decoded as get_string_from_utf16 would, with every unpaired surrogate
 ## read as U+FFFD.
 static func utf16(data: PackedByteArray) -> String:

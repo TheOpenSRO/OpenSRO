@@ -44,7 +44,7 @@ static func _str(d: PackedByteArray, at: int) -> Array:
 	var n := d.decode_u16(at)
 	if at + 2 + n > d.size():
 		return ["", -1]
-	return [d.slice(at + 2, at + 2 + n).get_string_from_utf8(), at + 2 + n]
+	return [TextDecode.wire(d.slice(at + 2, at + 2 + n)), at + 2 + n]
 
 ## 0x3257 read, or null when short or of another type.
 static func decode_update(d: PackedByteArray) -> Update:

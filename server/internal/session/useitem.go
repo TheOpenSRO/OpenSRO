@@ -22,6 +22,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/siege"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/storage"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/wiretext"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
 
@@ -121,7 +122,7 @@ func DecodeUseItemRequest(data []byte) (*UseItemRequest, error) {
 			if len(rest) < n {
 				return nil, errors.New("session: decoding UseItemRequest: truncated title")
 			}
-			req.Text = string(rest[3:n])
+			req.Text = wiretext.Line(wiretext.String(rest[3:n]))
 		} else if req.Option == UseOptionFortPoint || req.Option == UseOptionFortSite {
 			read := siege.DecodePoint
 			if req.Option == UseOptionFortSite {

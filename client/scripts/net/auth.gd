@@ -50,5 +50,5 @@ static func decode_result(data: PackedByteArray) -> Result:
 		return result
 
 	result.ok = ok
-	result.reason = data.slice(3, 3 + reason_len).get_string_from_utf8()
+	result.reason = TextDecode.wire(data.slice(3, 3 + reason_len))
 	return result

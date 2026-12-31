@@ -113,7 +113,7 @@ static func _personal(d: PackedByteArray) -> Dictionary:
 			return out if LINE_KEYS.has(sub) else {}
 	if d.size() < at + 2 or d.size() < at + 2 + d.decode_u16(at):
 		return {}
-	out["name"] = d.slice(at + 2, at + 2 + d.decode_u16(at)).get_string_from_utf8()
+	out["name"] = TextDecode.wire(d.slice(at + 2, at + 2 + d.decode_u16(at)))
 	return out
 
 ## Whether another player is an opponent by the team bytes alone (READ

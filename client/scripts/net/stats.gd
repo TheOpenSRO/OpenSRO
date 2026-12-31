@@ -97,7 +97,7 @@ static func decode_result(data: PackedByteArray) -> Stats:
 	if offset > data.size():
 		stats.error = "truncated error field"
 		return stats
-	stats.error = data.slice(2, offset).get_string_from_utf8()
+	stats.error = TextDecode.wire(data.slice(2, offset))
 	if offset + 24 > data.size():
 		if stats.error == "":
 			stats.error = "truncated stats"

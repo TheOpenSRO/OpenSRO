@@ -62,7 +62,7 @@ static func read_record(r: NpcSpawnNet.Reader, kind: int) -> Record:
 	if kind == FLAG:
 		rec.npc = NpcSpawnNet.read_record(r)
 		rec.guild_id = r.u32()
-		rec.guild_name = r.bytes(r.u16()).get_string_from_utf8()
+		rec.guild_name = TextDecode.wire(r.bytes(r.u16()))
 		rec.hp = r.u32()
 		return rec if rec.npc != null and r.error == "" else null
 	var ref_id := r.bytes(4)
