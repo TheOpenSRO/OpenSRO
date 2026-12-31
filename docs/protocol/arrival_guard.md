@@ -152,6 +152,7 @@ INFERRED.
 | World entry (login) | `enterOwned` (OpEnterWorld, Start 0x7001) | `hub.EnterHeld` + `holdArrival` "enter world" |
 | Gate / NPC teleport | `teleporter.use` (OpTeleportUse) | `warpVia` "gate teleport" |
 | Walk-in portal, dungeon (instance) entry and exit | `teleporter.walkIn` (walkin.go) | `warpVia` "walk-in teleport" |
+| A trip of an owner's NPC (round 1311) | `teleporter.trip` (npctrip.go) | `warpVia` "npc trip" |
 | Return scroll | `ScrollCaster.complete` -> `warpHome` | `warpVia` "return scroll" |
 | Reverse return scroll (recall point, death point, map point) | `ScrollCaster.complete` | `warpVia` "reverse return scroll" |
 | Death: resurrect at the return point (option 1) | `ReviveHandler` -> `returnToPoint` -> `warpHome` | `warpVia` "death: return point" |

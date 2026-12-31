@@ -756,6 +756,7 @@ func TestRound786EveryRelocationGoesThroughWarpVia(t *testing.T) {
 			"portalEntry:instance gate",       // round 1025, qinshi_event.go: a gate within its layer
 			"handleRecallAnswer:guild recall", // round 844 lane G part 2, guildrecall.go
 			"reviveInMatch:event revive",      // round 1040, battlearena_match.go: to the team's gate
+			"trip:npc trip",                   // round 1311, npctrip.go: an owner's NPC
 			"tellCharacter:control api"},      // round 924, control924.go: PATCH position
 	}
 	for k, w := range want {

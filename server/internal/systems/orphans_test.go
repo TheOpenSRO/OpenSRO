@@ -43,8 +43,9 @@ const decodeSurfaceNote = "Decode* in internal/session is the wire-decoding surf
 // with the reason. An entry here is a claim that the code is knowledge rather
 // than a gap -- the same contract as unwired_test.go's parked list.
 var knownOrphans = map[string]string{
-	"Seed": "round 1262: session.sharedDice.Seed is what rand.Source asks for; the runtime's own generator has nothing to seed, so no Go code calls it.",
-	"Less": "swarm war's path queue (cmd/swarm/war_nav.go): container/heap calls it through heap.Interface",
+	"UnmarshalJSON": "round 1311: customnpc.Region and customnpc.Good read themselves through json.Unmarshaler; encoding/json calls it, so no Go code names it.",
+	"Seed":          "round 1262: session.sharedDice.Seed is what rand.Source asks for; the runtime's own generator has nothing to seed, so no Go code calls it.",
+	"Less":          "swarm war's path queue (cmd/swarm/war_nav.go): container/heap calls it through heap.Interface",
 	// Round 949: the UI hook's report (0x0145) is the client's message
 	// (client/scripts/net/ui_hook_net.gd writes it); the server only reads
 	// it (DecodeReport). EncodeReport states the layout in Go for the tests.
