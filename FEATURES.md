@@ -24,11 +24,11 @@ Client **v0.1.908**, updated 2026-12-31.
 | [Graphics & effects](#graphics--effects) | 16 |  |  |  | 16 |
 | [Audio](#audio) | 5 |  |  |  | 5 |
 | [OpenFilter](#openfilter) | 13 |  |  |  | 13 |
-| [Server / ops](#server--ops) | 13 |  | 1 | 1 | 15 |
+| [Server / ops](#server--ops) | 13 |  | 1 |  | 14 |
 | [Plugins & customization](#plugins--customization) | 7 | 1 |  |  | 8 |
 | [Bots](#bots) | 7 |  |  |  | 7 |
 | [Client platforms](#client-platforms) | 9 |  |  |  | 9 |
-| **All** | 277 | 1 | 1 | 1 | 280 |
+| **All** | 277 | 1 | 1 | 0 | 279 |
 
 ## Biggest gaps
 
@@ -422,7 +422,6 @@ Run a server and manage players, rewards and rules.
 | Scoped rules | ✅ Supported | Restrict skills, items, trades or PvP in specific areas. |
 | GM commands | ✅ Supported | Teleport, give items, spawn monsters, send notices and remove PINs or lift PIN lockouts. |
 | GM kick and ban commands | ✅ Supported | Kick a player or block and unblock accounts. |
-| Original client in the world | ❌ Not yet | Original clients can reach character selection only. |
 | Crowd performance | 🔧 In progress | The server needs less than half the processor time it did for 1,000 hunting players. Larger crowds are still being tested. |
 
 ## Plugins & customization
