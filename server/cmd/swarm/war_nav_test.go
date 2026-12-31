@@ -9,7 +9,7 @@ import (
 // A straight road of eleven nodes with a gate in its middle.
 func warRoad() (*warNav, *warStruct) {
 	gate := &warStruct{Name: "gate", Kind: siege.Gate, At: warPoint{275, 0, 0}, Line: [4]float64{275, -80, 275, 80}}
-	n := &warNav{gates: []*warStruct{gate}, fields: map[string][]int32{}}
+	n := &warNav{near: closeBy, tall: 100, gates: []*warStruct{gate}, fields: map[string][]int32{}}
 	for i := 0; i <= 10; i++ {
 		n.nodes = append(n.nodes, warPoint{float64(i) * warStep, 0, 0})
 	}

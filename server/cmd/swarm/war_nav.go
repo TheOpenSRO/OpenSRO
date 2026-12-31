@@ -43,6 +43,9 @@ type warEdge struct {
 
 type warNav struct {
 	mesh    *navmesh.World
+	dungeon *navmesh.DungeonGraph // the ground is this dungeon's, in its own space
+	near    float64               // a way ends this near its goal
+	tall    float64               // how far over or under its own point a gate stops one
 	mu      sync.Mutex
 	nodes   []warPoint
 	edges   [][]warEdge
@@ -54,8 +57,18 @@ type warNav struct {
 }
 
 func (n *warNav) walk(a, b warPoint) (warPoint, bool) {
+	if n.dungeon != nil {
+		r := n.dungeon.Walk(navmesh.Foot{}, a.X, a.Y, a.Z, b.X, b.Z)
+		return arrived(warPoint{r.X, r.Y, r.Z}, b, r.Blocked, r.Checked)
+	}
 	r := n.mesh.Walk(worldmap.WorldOrigin[0], worldmap.WorldOrigin[1], a.X, a.Y, a.Z, b.X, b.Z)
-	return warPoint{r.X, r.Y, r.Z}, !r.Blocked && r.Checked
+	return arrived(warPoint{r.X, r.Y, r.Z}, b, r.Blocked, r.Checked)
+}
+
+// arrived is a walk's end and whether it came to b. One that ends on a line
+// between two cells stops a hair before it, and still may go on over it.
+func arrived(end, b warPoint, blocked, checked bool) (warPoint, bool) {
+	return end, checked && (!blocked || end.flat(b) < 1)
 }
 
 func cellOf(p warPoint) [2]int {
@@ -88,7 +101,7 @@ func (n *warNav) solid(a, b warPoint) bool {
 
 func (n *warNav) gateOn(a, b warPoint) int16 {
 	for i, g := range n.gates {
-		if math.Abs(g.At.Y-a.Y) <= 100 && crosses(a, b, g.Line) {
+		if math.Abs(g.At.Y-a.Y) <= n.tall && crosses(a, b, g.Line) {
 			return int16(i)
 		}
 	}
@@ -96,7 +109,11 @@ func (n *warNav) gateOn(a, b warPoint) int16 {
 }
 
 func newWarNav(mesh *navmesh.World, regions []uint16, seeds []warPoint, structs []*warStruct) *warNav {
-	n := &warNav{mesh: mesh, cells: map[[2]int][]int32{}, regions: map[uint16]bool{}, fields: map[string][]int32{}}
+	return newNavIn(mesh, nil, regions, seeds, structs, closeBy, 100)
+}
+
+func newNavIn(mesh *navmesh.World, dungeon *navmesh.DungeonGraph, regions []uint16, seeds []warPoint, structs []*warStruct, near, tall float64) *warNav {
+	n := &warNav{mesh: mesh, dungeon: dungeon, near: near, tall: tall, cells: map[[2]int][]int32{}, regions: map[uint16]bool{}, fields: map[string][]int32{}}
 	for _, r := range regions {
 		n.regions[r] = true
 	}
@@ -138,7 +155,7 @@ func newWarNav(mesh *navmesh.World, regions []uint16, seeds []warPoint, structs 
 		for _, d := range [][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {1, -1}, {-1, 1}, {-1, -1}} {
 			to := warPoint{float64(c[0]+d[0]) * warStep, 0, float64(c[1]+d[1]) * warStep}
 			rx, ry, _, _ := worldmap.FromWorld(to.X, to.Z, worldmap.WorldOrigin[0], worldmap.WorldOrigin[1])
-			if !n.regions[uint16(worldmap.RegionID(rx, ry))] {
+			if dungeon == nil && !n.regions[uint16(worldmap.RegionID(rx, ry))] {
 				continue
 			}
 			p, ok := n.walk(from, to)
@@ -171,7 +188,7 @@ func (q *warQueue) Push(x any) {
 }
 func (q *warQueue) Pop() any { o := *q; v := o[len(o)-1]; *q = o[:len(o)-1]; return v }
 
-// field is, for every node, the next one on the way to within closeBy of at.
+// field is, for every node, the next one on the way to within near of at.
 // A shut gate costs shutPrice, or cannot be passed at all by the holder's side.
 func (n *warNav) field(key string, at warPoint, holder bool) []int32 {
 	n.mu.Lock()
@@ -203,7 +220,7 @@ func (n *warNav) field(key string, at warPoint, holder bool) []int32 {
 	q := &warQueue{}
 	for i, p := range n.nodes {
 		dist[i], next[i] = math.MaxFloat32, -1
-		if d := p.flat(at); d < closeBy && math.Abs(p.Y-at.Y) < 100 {
+		if d := p.flat(at); d < n.near && math.Abs(p.Y-at.Y) < 100 {
 			dist[i], next[i] = float32(d), int32(i)
 			heap.Push(q, item{int32(i), dist[i]})
 		}
@@ -266,6 +283,9 @@ func (n *warNav) step(key string, p, at warPoint, holder bool) (to warPoint, gat
 			return to, n.gates[g], true
 		}
 		if _, open := n.walk(p, q); !open || n.solid(p, q) {
+			if to.flat(p) <= 6 { // it stands there: on from the place itself
+				to = q
+			}
 			break
 		}
 		best, to = nx, q

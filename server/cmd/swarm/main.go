@@ -7,6 +7,8 @@
 //	swarm status [-prefix swarm] [-addr HOST:PORT] [-pg DSN]
 //	swarm down   -pg DSN [-prefix swarm]
 //	swarm items  -pg DSN [-n 10]
+//	swarm dungeon -addr HOST:PORT -pg DSN -data DIR [-n 8] [-world INS_JUPITER_A] [-line 1]
+//	swarm temple -addr HOST:PORT -pg DSN -data DIR [-n 8]
 //
 // up makes the accounts prefix0000.. exist (in Postgres, with a cheap bcrypt:
 // see ensureAccounts), logs each bot in through the normal login, creates its
@@ -106,6 +108,7 @@ type config struct {
 	probeCfg                probeConfig
 	hunt                    huntConfig
 	war                     warConfig
+	dungeon                 dungeonConfig
 }
 
 // stats are the run's counters.
@@ -619,6 +622,8 @@ func usage() {
   swarm down   -pg DSN [-prefix swarm]
   swarm items  -pg DSN [-n 10]
   swarm war    -addr HOST:PORT -pg DSN -data DIR [-n 60] [-fortress 1] [-guilds 3] [-union]
+  swarm dungeon -addr HOST:PORT -pg DSN -data DIR [-n 8] [-world INS_JUPITER_A] [-line 1] [-plus 7]
+  swarm temple  -addr HOST:PORT -pg DSN -data DIR [-n 8] [-plus 7]
 `)
 	os.Exit(2)
 }
@@ -680,8 +685,13 @@ func main() {
 	fs.BoolVar(&wc.fullBags, "full-bags", false, "war: fill the bags of every second bot")
 	fs.StringVar(&wc.join, "join", "", "war: also put this character, played by a person, into the first guild")
 	fs.StringVar(&wc.mesh, "navmesh", "", "war: the navigation mesh's directory (default: -data's)")
+	fs.StringVar(&cfg.dungeon.world, "world", "INS_JUPITER_A", "dungeon: the instance's code")
+	fs.IntVar(&cfg.dungeon.line, "line", 1, "dungeon: its line, from 0, in the gate's list")
+	fs.IntVar(&cfg.dungeon.plus, "plus", 7, "dungeon: the plus of the bots' gear")
+	fs.BoolVar(&cfg.dungeon.resume, "resume", false, "dungeon: go on where the last run's characters stand, for an instance still open")
+	fs.StringVar(&cfg.dungeon.god, "god", "anubis", "temple: whose reputation the quests win, anubis or haroeris")
 	switch cmd {
-	case "up", "down", "status", "items", "probe", "war":
+	case "up", "down", "status", "items", "probe", "war", "dungeon", "temple":
 	default:
 		usage()
 	}
@@ -719,6 +729,20 @@ func main() {
 	case "war":
 		if err = checkPrefix(cfg.prefix); err == nil {
 			err = warUp(cfg)
+		}
+	case "dungeon":
+		if cfg.n == 1000 {
+			cfg.n = 8
+		}
+		if err = checkPrefix(cfg.prefix); err == nil {
+			err = dungeonUp(cfg)
+		}
+	case "temple":
+		if cfg.n == 1000 {
+			cfg.n = 8
+		}
+		if err = checkPrefix(cfg.prefix); err == nil {
+			err = templeUp(cfg)
 		}
 	case "down":
 		err = down(cfg)

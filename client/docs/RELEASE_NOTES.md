@@ -1,5 +1,14 @@
 # Release notes
 
+## v0.1.907 (2026-12-31)
+
+New emoji are drawn everywhere
+
+- The client now brings its own emoji font. The newest emoji, such as the distorted face, no longer show as a box with a code in it.
+- Emoji look the same on Windows, macOS and Linux.
+- Families, skin tones and country flags are drawn as one picture, also in notices across the screen.
+- The download is about 10 MB larger because of the font. It is Google's Noto Color Emoji, under the SIL Open Font License.
+
 ## v0.1.906 (2026-12-31)
 
 Copy and paste everywhere
@@ -173,12 +182,3 @@ Specialty prices survive a restart, and a GM's uniques fight back
 - The notes now say what happens to a transport's goods when its rider dies: they are lost with the transport, as they already were.
 - Thanks to Zeidev for #89, #90, #91 and #92.
 - Only the server changed. Your v0.1.887 game works with it as it is.
-
-## v0.1.887 (2026-12-29)
-
-Portals and locked doors react exactly where the original's do
-
-- Portals you walk into, like the Qin-Shi Tomb's and the Donwhang cave's, now take you when you step onto their own spot. Before, most reacted a little too early, and the Job Temple's two much too early.
-- Capture the Flag's locked doors now stop you at the door's own shape, from both sides.
-- In places like the Zealots Hideout, a room's monsters now wake when you walk through its doorway, not already when you come near it.
-- The server has the same rules. It needs an update to use them.

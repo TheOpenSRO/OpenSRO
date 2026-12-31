@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.907**, updated 2026-12-31.
+Client **v0.1.908**, updated 2026-12-31.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -16,10 +16,10 @@ Client **v0.1.907**, updated 2026-12-31.
 | [Skills & masteries](#skills--masteries) | 10 |  |  |  | 10 |
 | [Items](#items) | 25 |  |  |  | 25 |
 | [Economy](#economy) | 10 |  |  |  | 10 |
-| [Social](#social) | 28 |  |  |  | 28 |
+| [Social](#social) | 29 |  |  |  | 29 |
 | [Job / trade](#job--trade) | 6 |  |  |  | 6 |
 | [Pets & mounts](#pets--mounts) | 5 |  |  |  | 5 |
-| [Events / special](#events--special) | 7 | 3 |  |  | 10 |
+| [Events / special](#events--special) | 9 | 1 |  |  | 10 |
 | [UI / HUD](#ui--hud) | 25 |  |  |  | 25 |
 | [Graphics & effects](#graphics--effects) | 16 |  |  |  | 16 |
 | [Audio](#audio) | 5 |  |  |  | 5 |
@@ -28,12 +28,11 @@ Client **v0.1.907**, updated 2026-12-31.
 | [Plugins & customization](#plugins--customization) | 5 |  |  | 3 | 8 |
 | [Bots](#bots) | 7 |  |  |  | 7 |
 | [Client platforms](#client-platforms) | 9 |  |  |  | 9 |
-| **All** | 267 | 5 | 1 | 4 | 277 |
+| **All** | 273 | 2 | 1 | 4 | 280 |
 
 ## Biggest gaps
 
 - Fortress War has been tested with bot guilds. A full battle between player guilds still needs testing.
-- The Jupiter temple still needs a full run by a party.
 
 ## Notes
 
@@ -298,8 +297,8 @@ Join team battles, fight for a fortress or explore a dungeon with friends.
 | Fortress war | 🟡 Partial | Fight daily for your guild. Break through the gates and destroy the fortress heart to take control. The world map shows how the gates and towers are holding. |
 | Capture the flag | ✅ Supported | From level 20, sign up with So-Ok at 08:00, 20:00 or 22:00 server time. Win the key and bring the flag home. |
 | Battle arena | ✅ Supported | From level 20, see the Arena Manager to fight for points or flags. Trade your Arena Coins in Hotan. |
-| Jupiter temple | 🟡 Partial | At level 110, enter each wing up to three times a day without a job suit. The camp has a supply shop. A full run by a party still needs testing. |
-| Job temple | 🟡 Partial | From level 105, enter with a job suit. The rooms open twice daily. Anubis, Isis and Haroeris open to the side whose quests won more reputation, shown in its own window. |
+| Jupiter temple | ✅ Supported | At level 110, enter each wing up to three times a day without a job suit. The camp has a supply shop. |
+| Job temple | ✅ Supported | From level 105, enter with a job suit. The rooms open twice daily. Anubis, Isis and Haroeris open to the side whose quests won more reputation, shown in its own window. |
 | Pharaoh's tomb (King's Valley) | ✅ Supported | From level 100, bring a party of 2–8 without job suits. Each difficulty allows two runs a day. |
 | Legendary Roc | ✅ Supported | From level 80, bring the quest key on Mondays at 15:30–15:40 server time. Break the seals to summon Roc. |
 | Holy Water Temple | ✅ Supported | Walk there from the King's Valley gate, hunt its monsters and take its quests. |

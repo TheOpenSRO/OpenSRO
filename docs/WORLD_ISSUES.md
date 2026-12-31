@@ -7503,6 +7503,10 @@ academy ask the world the player is in.
 
 **Tests.** `TestInstanceNPCsWithoutANest`, `TestQuestInAnotherWorld`.
 
+**Played.** `swarm temple` has a party of hunters and one of thieves play it on a test server, eight each. In by their desert gates in their
+suits; the quest taken, its 100 monsters killed, handed in, taken again. The thieves led 800 to 400 at 13:00: Anubis' room let them in
+and turned the hunters away, the points were spent, and Anubis fell. Isis', Selkis' and Neith's rooms were not played.
+
 **OPEN.** The way the two agents face: their rows have no angle, as the open world's 27.
 
 ## Round 1316 — The client brings its own emoji
@@ -7556,6 +7560,10 @@ everybody through the doorway while it was shut.
 
 **Fixed.** `gameworld.inRegion` and the client's `ObjectStringReader` put such a point back into the region its row names. READ: the
 original's loader (c:0x413ca0) keeps the numbers as they are; where it puts them right was not found (OPEN).
+
+**The whole run.** `swarm dungeon` has eight bots play the first Hall to its end. All with real kills: E1 to E11 by the halls, the soldier behind E11
+opens E12, the last hall wakes the portal, and The Earth falls. The party came back into its instance twice, since the tool lost its way
+and hung; the instance kept its doors and the boss its wounds. The other five instances were not played.
 
 **Tests.** `gameworld.TestAPlacePastItsRegion`, `TestZonePlacesFromObjectStrings`, `object_string_reader_test.gd`. With the game's data all 15
 doors of the village now stand on their own cells.

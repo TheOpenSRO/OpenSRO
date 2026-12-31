@@ -154,7 +154,9 @@ func planHunt(seed int64, prefix string, n, lo, hi int, d *serverData, book *ski
 		p.Health, p.Mana = items.potions[kindHealth][grade], items.potions[kindMana][grade]
 		if items.resurrect != nil && hc.scrolls > 0 {
 			p.Resurrect = items.resurrect
-			p.Bag = append(p.Bag, bagRow{Slot: len(p.Bag), Item: items.resurrect, Quantity: min(hc.scrolls, max(items.resurrect.MaxStack, 1))})
+			for left, pile := hc.scrolls, max(items.resurrect.MaxStack, 1); left > 0; left -= pile {
+				p.Bag = append(p.Bag, bagRow{Slot: len(p.Bag), Item: items.resurrect, Quantity: min(left, pile)})
+			}
 		}
 		plans = append(plans, p)
 	}
