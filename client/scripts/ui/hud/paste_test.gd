@@ -79,6 +79,21 @@ func _run() -> void:
 	line.secret = false
 	line.paste_text("y".repeat(3000000))
 	_check(Time.get_ticks_msec() - t0 < 2000, "a huge clipboard takes no time (%d ms)" % (Time.get_ticks_msec() - t0))
+	# A letter somebody clicked into leaves the game its keys, but for Ctrl+C.
+	var hud: Control = load("res://scripts/ui/hud/hud_panels.gd").new() # its autoloads are there only now
+	root.add_child(hud)
+	e.grab_focus()
+	_check(e.has_focus() and not hud.is_typing(), "a text that is only read does not take the game's keys")
+	Input.parse_input_event(_key(KEY_CTRL, true))
+	Input.flush_buffered_events()
+	_check(hud.is_typing(), "but Ctrl+C")
+	var up := _key(KEY_CTRL)
+	up.pressed = false
+	Input.parse_input_event(up)
+	Input.flush_buffered_events()
+	e.editable = true
+	_check(hud.is_typing(), "one that is written in takes them")
+	hud.free()
 	# The keys themselves, where there is a clipboard.
 	DisplayServer.clipboard_set("one\ntwo")
 	if DisplayServer.clipboard_get() == "one\ntwo":

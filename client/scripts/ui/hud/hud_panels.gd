@@ -2385,9 +2385,10 @@ func is_typing() -> bool:
 	if not is_inside_tree():
 		return false
 	var focus := get_viewport().gui_get_focus_owner()
-	if not (focus is LineEdit or focus is TextEdit):
+	if not (focus is LineEdit or focus is TextEdit) or not focus.is_visible_in_tree():
 		return false
-	return focus.is_visible_in_tree()
+	# A text that is only read, a letter's, takes no more than Ctrl+C (round 1314).
+	return bool(focus.get(&"editable")) or Input.is_key_pressed(KEY_CTRL) or Input.is_key_pressed(KEY_META)
 
 ## A left press anywhere but the window a text line sits in takes the
 ## keyboard back from that line (round 605). The chat's line keeps the focus
