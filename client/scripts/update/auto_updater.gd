@@ -1,8 +1,8 @@
 extends Node
 class_name AutoUpdater
 
-## The self-update flow (2026-08-26; rebuilt in round 668): ask this repo's
-## GitHub Releases API for a newer tag than this build, download the matching
+## The self-update flow (2026-08-26; rebuilt in round 668): ask opensro.org
+## for a newer version than this build, download the matching
 ## platform zip, check it against the SHA-256 the release lists, install it
 ## over this install from inside the running game (UpdateInstaller: anything in
 ## use is renamed aside, never overwritten -- opensro_native.dll is loaded by
@@ -35,7 +35,11 @@ signal check_failed(reason: String)
 signal download_progress(fraction: float)
 signal update_failed(reason: String)
 
-const RELEASES_API_URL := "https://api.github.com/repos/TheOpenSRO/OpenSRO/releases/latest"
+## Round 1319: the project's own address, never a repository's. The website
+## keeps the file (GitHub's "latest release" shape, with every download on
+## opensro.org too) and redirects to where the zips really are, so a renamed
+## or moved repository cuts no installed client off. It must not change.
+const RELEASES_URL := "https://opensro.org/updates/client.json"
 ## QA hook (round 668): a different "latest release" endpoint, so the whole
 ## update can be run against a local server. OURS.
 const QA_URL_ENV := "OPENSRO_QA_UPDATE_URL"
@@ -68,7 +72,7 @@ func _ready() -> void:
 
 static func releases_url() -> String:
 	var qa := OS.get_environment(QA_URL_ENV)
-	return qa if qa != "" else RELEASES_API_URL
+	return qa if qa != "" else RELEASES_URL
 
 ## Round 885: whether this run still sends the embedded token. GitHub
 ## answers 401 "Bad credentials" to a request carrying an expired or revoked
@@ -120,7 +124,7 @@ func _on_check_completed(result: int, response_code: int, _headers: PackedString
 		return
 	var parsed = JSON.parse_string(body.get_string_from_utf8())
 	if parsed == null or not (parsed is Dictionary) or not parsed.has("tag_name"):
-		check_failed.emit("unexpected response shape from the Releases API")
+		check_failed.emit("unexpected answer from the update address")
 		return
 
 	var tag: String = parsed["tag_name"]

@@ -11,6 +11,7 @@ systemctl list-timers opensro-update.timer    # when it next runs
 journalctl -u opensro-update                  # every update, build failure and rollback
 sudo systemctl start opensro-update.service   # do not wait for the timer
 FORCE=1 deploy/update.sh                       # rebuild even if nothing changed
+SOURCE=<git address> deploy/update.sh          # another source than origin
 ```
 
 What it refuses to do, and says so in the journal:

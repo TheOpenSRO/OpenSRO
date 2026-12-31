@@ -1,5 +1,14 @@
 # Release notes
 
+## v0.1.908 (2026-12-31)
+
+Quests in the Job Temple
+
+- The two guild agents stand in the Job Temple's hall. Their quests win Anubis' reputation for your side.
+- Quests can be taken, handed in and given up inside temples and other instances. Before, picking a quest there did nothing.
+- Academy requests work inside instances too.
+- For server owners: `swarm dungeon` and `swarm temple` send parties of bots through the Jupiter temple and the Job Temple.
+
 ## v0.1.907 (2026-12-31)
 
 New emoji are drawn everywhere
@@ -172,13 +181,3 @@ A welcome gift for new players, as an option for server owners
 - Server owners can now give every newly registered account some silk, and every new character gold and items in its bag.
 - All of it is off by default. The new options are -new-account-silk, -new-character-gold and -new-character-items.
 - Only the server changed. Your v0.1.888 game works with it as it is.
-
-## v0.1.888 (2026-12-29)
-
-Specialty prices survive a restart, and a GM's uniques fight back
-
-- The specialty traders keep their stock when the server restarts, so their prices no longer jump back. As in the original, the server saves what has changed every ten minutes.
-- Uniques that a GM puts down with /spawnunique now attack. They use their own skills, like the uniques out in the world.
-- The notes now say what happens to a transport's goods when its rider dies: they are lost with the transport, as they already were.
-- Thanks to Zeidev for #89, #90, #91 and #92.
-- Only the server changed. Your v0.1.887 game works with it as it is.

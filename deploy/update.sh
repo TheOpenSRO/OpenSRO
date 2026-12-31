@@ -20,10 +20,19 @@ set -euo pipefail
 REPO=${REPO:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}
 BRANCH=${BRANCH:-dev}
 PORT=${PORT:-15779}
+# Where the source comes from. A checkout of the project's own repository asks
+# opensro.org, which redirects to wherever the repository is, so a rename does
+# not cut the server off. Any other origin (a fork, a deploy key) is used as it is.
+if [ -z "${SOURCE:-}" ]; then
+	SOURCE=$(git -C "$REPO" remote get-url origin)
+	case ${SOURCE%.git} in
+	https://github.com/TheOpenSRO/OpenSRO) SOURCE=https://opensro.org/git/opensro.git ;;
+	esac
+fi
 HOLD="$REPO/.git/update-held"
 
 cd "$REPO"
-git fetch -q origin "$BRANCH"
+git fetch -q "$SOURCE" "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH"
 running=$(git rev-parse HEAD)
 wanted=$(git rev-parse "origin/$BRANCH")
 

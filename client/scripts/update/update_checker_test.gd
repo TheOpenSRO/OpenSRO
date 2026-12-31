@@ -71,10 +71,10 @@ func _init() -> void:
 	_check(mac_args.size() == 5 and mac_args[3] == "4242" and mac_args[4] == "/Users/p/Games/Open SRO/OpenSRO.app", "macOS relaunch: the pid and the bundle are positional parameters")
 	_check(mac_args[1].contains("/usr/bin/open -n \"$2\"") and not mac_args[1].contains("Open SRO"), "macOS relaunch: opens the bundle, no path spliced into the script")
 	_check(UpdateInstaller.is_native_library("Contents/Frameworks/libopensro_native.dylib"), "the macOS readers' library is a native library to the installer")
-	# Round 704: the project and its repository are OpenSRO; old installs look
-	# for the old names and are not updated (the user's decision, 2026-10-03).
-	_check(AutoUpdater.RELEASES_API_URL == "https://api.github.com/repos/TheOpenSRO/OpenSRO/releases/latest",
-		"the releases API is the OpenSRO repository's (got %s)" % AutoUpdater.RELEASES_API_URL)
+	# Round 1319: every installed client asks this address for good, whatever
+	# the project or its repository is called one day.
+	_check(AutoUpdater.RELEASES_URL == "https://opensro.org/updates/client.json",
+		"the update address is the website's (got %s)" % AutoUpdater.RELEASES_URL)
 	# Round 885: a token GitHub refuses (expired: 401) is dropped and the
 	# check asked again without it; the shipped builds carry none.
 	_check(AutoUpdater.should_retry_without_token(true, 401), "a refused token (401) is retried without it")

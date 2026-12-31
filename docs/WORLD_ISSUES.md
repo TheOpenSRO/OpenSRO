@@ -7483,6 +7483,30 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1319 — Updates come from opensro.org
+
+**Why.** The user prepares to rename the project. Every installed client asked `api.github.com/repos/TheOpenSRO/OpenSRO`, and every
+self-updating server fetched from `github.com/TheOpenSRO/OpenSRO`. GitHub redirects an old name only until somebody else takes it.
+
+**Now (OURS).** Both know addresses on opensro.org only, which must never change:
+
+| Address | Who asks |
+|---|---|
+| `https://opensro.org/updates/client.json` | the client at its start (`AutoUpdater.RELEASES_URL`) |
+| `https://opensro.org/download/client/<version>/<zip>` | the client, as that file says |
+| `https://opensro.org/git/opensro.git` | `deploy/update.sh`, when the checkout's origin is the project's own https address |
+
+The website's repository writes the file at each deploy (hourly, or at once by hand after a release) and refuses a release that lacks a zip
+or a SHA-256. Its `_redirects` says where the zips and the source are. After a move only that file changes. The file has the shape of
+GitHub's answer, so the client reads it as before; its zip names are keys and stay.
+
+**MEASURED.** An exported v0.1.907 for Linux, pointed at the address, fetched v0.1.908, checked its SHA-256, installed it and started as
+v0.1.908. `update.sh` moved a checkout one commit behind to the newest; its first request went to opensro.org.
+
+**OPEN.** Clients up to v0.1.908 and servers not updated since still ask GitHub. For them the old names must stay ours after a rename. The
+program's own names matter too: the updater expects the executable it was started as inside the new zip, and Godot keeps a player's settings
+in a folder named after `config/name`. Not tried on Windows or macOS with the new address.
+
 ## Round 1318 — A nest table with holes
 
 **Found** while looking for the angle of the 27 NPCs that face by a stand-in. MEASURED: a complete `Tab_RefNest` has a nest for each of
