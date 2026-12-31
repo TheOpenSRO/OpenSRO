@@ -1,5 +1,13 @@
 # Release notes
 
+## v0.1.901 (2026-12-30)
+
+Names in OpenGL mode are covered letter by letter, and it runs faster
+
+- With Renderer set to Compatibility, a name over a player, monster, NPC or item no longer vanishes when something stands partly in front of it. Only the covered letters are hidden, as in the normal graphics mode.
+- Compatibility also draws more frames a second, because it no longer checks every name's view with rays. In our test with 2,500 monsters a frame took 77 ms instead of 101 ms.
+- Only the game changed. It works with the servers that are running now.
+
 ## v0.1.900 (2026-12-30)
 
 Blue NPC names and player names in the right-click menu
@@ -168,11 +176,3 @@ The camera matches the original, and infinite zoom
 - Two spots with a camera view of their own have it again when you arrive there.
 - New under Option, Extra Settings: Infinite camera zoom. It is off by default. With it on, the mouse wheel zooms out as far as you like.
 - Only the client changed; no server update is needed.
-
-## v0.1.881 (2026-12-29)
-
-Monster attacks show their skill effects
-
-- Earth Ghost Bug now shows both hits of its attack. Soil Ghost Bug shows its single hit.
-- Monsters play their windup and impact effects. Damage numbers follow each hit, including when a projectile reaches you.
-- Update the client only. No server update is needed.

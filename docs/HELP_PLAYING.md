@@ -185,6 +185,10 @@ The first character of a line picks who hears it, as in the original game:
 | `%hello` | your union |
 | `&hello` | your academy |
 
+To copy from the chat, hold the left button and drag over the text, then press **Ctrl+C** or
+right-click the marked text. A right click on unmarked text copies the whole message. In the
+chat line you can mark, copy, cut and paste the same way (**Ctrl+C**, **Ctrl+X**, **Ctrl+V**).
+
 The original's chat commands work as well:
 
 | You type | Does |

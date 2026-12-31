@@ -533,6 +533,7 @@ func _clipboard_checks(chat: Control, line: LineEdit, list: Control) -> void:
 	list.call("_process", 1.0)
 	_check(not list.call("is_copied", rows.back()), "for a moment only")
 	list.disconnect("message_copied", take)
+	_mark_checks(chat, edit, list, long)
 	# The keys, where there is a clipboard (none under the headless display).
 	DisplayServer.clipboard_set("PASTED\n")
 	if DisplayServer.clipboard_get() != "PASTED\n":
@@ -557,6 +558,154 @@ func _clipboard_checks(chat: Control, line: LineEdit, list: Control) -> void:
 	edit.text = "mine"
 	key.call(KEY_C)
 	_check(edit.text == "mine" and DisplayServer.clipboard_get() == "mine", "Ctrl+C copies the line")
+	edit.select(1, 3)
+	key.call(KEY_C)
+	_check(DisplayServer.clipboard_get() == "in", "or the marked part of it (got '%s')" % DisplayServer.clipboard_get())
+	key.call(KEY_X)
+	_check(edit.text == "me" and edit.caret_column == 1, "Ctrl+X cuts the part (got '%s')" % edit.text)
+	edit.text = ""
+
+func _button(at: Vector2, down: bool, button := MOUSE_BUTTON_LEFT) -> InputEventMouseButton:
+	var e := InputEventMouseButton.new()
+	e.button_index = button
+	e.pressed = down
+	e.position = at
+	return e
+
+func _moved(at: Vector2, held := true) -> InputEventMouseMotion:
+	var e := InputEventMouseMotion.new()
+	e.position = at
+	e.button_mask = MOUSE_BUTTON_MASK_LEFT if held else 0
+	return e
+
+## Where the row's letter `col` begins, in the list.
+func _letter_at(list: Control, row: int, col: int) -> Vector2:
+	var l: Dictionary = (list.get("lines") as Array)[row]
+	var x := (list.get("font") as Font).get_string_size(String(l["text"]).left(col), HORIZONTAL_ALIGNMENT_LEFT, -1, int(list.get("font_size"))).x
+	return Vector2(float(l["x"]) + x + 0.5, float(list.call("top_offset")) + 14.0 * (row - int(list.get("first"))) + 6.0)
+
+func _drag_over(list: Control, from: Vector2, to: Vector2) -> void:
+	list.call("_gui_input", _button(from, true))
+	list.call("_gui_input", _moved(to))
+	list.call("_gui_input", _button(to, false))
+
+## Marking a part of the text with the mouse (round 1309, OURS), in the log and
+## in the chat line.
+func _mark_checks(chat: Control, edit: CifEdit, list: Control, long: String) -> void:
+	var taken: Array = []
+	var take := func(t: String) -> void: taken.append(t)
+	list.connect("message_copied", take)
+	edit.text = ""
+	# The last message is "Bram(Party):" + long, over several rows.
+	var lines: Array = list.get("lines")
+	var n := lines.size()
+	var last: Dictionary = lines[n - 1]
+	_check(int(last["pre"]) > 0 and int(last["from"]) > 0, "the last row is a wrapped one")
+	var whole := "Bram(Party):" + long
+	var joined := true
+	for l: Dictionary in lines:
+		var src := String(HudChat.unbroken(String(l["message"]["text"])))
+		joined = joined and src.substr(int(l["from"]), String(l["row"]).length() - int(l["pre"])) == String(l["row"]).substr(int(l["pre"]))
+	_check(joined, "every row knows where its letters are in its message")
+	var at := _letter_at(list, n - 1, int(last["pre"]) + 2)
+	list.call("_gui_input", _button(at, true))
+	_check(edit.text == "", "a press alone whispers to nobody yet")
+	list.call("_gui_input", _moved(at + Vector2(2, 0)))
+	list.call("_gui_input", _button(at + Vector2(2, 0), false))
+	_check(list.call("marked_text") == "", "a click by an unsteady hand marks nothing")
+	var first_row := n - 1
+	while int(lines[first_row]["from"]) > 0:
+		first_row -= 1
+	list.call("_gui_input", _button(_letter_at(list, first_row, 3), true))
+	list.call("_gui_input", _button(_letter_at(list, first_row, 3), false))
+	_check(edit.text == "$Bram ", "a click whispers when the button is let go (got '%s')" % edit.text)
+	edit.text = "typed"
+	edit.select_all()
+	_drag_over(list, _letter_at(list, first_row, 5), _letter_at(list, first_row, 10))
+	_check(list.call("marked_text") == "Party" and chat.call("marked_text") == "Party" and edit.text == "typed" and not edit.has_selection(),
+		"a drag marks the letters it goes over, whispers to nobody and takes the line's mark away (got '%s')" % list.call("marked_text"))
+	_drag_over(list, _letter_at(list, first_row, 10), _letter_at(list, first_row, 5))
+	_check(list.call("marked_text") == "Party", "backwards too")
+	_drag_over(list, _letter_at(list, first_row, 5), _letter_at(list, n - 1, int(last["pre"]) + 3))
+	var want := whole.substr(5, int(last["from"]) + 3 - 5)
+	_check(list.call("marked_text") == want, "over wrapped rows without their indent (got '%s')" % list.call("marked_text"))
+	var before: String = String(HudChat.unbroken(String(lines[first_row - 1]["message"]["text"])))
+	var prev: Dictionary = lines[first_row - 1]
+	_drag_over(list, _letter_at(list, first_row - 1, int(prev["pre"]) + 1), _letter_at(list, first_row, 4))
+	want = before.substr(int(prev["from"]) + 1) + "\nBram"
+	_check(list.call("marked_text") == want, "over two messages, a line each (got '%s')" % list.call("marked_text"))
+	for i in 3:
+		chat.call("add_chat", 4, "Cato", "more %d" % i)
+	_check(list.call("marked_text") == want, "new messages leave the mark on its text")
+	var old := list.size
+	list.size = Vector2(old.x * 0.6, old.y)
+	_check(list.call("marked_text") == want, "and so does another width")
+	list.size = old
+	lines = list.get("lines")
+	var row := lines.size() - 1
+	while (list.call("marked_columns", lines[row]) as Vector2i) == Vector2i.ZERO:
+		row -= 1
+	list.call("_gui_input", _button(_letter_at(list, row, 2), true, MOUSE_BUTTON_RIGHT))
+	_check(taken == [want] and list.call("marked_text") == "", "a right press on the mark copies it and it goes (got %s)" % [taken])
+	# Past the edge the list moves on.
+	list.call("scroll_to_bottom")
+	var top := int(list.get("first"))
+	_check(top > 0, "there is something above the rows")
+	list.call("_gui_input", _button(Vector2(30, 6), true))
+	list.call("_gui_input", _moved(Vector2(30, -20)))
+	list.call("_process", 0.1)
+	list.call("_process", 0.1)
+	_check(int(list.get("first")) == maxi(0, top - 2) and list.call("marked_text") != "", "held above the rows it scrolls up (got %d of %d)" % [list.get("first"), top])
+	list.call("_gui_input", _moved(Vector2(30, -20), false))
+	list.call("_process", 0.1)
+	_check(int(list.get("first")) == maxi(0, top - 2), "and no more once the button is up")
+	list.call("scroll_to_bottom")
+	# A text from right to left with the marks our drawing puts in.
+	var arabic := "\u0645\u0631\u062d\u0628\u0627 /help \u0628\u0643"
+	list.call("add_line", arabic, Color.WHITE)
+	lines = list.get("lines")
+	var r: Dictionary = lines.back()
+	_check(String(r["text"]) != arabic and float(r["x"]) > 0.0, "an Arabic line is drawn with marks, at the right")
+	var y := _letter_at(list, lines.size() - 1, 0).y
+	_drag_over(list, Vector2(list.size.x - 0.5, y), Vector2(0, y))
+	_check(list.call("marked_text") == arabic, "all of it is marked without them (got '%s')" % list.call("marked_text"))
+	list.set("_mark_from", Vector2i(int(r["n"]), 7))
+	list.set("_mark_to", Vector2i(int(r["n"]), 11))
+	var cols: Vector2i = list.call("marked_columns", r)
+	_check(list.call("marked_text") == "help" and String(r["text"]).substr(cols.x, cols.y - cols.x) == "help",
+		"the marked letters are the ones drawn as marked (got '%s')" % String(r["text"]).substr(cols.x, cols.y - cols.x))
+	var mixed := "Dora:\u0645\u0631\u062d\u0628\u0627"
+	list.call("add_line", mixed, Color.WHITE)
+	_drag_over(list, Vector2(0, y), Vector2(list.size.x - 0.5, y))
+	_check(list.call("marked_text") == mixed, "a drag past the end takes the line's last letters, whichever way they run (got '%s')" % list.call("marked_text"))
+	# Messages that are no longer kept leave the mark.
+	for i in int(list.get("max_lines")):
+		list.call("add_line", "filler %d" % i, Color.WHITE)
+	_check(list.call("marked_text") == "", "a mark goes with its message")
+	list.disconnect("message_copied", take)
+	# The chat line.
+	edit.text = "say hello friend"
+	var x_of := func(col: int) -> float:
+		edit.caret_column = col
+		return edit.text_left() + float(edit.placement()["advance"]) + 0.5
+	var from: float = x_of.call(4)
+	var to: float = x_of.call(9)
+	_drag_over(list, _letter_at(list, 99, 0), _letter_at(list, 99, 3))
+	edit.call("_gui_input", _button(Vector2(from, 5), true))
+	edit.call("_gui_input", _moved(Vector2(to, 5)))
+	edit.call("_gui_input", _button(Vector2(to, 5), false))
+	_check(edit.get_selected_text() == "hello" and edit.caret_column == 9, "a drag marks a part of the chat line (got '%s')" % edit.get_selected_text())
+	_check(list.call("marked_text") == "", "and the log's mark goes")
+	edit.call("_gui_input", _moved(Vector2(0, 5)))
+	_check(edit.get_selected_text() == "hello", "a move after the button is up marks nothing")
+	edit.paste_text("my")
+	_check(edit.text == "say my friend" and edit.caret_column == 6, "a paste replaces the part (got '%s')" % edit.text)
+	edit.select(3, 6)
+	var back := InputEventKey.new()
+	back.keycode = KEY_BACKSPACE
+	back.pressed = true
+	edit.call("_gui_input", back)
+	_check(edit.text == "say friend" and edit.caret_column == 3, "Backspace takes the part out (got '%s')" % edit.text)
 	edit.text = ""
 
 func _notice_checks() -> void:

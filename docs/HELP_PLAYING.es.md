@@ -184,6 +184,10 @@ El primer carácter de una línea decide quién la oye, como en el juego origina
 | `%hola` | tu unión |
 | `&hola` | tu academia |
 
+Para copiar del chat, arrastra sobre el texto con el botón izquierdo pulsado y luego pulsa **Ctrl+C** o
+haz clic derecho en el texto marcado. Un clic derecho en texto sin marcar copia el mensaje entero. En la
+línea de chat puedes marcar, copiar, cortar y pegar igual (**Ctrl+C**, **Ctrl+X**, **Ctrl+V**).
+
 Los comandos de chat del original también funcionan:
 
 | Escribes | Qué hace |

@@ -141,7 +141,10 @@ class_name CifEdit
 ## nothing from the clipboard (above); an edit with `clipboard` on -- the chat
 ## line and the chat to all -- takes Ctrl+V and Shift+Insert (paste), Ctrl+C and
 ## Ctrl+Insert (copy), Ctrl+X (cut) and Ctrl+A (the whole-text mark), Cmd for
-## Ctrl on a Mac. Every other edit stays as the original's.
+## Ctrl on a Mac. Every other edit stays as the original's. Such an edit also
+## marks a part of its text with the mouse (round 1309): the left button held
+## from one letter to another. The keys above, Backspace, Delete and a typed
+## character then act on that part, as they do on the whole-text mark.
 ##
 ## **Not built (OPEN):** the IME composition underline the draw adds
 ## (0x637b70, `0x468` / DAT_0110f9c8: dotted 0xff969696 or solid white; its
@@ -176,6 +179,13 @@ var _blink_on := false
 var _blink_t := 0.0
 ## Whether this edit copies and pastes (OURS, the header).
 var clipboard := false
+## The text marked elsewhere that belongs to this edit (the chat's log): what
+## Ctrl+C copies while the edit has no mark of its own. Returns "" for none.
+var marked_elsewhere := Callable()
+## A part or all of the text was marked in an edit with `clipboard` on.
+signal text_marked
+## The column a left press set, while the button is held; else -1.
+var _drag_from := -1
 ## A caret drawn regardless of the blink and the focus (the census's probe).
 var caret_probe := false
 ## What the edit draws (round 860): an internal child the size of the edit,
@@ -663,16 +673,21 @@ func _gui_input(event: InputEvent) -> void:
 		# Every button: no menu, no middle-button paste. A left press gives the
 		# edit the keyboard and (round 1079, OURS: the user's report -- the
 		# original only gave focus, 0x637290 case 0x201) places the caret
-		# itself under the pointer (column_at_x); no range is selected (the
-		# original marks only by Shift+Home/End).
+		# itself under the pointer (column_at_x); a range is marked only in an
+		# edit with the clipboard (the original marks only by Shift+Home/End).
 		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT and editable:
 			take_keyboard()
 			deselect()
 			caret_column = column_at_x(mb.position.x)
+			_drag_from = caret_column if clipboard else -1
+		elif mb.button_index == MOUSE_BUTTON_LEFT:
+			_drag_from = -1
 		if mb.button_index != MOUSE_BUTTON_WHEEL_UP and mb.button_index != MOUSE_BUTTON_WHEEL_DOWN:
 			accept_event()
 		return
 	if event is InputEventMouseMotion and (event as InputEventMouseMotion).button_mask != 0:
+		if _drag_from >= 0 and (event as InputEventMouseMotion).button_mask & MOUSE_BUTTON_MASK_LEFT:
+			_mark_to(column_at_x((event as InputEventMouseMotion).position.x))
 		accept_event()
 		return
 	var k := event as InputEventKey
@@ -738,8 +753,8 @@ func _key(k: InputEventKey) -> bool:
 			if not editable:
 				return true
 			if has_selection():
-				# The mark empties the edit (0x6354e0 / 0x635720).
-				_replace_all("")
+				# The whole-text mark empties the edit (0x6354e0 / 0x635720).
+				_drop_mark()
 				return true
 			if ctrl:
 				# One character, not a word: Ctrl+Delete as the original's
@@ -751,6 +766,26 @@ func _key(k: InputEventKey) -> bool:
 					_replace_all(text.substr(0, at) + text.substr(at + 1), at)
 				return true
 	return false
+
+## Marks from where the left button went down to `col`; the caret goes along,
+## so a text longer than the edit scrolls with it.
+func _mark_to(col: int) -> void:
+	if _ime_text() != "":
+		return
+	var from := mini(_drag_from, text.length())
+	if col == from:
+		deselect()
+	else:
+		select(mini(from, col), maxi(from, col))
+		text_marked.emit()
+	caret_column = col
+
+## Takes the marked text out; the caret stays where it was.
+func _drop_mark() -> void:
+	var from := get_selection_from_column()
+	var to := get_selection_to_column()
+	deselect()
+	_replace_all(text.left(from) + text.substr(to), from)
 
 ## A clipboard key of an edit that has them; false for any other key.
 func _clipboard_key(code: Key, ctrl: bool, shift: bool) -> bool:
@@ -764,22 +799,31 @@ func _clipboard_key(code: Key, ctrl: bool, shift: bool) -> bool:
 		KEY_A:
 			if text != "":
 				select_all()
+				text_marked.emit()
 			return true
 		KEY_C, KEY_INSERT, KEY_X:
-			# The mark is the whole text (the header), so without one the
-			# whole text is meant too. A password is not given away.
-			if text != "" and not secret:
-				DisplayServer.clipboard_set(text)
+			# The marked part; without a mark here the one elsewhere, and
+			# without that the whole text. A password is not given away.
+			var other := ""
+			if code != KEY_X and not has_selection() and marked_elsewhere.is_valid():
+				other = String(marked_elsewhere.call())
+			if other != "":
+				DisplayServer.clipboard_set(other)
+			elif text != "" and not secret:
+				DisplayServer.clipboard_set(get_selected_text() if has_selection() else text)
 				if code == KEY_X and editable:
-					_replace_all("")
+					if has_selection():
+						_drop_mark()
+					else:
+						_replace_all("")
 			return true
 	return false
 
 ## Puts `s` in at the caret, or in place of the marked text, as far as the
 ## limit allows: what is there already is not cut for it.
 func paste_text(s: String) -> void:
-	var before := "" if has_selection() else text.left(caret_column)
-	var after := "" if has_selection() else text.substr(caret_column)
+	var before := text.left(get_selection_from_column() if has_selection() else caret_column)
+	var after := text.substr(get_selection_to_column() if has_selection() else caret_column)
 	var room := max_length - acp_bytes(before + after) if max_length > 0 \
 		else DEFAULT_CHAR_LIMIT - before.length() - after.length()
 	var fits := fitting(one_line(s), room, max_length > 0 and dbcs_code_page())

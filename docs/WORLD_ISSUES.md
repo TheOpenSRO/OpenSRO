@@ -7483,6 +7483,31 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1309 — A part of the chat marked with the mouse
+
+**Asked.** Go on with what round 1302 left: marking a part of a message. The original marks nothing with the mouse
+(`cif_edit.gd`'s header, READ), so all of this is OURS.
+
+**In the log.** The left button held and moved 4 px or more marks from letter to letter, over wrapped rows and over
+several messages. Ctrl+C copies the mark, with or without the keyboard in the chat line; a right press on the mark copies
+it and takes the mark away. On unmarked text the right press copies the whole message as before. Several messages come
+out a line each; the indent of a wrapped row and the direction marks that `RtlText.marked` adds are not copied. Held
+above or below the rows, the list scrolls a row every 0.08 s. The mark is kept as (message, letter), so new messages and
+another width leave it on its text, and it goes with a message that is no longer kept.
+
+**The whisper click.** The original sends 0x806d at the press. Ours now waits for the release, as a press may begin a
+mark. This differs from the original by the length of the click.
+
+**In the chat line and the chat to all.** A drag marks a part; Ctrl+C and Ctrl+X, Backspace, Delete, a paste and a typed
+letter act on that part. The whole-text mark (Shift+Home, Shift+End) works as it did. A mark in the line and one in the
+log do not stand together: the later one stays.
+
+**Tests.** `hud_chat_test.gd`: click and drag, backwards, wrapped rows, two messages, new messages, another width,
+scrolling, Arabic, the line's own mark. The clipboard keys were run on a display. In a picture of the real window, with
+the mouse events put in at the top, the copied text was the marked text.
+
+**OPEN.** A double click does not mark a word. The system message window and the trade's log cannot be marked.
+
 ## Round 1308 — Under OpenGL too, a name is covered letter by letter
 
 **Reported.** Names disappear when something stands a little in front of them. Round 1279 fixed it under Forward+ and left it
@@ -7645,7 +7670,7 @@ Windows code page, as the original's: two for a Korean, Chinese or Japanese lett
 A picture of the log and the line with twelve languages: what the game's font lacks comes from the fonts of the computer,
 a box where it has none either.
 
-**OPEN.** Selecting a part of a line or message with the mouse.
+Selecting a part of a line or message with the mouse: round 1309.
 
 ## Round 1303 — No monster left standing dead, and fuller writes on the shared link
 

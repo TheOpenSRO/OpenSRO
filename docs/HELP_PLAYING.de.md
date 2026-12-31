@@ -185,6 +185,10 @@ Das erste Zeichen einer Zeile bestimmt, wer sie hört, wie im Originalspiel:
 | `%hallo` | deine Allianz |
 | `&hallo` | deine Akademie |
 
+Um aus dem Chat zu kopieren, ziehe mit gedrückter linker Maustaste über den Text und drücke dann
+**Strg+C** oder klicke mit rechts auf die Markierung. Ein Rechtsklick auf nicht markierten Text kopiert die
+ganze Nachricht. In der Chatzeile geht Markieren, Kopieren, Ausschneiden und Einfügen genauso (**Strg+C**, **Strg+X**, **Strg+V**).
+
 Die Chatbefehle des Originals funktionieren auch:
 
 | Du schreibst | Wirkung |

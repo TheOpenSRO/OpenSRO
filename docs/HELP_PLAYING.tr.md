@@ -176,6 +176,10 @@ Satırın ilk karakteri onu kimin duyacağını belirler, orijinal oyundaki gibi
 | `%selam` | birliğine |
 | `&selam` | akademine |
 
+Sohbetten kopyalamak için sol tuşu basılı tutup metnin üzerinde sürükle, sonra **Ctrl+C**'ye bas ya da
+işaretli metne sağ tıkla. İşaretsiz metne sağ tıklamak mesajın tamamını kopyalar. Sohbet satırında da aynı
+şekilde işaretleyebilir, kopyalayabilir, kesebilir ve yapıştırabilirsin (**Ctrl+C**, **Ctrl+X**, **Ctrl+V**).
+
 Orijinalin sohbet komutları da çalışır:
 
 | Yazdığın | Ne yapar |

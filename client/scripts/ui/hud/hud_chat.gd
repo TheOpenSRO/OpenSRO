@@ -486,6 +486,9 @@ func _install_lists() -> void:
 		list.font_size = _font_size
 		list.line_pressed.connect(_on_line_pressed)
 		list.message_copied.connect(DisplayServer.clipboard_set)
+		list.mark_begun.connect(func() -> void:
+			if _input != null:
+				_input.deselect())
 		list.set_anchors_preset(Control.PRESET_FULL_RECT)
 		# PASS: the list sees the mouse move for its hover bar; clicks and the
 		# wheel carry on to the window.
@@ -661,6 +664,10 @@ func _install_input() -> void:
 	_input.max_length = INPUT_MAX
 	# OURS: the original's line knows no clipboard (CifEdit's header).
 	_input.clipboard = true
+	_input.marked_elsewhere = marked_text
+	_input.text_marked.connect(func() -> void:
+		for l in _lists:
+			(l as ChatList).clear_mark())
 	if box is LineEdit:
 		box.focus_mode = Control.FOCUS_NONE
 	if _font != null:
@@ -823,6 +830,11 @@ func _place(control_name: String, y: float, h: float = -1.0) -> void:
 
 func _current_list() -> ChatList:
 	return _lists[_tab] if _tab < _lists.size() else null
+
+## The text marked with the mouse in the shown list, or "" (round 1309).
+func marked_text() -> String:
+	var list := _current_list()
+	return list.marked_text() if list != null and list.is_visible_in_tree() else ""
 
 # --- Lines ---------------------------------------------------------------
 
@@ -1367,6 +1379,15 @@ func input_text() -> String:
 ## (LineEdit submits on the press). Not while the chat is hidden.
 func _unhandled_key_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
+	# OURS (round 1309): Ctrl+C copies what is marked in the log, without the
+	# chat line having the keyboard.
+	if key != null and key.pressed and not key.echo and (key.ctrl_pressed or key.meta_pressed) \
+			and not key.alt_pressed and not key.shift_pressed and key.keycode in [KEY_C, KEY_INSERT]:
+		var marked := marked_text()
+		if marked != "":
+			DisplayServer.clipboard_set(marked)
+			get_viewport().set_input_as_handled()
+		return
 	if key == null or not key.pressed or key.echo or key.ctrl_pressed or key.alt_pressed \
 			or key.shift_pressed or key.meta_pressed:
 		return
@@ -1384,11 +1405,22 @@ func _unhandled_key_input(event: InputEvent) -> void:
 ## scroll position down, one line per font height, with a one-pixel shadow.
 class ChatList extends Control:
 	signal changed
-	## A left press on a line (0x806d).
+	## A left click on a line (0x806d). The original sends it at the press; ours
+	## waits for the release, as a press can also begin a mark (round 1309).
 	signal line_pressed(text: String)
-	## A right press on a line (OURS, the user's request): the whole message it
-	## is a part of, as it was filed, for the clipboard.
+	## A right press on a line (OURS, the user's request), for the clipboard: the
+	## marked text if the line has some of it, else the whole message the line is
+	## a part of, as it was filed.
 	signal message_copied(text: String)
+	## The mouse began to mark text in this list.
+	signal mark_begun
+
+	## How far the pointer moves with the button held before it marks: less is
+	## a click by an unsteady hand.
+	const DRAG_PX := 4.0
+	## The time a row takes while a mark is drawn past the list's edge.
+	const DRAG_SCROLL_SEC := 0.08
+	const NO_MARK := Vector2i(-1, -1)
 
 	## How long a copied message is barred, as the sign that it was taken.
 	const COPIED_SEC := 0.4
@@ -1428,6 +1460,20 @@ class ChatList extends Control:
 	## The message copied last, while it is barred.
 	var _copied := {}
 	var _copied_left := 0.0
+	## The marked text (OURS, round 1309): where the press was and where the
+	## pointer went, each as (message, letter), the message counted from the
+	## first ever filed, so that new lines and another width do not move it.
+	var _mark_from := NO_MARK
+	var _mark_to := NO_MARK
+	## Messages no longer kept, before messages[0].
+	var _dropped := 0
+	## The left button is held; it has moved far enough to mark.
+	var _held := false
+	var _dragging := false
+	var _press_at := Vector2.ZERO
+	var _press_line := ""
+	var _pointer := Vector2.ZERO
+	var _scroll_wait := 0.0
 
 	# Text and the untextured hover bar only: glyphs drawn unfiltered, as
 	# every text node is (UiBuilder.crisp_text, round 672).
@@ -1436,11 +1482,125 @@ class ChatList extends Control:
 		UiBuilder.crisp_text(self)
 
 	func _process(delta: float) -> void:
-		_copied_left -= delta
-		if _copied_left <= 0.0:
-			_copied = {}
+		if not _copied.is_empty():
+			_copied_left -= delta
+			if _copied_left <= 0.0:
+				_copied = {}
+				queue_redraw()
+		if _dragging:
+			_scroll_wait -= delta
+			var past := -1 if _pointer.y < 0.0 else (1 if _pointer.y >= line_height() * rows else 0)
+			if past != 0 and _scroll_wait <= 0.0:
+				_scroll_wait = DRAG_SCROLL_SEC
+				set_first(first + past)
+				_mark_to = place_at(_pointer)
+				queue_redraw()
+		if _copied.is_empty() and not _dragging:
 			set_process(false)
+
+	## The marked text's two ends in reading order; both NO_MARK for none.
+	func _mark_ends() -> Array[Vector2i]:
+		if _mark_from == NO_MARK or _mark_from == _mark_to:
+			return [NO_MARK, NO_MARK]
+		if _mark_to < _mark_from:
+			return [_mark_to, _mark_from]
+		return [_mark_from, _mark_to]
+
+	func clear_mark() -> void:
+		if _mark_from != NO_MARK:
+			_mark_from = NO_MARK
+			_mark_to = NO_MARK
 			queue_redraw()
+		_held = false
+		_dragging = false
+
+	## The marked text, each message on a line of its own; "" for none.
+	func marked_text() -> String:
+		var ends := _mark_ends()
+		if ends[0] == NO_MARK:
+			return ""
+		var out := PackedStringArray()
+		for n in range(ends[0].x, ends[1].x + 1):
+			var t := HudChat.unbroken(String(messages[n - _dropped]["text"]))
+			var from := ends[0].y if n == ends[0].x else 0
+			var to := ends[1].y if n == ends[1].x else t.length()
+			out.append(t.substr(from, to - from))
+		return "\n".join(out)
+
+	## The place in the text nearest to `at`, as (message, letter): a point above
+	## the rows is the first one's start, one below them the last one's end.
+	func place_at(at: Vector2) -> Vector2i:
+		var last := mini(first + rows, lines.size()) - 1
+		if last < first:
+			return NO_MARK
+		var idx := first + int(floor((at.y - top_offset()) / line_height()))
+		if idx < first:
+			return Vector2i(lines[first]["n"], lines[first]["from"])
+		if idx > last:
+			return Vector2i(lines[last]["n"], int(lines[last]["from"]) + _own_length(lines[last]))
+		var l: Dictionary = lines[idx]
+		# Beside the text its start or end is meant, also when the letters there
+		# run the other way than the row.
+		var x := at.x - float(l["x"])
+		if x <= 0.0 or x >= _shape(l).get_size().x:
+			var at_end := (x > 0.0) != RtlText.runs_rtl(String(l["text"]))
+			return Vector2i(l["n"], int(l["from"]) + (_own_length(l) if at_end else 0))
+		var col := TextServerManager.get_primary_interface().shaped_text_hit_test_position(
+			_shape(l).get_rid(), x)
+		var own := col - _marks_before(l, col) - int(l["pre"])
+		return Vector2i(l["n"], int(l["from"]) + clampi(own, 0, _own_length(l)))
+
+	## The marked columns of a drawn row, x to y; x == y for none.
+	func marked_columns(l: Dictionary) -> Vector2i:
+		var ends := _mark_ends()
+		if ends[0] == NO_MARK or int(l["n"]) < ends[0].x or int(l["n"]) > ends[1].x:
+			return Vector2i.ZERO
+		var from := int(l["from"])
+		var own := _own_length(l)
+		var a := clampi(ends[0].y - from, 0, own) if int(l["n"]) == ends[0].x else 0
+		var b := clampi(ends[1].y - from, 0, own) if int(l["n"]) == ends[1].x else own
+		if a >= b:
+			return Vector2i.ZERO
+		return Vector2i(_drawn_column(l, a + int(l["pre"])), _drawn_column(l, b + int(l["pre"])))
+
+	## The letters a row has of its message: without its indent and the marks
+	## RtlText.marked put in.
+	func _own_length(l: Dictionary) -> int:
+		return String(l["row"]).length() - int(l["pre"])
+
+	## How many of the first `col` drawn characters RtlText.marked put in.
+	func _marks_before(l: Dictionary, col: int) -> int:
+		var drawn := String(l["text"])
+		var row := String(l["row"])
+		if drawn.length() == row.length():
+			return 0
+		var j := 0
+		for i in mini(col, drawn.length()):
+			if j < row.length() and drawn[i] == row[j]:
+				j += 1
+		return mini(col, drawn.length()) - j
+
+	## Where the row's own column `col` is among the drawn characters.
+	func _drawn_column(l: Dictionary, col: int) -> int:
+		var drawn := String(l["text"])
+		var row := String(l["row"])
+		if drawn.length() == row.length():
+			return col
+		var j := 0
+		for i in drawn.length():
+			if j >= col:
+				return i
+			if j < row.length() and drawn[i] == row[j]:
+				j += 1
+		return drawn.length()
+
+	## The row as draw_string shapes it, made when a mark first needs it.
+	func _shape(l: Dictionary) -> TextLine:
+		if not l.has("shaped"):
+			var t := TextLine.new()
+			t.add_string(String(l["text"]), font, font_size)
+			l["shaped"] = t
+		return l["shaped"]
 
 	func is_copied(line: Dictionary) -> bool:
 		return not _copied.is_empty() and is_same(line.get("message"), _copied)
@@ -1497,6 +1657,8 @@ class ChatList extends Control:
 
 	## Every line gone (round 836: the exchange's log at each new exchange).
 	func clear() -> void:
+		clear_mark()
+		_dropped += messages.size()
 		messages.clear()
 		lines.clear()
 		first = 0
@@ -1508,6 +1670,10 @@ class ChatList extends Control:
 		messages.append({"text": text, "color": color})
 		while messages.size() > max_lines:
 			messages.pop_front()
+			_dropped += 1
+		if _mark_from != NO_MARK:
+			_mark_from = later_place(_mark_from, Vector2i(_dropped, 0))
+			_mark_to = later_place(_mark_to, Vector2i(_dropped, 0))
 		_relayout()
 		if follow:
 			first = max_first()
@@ -1516,7 +1682,13 @@ class ChatList extends Control:
 		queue_redraw()
 		changed.emit()
 
+	static func later_place(a: Vector2i, b: Vector2i) -> Vector2i:
+		return b if a < b else a
+
 	func _notification(what: int) -> void:
+		if what == NOTIFICATION_VISIBILITY_CHANGED:
+			_held = false
+			_dragging = false
 		if what == NOTIFICATION_RESIZED and size.x != _laid_width:
 			var follow := at_bottom()
 			_relayout()
@@ -1526,19 +1698,40 @@ class ChatList extends Control:
 
 	func _gui_input(event: InputEvent) -> void:
 		var mm := event as InputEventMouseMotion
+		if mm != null and _held:
+			_drag(mm)
 		if mm != null and hover_enabled:
-			var h := line_at(mm.position.y)
+			var h := line_at(mm.position.y) if not _dragging else -1
 			if h != hover:
 				hover = h
 				queue_redraw()
 		var mb := event as InputEventMouseButton
 		if mb != null and mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT and hover_enabled:
 			var row := line_at(mb.position.y)
-			if row >= 0:
-				line_pressed.emit(String(lines[row]["text"]))
+			clear_mark()
+			_held = true
+			_press_at = mb.position
+			_press_line = String(lines[row]["text"]) if row >= 0 else ""
+			_mark_from = place_at(mb.position)
+			_mark_to = _mark_from
+		if mb != null and not mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT and _held:
+			var click := not _dragging
+			_held = false
+			_dragging = false
+			if click:
+				clear_mark()
+				if _press_line != "":
+					line_pressed.emit(_press_line)
 		if mb != null and mb.pressed and mb.button_index == MOUSE_BUTTON_RIGHT and hover_enabled:
 			var row := line_at(mb.position.y)
-			if row >= 0:
+			var columns := marked_columns(lines[row]) if row >= 0 else Vector2i.ZERO
+			if columns.x != columns.y:
+				# The mark goes, as the sign that it was taken.
+				message_copied.emit(marked_text())
+				clear_mark()
+				accept_event()
+			elif row >= 0:
+				clear_mark()
 				_copied = lines[row]["message"]
 				_copied_left = COPIED_SEC
 				set_process(true)
@@ -1546,17 +1739,45 @@ class ChatList extends Control:
 				message_copied.emit(String(_copied["text"]))
 				accept_event()
 
+	## The pointer moved with the left button held.
+	func _drag(mm: InputEventMouseMotion) -> void:
+		if not (mm.button_mask & MOUSE_BUTTON_MASK_LEFT):
+			# The release went elsewhere.
+			_held = false
+			_dragging = false
+			return
+		_pointer = mm.position
+		if not _dragging:
+			if _mark_from == NO_MARK or _pointer.distance_to(_press_at) < DRAG_PX:
+				return
+			_dragging = true
+			_scroll_wait = 0.0
+			set_process(true)
+			mark_begun.emit()
+		var to := place_at(_pointer)
+		if to != _mark_to:
+			_mark_to = to
+			queue_redraw()
+
 	func _relayout() -> void:
 		_laid_width = size.x
 		lines.clear()
+		var spans: Array[Vector2i] = []
+		var n := _dropped - 1
 		for m in messages:
+			n += 1
 			# Round 1298, OURS: every line of a message that runs right to left
 			# starts at the right.
 			var rtl := RtlText.runs_rtl(String(m["text"]))
-			for l in HudChat.wrap(String(m["text"]), font, font_size, size.x, hanging_indent):
+			spans.clear()
+			var i := -1
+			for l in HudChat.wrap(String(m["text"]), font, font_size, size.x, hanging_indent, spans):
+				i += 1
+				var row := l
 				if rtl:
 					l = RtlText.marked(l)
-				lines.append({"text": l, "color": m["color"], "message": m, "x": maxf(0.0, size.x - RtlText.width(font, l, font_size)) if rtl else 0.0})
+				lines.append({"text": l, "color": m["color"], "message": m, "n": n, "row": row,
+					"pre": spans[i].x, "from": spans[i].y, "x": maxf(0.0, size.x - RtlText.width(font, l, font_size)) if rtl else 0.0})
 
 	func _draw() -> void:
 		if font == null:
@@ -1574,6 +1795,10 @@ class ChatList extends Control:
 				# The bar is the line's text height (+0x384 unset: 0x639ab0
 				# takes the extent's height, not the pitch).
 				draw_rect(Rect2(0, top, size.x, font.get_height(font_size)), HudChat.argb(HudChat.HOVER_COLOR))
+			var columns := marked_columns(l)
+			if columns.x != columns.y:
+				for v in TextServerManager.get_primary_interface().shaped_text_get_selection(_shape(l).get_rid(), columns.x, columns.y):
+					draw_rect(Rect2(float(l["x"]) + v.x, top, v.y - v.x, font.get_height(font_size)), CifEdit.MARK_COLOUR)
 			var at := Vector2(float(l.get("x", 0.0)), top + ascent)
 			draw_string(font, at + HudChat.SHADOW_OFFSET, String(l["text"]), HORIZONTAL_ALIGNMENT_LEFT, -1,
 				font_size, Color(0, 0, 0, (l["color"] as Color).a))
@@ -1589,18 +1814,29 @@ class ChatList extends Control:
 ## long for the list wraps, indented (MEASURED, round 863: the starting
 ## message's rows after each break begin at the edge, its first row's
 ## wrapped tail is indented 20 px).
-static func wrap(text: String, font: Font, font_size: int, width: float, indent_lines: bool = true) -> PackedStringArray:
+## `spans`, when given, gets for each row the spaces put before it and where in
+## unbroken(text) its own letters begin.
+static func wrap(text: String, font: Font, font_size: int, width: float, indent_lines: bool = true, spans: Array[Vector2i] = []) -> PackedStringArray:
 	if text.contains("\n") or text.contains("\\n"):
 		var rows := PackedStringArray()
-		for part in text.replace("\r", "").replace("\\n", "\n").split("\n"):
-			rows.append_array(_wrap_row(part, font, font_size, width, indent_lines))
+		var at := 0
+		for part in unbroken(text).split("\n"):
+			rows.append_array(_wrap_row(part, font, font_size, width, indent_lines, spans, at))
+			at += part.length() + 1
 		return rows
-	return _wrap_row(text, font, font_size, width, indent_lines)
+	return _wrap_row(text, font, font_size, width, indent_lines, spans, 0)
 
-static func _wrap_row(text: String, font: Font, font_size: int, width: float, indent_lines: bool) -> PackedStringArray:
+## A message with its line breaks as one letter each, however they are written.
+static func unbroken(text: String) -> String:
+	if text.contains("\n") or text.contains("\\n"):
+		return text.replace("\r", "").replace("\\n", "\n")
+	return text
+
+static func _wrap_row(text: String, font: Font, font_size: int, width: float, indent_lines: bool, spans: Array[Vector2i], at: int) -> PackedStringArray:
 	var out := PackedStringArray()
 	if font == null or width <= 0.0:
 		out.append(text)
+		spans.append(Vector2i(0, at))
 		return out
 	var space_w := font.get_string_size(" ", HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 	var indent_n := maxi(1, int(WRAP_INDENT_PX / space_w)) if space_w > 0.0 else 1
@@ -1610,6 +1846,7 @@ static func _wrap_row(text: String, font: Font, font_size: int, width: float, in
 	while true:
 		var prefix := "" if first_line else indent
 		var line := prefix + rest
+		spans.append(Vector2i(prefix.length(), at + text.length() - rest.length()))
 		if font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x <= width:
 			out.append(line)
 			break
