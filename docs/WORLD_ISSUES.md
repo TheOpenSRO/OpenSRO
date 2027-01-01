@@ -7515,6 +7515,16 @@ letters, so no column, length or golden size moved. Published release notes keep
 - *The user folder.* Godot names it after `config/name`. `UserDataMigration` copies settings, hotkeys, device id and screenshots once from
   the newest old folder (OpenSRO, else SRRevamp) and leaves that one alone.
 
+**MEASURED.** A published v0.1.909, pointed at a build of this branch:
+
+- *Linux*: updated itself, restarted under its old program name, had copied settings, hotkeys and screenshots, removed the old library, and
+  then updated itself once more with the new updater.
+- *Windows 11*, started from Explorer: the same, up to the restart. Started by the Task Scheduler it installs everything and cannot restart:
+  the engine asks for `CREATE_BREAKAWAY_FROM_JOB` when it finds no console, and that scheduler's job forbids it. A start by hand then works.
+- *macOS*: not run. Both apps pass `codesign --verify --deep --strict`; the old-name app's data, run on Linux, uses the new user folder.
+
+oBot's pin moves to 0.2.17, which has the new name in its texts.
+
 **Branches from before the rename** are carried over with a script that makes the same replacements; it is not kept in the repository.
 
 ## Round 1319 — Updates come from opensro.org
