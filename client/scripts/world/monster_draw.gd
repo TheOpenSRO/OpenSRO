@@ -90,8 +90,22 @@ static func pose_wanted(origin: Vector3, radius: float, eye: Vector3, planes: Ar
 static func in_range(origin: Vector3, radius: float, eye: Vector3, pose_range: float = POSE_RANGE) -> bool:
 	return origin.distance_to(eye) - radius < pose_range
 
-## The height a monster's name plate sits at: its skeleton's highest bone in
-## the bind pose plus 15 %, as World3D computed it per body before this round.
+## READ: CICMonster applies the species and rank scale, then calls slot 28
+## (0x9d3a22..5f). Like an NPC, its name sits two units above the scaled
+## characterInfo height (0x9c7740, 0x9c7780, 0x9d0a80).
+## OURS: some sizes put the name inside the idle skin, especially on giants
+## and flying bodies. Keep the old clearance there and at least two units
+## above the skin. Both the idle top and the fallback are already scaled.
+static func name_height(info: SoundTable.CharacterInfo, body_scale: float, idle_top: float, fallback: float) -> float:
+	var y := fallback
+	if info != null and info.size > 0.0:
+		y = GuildWarMark.star_height(info.size) * body_scale + QuestMarks.NAME_RAISE
+	if idle_top > 0.0 and y <= idle_top:
+		return maxf(fallback, idle_top + QuestMarks.NAME_RAISE)
+	return y
+
+## Fallback when the Size is missing, also used by culling and picking:
+## the skeleton's highest bone in the bind pose plus 15 %.
 static func label_height(skeleton: Skeleton3D) -> float:
 	var max_y := 0.0
 	for i in range(skeleton.get_bone_count()):
@@ -101,7 +115,7 @@ static func label_height(skeleton: Skeleton3D) -> float:
 
 ## The radius of a body's culling sphere about its placement origin (its
 ## feet): the farthest corner of any of its meshes' bounds in the bind pose,
-## and at least `floor_radius` (the name plate's height). OURS: a sphere
+## and at least `floor_radius` (the bind-pose height with clearance). OURS: a sphere
 ## about the feet rather than retail's bounds; a mesh hung rigidly off a bone
 ## is measured in its own space, so a far-flung rigid piece is under-counted
 ## by its bone's offset.

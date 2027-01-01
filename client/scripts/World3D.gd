@@ -1661,7 +1661,10 @@ func shape_model(code: String) -> SkinnedBsrAssembler.AssembledCharacter:
 func shape_height(code: String) -> float:
 	var snap := CombatNet.MonsterSnapshot.new()
 	snap.code_name = code
-	return _monster_templates.label_height_of(_monster_template_key(snap)) * float(_monster_scale_by_code.get(code, 100)) / 100.0
+	var key := _monster_template_key(snap)
+	var size := float(_monster_scale_by_code.get(code, 100)) / 100.0
+	return MonsterDraw.name_height(_monster_char_record(code), size,
+		_monster_templates.pick_bounds_of(key).end.y * size, _monster_templates.label_height_of(key) * size)
 
 ## Puts uid's name at the height of its shape, or of its own body.
 func shape_plate(uid: int) -> void:
@@ -36014,7 +36017,8 @@ func _build_monster_body(monster: CombatNet.MonsterSnapshot) -> void:
 	var monster_model := _monster_model_for(monster)
 	# Round 809: the template of its model AND material slot (TextureType).
 	var template_key := _monster_template_key(monster)
-	var label_height := 2.0 * PLAYER_SCALE_RATIO
+	var bounds_height := 2.0 * PLAYER_SCALE_RATIO
+	var name_height := bounds_height
 	var pick := AABB()
 	# Round 805: an NPC thief or hunter has no model; it is a creatable body,
 	# dressed (_dress_job_mob, JobMobDress).
@@ -36026,7 +36030,7 @@ func _build_monster_body(monster: CombatNet.MonsterSnapshot) -> void:
 		if assembled != null:
 			monster_skeleton = assembled.skeleton
 			_monster_assembled[monster.monster_id] = assembled
-			label_height = float(dressed["label_height"]) if not dressed.is_empty() else _monster_templates.label_height_of(template_key)
+			bounds_height = float(dressed["label_height"]) if not dressed.is_empty() else _monster_templates.label_height_of(template_key)
 			monster_skeleton.set_meta(MonsterDraw.META_CULL, true)
 			monster_skeleton.set_meta(MonsterDraw.META_HIDE, true)
 			# Every body of this model has its template's bones (round 664,
@@ -36044,16 +36048,19 @@ func _build_monster_body(monster: CombatNet.MonsterSnapshot) -> void:
 			var class_scale := MonsterDraw.class_scale(monster.rarity) * float(dressed.get("scale", 1.0)) * row_scale
 			if class_scale != 1.0:
 				monster_skeleton.scale *= class_scale
-				label_height *= class_scale
+				bounds_height *= class_scale
 			if dressed.is_empty():
 				pick = _monster_templates.pick_bounds_of(template_key)
 				if pick.has_volume():
 					var lifts := MonsterDraw.pick_lifts_label(pick, _monster_templates.label_height_of(template_key))
 					pick = Transform3D(Basis.from_scale(BodyMirror.SCALE * class_scale), Vector3.ZERO) * pick
 					if lifts:
-						label_height = maxf(label_height, pick.end.y * 1.15)
+						bounds_height = maxf(bounds_height, pick.end.y * 1.15)
+			# The dressed hunters and thieves have no template key for the earlier lookup.
+			var plate_info := char_rec if dressed.is_empty() else _monster_char_record(monster.code_name)
+			name_height = MonsterDraw.name_height(plate_info, class_scale, pick.end.y, bounds_height)
 			var radius := float(dressed["radius"]) if not dressed.is_empty() else _monster_templates.radius_of(template_key)
-			monster_skeleton.set_meta(MonsterDraw.META_RADIUS, maxf(radius * class_scale, label_height))
+			monster_skeleton.set_meta(MonsterDraw.META_RADIUS, maxf(radius * class_scale, bounds_height))
 			# Round 794: a unique's LOD factor is 0 (an exact CICMonster of
 			# rarity 3 or 8, GlobalDataManager::FUN_009c4aa0), so its cloth
 			# runs at any distance (ClothDriver).
@@ -36080,14 +36087,6 @@ func _build_monster_body(monster: CombatNet.MonsterSnapshot) -> void:
 			pos.x, pos.y, pos.z, pos.distance_to(player.global_position),
 			" (height pending: no ground under it yet)" if _monster_heights_pending.has(monster.monster_id) else ""])
 
-	# Real model height varies a lot by species/asset (real monster
-	# skeletons are nowhere near the human PLAYER_SCALE_RATIO-derived
-	# height, unscaled real native units) -- computed directly from the
-	# real assembled skeleton's own bone bounds rather than reusing the
-	# capsule-calibrated label offset, which would float the label wildly
-	# too high (or low) above a real model of very different real size.
-	# (MonsterDraw.label_height, raised to clear a displaced idle mesh
-	# by the same fraction since round 963.)
 	if monster_skeleton != null:
 		BodyMirror.apply(monster_skeleton)
 		body.add_child(monster_skeleton)
@@ -36106,8 +36105,7 @@ func _build_monster_body(monster: CombatNet.MonsterSnapshot) -> void:
 		mesh.position.y = 0.8 * PLAYER_SCALE_RATIO
 		body.add_child(mesh)
 
-	var label := _name_plate(monster.monster_name,
-		label_height / (1.0 + NAME_PLATE_CLEARANCE_FRACTION))
+	var label := _name_plate_at(monster.monster_name, name_height)
 	label.name = "Label"
 	label.set_meta(GameOptions.PLATE_META, GameOptions.Plate.MONSTER)
 	_monster_name_look(label)
@@ -36133,7 +36131,7 @@ func _build_monster_body(monster: CombatNet.MonsterSnapshot) -> void:
 	for other in _monster_shape_models.get(monster.code_name, PackedStringArray()):
 		if other != monster_model:
 			_monster_template_ready(MonsterDraw.template_key(other, MonsterDraw.slot_of_key(template_key)))
-	body.add_child(_monster_collider(label_height, pick))
+	body.add_child(_monster_collider(bounds_height, pick))
 	LatencyProbe.lap("plate+collider")
 
 	if _qa_split != null and not _qa_split_off.is_empty():

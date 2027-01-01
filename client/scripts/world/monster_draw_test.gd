@@ -65,6 +65,7 @@ func _initialize() -> void:
 		_test_org_rule_world(world)
 		await _test_class_scale(world)
 		await _test_row_scale(world)
+		await _test_name_height(world)
 		await _test_async_template(world)
 		await _test_sync_while_pending(world)
 		_unstub_net()
@@ -766,6 +767,45 @@ func _test_row_scale(world: Node) -> void:
 	_check(is_equal_approx(scale_of.call(9022), 1.5), "a row with Scale 150 is drawn at 1.5")
 	await _clear_monsters(world)
 	world.set("_monster_scale_by_code", {})
+
+## Two ranks share a template and inherit the same Size. Only the body
+## height scales, and choosing a different name height leaves picking alone.
+func _test_name_height(world: Node) -> void:
+	var info := SoundTable.CharacterInfo.new()
+	info.size = 2.6
+	_check(is_equal_approx(MonsterDraw.name_height(info, 1.0, 27.5, 20.0), 28.0), "a name above the skin stays at the authored height")
+	_check(is_equal_approx(MonsterDraw.name_height(info, 3.0, 82.0, 60.0), 84.0), "a giant whose skin overtops the name clears it")
+	_check(is_equal_approx(MonsterDraw.name_height(info, 1.0, 36.0, 42.0), 42.0), "a high flying skin keeps its existing clearance")
+	_check(is_equal_approx(MonsterDraw.name_height(null, 3.0, 0.0, 51.0), 51.0), "without data the fallback is already scaled")
+	var old_org: Dictionary = world.get("_monster_org_by_code")
+	world.set("_monster_org_by_code", {"MOB_TEST_2": "MOB_PROTO"})
+	world.set("_char_records_override", {"MOB_PROTO": info})
+	world.set("_monster_scale_by_code", {"MOB_TEST_2": 75})
+	var plain := _snapshot(9030, 2, 0.0, 0.0)
+	var giant := _snapshot(9031, 2, 40.0, 0.0)
+	giant.rarity = 4
+	giant.party = true
+	world.call("_sync_monster_bodies", [plain, giant])
+	var bodies: Dictionary = world.get("_monster_bodies")
+	for frame in 50:
+		if bodies.size() == 2:
+			break
+		_pump(world)
+	for pair in [[9030, 21.5], [9031, 60.5]]:
+		var body: Node3D = bodies.get(pair[0])
+		_check(body != null, "a body was built for %d" % pair[0])
+		if body == null:
+			continue
+		var y := (body.get_node("Label") as Label3D).position.y
+		_check(is_equal_approx(y, pair[1]), "name height includes Size, row and rank, then two units (got %.2f)" % y)
+		var pick := body.get_node("ClickBody").get_child(0) as CollisionShape3D
+		var bounds_height := MonsterDraw.label_height(body.get_child(0) as Skeleton3D) * (0.75 if pair[0] == 9030 else 2.25)
+		_check(is_equal_approx((pick.shape as CapsuleShape3D).height, bounds_height), "the fallback collider still follows the skeleton")
+	_check(is_equal_approx(world.call("shape_height", "MOB_TEST_2"), 21.5), "a mask uses the same name height")
+	await _clear_monsters(world)
+	world.set("_monster_org_by_code", old_org)
+	world.set("_monster_scale_by_code", {})
+	world.set("_char_records_override", null)
 
 func _test_org_rule_world(world: Node) -> void:
 	var models: Dictionary = world.get("_monster_models_by_code")
