@@ -173,13 +173,9 @@ effects (MEASURED, the box's Media.pk2).
   (READ: `SWorld::vslot_004` hands the sky's set-up `Map::FUN_00a3eb40` world+0x67e2 at 0xa2db2d;
   how the dome mixes it is not traced, OPEN); this client drew channel 13 there (OURS) and draws
   the fog colour since round 884.
-- **OPEN, the objects' fog colour.** The landscape fogs to the square root of channel 9
-  (world+0x67e6, round 628), but the objects' draw `Map::FUN_00a1e530` hands its renderer a fog
-  state built from the unrooted world+0x67e2 with the same planes (0xa1e9dd..0xa1ea5a), and
-  `Map::FUN_00a24e30` sets D3DRS_FOGCOLOR back to world+0x67e2 after the objects (0xa24ea8) for
-  what draws next. This client's fog pass (WorldFog) fogs every surface to the rooted colour, so
-  fogged objects come out lighter (MEASURED at the rm title's door: 4-10 / 255 per channel). Splitting the pass by surface needs a mask (a stencil
-  probe under Godot 4.7.2 drew nothing, round 884); not done.
+- **Object fog (round 1329).** The objects and fully fogged landscape share channel 9.
+  See [the two terrain passes and the horizon](ENVIRONMENT_FORMAT.md#channel-9-and-the-horizon-read-rounds-628-884-and-1329).
+  The title still has no distance fog.
 
 ## The camera path (READ)
 

@@ -26,7 +26,31 @@ func _depth_correction(reverse: bool, remap: bool) -> Projection:
 	var zz := (-0.5 if reverse else 0.5) if remap else (-1.0 if reverse else 1.0)
 	return Projection(Vector4(1, 0, 0, 0), Vector4(0, 1, 0, 0), Vector4(0, 0, zz, 0), Vector4(0, 0, 0.5 if remap else 0.0, 1))
 
+func _test_horizon() -> void:
+	var horizon := WorldFog.build_horizon(false)
+	var mat := horizon.material_override as ShaderMaterial
+	_check(mat.render_priority > -126 and mat.render_priority < WorldFog.ground_overlay_priority(0),
+		"the horizon draws after the clouds and before terrain overlays")
+	_check(mat.shader.code.contains("srr_fog_color.rgb") and not mat.shader.code.contains("depth_test_disabled"),
+		"the horizon shares the fog colour and keeps the depth test")
+	var vertices: PackedVector3Array = horizon.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var lower := 0
+	var strip := 0
+	var valid := true
+	for i in range(0, vertices.size(), 3):
+		var lo := minf(vertices[i].y, minf(vertices[i + 1].y, vertices[i + 2].y))
+		var hi := maxf(vertices[i].y, maxf(vertices[i + 1].y, vertices[i + 2].y))
+		if hi <= 0.0:
+			lower += 1
+		else:
+			strip += 1
+			valid = valid and lo == 0.0 and hi <= 2207.0
+	_check(lower == 1024 and strip == 124 and valid,
+		"four subdivisions cover the lower hemisphere and one fading row (%d + %d triangles)" % [lower, strip])
+	horizon.free()
+
 func _initialize() -> void:
+	_test_horizon()
 	# D3D linear fog: none before the start, all of it from the end on.
 	_check(WorldFog.amount(0.0, 1250.0, 2250.0) == 0.0 and WorldFog.amount(1249.0, 1250.0, 2250.0) == 0.0,
 		"nothing nearer than the start plane is fogged (Jangan 1250)")
@@ -47,7 +71,7 @@ func _initialize() -> void:
 		_check(absf(WorldFog.filmic_inverse(t) - x) < 1.0e-4, "filmic_inverse(filmic(%.2f)) = %.2f" % [x, x])
 	var env := Environment.new()
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	var jangan := EnvironmentReader.render_fog_color(Color(0.357, 0.580, 0.677))
+	var jangan := Color(0.357, 0.580, 0.677)
 	var lin := WorldFog.pass_color(jangan, env)
 	var shown := Color(WorldFog.linear_to_srgb(WorldFog.filmic(lin.r)), WorldFog.linear_to_srgb(WorldFog.filmic(lin.g)), WorldFog.linear_to_srgb(WorldFog.filmic(lin.b)))
 	_check(absf(shown.r - jangan.r) < 0.002 and absf(shown.g - jangan.g) < 0.002 and absf(shown.b - jangan.b) < 0.002,
@@ -60,15 +84,15 @@ func _initialize() -> void:
 	_check(-128 < WorldFog.GROUND_OVERLAY_PRIORITY and WorldFog.GROUND_OVERLAY_PRIORITY < WorldFog.UNDER_PASS_PRIORITY
 		and WorldFog.UNDER_PASS_PRIORITY < ShadowCatcher.PRIORITY
 		and ShadowCatcher.PRIORITY < WorldFog.PASS_PRIORITY and WorldFog.PASS_PRIORITY < 0,
-		"the transparent order: cloud layer (-128), the ground's overlays (%d), the water (%d), Detail's catcher (%d), the fog pass (%d), every default transparent (0)" % [
+		"the transparent order: cloud layer (-126), the ground's overlays (%d), the water (%d), Detail's catcher (%d), the fog pass (%d), every default transparent (0)" % [
 			WorldFog.GROUND_OVERLAY_PRIORITY, WorldFog.UNDER_PASS_PRIORITY, ShadowCatcher.PRIORITY, WorldFog.PASS_PRIORITY])
 	var pass_mi := WorldFog.build_pass(false)
 	var pmat := pass_mi.material_override as ShaderMaterial
 	_check(pmat != null and pmat.render_priority == WorldFog.PASS_PRIORITY and pass_mi.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,
 		"the pass's material has the pass priority and casts no shadow")
 	var code := WorldFog.pass_shader_code()
-	_check(code.contains("hint_depth_texture") and code.contains("depth_test_disabled") and code.contains("blend_mix") and code.contains("discard"),
-		"the pass reads the opaque depth, ignores the depth test, blends, and leaves the sky (no depth) alone")
+	_check(code.contains("hint_depth_texture") and code.contains("depth_test_disabled") and code.contains("blend_mix") and code.contains("discard") and code.contains("INV_VIEW_MATRIX * vec4(view.xyz, 0.0)"),
+		"the pass distinguishes empty sky above the horizon from gaps below it")
 	pass_mi.free()
 	# Round 705: Forward+ mixes in display values, as Direct3D 9 and Compatibility do -- without
 	# reading the screen (Godot's copy cost +1.4 ms at 4K, MEASURED).
@@ -145,7 +169,7 @@ func _initialize() -> void:
 	_check(src.contains("o.value(VideoOptions.FOG) == 1"), "the temporary Video row switches the fog")
 	var ready_at := src.find("func _ready() -> void:")
 	var build_at := src.find("_build_fog_pass()", ready_at)
-	_check(build_at > ready_at and build_at < src.find("if title_mode:", ready_at), "World3D._ready builds the pass before the title branch (the title's backdrop is fogged too)")
+	_check(build_at > ready_at and build_at < src.find("if title_mode:", ready_at), "World3D._ready builds the pass before the title branch (the title keeps it hidden)")
 
 	# Round 760: the cloud layer's far-plane pin per engine and renderer (WorldFog.far_clip_z).
 	if WorldFog.reverse_z():

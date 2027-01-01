@@ -31,12 +31,13 @@ class_name WorldFog
 ## 15 (0xa276fc..0xa27735), and hands the same start and end to the object
 ## renderer's fog slot (vslot_014, vertex constant c16: `vss0.c`'s LINEAR fog,
 ## docs/RE_MAP_ENGINE.md). So the terrain, the objects and the characters fog
-## alike: linear in VIEW DEPTH (range fog off), nothing before the start, the
-## fog colour from the end on. Round 884 (READ): not the same colour -- the
-## objects' fog state is built from the UNROOTED channel 9 (world+0x67e2,
-## Map::FUN_00a1e530 0xa1e9dd..0xa1ea5a) and FOGCOLOR is set back to it after
-## them (0xa24ea8); this pass fogs every surface to the rooted colour (OPEN,
-## docs/protocol/intro_script.md). Particles turn fog off (EFP_FORMAT.md:
+## alike in VIEW DEPTH (range fog off). Round 1329: the default terrain
+## lightmap pass multiplies two fogged colours (0xa1fdb0, 0xa18d10). At
+## full fog the two square roots give channel 9. Beyond those blocks
+## 0xa19020 draws channel 9 directly, as do the objects' fog (0xa1e9dd)
+## and the horizon (0xa3f96c). OURS: we fog the combined terrain once,
+## interpolating to that same endpoint.
+## Particles turn fog off (EFP_FORMAT.md:
 ## FOGENABLE 0). The sky step fogs its own cloud layer from 90,000 to 200,000
 ## (cloud_dome.gdshader). Nothing else in the step darkens or hazes what is
 ## near the camera.
@@ -56,7 +57,8 @@ class_name WorldFog
 ## round 807 they fade by the same values (OURS, the user's report: effects
 ## showed through the fog -- EfpEffect, EfpDisplayPass, which reads
 ## last_params / last_height).
-## The sky (nothing in the depth buffer) is left to its own fog, as retail.
+## The horizon mesh fades above the equator. Below it even an empty
+## depth sample resolves to the final fog colour.
 ##
 ## **Colour.** The pass draws a colour that the tone map turns back into the
 ## zone's fog colour (`pass_color`: T^-1 of the decoded colour, over the
@@ -74,7 +76,7 @@ const GLOBAL_PARAMS := &"srr_fog_params"
 const GLOBAL_COLOR := &"srr_fog_color"
 const GLOBAL_HEIGHT := &"srr_fog_height"
 
-## The pass's place in the transparent sort: after the cloud layer (-128),
+## The pass's place in the transparent sort: after the sky (-128..-125),
 ## the surfaces it must fog (GROUND_OVERLAY_PRIORITY, then
 ## UNDER_PASS_PRIORITY) and Detail's terrain
 ## shadow catcher (ShadowCatcher.PRIORITY, -2), before every other
@@ -112,11 +114,11 @@ const UNDER_PASS_PRIORITY := -3
 ## takes its own priority from its rank in the region's ascending-key order
 ## (`ground_overlay_priority`): GROUND_OVERLAY_PRIORITY_FIRST for the first,
 ## one more for each next, never above GROUND_OVERLAY_PRIORITY (still under
-## the water, the catcher and the pass). The sky's quads hold -128..-126; a
+## the water, the catcher and the pass). The sky holds -128..-125; a
 ## region has at most 38 overlays (MEASURED over all 4,704 regions of the map
-## archive, tools/ground_overlap_census.gd), against the 122 ranks here.
+## archive, tools/ground_overlap_census.gd), against the 121 ranks here.
 const GROUND_OVERLAY_PRIORITY := -4
-const GROUND_OVERLAY_PRIORITY_FIRST := -125
+const GROUND_OVERLAY_PRIORITY_FIRST := -124
 
 ## The render priority of a region's overlay of rank `rank` (0 = the lowest
 ## tile key among the region's overlays).
@@ -184,14 +186,15 @@ void vertex() {
 void fragment() {
 	float d = textureLod(srr_depth, SCREEN_UV, 0.0).r;
 	bool srr_empty = reverse_z ? d <= 0.0 : d >= 1.0;
-	// Nothing drawn here: in the field the sky, which fogs itself; in a
-	// dungeon the frame's clear, which is the fog colour (round 774, READ
-	// Map::FUN_00a255c0 -> CGFXVideo3d::vslot_028 / vslot_025).
-	if (srr_empty && srr_fog_params.w < 0.5) {
-		discard;
-	}
 	vec4 clip = vec4(SCREEN_UV * 2.0 - 1.0, ndc_signed ? d * 2.0 - 1.0 : d, 1.0);
 	vec4 view = INV_PROJECTION_MATRIX * clip;
+	// The sky above the horizon fades on its own. Below it, fill even
+	// empty pixels: a resolved MSAA depth of zero can include samples
+	// of distant terrain that the horizon mesh failed the depth test on.
+	// In a dungeon the entire clear is the block fog colour (round 774).
+	if (srr_empty && srr_fog_params.w < 0.5 && (INV_VIEW_MATRIX * vec4(view.xyz, 0.0)).y > 0.0) {
+		discard;
+	}
 	vec3 srr_vp = view.xyz / view.w;
 	vec4 f = srr_empty ? vec4(srr_fog_color.rgb, srr_fog_params.z) : srr_fog(srr_vp, (INV_VIEW_MATRIX * vec4(srr_vp, 1.0)).y);
 	if (qa_probe) {
@@ -428,6 +431,83 @@ static func far_clip_z(compatibility: bool) -> float:
 	if not reverse_z():
 		return 1.0
 	return -1.0 if compatibility else 0.0
+
+## READ c:0xa3fc10, 0xa3de90, 0xa3f570. After the clouds the sky draws
+## a second mesh in the fog colour. Opaque through the equator, it fades
+## across the first row above it. Its width varies around the dome.
+const HORIZON_PRIORITY := -125
+const HORIZON_RADIUS := 20000.0
+const HORIZON_CUTOFF := 2207.0
+
+static func _horizon_face(vertices: PackedVector3Array, a: Vector3, b: Vector3, c: Vector3, steps: int) -> void:
+	if steps == 0:
+		if maxf(a.y, maxf(b.y, c.y)) * HORIZON_RADIUS <= HORIZON_CUTOFF:
+			vertices.append(a * HORIZON_RADIUS)
+			vertices.append(b * HORIZON_RADIUS)
+			vertices.append(c * HORIZON_RADIUS)
+		return
+	# A face entirely above the equator cannot contribute to the fade.
+	if minf(a.y, minf(b.y, c.y)) * HORIZON_RADIUS > HORIZON_CUTOFF:
+		return
+	var ab := (a + b).normalized()
+	var bc := (b + c).normalized()
+	var ca := (c + a).normalized()
+	_horizon_face(vertices, a, ab, ca, steps - 1)
+	_horizon_face(vertices, b, bc, ab, steps - 1)
+	_horizon_face(vertices, c, ca, bc, steps - 1)
+	_horizon_face(vertices, ab, bc, ca, steps - 1)
+
+static func horizon_mesh() -> ArrayMesh:
+	var vertices := PackedVector3Array()
+	var rim := [Vector3.RIGHT, Vector3.BACK, Vector3.LEFT, Vector3.FORWARD]
+	for i in range(4):
+		_horizon_face(vertices, Vector3.UP, rim[i], rim[(i + 1) % 4], 4)
+		_horizon_face(vertices, Vector3.DOWN, rim[i], rim[(i + 1) % 4], 4)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
+## A sky layer like the clouds. Pin to the far plane with the depth test
+## on so the fade never covers nearby geometry. Use the pass's actual
+## colour, including its inverse tone map, on both sides of the map edge.
+const HORIZON_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, blend_mix, depth_draw_never, fog_disabled, skip_vertex_transform;
+global uniform vec4 srr_fog_color;
+uniform float far_clip_z;
+varying float coverage;
+%s
+void vertex() {
+	coverage = VERTEX.y <= 0.0 ? 1.0 : 0.0;
+	vec3 offset = (VIEW_MATRIX * vec4(VERTEX, 0.0)).xyz;
+	vec4 p = PROJECTION_MATRIX * vec4(offset, 1.0);
+	p.z = far_clip_z * p.w;
+	POSITION = p;
+}
+void fragment() {
+	ALBEDO = OUTPUT_IS_SRGB ? srr_linear_to_srgb(srr_fog_color.rgb) : srr_fog_color.rgb;
+	ALPHA = coverage;
+}
+"""
+
+static func build_horizon(compatibility: bool) -> MeshInstance3D:
+	var sh := Shader.new()
+	sh.code = HORIZON_SHADER % ShaderColour.DECODE_FN
+	var mat := ShaderMaterial.new()
+	mat.shader = sh
+	mat.render_priority = HORIZON_PRIORITY
+	mat.set_shader_parameter("far_clip_z", far_clip_z(compatibility))
+	var mi := MeshInstance3D.new()
+	mi.name = "SkyHorizon"
+	mi.mesh = horizon_mesh()
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.custom_aabb = AABB(Vector3(-1.0e7, -1.0e7, -1.0e7), Vector3(2.0e7, 2.0e7, 2.0e7))
+	mi.visible = false
+	return mi
 
 ## The pass: a 2 x 2 quad whose vertex shader puts it over the whole view,
 ## parented to the camera so it is never culled (its margin covers the far

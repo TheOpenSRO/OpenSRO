@@ -168,6 +168,8 @@ func _test_world_push() -> void:
 		return
 	var world: Node = world_script.new()
 	var light := DirectionalLight3D.new()
+	var sky := GammaSkyMaterial.new()
+	world.set("_sky_material", sky)
 	var we := WorldEnvironment.new()
 	we.environment = Environment.new()
 	world.set("directional_light", light)
@@ -190,6 +192,10 @@ func _test_world_push() -> void:
 		var k: float = world.get("_night_k")
 		print("World push %02d:00: k %.3f obj ambient %s terrain night %.3f light %s ambient %s" % [
 			when[0], k, ObjectLight.current_ambient, TerrainLight.current_night, light.light_color, we.environment.ambient_light_color])
+		var fog: Color = world.get("_fog_display_color")
+		_check(fog.is_equal_approx(NightLight.scaled(st.fog, NightLight.sky_scale(k)))
+			and fog.is_equal_approx(sky.ground_bottom_color),
+			"fully fogged terrain meets the lower sky at channel 9, including night scaling")
 		if when[0] == 12:
 			_check(_near(k, 1.0) and _near(TerrainLight.current_night, 1.0), "noon: no night scale")
 			_check(_near(ObjectLight.current_ambient.x, 0.72, 1e-3), "noon: the objects' ambient is channel 3 (%.3f)" % ObjectLight.current_ambient.x)

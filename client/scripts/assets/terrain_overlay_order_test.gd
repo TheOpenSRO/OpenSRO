@@ -47,8 +47,8 @@ func _initialize() -> void:
 
 # --- the band ------------------------------------------------------------------
 
-## The sky's quads (World3D: sun -128, moon -127, cloud layer -126).
-const SKY_HIGHEST := -126
+## The horizon follows the sun, moon and clouds.
+const SKY_HIGHEST := WorldFog.HORIZON_PRIORITY
 ## MEASURED (round 786): the most overlay surfaces any region of the map
 ## archive gets (92/131), tools/ground_overlap_census.gd CENSUS_ALL=1.
 const MAX_OVERLAYS_MEASURED := 38

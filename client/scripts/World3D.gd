@@ -670,6 +670,8 @@ func _apply_fog() -> void:
 	WorldFog.set_globals(fog_planes, on, WorldFog.pass_color(_fog_display_color, env))
 	# The object shaders undo the same tone map (round 706, ObjectLight).
 	ObjectLight.set_tonemap(env)
+	if _sky_horizon != null:
+		_sky_horizon.visible = on and not _qa_bodies_hidden
 	if _fog_pass != null:
 		_fog_pass.visible = on
 		# Forward+ mixes in display values under this tone map (round 705).
@@ -1180,7 +1182,7 @@ const WORLD_FLOOR_Y := -500.0
 ## beyond the end plane, where the original draws the fog colour itself.
 ##
 ## The zone's channels 10 and 11 (READ: fractions of the view distance) and
-## its fog colour (READ: the square root of channel 9), as the environment
+## its final fog colour (READ: channel 9), as the environment
 ## step left them; the planes in world units follow the Background Sight
 ## Range's view distance (_apply_fog).
 var _fog_channel_near := 0.0
@@ -5553,6 +5555,7 @@ const CLOUD_SCROLL_MS := 500000.0
 const CHANNEL_CLOUD_COLOR := 4
 const CHANNEL_CLOUD_ALPHA := 12
 
+var _sky_horizon: MeshInstance3D
 var _sky_dome: MeshInstance3D
 var _sky_dome_material: ShaderMaterial
 var _cloud_dome_shader: Shader = preload("res://scripts/assets/cloud_dome.gdshader")
@@ -5632,6 +5635,9 @@ func _try_add_real_sky() -> void:
 	world_environment.environment.sky = sky
 	world_environment.environment.background_mode = Environment.BG_SKY
 	_sky_material = sky_material
+	_sky_horizon = WorldFog.build_horizon(RendererChoice.running() != RendererChoice.FORWARD_PLUS)
+	_sky_horizon.layers = 1 | WaterReflection.REFLECTED_BIT
+	add_child(_sky_horizon)
 
 	# The cloud layer, as the client draws it (READ, round 628 review:
 	# _build_cloud_dome, cloud_layer_mesh, cloud_dome.gdshader) -- a flat
@@ -5826,7 +5832,7 @@ func _apply_real_environment_lighting(region: MapmReader.ParsedRegion, archive: 
 	_day_bodies(_env_time, st)
 	print("World3D: applied real environment.ifo lighting (%s, EnvironmentID=%d) at day phase %.4f -- sky_top=%s sky_bottom=%s sun_disc=%s light_diffuse=%s ambient=%s fog=%s (channel 9 %s)" % [
 		record.name1, env_id, _env_time, st.sky_top, st.sky_bottom, st.sun, st.diffuse, st.object_ambient,
-		EnvironmentReader.render_fog_color(st.fog), st.fog])
+		_fog_display_color, st.fog])
 
 ## The time of day (round 786): DayCycle reads the camera block's
 ## environment record at the day phase and eases toward it; these write the
@@ -6064,28 +6070,15 @@ func _day_push(st: DayCycle.State, force: bool) -> void:
 	var sky_top := NightLight.scaled(st.sky_top, ns)
 	var sky_bottom := NightLight.scaled(st.sky_bottom, ns)
 	var sky_moved := false
-	# Round 884: below the horizon the sky is the fog colour -- channel 9 as
-	# sampled, NOT its square root (the landscape's fog colour, below).
-	# READ: SWorld::vslot_004 hands the sky's set-up Map::FUN_00a3eb40 the
-	# unrooted channel at world+0x67e2 (0xa2db2d, its ninth argument, kept at
-	# sky +0x1bc and rebuilt into the dome's vertex colours; how it is mixed
-	# there is not traced, OPEN). MEASURED: the title's fly over the Roc
-	# nest at 22 o'clock shows a flat band under the horizon, no texture
-	# (standard deviation 1/255), of (55, 57, 92) -- channel 9 there is
-	# (0.2157, 0.2208, 0.3615) x 255 = (55, 56, 92); its square root would be
-	# (118, 120, 153). Before, the ground half was channel 13 (OURS), a pale
-	# band the high fly-overs looked down into. Handed over as the other sky
-	# colours are: the same pose shows (52, 54, 114) here (MEASURED, Forward+)
-	# -- the sky's way to the screen moves this dark blue's blue channel; a
-	# hand-over through WorldFog.pass_color's inverse tone map showed
-	# (43, 43, 79), further off, so it is not used (OPEN).
-	var sky_ground := NightLight.scaled(st.fog, ns)
+	# The lower sky and the fully fogged world both use channel 9
+	# (WorldFog, round 1329). Keep the sky colour for views without fog.
+	var fog_color := NightLight.scaled(st.fog.clamp(), ns)
 	# The sky's gradient: channels 1 (top) and 13 (bottom).
-	if _sky_material != null and _day_take("sky", [sky_top, sky_bottom, sky_ground], DAY_SKY_EPSILON, force):
+	if _sky_material != null and _day_take("sky", [sky_top, sky_bottom, fog_color], DAY_SKY_EPSILON, force):
 		_sky_material.sky_top_color = sky_top
 		_sky_material.sky_horizon_color = sky_bottom
-		_sky_material.ground_horizon_color = sky_ground
-		_sky_material.ground_bottom_color = sky_ground
+		_sky_material.ground_horizon_color = fog_color
+		_sky_material.ground_bottom_color = fog_color
 		sky_moved = true
 	# The light: channel 2 (diffuse) on the directional light and in the
 	# objects' formula, channel 3 the objects' ambient (ObjectLight, round 706).
@@ -6140,15 +6133,8 @@ func _day_push(st: DayCycle.State, force: bool) -> void:
 		_set_water_color(water)
 		if force:
 			print("World3D: environment %d water colour (channel 14) %s" % [_env_record_id, str(st.water)])
-	# The fog: sqrt of channel 9, the planes channels 10 and 11 (WorldFog,
-	# round 702).
-	var fog_color := EnvironmentReader.render_fog_color(st.fog)
-	if OS.get_environment("TRUESRO_QA_FOG_RAW") != "":
-		# QA only: the pre-review colour, for a before/after on one build.
-		fog_color = st.fog
-	# OURS (round 786): the night's k^0.75, so the distance does not glow
-	# over a darkened ground.
-	fog_color = NightLight.scaled(fog_color, ns)
+	# The planes are channels 10 and 11. The horizon reads the very
+	# same global as the distance pass, even between sky colour updates.
 	if _day_take("fog", [fog_color, st.fog_near, st.fog_far], DAY_EPSILON, force):
 		_fog_channel_near = st.fog_near
 		_fog_channel_far = st.fog_far
@@ -6176,13 +6162,14 @@ func _day_push(st: DayCycle.State, force: bool) -> void:
 				VideoOptions.view_distance(video_options().value(VideoOptions.SCENERY)), str(fog_color),
 				"yes" if _fog_pass != null and _fog_pass.visible else "no"])
 	# The cloud layer's texture factor: channel 4, alpha (channel 12 + 1) / 2
-	# (READ, round 628 review); its fog the world's fog colour.
+	# (READ, round 628 review). Preserve the cloud pass's own fog.
+	var cloud_fog := NightLight.scaled(EnvironmentReader.render_fog_color(st.fog), ns)
 	var cloud_moved := false
 	var cloud := NightLight.scaled(st.cloud, ns)
-	if _sky_dome_material != null and _day_take("cloud", [cloud, st.cloud_alpha, fog_color], DAY_EPSILON, force):
+	if _sky_dome_material != null and _day_take("cloud", [cloud, st.cloud_alpha, cloud_fog], DAY_EPSILON, force):
 		_sky_dome_material.set_shader_parameter("cloud_color", Vector3(cloud.r, cloud.g, cloud.b))
 		_sky_dome_material.set_shader_parameter("cloud_alpha", st.cloud_alpha)
-		_sky_dome_material.set_shader_parameter("fog_color", Vector3(fog_color.r, fog_color.g, fog_color.b))
+		_sky_dome_material.set_shader_parameter("fog_color", Vector3(cloud_fog.r, cloud_fog.g, cloud_fog.b))
 		cloud_moved = true
 		if force:
 			print("World3D: cloud layer colour (channel 4) %s, alpha (channel 12) %.3f" % [str(st.cloud), st.cloud_alpha])
@@ -6239,6 +6226,8 @@ func _day_bodies(phase: float, st: DayCycle.State) -> void:
 
 ## Hides the sun, the moon and the flare (a dungeon, a QA overview).
 func _hide_sky_bodies() -> void:
+	if _sky_horizon != null:
+		_sky_horizon.visible = false
 	if _sun_disc != null:
 		_sun_disc.visible = false
 	if _moon_disc != null:

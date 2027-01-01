@@ -263,26 +263,22 @@ MEASURED at the reference time 0.5:
 - environment 1: colour (0.91, 0.99, 0.99), alpha 0.743.
 
 
-## The fog colour is the square root of channel 9 (read 2026-09-28, rounds 623-628 integration review)
+## Channel 9 and the horizon (READ, rounds 628, 884 and 1329)
 
-`Map::FUN_00a1baf0` clamps channel 9 (record+0x2b4) into world+0x68a3..0x68ab, each to [0, 1]. It
-then stores the square root of each (`FUN_00b42de0` is the CRT `sqrt`, with `fsqrt` at 0xb42e1c;
-the calls are at 0xa1d164, 0xa1d17b and 0xa1d192) into world+0x68b7, 0x68bb and 0x68bf.
-`Map::FUN_00a26f60` packs those × 255 into world+0x67e6 and sets it as `D3DRS_FOGCOLOR` (0x22)
-before the landscape draws. So a channel value of 0.25 fogs to 0.5
-(`EnvironmentReader.render_fog_color`). The unrooted channel also goes into world+0x67e2, whose
-use was not followed. **Round 884 followed it (READ):** the objects' draw `Map::FUN_00a1e530` builds
-its renderer's fog state from world+0x67e2 and the same planes (0xa1e9dd..0xa1ea5a);
-`Map::FUN_00a24e30` sets D3DRS_FOGCOLOR to it after the objects (0xa24ea8); the sky's set-up
-`Map::FUN_00a3eb40` takes it as its ninth argument (0xa2db2d); `Map::FUN_00a19160` sets it as the
-texture factor (0xa190fd). So only the landscape fogs to the root; the objects, what draws after
-them and the sky's lower half use channel 9 as sampled. MEASURED (round 884, the title's fly at
-22 o'clock): a fully fogged band under the horizon of (55, 57, 92) against channel 9 x 255 =
-(55, 56, 92). This client draws the sky's lower half in it since round 884; its fog pass still fogs
-objects to the root (OPEN, intro_script.md).
+`Map::FUN_00a1baf0` clamps channel 9 (record+0x2b4) into world+0x68a3..0x68ab, each to [0, 1].
+The calls at 0xa1d164, 0xa1d17b and 0xa1d192 take the square root of each component.
+`Map::FUN_00a26f60` packs those into world+0x67e6 for D3DRS_FOGCOLOR. This is the colour of
+**one** terrain pass. By default `Map::FUN_00a1fdb0` draws the lightmap too, multiplying the
+two fogged colours (0xa18d10, ZERO and SRCCOLOR). At full fog they yield channel 9 again.
+The remaining distant blocks get channel 9 directly (0xa19020, texture factor at 0xa190fd).
+The object renderer also takes channel 9 from world+0x67e2 (0xa1e9dd..0xa1ea5a).
+OURS: the combined terrain and objects share one linear fade to this endpoint.
 
-MEASURED, Jangan (environment 15) at the reference time 0.5: channel 9 is (0.357, 0.580, 0.677)
-and the rendered fog is (0.598, 0.762, 0.823).
+`Map::FUN_00a3eb40` takes the same value at 0xa2db2d and stores it at sky+0x1bc.
+After the clouds, 0xa3f570 draws that colour on the lower part of a sphere. The mesh is
+an octahedron subdivided four times with normalized edge midpoints, radius 20000. Vertices
+above 2207 are excluded (0xa3fc10). At and below the equator alpha is 255, above it zero
+(0xa3de90). Interpolation fades the colour out over the first row above the equator.
 
 ## The day phase, the spline, and the sun and moon (read 2026-10-13, round 786)
 
