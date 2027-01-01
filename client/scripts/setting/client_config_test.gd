@@ -41,6 +41,7 @@ func _initialize() -> void:
 		DirAccess.remove_absolute(_dir.path_join(f))
 	DirAccess.remove_absolute(_dir)
 	_updates()
+	_start_window()
 	if _failures == 0:
 		print("ALL PASS")
 	else:
@@ -292,6 +293,16 @@ func _scripts_with_bom(dir: String) -> PackedStringArray:
 		if text.find(char(0xFEFF), 1) >= 0:
 			out.append(dir.path_join(f))
 	return out
+
+## Round 1324: the start window's size and time.
+func _start_window() -> void:
+	var w := PackedStringArray()
+	var c := ClientConfig.from_text("startWindow:\n  width: 600\n  height: 300\n  seconds: 5\n", "t", w)
+	_check(c.start_window_size == Vector2i(600, 300) and c.start_window_seconds == 5.0 and w.is_empty(), "startWindow is read: %s" % [w])
+	for bad in ["width: 600", "width: 6000\n  height: 300", "width: 600\n  height: 2", "width: a\n  height: 300", "seconds: 0", "seconds: soon", "picture: x"]:
+		w = PackedStringArray()
+		c = ClientConfig.from_text("startWindow:\n  %s\n" % bad, "t", w)
+		_check(c.start_window_size == Vector2i.ZERO and c.start_window_seconds == 0.0 and w.size() == 1, "'%s' is ignored with a warning" % bad.replace("\n  ", ", "))
 
 ## Round 1322: updates.url and updates.verify.
 func _updates() -> void:

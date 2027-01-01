@@ -7483,6 +7483,26 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1324 — The game opens with the original's loading window
+
+**What.** Asked for by the project's owner. The program comes up in a small frameless window with a picture, and the game's window opens with
+the intro once its scene is loaded. Before: Godot's start picture, then a still picture in the large window.
+
+**READ** (`c:` the function around 0x10119e1, its frame function 0x1011c90, the window at 0x72c027). A WS_POPUP, set to 400 x 148 in the
+middle of the desktop. `interface\\loading\\start_loading_%02d.ddj`: 1 to 10, all loaded first; picture 1, and the next once more than 2000 ms
+have gone by. The rest loads on another thread; then the title begins, its music too.
+
+**OURS.** The system's scaling (400 x 148 at 100 %), a limit of 100 s, no reaction to clicks and keys. Pictures that cannot be read are left
+out; a server's own (`setting/start_window`, `startWindow:` in `config.yaml`) come first, and `client/start_window.png` last, drawn for this
+project. An update that is offered ends the small window.
+
+**Also OURS.** "<name> Ver <version>" bottom left, from `setting/release.json` (a launcher's) or the game's own; "Powered by TrueSRO
+(version)" bottom right, which opens truesro.com. The Windows program has our icon and says TrueSRO; before, it said "Godot Engine" (MEASURED:
+its FileDescription), one process all along.
+
+**Where.** `start_window.gd`, `release_info.gd`, `Boot.gd` (`_show_game_window`), `title_intro.gd`, `frontend_frame.gd`, the `.template`
+settings in `project.godot` (only an exported game starts small; `--resolution` or an editor's binary do not).
+
 ## Round 1323 — A release is signed before it is published
 
 v0.1.911 was built and published, and then refused its signature: the repository's releases are immutable (MEASURED, HTTP 422 "Cannot upload

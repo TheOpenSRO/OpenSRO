@@ -69,6 +69,9 @@ class_name ClientConfig
 ## - `updates.url`, `updates.verify` (round 1322, OURS): where updates come
 ##   from and whether they must be signed by a key this install trusts
 ##   (UpdateTrust; docs/SIGNED_UPDATES.md). The build's own when unset.
+## - `startWindow.width`, `.height` (together) and `.seconds` (round 1324, OURS):
+##   the small window at the start, whose pictures a server puts into
+##   setting/start_window (StartWindow). The original's 400 x 148 and 2 when unset.
 ## - `global.region` is parsed and kept, reserved: what it may drive is in
 ##   deploy/README.md ("Configuring the client").
 ##
@@ -118,6 +121,9 @@ var asset_source := ""
 ## updates.url (round 1322), "" when unset; updates.verify: 1, 0, or -1 when unset.
 var update_url := ""
 var update_verify := -1
+## startWindow (round 1324): ZERO and 0.0 when unset.
+var start_window_size := Vector2i.ZERO
+var start_window_seconds := 0.0
 var servers: Array = [] # of ServerEntry, in the file's order
 ## Where it was read from ("" when no file).
 var source := ""
@@ -164,7 +170,7 @@ static func from_text(text: String, where: String, warnings: PackedStringArray =
 	c.source = where
 	var root: Dictionary = parsed["data"]
 	for k in root.keys():
-		if not (str(k) in ["global", "servers", "display", "assets", "updates"]):
+		if not (str(k) in ["global", "servers", "display", "assets", "updates", "startWindow"]):
 			warnings.append("%s: unknown top-level key '%s' -- ignored" % [where, k])
 	var g = root.get("global", null)
 	if g != null and not (g is Dictionary):
@@ -238,6 +244,26 @@ static func from_text(text: String, where: String, warnings: PackedStringArray =
 			c.update_verify = 1 if verify else 0
 		elif verify != null:
 			warnings.append("%s: updates.verify '%s' is not true or false -- ignored" % [where, verify])
+	var w = root.get("startWindow", null)
+	if w != null and not (w is Dictionary):
+		warnings.append("%s: 'startWindow' is not a map -- ignored" % where)
+	elif w is Dictionary:
+		for k in w.keys():
+			if not (str(k) in ["width", "height", "seconds"]):
+				warnings.append("%s: unknown key 'startWindow.%s' -- ignored" % [where, k])
+		if w.has("width") or w.has("height"):
+			var width = w.get("width")
+			var height = w.get("height")
+			if width is int and height is int and width >= 200 and width <= 1280 and height >= 80 and height <= 720:
+				c.start_window_size = Vector2i(width, height)
+			else:
+				warnings.append("%s: startWindow needs both width (200 to 1280) and height (80 to 720) -- ignored" % where)
+		if w.has("seconds"):
+			var seconds = w.get("seconds")
+			if seconds is int and seconds >= 1 and seconds <= 60:
+				c.start_window_seconds = float(seconds)
+			else:
+				warnings.append("%s: startWindow.seconds '%s' is not a whole number from 1 to 60 -- ignored" % [where, seconds])
 	var s = root.get("servers", null)
 	if s != null and not (s is Dictionary):
 		warnings.append("%s: 'servers' is not a map of name -> server -- ignored" % where)

@@ -15,7 +15,10 @@ extends CanvasLayer
 ## Here the title's whole scene is what it waits for (TitleIntro), which a 2D
 ## still covered before. The pictures are the player's own (Media.pk2);
 ## nothing of them ships. Those that are missing or damaged are left out, and
-## without a single good one it is OWN_PICTURE, drawn for this project. OURS: on a screen scaled by the system the window is
+## without a single good one it is OWN_PICTURE, drawn for this project. A
+## server's own come before them: every picture in setting/start_window, in the
+## order of their names, and `startWindow:` in setting/config.yaml for the size
+## and the seconds each is shown (ClientConfig). OURS: on a screen scaled by the system the window is
 ## that much larger; a click or a key does nothing while it is up.
 ##
 ## Only an exported game opens like this: project.godot gives those builds the
@@ -30,6 +33,10 @@ const SIZE := Vector2i(400, 148)
 const PICTURES := 10
 const PICTURE_PATH := "interface\\loading\\start_loading_%02d.ddj"
 const NEXT_MS := 2000
+const SERVER_DIR := "start_window"
+const SERVER_TYPES := ["png", "jpg", "jpeg", "webp"]
+const SERVER_MAX_PICTURES := 20
+const SERVER_MAX_BYTES := 8 * 1024 * 1024
 const OWN_PICTURE := "res://start_window.png"
 ## OURS: the game is never held back by this window for longer, whatever
 ## the loading does (TitleIntro gives up after 30 s and 60 s itself).
@@ -40,6 +47,7 @@ static var _was_small := false
 
 var _pictures: Array[Texture2D] = []
 var _picture: TextureRect
+var _next_ms := NEXT_MS
 var _shown := 1
 var _shown_ms := 0
 var _started_ms := 0
@@ -58,7 +66,7 @@ static func wanted(window_size: Vector2i, display: String, qa: String) -> bool:
 
 ## Opens it when this start has one. `apply` gives the window its real size
 ## and frame; without a small window it runs now.
-static func open(root: Window, media: Pk2Reader, apply: Callable) -> void:
+static func open(root: Window, media: Pk2Reader, config: ClientConfig, apply: Callable) -> void:
 	if not wanted(root.size, DisplayServer.get_name(), OS.get_environment("TRUESRO_QA_START_WINDOW")):
 		root.borderless = false
 		apply.call()
@@ -69,15 +77,19 @@ static func open(root: Window, media: Pk2Reader, apply: Callable) -> void:
 	w._apply = apply
 	_current = w
 	_was_small = true
-	w._pictures = pictures(func(path: String) -> PackedByteArray:
-		var entry := ObjectLoader.find_file(media, path) if media != null else null
-		return media.read_file(entry) if entry != null else PackedByteArray())
-	w._place(root)
+	w._pictures = server_pictures(ClientConfig.setting_dir().path_join(SERVER_DIR))
+	if config.start_window_seconds > 0.0:
+		w._next_ms = roundi(config.start_window_seconds * 1000.0)
+	if w._pictures.is_empty():
+		w._pictures = pictures(func(path: String) -> PackedByteArray:
+			var entry := ObjectLoader.find_file(media, path) if media != null else null
+			return media.read_file(entry) if entry != null else PackedByteArray())
+	w._place(root, config.start_window_size if config.start_window_size != Vector2i.ZERO else SIZE)
 	w.add_child(FrontEndUi.ground(Color.BLACK))
 	w._picture = TextureRect.new()
 	w._picture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	w._picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	w._picture.stretch_mode = TextureRect.STRETCH_SCALE
+	w._picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	w._picture.texture = w._pictures[0]
 	w.add_child(w._picture)
 	w._started_ms = Time.get_ticks_msec()
@@ -96,6 +108,23 @@ static func pictures(read: Callable) -> Array[Texture2D]:
 	if out.is_empty():
 		print("StartWindow: no loading picture in the archive that can be read -- our own instead")
 		out.append(load(OWN_PICTURE) as Texture2D)
+	return out
+
+## The server's own pictures in `dir`, in the order of their names.
+static func server_pictures(dir: String) -> Array[Texture2D]:
+	var out: Array[Texture2D] = []
+	if not DirAccess.dir_exists_absolute(dir):
+		return out
+	var files := Array(DirAccess.get_files_at(dir)).filter(func(f: String) -> bool: return f.get_extension().to_lower() in SERVER_TYPES)
+	files.sort_custom(func(a: String, b: String) -> bool: return a.naturalnocasecmp_to(b) < 0)
+	for file in files.slice(0, SERVER_MAX_PICTURES):
+		var path := dir.path_join(file)
+		var f := FileAccess.open(path, FileAccess.READ)
+		var image: Image = Image.load_from_file(path) if f != null and f.get_length() <= SERVER_MAX_BYTES else null
+		if image == null or image.is_empty():
+			print("StartWindow: %s cannot be read as a picture, or is over %d MB -- left out" % [path, SERVER_MAX_BYTES / 1048576])
+			continue
+		out.append(ImageTexture.create_from_image(image))
 	return out
 
 ## A picture file's texture, or null: absent, damaged, or cut short.
@@ -126,11 +155,11 @@ static func after(what: Callable) -> void:
 	else:
 		_current.finished.connect(what, CONNECT_ONE_SHOT)
 
-func _place(root: Window) -> void:
+func _place(root: Window, wanted_size: Vector2i) -> void:
 	root.borderless = true
 	root.content_scale_factor = 1.0
 	var screen := DisplayServer.window_get_current_screen(root.get_window_id())
-	var size := Vector2i((Vector2(SIZE) * system_scale(DisplayServer.screen_get_scale(screen), DisplayServer.screen_get_dpi(screen))).round())
+	var size := Vector2i((Vector2(wanted_size) * system_scale(DisplayServer.screen_get_scale(screen), DisplayServer.screen_get_dpi(screen))).round())
 	var area := Rect2i(DisplayServer.screen_get_position(screen), DisplayServer.screen_get_size(screen))
 	root.size = size
 	root.position = area.position + (area.size - size) / 2
@@ -143,7 +172,7 @@ static func system_scale(said: float, dpi: int) -> float:
 
 func _process(_delta: float) -> void:
 	var now := Time.get_ticks_msec()
-	if now > _shown_ms + NEXT_MS and _pictures.size() > 1:
+	if now > _shown_ms + _next_ms and _pictures.size() > 1:
 		_shown_ms = now
 		_shown = next_picture(_shown, _pictures.size())
 		_picture.texture = _pictures[_shown - 1]

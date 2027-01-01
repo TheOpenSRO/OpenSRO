@@ -44,7 +44,7 @@ func _ready() -> void:
 	# Round 1324: the small window with the original's loading pictures, up
 	# until the title's scene is loaded; without one the game's window is set
 	# up here and now.
-	StartWindow.open(get_window(), AssetArchives.media(), _show_game_window)
+	StartWindow.open(get_window(), AssetArchives.media(), display_cfg, _show_game_window)
 	if StartWindow.active():
 		# It is drawn before the rest of the start keeps this thread busy.
 		await get_tree().process_frame

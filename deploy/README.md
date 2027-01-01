@@ -1490,6 +1490,11 @@ display, sound, hot bar and the rest; for now it holds one file, the general cli
 `setting/config.yaml`. Developers can point the client at another folder with
 `TRUESRO_SETTING_DIR=<folder>`.
 
+The small window the game opens with shows the pictures (`.png`, `.jpg`, `.webp`) of `setting/start_window/` in the
+order of their names, up to 20. Without any it shows the original's, from the player's own Media archive, and
+without those one of this project. `setting/release.json`, `{"name": "My Server", "version": "1.4.2"}`, gives the
+login screen's corner your server's name and version (round 1324).
+
 ```yaml
 # setting/config.yaml -- every key is optional, except each server's type and gateway.
 global:
@@ -1497,6 +1502,10 @@ global:
   region: US                       # kept, reserved (see below)
 assets:
   source: mixed                    # pk2, pk3 or mixed (round 789; "Asset packs in the client")
+startWindow:                       # round 1324; your own pictures go into setting/start_window/
+  width: 400                       # 200 to 1280 and 80 to 720, before the system's scaling
+  height: 148
+  seconds: 2                       # how long each picture is shown
 updates:                           # round 1322; docs/SIGNED_UPDATES.md, also for your own keys
   url: https://example.org/updates/client.json
   verify: true                     # an update must be signed by a trusted key

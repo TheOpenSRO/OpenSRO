@@ -52,6 +52,24 @@ func _init() -> void:
 	_check(own.size() == 1 and own[0] != null and own[0].get_width() == 3 * StartWindow.SIZE.x and own[0].get_height() == 3 * StartWindow.SIZE.y, "without any it is our own picture, sharp up to three times the size")
 	_check(StartWindow.pictures(func(_p: String) -> PackedByteArray: return good.slice(0, 200)).size() == 1, "also when all are damaged")
 	_check(StartWindow.pictures(func(p: String) -> PackedByteArray: return good if p.ends_with("_03.ddj") or p.ends_with("_10.ddj") else PackedByteArray()).size() == 2, "the good ones of a set are shown")
+	# A server's own pictures: by name, the unreadable left out.
+	var dir := OS.get_cache_dir().path_join("start_window_test_%d" % OS.get_process_id())
+	_check(StartWindow.server_pictures(dir).is_empty(), "without the folder there are none")
+	DirAccess.make_dir_recursive_absolute(dir)
+	for it in [["10.png", 30], ["2.PNG", 20], ["1.jpg", 10]]:
+		var image := Image.create(it[1], 8, false, Image.FORMAT_RGB8)
+		if it[0].ends_with("jpg"):
+			image.save_jpg(dir.path_join(it[0]))
+		else:
+			image.save_png(dir.path_join(it[0]))
+	for it in ["3.png", "readme.txt"]:
+		var f := FileAccess.open(dir.path_join(it), FileAccess.WRITE)
+		f.store_string("no picture")
+		f.close()
+	_check(StartWindow.server_pictures(dir).map(func(t: Texture2D) -> int: return t.get_width()) == [10, 20, 30], "a server's pictures come in the order of their names, a broken one is left out")
+	for it in DirAccess.get_files_at(dir):
+		DirAccess.remove_absolute(dir.path_join(it))
+	DirAccess.remove_absolute(dir)
 	var ran := [0]
 	StartWindow.after(func() -> void: ran[0] += 1)
 	_check(ran[0] == 1, "without the window nothing waits for it")
