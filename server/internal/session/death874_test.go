@@ -5,10 +5,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/leveldata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/mana"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/leveldata"
+	"github.com/TrueSRO/TrueSRO/server/internal/mana"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // Round 874: the death penalty as the original's -- capped at the level's

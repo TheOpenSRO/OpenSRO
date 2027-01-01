@@ -5,7 +5,7 @@ package session
 // carries the run counts, not only a stone's. The block's damage return is in
 // defense.go.
 
-import "github.com/TheOpenSRO/OpenSRO/server/internal/buff"
+import "github.com/TrueSRO/TrueSRO/server/internal/buff"
 
 // gainOf is a percent param's value, 0 when nothing gives it.
 func gainOf(characterID int64, param int) float64 {

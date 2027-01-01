@@ -55,7 +55,7 @@ func _targets() -> void:
 	_check(W.trace_target_of(42, 7, true) == 42, "another player selected: their id")
 	_check(W.trace_target_of(7, 7, false) == 7, "this player selected: its own id, as retail sends whatever is selected")
 	_check(W.trace_target_of(42, 7, false) == 0 and W.trace_target_of(-1, 7, false) == 0,
-		"a monster or nothing: 0, which names no one (OpenSRO's ids overlap)")
+		"a monster or nothing: 0, which names no one (TrueSRO's ids overlap)")
 
 ## The trace queued behind an attack (depth 2): it waits for the attack's
 ## {2, 1}, starts then, and a click at depth 1 ends it.
@@ -190,7 +190,7 @@ func _archive() -> void:
 	_check(chosen == [TargetMenu.ID_TRACE] and not menu.visible, "a button hides it and reports itself")
 	_reopen_menu(menu)
 	menu.queue_free()
-	# Round 834: entries of OpenSRO's own after Trace.
+	# Round 834: entries of TrueSRO's own after Trace.
 	var more := TargetMenu.new()
 	root.add_child(more)
 	_check(more.build(builder, [["view_items", "View items"], ["second", "Second"]]), "a menu with two extra entries builds")

@@ -5,7 +5,7 @@ class_name ActionCommands
 ## GInterfaceSend::FUN_00793b00(owner, id), the one both the action window's
 ## right click (CIFSlotWithHelp vslot 33 -> 0x682040, slot kind 0x4a) and a
 ## quick slot holding an action (0x60b850, kind 0x4a -> 0x60bace) call, and
-## what OpenSRO does in its place. Pure, so a headless test holds the table.
+## what TrueSRO does in its place. Pure, so a headless test holds the table.
 ##
 ## READ (0x793b00's switch on the id):
 ##   1000 sit/stand        0x9d4a20: 0x704f [04] unless client state bit 2
@@ -36,7 +36,7 @@ class_name ActionCommands
 ##   4000..4006 emotes     0x3091 [byte] (EMOTE_BYTE)
 ##   5000 charm            a COS command, 0x70c5 [cos id, 0x0b]
 ##
-## OURS: an action whose system OpenSRO lacks writes UNSUPPORTED's line to the
+## OURS: an action whose system TrueSRO lacks writes UNSUPPORTED's line to the
 ## system window instead of doing nothing (the user's request, round 781).
 
 const SIT := 1000
@@ -78,12 +78,12 @@ const MOTION_RUN := 3
 ## The panel each window action opens (HudPanels ids).
 const PANELS := {ALCHEMY: "alchemy", AUTO_POTION: "autopotion", ACADEMY: "academy", PARTY_MATCH: "partymatch"}
 
-## The system line for an action OpenSRO has no system for (OURS).
+## The system line for an action TrueSRO has no system for (OURS).
 const UNSUPPORTED := {
 	AUTO_RUN: "world.auto_run",
 }
 
-## What OpenSRO does for an action id: {"kind": ..., ...}.
+## What TrueSRO does for an action id: {"kind": ..., ...}.
 ##   sit, walk_run, auto_attack, auto_select, exchange, party, auto_get, trace,
 ##   free_pvp, helper, pet_charm (the current pet's trick, round 1170)
 ##   panel     {"panel": HudPanels id}

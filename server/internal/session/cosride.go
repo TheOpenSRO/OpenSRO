@@ -7,11 +7,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/cos"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/pvp"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/cos"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/pvp"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // Riding (round 795; docs/protocol/pets.md, "Riding", READ unless marked):

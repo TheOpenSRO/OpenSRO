@@ -10,17 +10,17 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/guild"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/guildstorage"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/npcspawn"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/npctalk"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/trade"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/guild"
+	"github.com/TrueSRO/TrueSRO/server/internal/guildstorage"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/npcspawn"
+	"github.com/TrueSRO/TrueSRO/server/internal/npctalk"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/trade"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // Round 844 lane H: the guild storage end to end over the wire (guildstorage.go

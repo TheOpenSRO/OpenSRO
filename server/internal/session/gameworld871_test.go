@@ -5,9 +5,9 @@ import (
 	"math"
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/navmesh"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/worldmap"
+	"github.com/TrueSRO/TrueSRO/server/internal/navmesh"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/worldmap"
 )
 
 // TestInstanceKeepsItsOwnFrameUnderSingleFrame (round 871): prod runs

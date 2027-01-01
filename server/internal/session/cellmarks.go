@@ -1,6 +1,6 @@
 package session
 
-import "github.com/TheOpenSRO/OpenSRO/server/internal/combat"
+import "github.com/TrueSRO/TrueSRO/server/internal/combat"
 
 // cellMarks is which cells the monsters' pass runs, and how many passes' time
 // each walks. OURS, round 1299: it was a map by cell, and at 10,000 players a

@@ -21,14 +21,14 @@ devil's spirit's use), `pcspawn` (the spawn block).
 | holds | 3/1/13 (avatars: TypeID4 1 hat, 2 dress, 3 attachment, 4 flag/"extra") and 3/1/14 (the devil's spirit, only TypeID4 1 exists) | READ |
 | which slot | **not fixed by type.** The server keeps the client's slot when it is empty, else takes the first empty one (`s:0x523f70`). The retail client sends the first empty slot for a 13/x and always 4 for a 14/x (`c:0x6ad416..0x6ad463`) | READ |
 | display | by type: window index TypeID4-1 for 13/x (hat, dress, attachment, flag), TypeID4+3 for 14/x (devil's spirit) = GDR_AVATAR_SLOT_01..05 (`c:0x6abcd0`) | READ |
-| OpenSRO's store | one more inventory container (`internal/inventory`, the bag's own store) on table `avatar_inventory_slots`, the bag's columns (`slot, item_id, quantity, variance, durability, opt_level, mag_params, adv_elixir, serial`), capacity 5, keyed by `character_id`. The table creates and migrates itself at boot. In memory: `avatar.NewMem` | OURS |
+| TrueSRO's store | one more inventory container (`internal/inventory`, the bag's own store) on table `avatar_inventory_slots`, the bag's columns (`slot, item_id, quantity, variance, durability, opt_level, mag_params, adv_elixir, serial`), capacity 5, keyed by `character_id`. The table creates and migrates itself at boot. In memory: `avatar.NewMem` | OURS |
 
 The item instance (variance, plus, blue options, advanced elixir, serial) moves between the bag and
 the avatar slots unchanged.
 
 **The devil's spirit's expiry** lives where retail keeps it: the instance's Data word (`+0x38`, the
 field a weapon keeps its durability in; time32, 0 = never awakened; READ `s:0x42e5c3`, `s:0x498060`).
-OpenSRO keeps it in the instance's `Durability`: the unix second it expires, `0` or `-1` for never
+TrueSRO keeps it in the instance's `Durability`: the unix second it expires, `0` or `-1` for never
 awakened (OURS: "never" may be either). A 3/1/14 row has no durability (MEASURED: Dur 0), so nothing
 else reads that field for it.
 
@@ -43,7 +43,7 @@ swap, no mall->avatar.
 | `0x24` bag -> avatar | `u8 src` (bag slot + 13), `u8 dst` (avatar slot 0..4) | `dst` kept if empty, else the first empty avatar slot |
 | `0x23` avatar -> bag | `u8 src` (avatar slot 0..4), `u8 dst` (bag slot + 13, the clicked one) | `dst` always replaced by the first free bag slot |
 
-OpenSRO's decoder wants exactly the three bytes (the golden's "trailing byte" vector); a malformed
+TrueSRO's decoder wants exactly the three bytes (the golden's "trailing byte" vector); a malformed
 body is answered `3` (OURS).
 
 **Reply 0xB034** (READ `s:0x4f76e0` index 21 = `0x4f804d`, client `c:0x87eb50`):
@@ -62,8 +62,8 @@ the sub-op `0x23 attachmentSlot bagSlot 0`.
 **StorageOperation's framing** (`s:0x50f5c0`), before the type's rules:
 
 1. dead (`vslot 0xf8 == 2`) -> **2**;
-2. INTERACTMODE 4, or 2/7 -> **0x1834** STORAGE_OPERATION_BLOCKED. OpenSRO: an established trade is
-   mode 2 (OURS: the mapping; OpenSRO has no stall (4) and no mode 7). A pending trade invitation
+2. INTERACTMODE 4, or 2/7 -> **0x1834** STORAGE_OPERATION_BLOCKED. TrueSRO: an established trade is
+   mode 2 (OURS: the mapping; TrueSRO has no stall (4) and no mode 7). A pending trade invitation
    does not block (retail's mode 1 does not).
 
 `[pc+0x30]+0x13 != 0 -> 0x180e` is not modelled (what the byte is was not read, OPEN).
@@ -74,8 +74,8 @@ the sub-op `0x23 attachmentSlot bagSlot 0`.
 |---|---|---|
 | 1 | `src` outside 13..0x6f | `3` |
 | 2 | the bag slot empty | `0x1809` |
-| 3 | the item's serial 0 (every OpenSRO row has one) | `3` |
-| 4 | `CanBeEquipedAt(pc, dst)` (`s:0x497070`): dst past 12 `0x1806`; (an expired rental `0x183c`: OpenSRO has no rentals); ReqGender != the character's and != 2 `0x1816`; (razed `0x1837`: not modelled); the four requirement pairs `0x186c` (the character level; masteries carried, not enforced: no avatar row carries one; equipment enforces them from round 877); ReqStr `0x1830`; ReqInt `0x1831`; Country != the character's and != 3 `0x182f` | as listed |
+| 3 | the item's serial 0 (every TrueSRO row has one) | `3` |
+| 4 | `CanBeEquipedAt(pc, dst)` (`s:0x497070`): dst past 12 `0x1806`; (an expired rental `0x183c`: TrueSRO has no rentals); ReqGender != the character's and != 2 `0x1816`; (razed `0x1837`: not modelled); the four requirement pairs `0x186c` (the character level; masteries carried, not enforced: no avatar row carries one; equipment enforces them from round 877); ReqStr `0x1830`; ReqInt `0x1831`; Country != the character's and != 3 `0x182f` | as listed |
 | 5 | not 3/1/13 and not 3/1/14 | `0x180e` |
 | 6 | an item of the same TypeID1..4 already worn (`s:0x4ba130`; cash/bionic bits ignored) -- **no swap** | `0x180e` |
 | 7 | an attachment (13/3) without a worn dress whose `ChildItemCount` (itemdata col 159, ref `+0x53d`) is non-zero | `0x180e` |
@@ -93,7 +93,7 @@ The retail client checks a little itself (`c:0x6ad180`): the same kind already s
 nothing sent. The server does not rely on it.
 
 **An avatar never goes into an equipment slot** (`CheckEquipsetIntegrity` fails on "Equiped Avatar
-Item!!", `s:0x4bb020`): OpenSRO's equip refuses 13/14 (`equipment.SlotFor` has no slot for them).
+Item!!", `s:0x4bb020`): TrueSRO's equip refuses 13/14 (`equipment.SlotFor` has no slot for them).
 
 ### On the way out (READ `s:0x50f1f0`, `s:0x4e9c40`)
 
@@ -111,12 +111,12 @@ In this order, after the move:
 | 0x3039 | `u32 uid, u8 slot, u32 RefItemID` | the avatar slot it left (`op+3`) |
 
 The client ignores the slot byte for 13/14 and attaches/detaches by RefItemID (`c:0x8a9260`,
-`c:0x8a9560`). The plus is OptLevel + the advanced elixir. OpenSRO's stat refresh is its stats
+`c:0x8a9560`). The plus is OptLevel + the advanced elixir. TrueSRO's stat refresh is its stats
 result (`OpCharacterStatsResult`, the same push buffs use, `pushOwnerStats`).
 
 ## The avatar list: OURS 0x0044 -> 0x0045
 
-OpenSRO has no 0x3013 (the character data). The client asks for its avatar inventory as it asks for
+TrueSRO has no 0x3013 (the character data). The client asks for its avatar inventory as it asks for
 the bag and the worn list:
 
 - **0x0044** (client -> server, OURS): the bag list's request -- the character name
@@ -148,7 +148,7 @@ those are written; an id the server's item table does not know is left out (OURS
 `pcspawn.Record.Avatars`, `pcspawn.AppendAvatarBlock` / `ReadAvatarBlock`.
 
 **Lobby 0xB007** (READ, charselect.md:833-853): `u8 count (<= 5), count x (u32 RefItemID, u8)`. The
-client discards the u8. OpenSRO writes the OptLevel there (**INFERRED**: what the ShardManager writes
+client discards the u8. TrueSRO writes the OptLevel there (**INFERRED**: what the ShardManager writes
 is not read, AVATAR_RESEARCH.md 4.2 OPEN). Storage order.
 
 ## Stats
@@ -180,16 +180,16 @@ slot 0 flat, 1 percent, 2 multiplier):
 `brna` (NASRUN_BLOCKRATE, param 10) branches on the item's `+0x190` first, as `bri` does; its leaf
 was not followed (**OPEN**, not applied).
 
-OpenSRO adds these entries to the character's param totals beside its buffs' and passives'
+TrueSRO adds these entries to the character's param totals beside its buffs' and passives'
 (`charTotals`), so every stat read through them counts them: Str and Int, max HP and MP, parry, hit
 rate, damage dealt %, and -- this round -- the regeneration tick (`regen.go` now evaluates params
-25/26 with their entries, as `EvaluateParam` does). **Not read by OpenSRO's combat yet (OPEN):** 52,
+25/26 with their entries, as `EvaluateParam` does). **Not read by TrueSRO's combat yet (OPEN):** 52,
 53, 173, 188, 259, and 174..177 on a player. Recomputed on every move, grant and expiry; the stats
 result is pushed after a move.
 
-**Conditions** (READ): no rental expired (OpenSRO has none); a devil's spirit only while awake;
+**Conditions** (READ): no rental expired (TrueSRO has none); a devil's spirit only while awake;
 `PublishEquipItemParams` also runs, for a 3/1/14, its opt-level ability step `FUN_00498020(2)`
-(`RefMagicOptByItemOptLevel` / `RefAbilityByItemOptLevel` by RefItemID + OptLevel). **OpenSRO loads
+(`RefMagicOptByItemOptLevel` / `RefAbilityByItemOptLevel` by RefItemID + OptLevel). **TrueSRO loads
 neither table: the devil's spirit's opt-level abilities are not applied (OPEN); its own blue options
 are, while awake (OURS: the missing tables are not read as the step failing).**
 
@@ -201,10 +201,10 @@ are, while awake (OURS: the missing tables are not read as the step failing).**
 | what calls it | OPEN in retail. OURS: using the devil's spirit in the bag (`OpUseItem`, `avataruse.go`); the item is not spent. CanUse (col 24) is 1 on all 3/1/14 rows (MEASURED) | OURS |
 | wearing it | refused 0x18f9 unless awake | READ |
 | expiry while worn | `DetachAbilityByItemOptLevel` (`s:0x4bbd60`, run on every storage op): its params removed, owner told **`0x3078: u8 3, u8 avatarSlot`**; the item stays | READ |
-| OpenSRO's expiry | a timer at the expiry (armed at the move, the list request and the world entry) does the same: stats recomputed, `0x3078 {3, slot}` to the owner, the stats pushed. OURS: retail's check rides the storage operations | OURS |
+| TrueSRO's expiry | a timer at the expiry (armed at the move, the list request and the world entry) does the same: stats recomputed, `0x3078 {3, slot}` to the owner, the stats pushed. OURS: retail's check rides the storage operations | OURS |
 | Nasrun extension 3/3/13/16 | `UseByKind` case 0x10 (`s:0x49c2b0`): target slot outside 13..111 `0x1882`; no item or not 14 `3`; never awakened `0x18f8`; else the expiry moves by its Param1 (from the old expiry while ahead, from now once past: INFERRED); one extension spent | READ / INFERRED |
-| extension on OpenSRO's wire | `OpUseItem` with the target's wire slot (bag + 13) in the option byte after the item's slot (OURS). The `0x3078` retail sends after it (three fields) is **OPEN, not sent** | OURS / OPEN |
-| reinforce | FUN_00507fe0: a devil's spirit whose itemdata Param2 (col 120) is not 1 -> 0x540f (MEASURED: the two 7-day event rows); OpenSRO's alchemy makes this test now | READ |
+| extension on TrueSRO's wire | `OpUseItem` with the target's wire slot (bag + 13) in the option byte after the item's slot (OURS). The `0x3078` retail sends after it (three fields) is **OPEN, not sent** | OURS / OPEN |
+| reinforce | FUN_00507fe0: a devil's spirit whose itemdata Param2 (col 120) is not 1 -> 0x540f (MEASURED: the two 7-day event rows); TrueSRO's alchemy makes this test now | READ |
 
 ## Integrity at the world entry (OURS choice)
 
@@ -213,7 +213,7 @@ item; the other gender (ReqGender != the character's and != 2); a TID already se
 A Country mismatch does **not** fail it. Retail runs it at `CGObjPC::Create` and refuses the login
 (`s:0x4e0dc0` -> `FUN_004df050(4)`).
 
-**OURS:** OpenSRO moves each failing item to the bag at the world entry and logs it; it refuses the
+**OURS:** TrueSRO moves each failing item to the bag at the world entry and logs it; it refuses the
 entry only when the bag has no room (the reply's reason names it). Why: every failing state is
 reached only from outside the game -- an operator's item table changing a row, a database edit, a
 bug -- and retail's answer locks the character out until an operator repairs the database. Moving
@@ -221,9 +221,9 @@ the item keeps it and restores what retail checks.
 
 ## Housekeeping
 
-- **Death:** the penalty draws only from the PC inventory (READ `s:0x4e6c22`); OpenSRO's takes
+- **Death:** the penalty draws only from the PC inventory (READ `s:0x4e6c22`); TrueSRO's takes
   experience only. Avatars are never dropped.
-- **Durability:** nothing in the avatar storage loses durability (OpenSRO's loss walks the equipment
+- **Durability:** nothing in the avatar storage loses durability (TrueSRO's loss walks the equipment
   store; `SetBrokenFlag` exempts `+0x454` items, READ).
 - **Drop, sell, trade, store:** no move type takes the avatar storage anywhere but the bag (READ
   `c:0x7950b0`, `c:0x871940`); from the bag the item's own flags apply, as for any item.
@@ -234,9 +234,9 @@ the item keeps it and restores what retail checks.
 
 READ (AVATAR_ALCHEMY_RESEARCH.md section 1): seven blacksmiths offer interaction **0x20**
 (`gs:0x4c6793..0x4c6879`, codename substrings `NPC_CH_SMITH`, `NPC_WC_SMITH`, `NPC_KT_SMITH`,
-`NPC_EU_SMITH`, `NPC_CA_SMITH`, `NPC_SD_M_AREA_SMITH`, `NPC_SD_T_AREA_SMITH`) -- already in OpenSRO's
+`NPC_EU_SMITH`, `NPC_CA_SMITH`, `NPC_SD_M_AREA_SMITH`, `NPC_SD_T_AREA_SMITH`) -- already in TrueSRO's
 interaction rules (`npcspawn/interactions.go`). The talk line sends `0x7046 {u32 npc, u8 0x20}`;
-OpenSRO's open answers `0xB046 {1, 0x20}` and sets INTERACTMODE 6 (`npctalk.go`, the default arm),
+TrueSRO's open answers `0xB046 {1, 0x20}` and sets INTERACTMODE 6 (`npctalk.go`, the default arm),
 which opens `CIFGrantMagicAttributeWnd` in the client.
 
 ```
@@ -275,9 +275,9 @@ consult the assign table (READ), so an operator's extra MATTR rows are grantable
 READ (AVATAR_ALCHEMY_RESEARCH.md section 2): `CEnchant_EnchantAvatarItem` exists, but its
 `_BlessItem` (`gs:0x504170`) reads the option name from a string only its vtable slot 13 sets, and
 nothing calls slot 13: it always ends in **2**, nothing spent. The retail client has no sender of
-0x34A7 and its alchemy window refuses an avatar (`UIIT_MSG_ENCHANT_LOAD_EQUIP_FIRST`). OpenSRO
+0x34A7 and its alchemy window refuses an avatar (`UIIT_MSG_ENCHANT_LOAD_EQUIP_FIRST`). TrueSRO
 answers op 7 the same way, on retail's 0x34A7 (`u8 action`; 2 = start, `u8 n, n x slot`) with
-`0x34A8 {2, u16 code}`, and on OpenSRO's alchemy request (op 7 on 0x0113) with the stone reply: the
+`0x34A8 {2, u16 code}`, and on TrueSRO's alchemy request (op 7 on 0x0113) with the stone reply: the
 request's own checks first (slot 0x5414, empty 3, first not equipment 0x5408, the magic stone's
 loader 0x5410 / 0x5412), then **2**. OURS: answered at once rather than after the operation's wait.
 
@@ -291,8 +291,8 @@ loader 0x5410 / 0x5412), then **2**. OURS: answered at once rather than after th
 - Which use path calls `vslot_325` in retail; the `0x3078` layout after a Nasrun extension; when
   `UIIT_MSG_NASRUN_WEAR_EXTENSION_ITEM_NOT_USE` fires.
 - The devil's spirit's opt-level abilities (`RefMagicOptByItemOptLevel`, `RefAbilityByItemOptLevel`,
-  `RefSkillByItemOptLevel`): no loader in OpenSRO.
-- `brna`'s leaf; params 52, 53, 173, 188, 259 and a player's 174..177 have no reader in OpenSRO.
+  `RefSkillByItemOptLevel`): no loader in TrueSRO.
+- `brna`'s leaf; params 52, 53, 173, 188, 259 and a player's 174..177 have no reader in TrueSRO.
 - The lobby u8 (OptLevel assumed).
 - `[pc+0x30]+0x13` in StorageOperation's framing; INTERACTMODE 7.
 - The client names of 0x1806, 0x1809, 2; what category 0x20 shows for the grant's 2, 3, 9 and 0xb.

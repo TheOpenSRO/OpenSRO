@@ -5,7 +5,7 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
 )
 
 // runWriteBehind calls each flush every character.LiveHPFlush (round 1258:

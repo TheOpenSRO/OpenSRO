@@ -6,7 +6,7 @@ package account
 // SMC's SR_UserPunishment.dll: "block login", "block login for inspection",
 // "block p2p trade", "block chat") and by GlobalManager's automatic
 // punishment for too many wrong passwords (`_RegisterAutomatedPunishment`,
-// GlobalManager 0x4277a5). This is OpenSRO's own schema informed by those
+// GlobalManager 0x4277a5). This is TrueSRO's own schema informed by those
 // fields, not a port of the original table.
 
 import (

@@ -10,12 +10,12 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/guild"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/pvp"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/siege"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/guild"
+	"github.com/TrueSRO/TrueSRO/server/internal/pvp"
+	"github.com/TrueSRO/TrueSRO/server/internal/siege"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // The guards a tablet calls (round 1064): a monster of the guild's, which fights

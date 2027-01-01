@@ -246,7 +246,7 @@ monsters, NPCs, the party or PvP. F3 to F9 can follow in a later round.
 ## Merge with round 738
 
 - **Textually clean on top of dev + 739.** `git merge-tree dev 4bb85814` conflicts only in
-  `client/scripts/world/qa_lineup.gd`: round 741's `OPENSRO_QA_LINEUP_TURNS` against 739's kit
+  `client/scripts/world/qa_lineup.gd`: round 741's `TRUESRO_QA_LINEUP_TURNS` against 739's kit
   cache, both kept. 738 then merges with no conflict.
 - **Semantically one conflict:** F1. Fold B3 into 738's player branch as described.
 - Otherwise the two do not interact:

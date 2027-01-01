@@ -6,7 +6,7 @@ package session
 //
 // The original splits this between two processes: the GameServer checks the
 // asker and keeps each player's copy, the ShardManager checks the target,
-// holds the 30-second request and writes `_Friend`. OpenSRO is one process
+// holds the 30-second request and writes `_Friend`. TrueSRO is one process
 // and plays both; the messages between the two (0x7C00, 0xBC00, 0x7B06,
 // 0x3B07 on the server side) have no counterpart here.
 //
@@ -46,12 +46,12 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/friend"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/wiretext"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/friend"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/wiretext"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 const (

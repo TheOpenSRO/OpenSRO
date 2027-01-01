@@ -7,13 +7,13 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/avatar"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/cos"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/durability"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/avatar"
+	"github.com/TrueSRO/TrueSRO/server/internal/cos"
+	"github.com/TrueSRO/TrueSRO/server/internal/durability"
+	"github.com/TrueSRO/TrueSRO/server/internal/equipment"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
 )
 
 // ItemInfo is one container slot's item instance, as the original's item
@@ -41,8 +41,8 @@ import (
 //	    (type 2) or nParam1 (type 1). Type 1 is a socket (+0x74/+0x78); type 2 the
 //	    advanced elixir, whose high u32's low byte adds onto the plus (+0x71).
 //
-// The CONTAINER is OpenSRO's own (OURS): the bag, warehouse and equipment
-// lists are OpenSRO's messages, so the records ride in an additive trailing
+// The CONTAINER is TrueSRO's own (OURS): the bag, warehouse and equipment
+// lists are TrueSRO's messages, so the records ride in an additive trailing
 // block -- u16 count, then per entry a u32 container slot and the record --
 // after everything those lists already carried, where an older client has
 // stopped reading. The block lists only equipment (TypeID 3/1).
@@ -56,7 +56,7 @@ import (
 // lists, OpItemInfoMore, the test shop's gear), so an older decoder stops
 // before it.
 //
-// Values that are OURS, the layout being READ: the rent word is 0 (OpenSRO
+// Values that are OURS, the layout being READ: the rent word is 0 (TrueSRO
 // has no rentals); a time-limited item's period word is its expiry's (round
 // 789, avatar.PeriodWord); the advanced elixir's nSlot,
 // nOptID and nOptLvl are 0 (the elixir's option row is not modelled yet);
@@ -341,7 +341,7 @@ func itemInfoFor(ctx context.Context, items ItemLookup, slot int, itemID int64, 
 	if timeLimited(item) {
 		// The period word, active<<31 | the seconds left (READ
 		// s:0x42e5c3..0x42e63f): round 789 keeps a devil's spirit's expiry
-		// where retail keeps it, the instance's Data word -- OpenSRO's
+		// where retail keeps it, the instance's Data word -- TrueSRO's
 		// Durability (internal/avatar) -- 0 or -1 until it is awakened.
 		return ItemInfo{Slot: slot, RefItemID: uint32(itemID), OptLevel: inst.OptLevel, Variance: inst.Variance,
 			Durability: avatar.PeriodWord(inst.Durability, time.Now()), MagParams: inst.MagParams, AdvElixir: inst.AdvElixir,

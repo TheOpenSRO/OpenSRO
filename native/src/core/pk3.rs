@@ -679,7 +679,7 @@ mod tests {
             use std::sync::atomic::AtomicUsize;
             static N: AtomicUsize = AtomicUsize::new(0);
             let n = N.fetch_add(1, Ordering::Relaxed);
-            let p = std::env::temp_dir().join(format!("opensro_pk3_test_{}_{n}.pk3", std::process::id()));
+            let p = std::env::temp_dir().join(format!("truesro_pk3_test_{}_{n}.pk3", std::process::id()));
             std::fs::write(&p, bytes).unwrap();
             Tmp(p)
         }
@@ -694,7 +694,7 @@ mod tests {
     }
 
     fn text(n: usize) -> Vec<u8> {
-        (0..n).map(|i| b"OpenSRO pack test "[i % 18]).collect()
+        (0..n).map(|i| b"TrueSRO pack test "[i % 18]).collect()
     }
 
     fn sample() -> Vec<Item> {

@@ -12,7 +12,7 @@ class_name TargetMenu
 ## READ (sro_client.exe):
 ##   - CGInterface::vslot_017 (0x77c260) creates it on WM_RBUTTONUP over a
 ##     CICUser when the option byte +0x1a ("Activate action short cut") is
-##     set -- OpenSRO opens it always (round 834) --, then vslot 0x98 (0x46cfc0 ->
+##     set -- TrueSRO opens it always (round 834) --, then vslot 0x98 (0x46cfc0 ->
 ##     0xb90cf0) moves it so its top-left is the cursor -- no clamping.
 ##   - The class has no code of its own but its five handlers (message map
 ##     0xeb4ec8); every one hides the menu, a refusal included.
@@ -25,7 +25,7 @@ class_name TargetMenu
 ## per-record comment shows the same Korean word on the Trace button.
 ##
 ## OURS (round 834, the user's call): the menu is always on (no option), and
-## takes entries of OpenSRO's own below retail's five, the way private
+## takes entries of TrueSRO's own below retail's five, the way private
 ## servers add "View items". EXTRA_ENTRIES lists them; each is a copy of the
 ## Trace button's record one row lower, and the frame and its tile grow by
 ## the rows added. Retail's own five are untouched.

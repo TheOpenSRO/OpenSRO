@@ -10,10 +10,10 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/bot"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/control"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/device"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/bot"
+	"github.com/TrueSRO/TrueSRO/server/internal/control"
+	"github.com/TrueSRO/TrueSRO/server/internal/device"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // ControlPlayers lists the characters in this process's world (the default

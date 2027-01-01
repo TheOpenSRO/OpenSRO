@@ -109,12 +109,12 @@ func cells_loaded() -> int:
 func cells_pending() -> int:
 	return world.call("title_cells_pending") if world != null else 0
 
-## OPENSRO_QA_BACKDROP_FX=<seconds> (round 884, QA): that many seconds of
+## TRUESRO_QA_BACKDROP_FX=<seconds> (round 884, QA): that many seconds of
 ## frame time after the whole scene is built (a movie run's own clock), one
 ## `QA BACKDROP FX` line -- the backdrop's fog and effects
 ## (World3D.title_fx_report) -- on any front-end screen (title, select,
 ## create).
-var _qa_fx_at := OS.get_environment("OPENSRO_QA_BACKDROP_FX").to_float() if OS.get_environment("OPENSRO_QA_BACKDROP_FX").is_valid_float() else -1.0
+var _qa_fx_at := OS.get_environment("TRUESRO_QA_BACKDROP_FX").to_float() if OS.get_environment("TRUESRO_QA_BACKDROP_FX").is_valid_float() else -1.0
 var _qa_fx_left := -1.0
 
 func _process(_delta: float) -> void:

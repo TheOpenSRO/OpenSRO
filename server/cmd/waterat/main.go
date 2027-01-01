@@ -27,8 +27,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/mapm"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/pk2"
+	"github.com/TrueSRO/TrueSRO/server/internal/mapm"
+	"github.com/TrueSRO/TrueSRO/server/internal/pk2"
 )
 
 const (

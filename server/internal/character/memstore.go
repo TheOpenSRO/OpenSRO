@@ -5,8 +5,8 @@ import (
 	"sort"
 	"sync"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/metrics"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
+	"github.com/TrueSRO/TrueSRO/server/internal/metrics"
+	"github.com/TrueSRO/TrueSRO/server/internal/txn"
 )
 
 // MemStore is an in-memory Store, for tests and local development. Not

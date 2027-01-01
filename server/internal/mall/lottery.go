@@ -7,14 +7,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
+	"github.com/TrueSRO/TrueSRO/server/internal/txn"
 )
 
 // The Silk Lottery (round 838, OURS). The archive's mall sells three tickets,
 // ITEM_LOTTERY_BRONZE / _SILVER / _GOLD (3/3/5/1, 50 / 100 / 150 silk,
 // CanUse 0), each "A ticket that automatically registers you for the Silk
 // Lottery Event upon purchase." The event itself was the private server's,
-// and nothing in the archive says how it is drawn or what it pays. OpenSRO's
+// and nothing in the archive says how it is drawn or what it pays. TrueSRO's
 // smallest honest version:
 //
 //   - The purchase registers: one entry per ticket bought, carrying the silk

@@ -14,7 +14,7 @@ class_name CharSelectLock
 ##   yet past it opens the Character Lock window to verify; a server that
 ##   requires a PIN, on an account with none, opens it to create one; a
 ##   locked PIN opens it showing when the lock ends. On success `retry` runs
-##   again, and passes. A server that never answers the status (an OpenSRO
+##   again, and passes. A server that never answers the status (an TrueSRO
 ##   server from before round 788) is let through after STATUS_TIMEOUT_S, and
 ##   its own refusal, if any, is what the player sees;
 ## - a "Pin Code" button in the select screen's bottom band, in the column
@@ -23,14 +23,14 @@ class_name CharSelectLock
 ##   next column is the first free spot in the retail layout), sets up a PIN,
 ##   or verifies and offers Remove Pin.
 ##
-## OPENSRO_QA_PIN (QA only, OURS): drives the window through its own cell
+## TRUESRO_QA_PIN (QA only, OURS): drives the window through its own cell
 ## presses, the way a click does, one press every QA_PRESS_S:
-##   OPENSRO_QA_PIN=create:2580          set up 2580 when Start is held (on an
+##   TRUESRO_QA_PIN=create:2580          set up 2580 when Start is held (on an
 ##                                       account with none, as if Pin Code
 ##                                       had been pressed first)
-##   OPENSRO_QA_PIN=verify:1111,2580     try 1111, then 2580, when asked
-##   OPENSRO_QA_PIN_REMEMBER=1           tick "Remember this PC" first
-##   OPENSRO_QA_PIN_DELAY=<s>            wait this long before the first press
+##   TRUESRO_QA_PIN=verify:1111,2580     try 1111, then 2580, when asked
+##   TRUESRO_QA_PIN_REMEMBER=1           tick "Remember this PC" first
+##   TRUESRO_QA_PIN_DELAY=<s>            wait this long before the first press
 ##                                       (a frame of the window over the
 ##                                       harbour once the screen has built)
 ## and prints `QA PIN ...` lines (never the token).
@@ -121,7 +121,7 @@ func hold(retry: Callable) -> bool:
 		_purpose = "hold"
 		print("CharSelectLock: waiting for the lock status before the action")
 		return true
-	if status.unlocked and not (not status.has_pin and OS.get_environment("OPENSRO_QA_PIN").begins_with("create:")):
+	if status.unlocked and not (not status.has_pin and OS.get_environment("TRUESRO_QA_PIN").begins_with("create:")):
 		return false
 	_retry = retry
 	_purpose = "hold"
@@ -261,7 +261,7 @@ func place_button(start_position: Vector2) -> void:
 # --- QA --------------------------------------------------------------------------------
 
 func _qa_begin(mode: String) -> void:
-	var spec := OS.get_environment("OPENSRO_QA_PIN")
+	var spec := OS.get_environment("TRUESRO_QA_PIN")
 	if spec == "" or mode == "locked":
 		if mode == "locked":
 			print("QA PIN: locked -- %s" % window.pad.message.replace("\n", " "))
@@ -270,7 +270,7 @@ func _qa_begin(mode: String) -> void:
 	if parts.size() != 2:
 		return
 	_qa_steps.clear()
-	if OS.get_environment("OPENSRO_QA_PIN_REMEMBER") != "" and mode == "verify":
+	if OS.get_environment("TRUESRO_QA_PIN_REMEMBER") != "" and mode == "verify":
 		_qa_steps.append("remember")
 	for pin in parts[1].split(",", false):
 		for i in (2 if mode == "create" else 1):
@@ -278,7 +278,7 @@ func _qa_begin(mode: String) -> void:
 				_qa_steps.append(c)
 			_qa_steps.append("submit")
 		_qa_steps.append("wait")
-	var delay := OS.get_environment("OPENSRO_QA_PIN_DELAY")
+	var delay := OS.get_environment("TRUESRO_QA_PIN_DELAY")
 	_qa_wait = delay.to_float() if delay.is_valid_float() else QA_PRESS_S
 	print("QA PIN: %s window open, layout %s" % [mode, str(window.pad.layout)])
 

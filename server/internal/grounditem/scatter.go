@@ -28,7 +28,7 @@ import "math"
 // -- the point is off the walkable mesh -- FUN_0048fdf0 enters it again at the
 // dropper's own position, unscattered. Nothing in it looks at the items
 // already lying there: two stacks CAN land on one spot, as often as two
-// random points on the ring coincide. (OpenSRO's server has no navmesh, so it
+// random points on the ring coincide. (TrueSRO's server has no navmesh, so it
 // cannot make the off-mesh retry, and no height; the client grounds each
 // stack under the server's x, z -- GroundItems.spawn.)
 //
@@ -41,7 +41,7 @@ import "math"
 // scatter's own clear, the inventory and market moves) -- none of them on the
 // drop path between ForceDropItem's creation of the item (FUN_00489730) and
 // the scatter. So a monster's drop is scattered over the DEFAULT band; when the
-// class bands are reached was not found (OPEN), and OpenSRO does not use them.
+// class bands are reached was not found (OPEN), and TrueSRO does not use them.
 const (
 	ScatterMinRadius = 8.0  // .rdata 0xb45e14
 	ScatterMaxRadius = 20.0 // .rdata 0xb45b20

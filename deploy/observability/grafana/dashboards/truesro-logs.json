@@ -1,9 +1,9 @@
 {
   "uid": "opensro-logs",
-  "title": "OpenSRO logs",
+  "title": "TrueSRO logs",
   "description": "The game server's log in Loki (round 858): error and warning rates by message, the live log filtered by character, account and zone, logins, warps and GM commands.",
   "tags": [
-    "opensro"
+    "truesro"
   ],
   "timezone": "browser",
   "editable": true,
@@ -21,17 +21,17 @@
         "name": "selector",
         "label": "Stream",
         "type": "textbox",
-        "query": "{job=\"opensro-server\"}",
+        "query": "{job=\"truesro-server\"}",
         "description": "The Loki stream selector Alloy's labels match.",
         "current": {
-          "text": "{job=\"opensro-server\"}",
-          "value": "{job=\"opensro-server\"}"
+          "text": "{job=\"truesro-server\"}",
+          "value": "{job=\"truesro-server\"}"
         },
         "options": [
           {
             "selected": true,
-            "text": "{job=\"opensro-server\"}",
-            "value": "{job=\"opensro-server\"}"
+            "text": "{job=\"truesro-server\"}",
+            "value": "{job=\"truesro-server\"}"
           }
         ]
       },
@@ -149,7 +149,7 @@
         "enable": true,
         "iconColor": "purple",
         "name": "Server restarts",
-        "expr": "changes(opensro_start_time_seconds{job=\"opensro-server\", instance=~\"$instance\"}[2m]) > 0",
+        "expr": "changes(truesro_start_time_seconds{job=\"truesro-server\", instance=~\"$instance\"}[2m]) > 0",
         "step": "60s",
         "titleFormat": "server restarted",
         "textFormat": ""
@@ -158,9 +158,9 @@
   },
   "links": [
     {
-      "title": "OpenSRO server",
+      "title": "TrueSRO server",
       "type": "link",
-      "url": "/d/opensro-server/opensro-server",
+      "url": "/d/truesro-server/truesro-server",
       "targetBlank": false
     }
   ],

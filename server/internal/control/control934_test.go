@@ -13,7 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
+	"github.com/TrueSRO/TrueSRO/server/internal/settings"
 )
 
 func TestControl934Rules(t *testing.T) {
@@ -57,7 +57,7 @@ func TestControl934Rules(t *testing.T) {
 	// Refused with the reason; nothing changes.
 	before := settings.Get()
 	for body, want := range map[string]string{
-		`{"rules":[{"id":"x","what":{"actions":["pk"]},"where":{"fortress_war":true}}]}`:        "OpenSRO has no fortress war",
+		`{"rules":[{"id":"x","what":{"actions":["pk"]},"where":{"fortress_war":true}}]}`:        "TrueSRO has no fortress war",
 		`{"rules":[{"id":"x","what":{"actions":["duel"]}}]}`:                                    `unknown action "duel"`,
 		`{"rules":[{"id":"x","what":{"skills":["SKILL_GONE"]}}]}`:                               `no such skill: "SKILL_GONE"`,
 		`{"rules":[{"id":"x","what":{}}]}`:                                                      "what refuses nothing",

@@ -6,10 +6,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/ai"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/buff"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/ai"
+	"github.com/TrueSRO/TrueSRO/server/internal/buff"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // Round 1299: a param read from the three sources is what the merged table

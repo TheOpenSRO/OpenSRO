@@ -52,7 +52,7 @@ order:
 | defender % | 180 | 181 |
 
 All four are range 0..100 with default **0** in the registry and carry no tag,
-so they are inert on every object OpenSRO builds -- the same shape as the
+so they are inert on every object TrueSRO builds -- the same shape as the
 player's percentage reduction.
 
 **Stage 19 is a ceiling of 16,777,215**, from the double at `.rdata 0x00b46110`
@@ -115,7 +115,7 @@ The same constant appears at four sites (`0058f2c1`, `0058f2d7`, `0058f97d`,
 
 **What the second record is has not been identified.** It is the object the
 mitigation formula receives as its context, distinct from the one the first
-percentage is read off. OpenSRO passes the same value for both, which makes its
+percentage is read off. TrueSRO passes the same value for both, which makes its
 clamp a plain cap at 90 — correct for every case it can currently reach, and
 wrong the day a second record exists. Said here so that day is noticed.
 
@@ -129,7 +129,7 @@ is `equipment.MaxEquipSlots`, 3 and 7 in `HandleSiegeRequest` are the
 fortress-war requirements, 40 in the siege module is the −20…+20 tax range
 biased by 20, 5 in the guild fullness predicate is `MaxLevel`. These four sites
 were the largest thing the audit found that **nothing claimed**, sitting in the
-one function OpenSRO reimplements most closely.
+one function TrueSRO reimplements most closely.
 
 ## The damage resolution's full input list (2026-09-17)
 
@@ -240,7 +240,7 @@ and 4.2% and 7.1% reinforcement changes 23/32 to 28/41. Include the
 shield's own reinforcement in addition to the six body slots. A broken
 shield contributes nothing. The table determines each shield's values.
 
-## From weapon range to damage in OpenSRO (round 999)
+## From weapon range to damage in TrueSRO (round 999)
 
 1. Add each end of the skill's `att` range to the corresponding weapon
    value. Apply mastery to the two bounds before rolling each hit
@@ -278,7 +278,7 @@ This page records `LevelAdvantage` — 3% per level, capped at 30%, the **bonus*
 an attacker gets for out-levelling its target, from
 `Formula_MitigatePhysicalDamage`.
 
-There is a second, opposite term. OpenSRO did not model it until 2026-09-17;
+There is a second, opposite term. TrueSRO did not model it until 2026-09-17;
 it now does, as `combat.SkillLevelPenalty`.
 `Formulae::Formula_SkillPhysDamage` (`0x0040f5f0`, 248 bytes) scales skill
 physical damage **down** when the level difference runs the other way:
@@ -507,7 +507,7 @@ bit 1 clear, `& 0x1c == 0xc` (TypeID1 3, an item) and **bit 0 set**. In the comb
 column 7 is 1 on 728 of the 779 rows whose codename contains `MALL` and on 1,273 of the other
 20,783.
 
-**What this means for OpenSRO.** None of the four is reachable with the content it spawns — no
+**What this means for TrueSRO.** None of the four is reachable with the content it spawns — no
 transform, no structures, no fortress weapons in play, no snowman — so kind 0 was the right thing
 to have built first, and that is now a statement with the conditions written down rather than an
 assumption. Kinds 2 and 4 are wired into `session.performAttack` anyway, because they are fully
@@ -545,7 +545,7 @@ because the read side has two afflictions sharing that gear. The two sides, from
 agree.
 
 Recorded as `combat.AfflictionResistParam` / `AfflictionSecondParam` with a cross-check test. **Not
-wired** — OpenSRO has no status-effect system — so these are reference data, read by no game code.
+wired** — TrueSRO has no status-effect system — so these are reference data, read by no game code.
 
 ## Every shipped combat constant re-verified from the exe (2026-09-18)
 
@@ -566,17 +566,17 @@ re-derived from asm. All the rest hold:
 
 Two formula checks worth recording:
 
-- **Core mitigation is correct despite OpenSRO rounding a stage earlier.** The engine computes
+- **Core mitigation is correct despite TrueSRO rounding a stage earlier.** The engine computes
   `attack/(1+red/100) - flat` as one float and rounds once at the end; `MitigateDamage` rounds the
   quotient then subtracts the integer `flat`. Subtracting an integer commutes with rounding, so the
-  two agree; the only residue is that OpenSRO rounds between mitigation and the level term, a ≤1
+  two agree; the only residue is that TrueSRO rounds between mitigation and the level term, a ≤1
   difference, not a systematic bias.
 
 - **A disclosed ordering divergence, berserk vs the floor band.** The engine folds the critical and
   berserk factors into ONE multiplier applied at stage 13, *before* the floor band at stage 16.
-  OpenSRO applies the critical inside `ResolveBlow` (before the floor band, ✓) but berserk in
+  TrueSRO applies the critical inside `ResolveBlow` (before the floor band, ✓) but berserk in
   `performAttack` *after* `ResolveBlow` returns (after the floor band). So for the rare case of a
-  berserk blow mitigated below 5% of base, OpenSRO runs the floor band on the un-doubled damage and
+  berserk blow mitigated below 5% of base, TrueSRO runs the floor band on the un-doubled damage and
   then doubles, where the engine doubles first. It only reaches the band on a berserk hit into a
   high-defence target, and both paths end at a small value; recorded as a known low-impact
   divergence rather than a silent one, because fixing it means threading the berserk tracker into
@@ -625,7 +625,7 @@ minimum of three, biased toward zero, which is why blows cluster near the centre
 
 ### The cascade
 
-- **Round 370** renamed it the hit chance and edited `GROUNDING_AUDIT.md` to say "what OpenSRO
+- **Round 370** renamed it the hit chance and edited `GROUNDING_AUDIT.md` to say "what TrueSRO
   lacks is a HIT ROLL, not a parry roll". Both wrong.
 - **Round 371** computed a bare level-1 character's `hra = 11` against a monster's `era = 27` and
   called the resulting **20 %** "implausibly low for a starting fight". **There was nothing
@@ -651,7 +651,7 @@ minimum of three, biased toward zero, which is why blows cluster near the centre
   centre. That was always the real basis; the census added nothing and claimed more.
 - **The player's base rates**, recovered in round 371 and genuinely new: a bare character has
   `hra = era = 10 + Level`, from a base of 10.0 at slot 0 plus a direct `Level →` edge at slot 0,
-  under a slot-0 sum. This matters because the 2026-09-15 entry closed with *"OpenSRO has no
+  under a slot-0 sum. This matters because the 2026-09-15 entry closed with *"TrueSRO has no
   attack-rate or parry-rate stat, so porting the centre would mean inventing its only input"* —
   **the input is no longer invented.** With `hr` on weapons and `er` on armour
   (`magic_options.md`), the damage centre becomes portable.
@@ -671,7 +671,7 @@ physical one, 0x8 the magical one (Combat_ResolveDamage `0x58f15d` / `0x58f186`;
 unless its bit is set), so a magical skill is mitigated by param 6 (magic defence) and param 8.
 Value[1], the percentage, is stage 6 of either formula (`0x40e56e` / `0x40e8fd`): after the
 mitigation and its clamp, before the critical, the level term and the floor band. The critical
-roll needs the 0x4 bit (`0x58e80b`): a magical blow never crits. OpenSRO:
+roll needs the 0x4 bit (`0x58e80b`): a magical blow never crits. TrueSRO:
 `combat.ResolveModifiedBlow` and `session.monsterStrike`; MEASURED numbers in WORLD_ISSUES
 "Eight-hundred-and-seventy-fifth round".
 
@@ -687,14 +687,14 @@ roll needs the 0x4 bit (`0x58e80b`): a magical blow never crits. OpenSRO:
   whole resolution once per count: each blow its own place in the range, its own critical, its
   own block. MEASURED: a level-104 monster's 76 % skill with a count of 2 lands two numbers a
   swing (`442 ; 463`, `1815 ; 1815` at the bottom of its range under a decay, a critical 3888
-  beside a plain 2144). OpenSRO: `combat.MonsterSkill.Hits`, `MonsterAttacked.Hits`.
+  beside a plain 2144). TrueSRO: `combat.MonsterSkill.Hits`, `MonsterAttacked.Hits`.
 - **The defence comes off unrounded.** Params 5 and 6 are floats; the character window truncates
   them. MEASURED: a physical defence of 2602.86 (read 2602) behind an absorption of 119.8 % leaves
   a 152 % blow of base 6969 at 862 (`(6969 / 2.198 - 2602.86) x 1.52 = 862.99`), where 2602 would
-  leave 864. OpenSRO: `session.defenderArmorExact`.
+  leave 864. TrueSRO: `session.defenderArmorExact`.
 - **A decay or a weakness takes at most 70 % of the defence there is.** The appliers (`0x4a5160`
   for param 5, `0x4a5240` for param 6): `cur = ftol(GetParam)`; `cap = ftol(cur - cur x 0.3)`
   (the double at `0xb461a0`, loaded at `0x4a51df` / `0x4a52bf`); `SetParam(slot 0, -min(value[3],
   cap))`. MEASURED: `cspd ..,2000` on a physical defence of 2602.86 takes 1821 (the 76 % blow
   of base 6969 lands 1815 a hit, again and again), on 3182.49 the whole 2000 (1510 a hit).
-  OpenSRO: `statuseffect.CurseCutOf`.
+  TrueSRO: `statuseffect.CurseCutOf`.

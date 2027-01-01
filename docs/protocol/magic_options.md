@@ -267,7 +267,7 @@ is no stride to record. An item carries at most 12 of them, from the client's ow
 `"m_btMagicParamNum <= MAX_MAGPARAM_PER_ITEM"`.
 
 Shipped as `combat.BlessTags` and the `MagicOption*Offset` constants. Nothing consumes them yet —
-OpenSRO implements no magic options — but a later implementation that modelled these four as
+TrueSRO implements no magic options — but a later implementation that modelled these four as
 unconditional would be wrong, which is why they are recorded now.
 
 **What the data could not confirm.** No column of `MagicOption.txt` is populated on every bless
@@ -277,7 +277,7 @@ being a per-item-instance field rather than a table one, though that was not sep
 ## What is NOT here
 
 The bonus *magnitudes*. Columns 4/5 hold a level and a factor and columns 8–16 further numbers,
-none of which are decoded. OpenSRO grants no magic options and has no system to grant them
+none of which are decoded. TrueSRO grants no magic options and has no system to grant them
 into, so nothing here is wired into gameplay — it is a naming resource.
 
 ## The server's reading of the table (round 768)
@@ -346,7 +346,7 @@ order. **OPEN:** this build uses `magicoptionassign.txt`'s companion `magicoptio
 which also holds player data and was not read.
 
 **Where and when** (READ): the monster's equipment drop (FUN_00726a70, 0x726d84). A shop, a quest
-and the generic item add (CGObjPC::AddItem_EXT 0x4ee370) roll the white stats only. OURS: OpenSRO
+and the generic item add (CGObjPC::AddItem_EXT 0x4ee370) roll the white stats only. OURS: TrueSRO
 rolls a fresh drop's options when it is picked up, where its instance is created, not when it falls.
 
 **Not built:** the drop's plus (FUN_00724400 over `_RefDropOptLvlSel`, a server-only table: MEASURED +0

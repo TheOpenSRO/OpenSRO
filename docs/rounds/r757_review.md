@@ -102,7 +102,7 @@ never advances again.
 **The evidence (MEASURED):**
 
 - Setup: base `155822c1` against head, `qa_shot.sh` at the Jangan spawn with 60 lineup players,
-  `OPENSRO_QA_LOCAL_NPCS=1` and `OPENSRO_QA_MOBS=200`. Frame 419 of 420 (the bodies were dressed
+  `TRUESRO_QA_LOCAL_NPCS=1` and `TRUESRO_QA_MOBS=200`. Frame 419 of 420 (the bodies were dressed
   by frame 61) was taken at UI scale 1.0 and 2.0. The log's sign list is the same on both sides:
   66 drawn of 102 entities.
 - Outside the minimap (x < 1100), the frames differ in 4 pixels above an 8 % fuzz at scale 1.0,

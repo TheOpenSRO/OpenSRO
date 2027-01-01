@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/retailgw"
+	"github.com/TrueSRO/TrueSRO/server/internal/retailgw"
 )
 
 // Round 1077: a retail listener closes a session that has sent nothing for

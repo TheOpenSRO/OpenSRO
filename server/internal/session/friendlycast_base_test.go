@@ -14,18 +14,18 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/account"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/mana"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/quest"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/skill"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/account"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/equipment"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/mana"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/quest"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/skill"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // SKILL_CH_WATER_HEAL_A_01: id 149, group 296, kind 0, Target_Required 1,
@@ -152,7 +152,7 @@ func healRefusedCostsNothing(t *testing.T, w *healWorld, req *UseSkillRequest, w
 // READ, the retail client FUN_0081ba10 0x81be5e..0x81be99: Target_Required,
 // TargetType_Animal, no Land, no Building, and the selected id 0 -> 0x3011
 // UIIT_SKILL_USE_FAIL_NONESELECTETARGET, "The target is not selected."
-// Before round 622 OpenSRO healed nobody and charged the cast.
+// Before round 622 TrueSRO healed nobody and charged the cast.
 func TestHealWithNothingSelectedIsRefused(t *testing.T) {
 	w := startHealWorld(t)
 	healRefusedCostsNothing(t, w, &UseSkillRequest{TargetType: TargetNone, HasTargetType: true}, "The target is not selected.")

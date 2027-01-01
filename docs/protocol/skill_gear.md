@@ -122,11 +122,11 @@ passive (`defp` 168), the damage frenzy (list `6:8`, 900 s), the physical guard 
 
 The two ends differ by the book's update tick: the re-check only marks the record.
 
-## 5. What OpenSRO does
+## 5. What TrueSRO does
 
 - `gearReqsHold` is section 1's walk over a `gearState` -- the worn, unbroken items' types
   (`wornKindsOf`: every worn item, whether or not round 877 lets it count) and kind 14's answer.
-- **Passives.** OURS: OpenSRO keeps no passive records; a character's passives are a computed set
+- **Passives.** OURS: TrueSRO keeps no passive records; a character's passives are a computed set
   (`passiveOf`). It is computed over what is worn -- a row whose list fails adds no stat, no
   variable and (at the state roll) no resist -- and forgotten, to be computed again, at each
   moment the engine re-checks (`gearChanged`). The first read after a world entry is the engage.
@@ -143,7 +143,7 @@ OURS / OPEN:
   columns): every equipment entry holds, as before this round (OURS, the cast gate's own
   caution).
 - The engine marks the record and the 0xB072 leaves at the book's next update (34 and 96 ms
-  MEASURED); OpenSRO sends it at once, before the move's answer.
+  MEASURED); TrueSRO sends it at once, before the move's answer.
 - A buff restored at a world entry has no row filed for the re-check until it is cast again
   (`rowOf`), so a carried buff is not ended by a later swap (OPEN).
 - An ammunition reload into the shield slot runs no re-check (not read in the engine either:

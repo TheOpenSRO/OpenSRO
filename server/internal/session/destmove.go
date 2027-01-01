@@ -7,13 +7,13 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/metrics"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/trade"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/worldmap"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/metrics"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/trade"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/worldmap"
 )
 
 // Moving by destination, as retail does (round 749; docs/protocol/
@@ -68,7 +68,7 @@ import (
 //     relayed to the window as retail's 0xB023; one it does not take puts
 //     the character back on its anchor, and the window -- the mover
 //     included -- hears that 0xB023. -trust-client-positions (QA) takes all.
-//   - The accepted 0xB021 goes to the mover too, as retail's does; OpenSRO's
+//   - The accepted 0xB021 goes to the mover too, as retail's does; TrueSRO's
 //     client walks its own click at once and takes its own echo as a receipt.
 //     A stop the mover reported is relayed to the others only: its own
 //     client is already there.
@@ -108,7 +108,7 @@ const moverPassPeriod = 250 * time.Millisecond
 
 // trustPositions is cmd/server's -trust-client-positions (OURS, OFF by
 // default): every position a client reports in OpMove is taken, as before
-// round 749. The QA runs place their players anywhere (OPENSRO_QA_AT and its kin).
+// round 749. The QA runs place their players anywhere (TRUESRO_QA_AT and its kin).
 var trustPositions atomic.Bool
 
 // SetTrustClientPositions is cmd/server's -trust-client-positions.
@@ -117,7 +117,7 @@ func SetTrustClientPositions(on bool) { trustPositions.Store(on) }
 // regionLocalOf is pos of a character in zone (a hub bucket) as retail
 // addresses it: the region and the local x, z there, in the frame the zone's
 // client was given (entityFrame, as the spawn record's position). A zone with
-// no frame -- none OpenSRO serves -- gives region 0 and the frame
+// no frame -- none TrueSRO serves -- gives region 0 and the frame
 // coordinates, as the record does.
 func regionLocalOf(zone string, pos world.Position) (region uint16, lx, lz float64) {
 	// A dungeon (round 773, dungeon.go): its rid and dungeon-space x, z.

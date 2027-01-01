@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
 )
 
 // Round 1257: InCells answers what looking through the whole ground does,

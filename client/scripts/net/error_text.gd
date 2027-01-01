@@ -329,7 +329,7 @@ const RULE_REFUSED := 0xF934
 ## (c:0x7baf3e) shows no line for codes 1 to 4 (c:0x7baf51 -> 0x7b913a) and
 ## UIIT_STT_EU_BAN_TRANS_HAWN for 5 (c:0x7baf60 push 0xdbee50). The server's
 ## codes (s:0x515b30): 1 fewer than five orbs, 3 berserk already, 4 the
-## arrival's protection (body mode 2), 5 body modes 6 and 7. OpenSRO's reply
+## arrival's protection (body mode 2), 5 body modes 6 and 7. TrueSRO's reply
 ## carries the code after its six bytes (round 940). OURS: a reply with no
 ## code (the gauge not full, as the server sends it) keeps this client's own
 ## line; a scoped rule's 0xF934 has the server's line instead.

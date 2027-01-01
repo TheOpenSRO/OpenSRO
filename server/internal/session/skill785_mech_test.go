@@ -3,9 +3,9 @@ package session
 import (
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/statuseffect"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/statuseffect"
 )
 
 // TestChainTiming pins the skill tick's budget rule (READ 0x4aec2d..

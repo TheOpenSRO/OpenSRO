@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/climate"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
+	"github.com/TrueSRO/TrueSRO/server/internal/climate"
+	"github.com/TrueSRO/TrueSRO/server/internal/settings"
 )
 
 func TestEnvironmentDelivery(t *testing.T) {

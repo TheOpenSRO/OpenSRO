@@ -4,7 +4,7 @@ package main
 // docs/protocol/game_worlds.md 14 SERVER item 11): this package's binary
 // run as four processes on one host -- a front, the open world's host and
 // two instance hosts -- on a PostgreSQL the test owns
-// (OPENSRO_TEST_CLUSTER_DSN; a throwaway database, never a live one), and
+// (TRUESRO_TEST_CLUSTER_DSN; a throwaway database, never a live one), and
 // characters driven through the front on the client's own wire: the
 // placement on the least-loaded host, the hand-off in and back out, a
 // whisper and a party line across processes, a host killed with a player
@@ -28,18 +28,18 @@ import (
 
 	_ "github.com/jackc/pgx/v5/stdlib"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/account"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gameworld"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/party"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/reftable"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/session"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/testdb"
+	"github.com/TrueSRO/TrueSRO/server/internal/account"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/gameworld"
+	"github.com/TrueSRO/TrueSRO/server/internal/party"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/reftable"
+	"github.com/TrueSRO/TrueSRO/server/internal/session"
+	"github.com/TrueSRO/TrueSRO/server/internal/testdb"
 )
 
 // clusterDSN is the test's own database, or "" (the test is skipped).
-func clusterDSN() string { return os.Getenv("OPENSRO_TEST_CLUSTER_DSN") }
+func clusterDSN() string { return os.Getenv("TRUESRO_TEST_CLUSTER_DSN") }
 
 func freePort(t *testing.T) string {
 	t.Helper()
@@ -279,7 +279,7 @@ func waitHost(t *testing.T, db *sql.DB, char int64, want func(string) bool, what
 func TestClusterFourProcesses(t *testing.T) {
 	dsn := clusterDSN()
 	if dsn == "" {
-		t.Skip("OPENSRO_TEST_CLUSTER_DSN is not set (a throwaway PostgreSQL database for the multi-process test)")
+		t.Skip("TRUESRO_TEST_CLUSTER_DSN is not set (a throwaway PostgreSQL database for the multi-process test)")
 	}
 	release := testdb.Lock(dsn)
 	defer release()
@@ -293,11 +293,11 @@ func TestClusterFourProcesses(t *testing.T) {
 	}
 	ctx := context.Background()
 	dir := t.TempDir()
-	bin := filepath.Join(dir, "opensro-server")
-	// OPENSRO_TEST_CLUSTER_RACE builds the processes with the race detector;
+	bin := filepath.Join(dir, "truesro-server")
+	// TRUESRO_TEST_CLUSTER_RACE builds the processes with the race detector;
 	// a race any of them reports fails the test.
 	args := []string{"build", "-o", bin}
-	if os.Getenv("OPENSRO_TEST_CLUSTER_RACE") != "" {
+	if os.Getenv("TRUESRO_TEST_CLUSTER_RACE") != "" {
 		args = append(args, "-race")
 	}
 	if out, err := exec.Command("go", append(args, ".")...).CombinedOutput(); err != nil {
@@ -357,7 +357,7 @@ func TestClusterFourProcesses(t *testing.T) {
 		base := []string{"-postgres-dsn", dsn, "-gameworld-dir", worlds, "-gm-accounts", strings.Join(users, ","), "-leveldata-csv", levels,
 			"-metrics-addr", freePort(t), "-host-lease", "3s", "-drain-deadline", "3s", "-persist-position=true"}
 		p.cmd = exec.Command(bin, append(base, args...)...)
-		p.cmd.Env = append(os.Environ(), "OPENSRO_RELAY_SECRET="+secret)
+		p.cmd.Env = append(os.Environ(), "TRUESRO_RELAY_SECRET="+secret)
 		p.cmd.Stdout, p.cmd.Stderr = f, f
 		if err := p.cmd.Start(); err != nil {
 			t.Fatal(err)
@@ -370,7 +370,7 @@ func TestClusterFourProcesses(t *testing.T) {
 			if all, _ := os.ReadFile(p.log); strings.Contains(string(all), "WARNING: DATA RACE") {
 				t.Errorf("%s reported a data race", p.name)
 			}
-			if t.Failed() || os.Getenv("OPENSRO_TEST_CLUSTER_LOGS") != "" {
+			if t.Failed() || os.Getenv("TRUESRO_TEST_CLUSTER_LOGS") != "" {
 				t.Logf("---- %s ----\n%s", p.name, p.tail())
 			}
 		})

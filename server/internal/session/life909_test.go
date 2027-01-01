@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/guild"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/guild"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
 )
 
 // Round 909: a player's death and revive reach everyone in view as 0x30BF

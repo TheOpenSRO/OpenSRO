@@ -5,10 +5,10 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/account"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/wiretext"
+	"github.com/TrueSRO/TrueSRO/server/internal/account"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/wiretext"
 )
 
 // Opcodes for account registration, our own protocol (see login.go).

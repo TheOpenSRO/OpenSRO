@@ -7,7 +7,7 @@ extends RefCounted
 ## picked (ClientSettings.server_name, the setting file's `name`); with none
 ## (an address typed in by hand) the project's name stands in. OURS.
 
-const DEFAULT := "OpenSRO"
+const DEFAULT := "TrueSRO"
 
 static func in_world(character: String, server: String) -> String:
 	var s := server.strip_edges()

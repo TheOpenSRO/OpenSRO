@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/siege"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/teleport"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/siege"
+	"github.com/TrueSRO/TrueSRO/server/internal/teleport"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // The ways into a fortress and out of it (round 1072, docs/protocol/siege.md

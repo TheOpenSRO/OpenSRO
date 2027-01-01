@@ -9,7 +9,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
+	"github.com/TrueSRO/TrueSRO/server/internal/txn"
 )
 
 func TestPointsTx924Mem(t *testing.T) { checkPointsTx924(t, NewMemStore(), txn.For(NewMemStore())) }

@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
 )
 
 // asRead is e without what no reader sees: the banked allowance.

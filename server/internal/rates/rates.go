@@ -27,13 +27,13 @@
 //	DropGoldAmountCoef  cap 2.5   (0xb45b90)   -> 0xc82524
 //	HwanGainFactor      cap 10.0  (0xb45b44)   -> 0xc82528
 //
-// Round 904 (OURS): OpenSRO raises the first four caps to MaxRatio, 100x
+// Round 904 (OURS): TrueSRO raises the first four caps to MaxRatio, 100x
 // then, 1000x since v0.1.676 (the user: "the experience/sp rate increase
 // should probably go up to at least 1000x").
 // The engine's caps are a choice of the original's operators, not a limit of
 // the arithmetic: the factor is a float32 multiplier applied once to a kill's
 // EXP, SP and gold (vslot_420, 0x4ea892..; DropGoldAmountCoef in the gold
-// roll), and OpenSRO does that arithmetic in int64/float64 (leveldata.
+// roll), and TrueSRO does that arithmetic in int64/float64 (leveldata.
 // ApplyRateBonusSP, the gold in session/combat.go). MaxRatio keeps the
 // product exact: the largest kill reward the reference tables can hold, an
 // int32, times 1000 is about 2^41, far below float64's 2^53 of exact
@@ -41,8 +41,8 @@
 // caps stay below as the Engine* constants, for the record. The floor at 1x
 // is unchanged.
 //
-// Round 904 (OURS) also adds a separate SP rate, OPENSRO_SP_RATIO and
-// OPENSRO_SP_RATIO_PARTY. The engine has none: vslot_420 multiplies the SP by
+// Round 904 (OURS) also adds a separate SP rate, TRUESRO_SP_RATIO and
+// TRUESRO_SP_RATIO_PARTY. The engine has none: vslot_420 multiplies the SP by
 // the same ExpRatio / ExpRatioParty as the EXP. Unset (0) keeps exactly that,
 // so the default is the engine's coupling.
 //
@@ -58,8 +58,8 @@
 // by it. It is kept here as the engine's own vocabulary; nothing applies it,
 // and nothing should.
 //
-// OpenSRO reads them from the environment (or the matching flags), under the
-// game's own names with an OPENSRO_ prefix. The live values are held by
+// TrueSRO reads them from the environment (or the matching flags), under the
+// game's own names with an TRUESRO_ prefix. The live values are held by
 // internal/settings, which a running server reads on every use.
 package rates
 
@@ -68,7 +68,7 @@ import (
 )
 
 // The engine's per-knob ceilings, each read out of the comparison in the
-// config loader. OpenSRO does not clamp at these since round 904 (MaxRatio).
+// config loader. TrueSRO does not clamp at these since round 904 (MaxRatio).
 const (
 	EngineMaxExpRatio       = 2.5
 	EngineMaxPartyExpRatio  = 2.5
@@ -77,7 +77,7 @@ const (
 	EngineMaxHwanGainFactor = 10.0
 )
 
-// The ceilings OpenSRO applies (round 904, OURS: see the package comment).
+// The ceilings TrueSRO applies (round 904, OURS: see the package comment).
 const (
 	// MaxRatio is the ceiling of the EXP, party EXP, SP, drop and gold
 	// knobs: 1000x, a setting of 100000.
@@ -156,13 +156,13 @@ func ResolveFollow(raw string, cap float64) float64 {
 // The variables cmd/server reads (serverrules.go: each knob's flag defaults
 // to its variable), under the game's own knob names.
 const (
-	EnvExp      = "OPENSRO_EXP_RATIO"
-	EnvPartyExp = "OPENSRO_EXP_RATIO_PARTY"
-	EnvSP       = "OPENSRO_SP_RATIO"
-	EnvPartySP  = "OPENSRO_SP_RATIO_PARTY"
-	EnvDropItem = "OPENSRO_DROP_ITEM_RATIO"
-	EnvGold     = "OPENSRO_DROP_GOLD_AMOUNT_COEF"
-	EnvHwanGain = "OPENSRO_HWAN_GAIN_FACTOR"
+	EnvExp      = "TRUESRO_EXP_RATIO"
+	EnvPartyExp = "TRUESRO_EXP_RATIO_PARTY"
+	EnvSP       = "TRUESRO_SP_RATIO"
+	EnvPartySP  = "TRUESRO_SP_RATIO_PARTY"
+	EnvDropItem = "TRUESRO_DROP_ITEM_RATIO"
+	EnvGold     = "TRUESRO_DROP_GOLD_AMOUNT_COEF"
+	EnvHwanGain = "TRUESRO_HWAN_GAIN_FACTOR"
 )
 
 // FromRaw resolves every knob from its raw percentage (the flag or the env

@@ -4,15 +4,15 @@ import (
 	"context"
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/equipment"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
-// The retail 0x7034 bag move, equip and unequip are OpenSRO's own messages;
+// The retail 0x7034 bag move, equip and unequip are TrueSRO's own messages;
 // they still go through StorageOperation's opening StopMove (s:0x50f620).
 func TestCustomBagAndGearMovesHaltWalking(t *testing.T) {
 	ctx := context.Background()

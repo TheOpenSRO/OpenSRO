@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/cos"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/cos"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
 )
 
 // Round 1176: an attack order the pet takes ends its owner's invisibility

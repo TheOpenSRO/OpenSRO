@@ -44,7 +44,7 @@ the scene's own p95 by a whole dressing. A steady scene almost never has that sp
 A faster machine does not help, contrary to r762.md section 8 ("Faster machines dress them as room
 allows").
 
-**Measured on the box.** `crowd_run.sh ... 20 base,base OPENSRO_QA_LINEUP_BUFFS=1`, overlap 0:
+**Measured on the box.** `crowd_run.sh ... 20 base,base TRUESRO_QA_LINEUP_BUFFS=1`, overlap 0:
 
 - the page was revealed together after 911 ms;
 - then over 292,226 frames (about 600 s, mean frame 2.0 ms) `to_dress` stayed at 20, and none of

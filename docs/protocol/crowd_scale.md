@@ -4,7 +4,7 @@ Round 736. This is the spec for the user's target (2026-10-05): "we should be ab
 players on the screen at any given moment and still be playable". It covers four things:
 
 - what the original client and server do with many characters;
-- what OpenSRO does for each other player today;
+- what TrueSRO does for each other player today;
 - where the frame goes at 20, 200 and 1000 (measured);
 - the lanes that will build it.
 
@@ -180,7 +180,7 @@ Retail's tricks are:
 screen at 60 fps therefore needs OURS techniques on top of the READ limits. Each one is labelled in
 section 5.
 
-## 2. What OpenSRO does for each other player (READ, our code)
+## 2. What TrueSRO does for each other player (READ, our code)
 
 ### The client: one other player's body
 
@@ -343,7 +343,7 @@ Readings:
 - **Arrival:** building costs about 10 ms a body. The lineup's 1000 took 10.3 s in one frame, and
   200 took 5.3 s.
 
-**Under Detail shadows** (`OPENSRO_QA_VIDEO=shadow_detail=2`, n = 1000):
+**Under Detail shadows** (`TRUESRO_QA_VIDEO=shadow_detail=2`, n = 1000):
 
 - base 204.6 / 208.3 ms; every body's cast shadow off: 195.2 ms;
 - render CPU 37 -> 25 ms; draws 24,682 -> 8,638.
@@ -388,9 +388,9 @@ transfers.
   section 3 on the device gives the real number:
 
   ```
-  OPENSRO_QA_LINEUP=all OPENSRO_QA_LINEUP_COUNT=1000 OPENSRO_QA_LINEUP_PLUS=13 OPENSRO_QA_LINEUP_COLUMNS=40
-  OPENSRO_QA_LINEUP_SPACING=8,10 OPENSRO_QA_LINEUP_PHASE=100000 OPENSRO_QA_CROWD_STEPS=base,pose,away,mesh,base
-  OPENSRO_QA_CROWD_QUIT=1 OPENSRO_QA_DIST=90 OPENSRO_QA_PITCH=-15 OPENSRO_QA_AT=1002,1020 OPENSRO_MAPM_PATH='97\168.m'
+  TRUESRO_QA_LINEUP=all TRUESRO_QA_LINEUP_COUNT=1000 TRUESRO_QA_LINEUP_PLUS=13 TRUESRO_QA_LINEUP_COLUMNS=40
+  TRUESRO_QA_LINEUP_SPACING=8,10 TRUESRO_QA_LINEUP_PHASE=100000 TRUESRO_QA_CROWD_STEPS=base,pose,away,mesh,base
+  TRUESRO_QA_CROWD_QUIT=1 TRUESRO_QA_DIST=90 TRUESRO_QA_PITCH=-15 TRUESRO_QA_AT=1002,1020 TRUESRO_MAPM_PATH='97\168.m'
   ```
 
   The `QA CROWD step` lines are the numbers.

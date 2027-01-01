@@ -1,8 +1,8 @@
 package session
 
 import (
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // OpLevelUpEffect is retail's 0x3054 for a character (round 859): u32 the
@@ -11,7 +11,7 @@ import (
 // 716, killshare.go); a COS's level-up sends the same opcode with the COS's
 // id (cos.OpCOSLevelUp, cosexp.go). The client's handler (c:0x8a7020) plays
 // SYSTEM_LEVELUP on that body for everyone who sees it, SYSTEM_PET_LEVEL_UP
-// for a COS, and snd_levup only for the owner. Until this round OpenSRO told
+// for a COS, and snd_levup only for the owner. Until this round TrueSRO told
 // a level-up only to the character itself (OpLevelUp, its own 0x0067), so
 // nobody else saw it.
 //

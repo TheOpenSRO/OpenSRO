@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gm"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
+	"github.com/TrueSRO/TrueSRO/server/internal/gm"
+	"github.com/TrueSRO/TrueSRO/server/internal/settings"
 )
 
 func newFixture907(t *testing.T) *fixture {

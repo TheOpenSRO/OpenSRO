@@ -78,7 +78,7 @@ const PLAIN_BOTTOM_DDJ := "interface\\outer\\blackbar_down.ddj"
 ## 0x64d6b0) only returns 1, and nothing sets the text's flags: no shadow, no
 ## outline. Before, a Label with no size of its own drew Godot's 16 px,
 ## left and top in the rect (MEASURED: ink rows 698..709, columns 5..67 at
-## 1280 x 720). The words are OpenSRO's version (OURS: "Ver 0.1.612" for
+## 1280 x 720). The words are TrueSRO's version (OURS: "Ver 0.1.612" for
 ## retail's "Ver %d.%03d" of its own number).
 const VERSION_POS_X := 5.0
 const VERSION_FROM_BOTTOM := 0x19

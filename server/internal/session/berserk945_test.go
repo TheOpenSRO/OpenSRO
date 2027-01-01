@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/berserk"
+	"github.com/TrueSRO/TrueSRO/server/internal/berserk"
 )
 
 func TestBerserk945ProtectedCode(t *testing.T) {

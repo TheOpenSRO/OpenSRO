@@ -8,11 +8,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/cos"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/pvp"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/cos"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/pvp"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // The Free PvP cape (round 897; docs/protocol/pvp.md 1.1, path A, the Free
@@ -156,8 +156,8 @@ func logCapeRefusal(characterID int64, cur, req byte, code uint16, reason string
 		"code", fmt.Sprintf("0x%x", code), "reason", reason)
 }
 
-// capeInteracting is INTERACTMODE 4, 2 or 7 in OpenSRO's states: a stall
-// (owned or visited), an established exchange. Mode 7 has no OpenSRO state.
+// capeInteracting is INTERACTMODE 4, 2 or 7 in TrueSRO's states: a stall
+// (owned or visited), an established exchange. Mode 7 has no TrueSRO state.
 func capeInteracting(characterID int64) bool {
 	if exchangeEstablished(characterID) {
 		return true

@@ -18,7 +18,7 @@ extends SceneTree
 ## is built (round 879). The restored entry is now held the same way
 ## (World3D.entry_hold_step).
 ##
-## And the QA harness (OPENSRO_MAPM_PATH): its grid was built in --region's own
+## And the QA harness (TRUESRO_MAPM_PATH): its grid was built in --region's own
 ## frame while the server's coordinates are in the server's FrameRegion, so a
 ## QA login on a spot saved in 96/172 with --region 96\172.m drew the player
 ## (6760, 1250) from 96/172's middle, over 95/176 (no terrain in the data), void

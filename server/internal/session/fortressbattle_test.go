@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gameworld"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/guild"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/siege"
+	"github.com/TrueSRO/TrueSRO/server/internal/gameworld"
+	"github.com/TrueSRO/TrueSRO/server/internal/guild"
+	"github.com/TrueSRO/TrueSRO/server/internal/siege"
 )
 
 // Aria's guild attacks fortress 1, which guild 77 holds; Bram has no guild.

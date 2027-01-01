@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
+	"github.com/TrueSRO/TrueSRO/server/internal/txn"
 )
 
 // serialOf reads one slot's serial straight from the table.

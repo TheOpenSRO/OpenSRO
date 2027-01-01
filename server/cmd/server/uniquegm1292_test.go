@@ -4,10 +4,10 @@ import (
 	"context"
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gm"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/nest"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/species"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/gm"
+	"github.com/TrueSRO/TrueSRO/server/internal/nest"
+	"github.com/TrueSRO/TrueSRO/server/internal/species"
 )
 
 // Round 1292: a unique a GM spawns fights with its own row's skills, filed as

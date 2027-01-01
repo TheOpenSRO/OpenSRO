@@ -5,10 +5,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
 	"strconv"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/skillparam"
+	"github.com/TrueSRO/TrueSRO/server/internal/skillparam"
 )
 
 // A synthetic itemdata row with the Copper Sword's real, verified values at

@@ -15,7 +15,7 @@ import (
 	"errors"
 	"sync"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
 )
 
 // ErrCannotChallengeSelf is returned by Hub.Challenge when challenger and

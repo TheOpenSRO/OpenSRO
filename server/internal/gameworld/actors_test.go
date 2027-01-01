@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/reftable"
+	"github.com/TrueSRO/TrueSRO/server/internal/reftable"
 )
 
 type fakeActorHost struct {

@@ -207,7 +207,7 @@ What an implementation needs that the spec does not say:
   (`0x4de170`), except a one-row expendable with Data 0. It still charges `cost × qty`
   (`0x865d90`), and the reply echoes `qty`. The client's reply loops use the echoed quantity as the
   per-row count (`c:0x87f370`, the single-row and multi-row branches), so with `qty > 5` the client
-  walks past the slot list. OpenSRO should refuse such requests (OURS) or cap them. Whether the
+  walks past the slot list. TrueSRO should refuse such requests (OURS) or cap them. Whether the
   retail window caps the box at 5 is the window's (`item_mall.md`).
 - **M5. Max-stack check** (W5 b). A one-row stackable with Data 0 must fit one stack
   (`ref+0x198`), else 2.

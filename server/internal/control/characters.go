@@ -15,14 +15,14 @@ import (
 	"sort"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/account"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/cos"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/guild"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/storage"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/worldmap"
+	"github.com/TrueSRO/TrueSRO/server/internal/account"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/cos"
+	"github.com/TrueSRO/TrueSRO/server/internal/equipment"
+	"github.com/TrueSRO/TrueSRO/server/internal/guild"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/storage"
+	"github.com/TrueSRO/TrueSRO/server/internal/worldmap"
 )
 
 // storedRegion is the 16-bit region a stored position stands in (as
@@ -242,7 +242,7 @@ type CharacterJSON struct {
 	JobSuit     *string      `json:"job_suit"`
 	PK          *PKJSON      `json:"pk"`
 	Buffs       []BuffJSON   `json:"buffs"`
-	// NotKept names the fields OpenSRO does not keep, so they are never in
+	// NotKept names the fields TrueSRO does not keep, so they are never in
 	// the answer.
 	NotKept []string `json:"not_kept"`
 }
@@ -481,7 +481,7 @@ type StorageJSON struct {
 	Items     []SlotJSON `json:"items"`
 }
 
-// accountStorage is the account's warehouse: OpenSRO keeps it per ACCOUNT,
+// accountStorage is the account's warehouse: TrueSRO keeps it per ACCOUNT,
 // as the original does (internal/storage: every character of an account
 // opens the same warehouse and the same stored gold).
 func (s *Server) accountStorage(c *call) error {

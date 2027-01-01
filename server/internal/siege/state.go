@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
+	"github.com/TrueSRO/TrueSRO/server/internal/txn"
 )
 
 // Fortress is one fortress's lasting state, _SiegeFortress's row.

@@ -18,7 +18,7 @@ import (
 	"net"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
 )
 
 // RemoteSink takes what is Sent to a remote session, in Send order (frames

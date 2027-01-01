@@ -6,7 +6,7 @@
 // Round 710 rebuilt it on the original's rules (docs/protocol/party_protocol.md
 // and party_rules.md, round 709). Where retail splits the work between the
 // GameServer (invite checks, the member records) and the ShardManager (the
-// party list, formation, join, removal, succession), OpenSRO has one process
+// party list, formation, join, removal, succession), TrueSRO has one process
 // and does both here; the session layer (internal/session/party.go) owns the
 // wire.
 //
@@ -40,7 +40,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
 )
 
 // Flags is the party-type byte, chosen at formation and never changed
@@ -245,8 +245,8 @@ func refuse(code uint16) error { return &Error{Code: code} }
 var ErrNotInParty = errors.New("party: not in a party")
 
 // JIDOf is a character's party id on the wire (OURS, round 710; the fixtures
-// README states it). Retail's JID is vtable slot 2 GetJID; OpenSRO uses the
-// low 32 bits of the character id, which is also the u32 object id OpenSRO
+// README states it). Retail's JID is vtable slot 2 GetJID; TrueSRO uses the
+// low 32 bits of the character id, which is also the u32 object id TrueSRO
 // already puts on the wire for a player (motion.go's 0x30BF, uint32
 // (CharacterID)) and the id the client selects a player by. So a client maps
 // a party JID to the spawned player whose 64-bit character id has these low
@@ -262,7 +262,7 @@ type Member struct {
 	// inviter's for MinCreatorLevel. The member records read the live level.
 	Level int
 	// Job is the job state (JobTrader..JobNone). Zero is read as JobNone:
-	// OpenSRO has no job mode yet, and every character is a 4 (the engine's
+	// TrueSRO has no job mode yet, and every character is a 4 (the engine's
 	// initializer writes 4, GS 0x4de3eb).
 	Job uint8
 }

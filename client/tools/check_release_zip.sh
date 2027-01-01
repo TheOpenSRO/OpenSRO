@@ -1,15 +1,15 @@
 #!/bin/bash
 # Checks a release zip carries the native readers' library, and the built-in bot's (round
 # 915), where the exported game looks for them (round 668; native/README.md, "CI").
-#   client/tools/check_release_zip.sh dist/opensro-windows.zip windows
-#   client/tools/check_release_zip.sh dist/opensro-linux.zip linux [--run]
-#   client/tools/check_release_zip.sh dist/opensro-macos.zip macos
+#   client/tools/check_release_zip.sh dist/truesro-windows.zip windows
+#   client/tools/check_release_zip.sh dist/truesro-linux.zip linux [--run]
+#   client/tools/check_release_zip.sh dist/truesro-macos.zip macos
 #
 # Every zip must hold, in its one top-level folder: the executable, its .pck, the library
 # NEXT TO the executable (Godot exports a GDExtension library beside the executable,
 # editor_export_platform_pc.cpp, and OS::open_dynamic_library falls back to the
 # executable's folder when res://native_bin/... is not a real file; 4.2.2, 4.7.2 and 4.8 alike), and
-# THIRD_PARTY_NOTICES.txt. The .pck must carry opensro_native.gdextension and the
+# THIRD_PARTY_NOTICES.txt. The .pck must carry truesro_native.gdextension and the
 # .godot/extension_list.cfg that names it, or the exported game never loads the library.
 # The library itself goes through check_native_library.sh (imports, export, stripped).
 # Round 760 (Godot 4.7.2): the executable must be an engine the library accepts -- its
@@ -42,17 +42,20 @@
 #     holds NOTHING about it -- no OBotLibrary line, no line naming the library, no error --
 #     and every check of the as-shipped run for the native readers still passes.
 #
-# macos (Apple silicon): the game is OpenSRO.app in the zip's one folder, beside an empty pk2
+# macos (Apple silicon): the game is TrueSRO.app in the zip's one folder, beside an empty pk2
 # folder and the notices. The executable is in Contents/MacOS, the .pck in
 # Contents/Resources, both libraries in Contents/Frameworks, where the engine's export puts
-# them (the bot's as a dependency of opensro_native.gdextension) before it seals and signs
+# them (the bot's as a dependency of truesro_native.gdextension) before it seals and signs
 # the bundle. So more is asked: the executable is marked executable in the zip (a zip made
 # without the bit gives an app that does not start), and the bundle's seal
 # (Contents/_CodeSignature/CodeResources) lists the .pck and both libraries -- a file put
 # into the bundle after the export is not in it, and macOS then calls the app damaged. The
 # signature itself cannot be verified here (no Apple tool on a Linux runner). Nothing is run.
+# Round 1320: GAME_NAME=OpenSRO checks the zips for installs from before the rename: the same
+# build under the old program name, in opensro-<kind>/.
 # Exits 1 on any failure.
 set -euo pipefail
+name="${GAME_NAME:-TrueSRO}"; low="$(tr '[:upper:]' '[:lower:]' <<< "$name")"
 zip="${1:?zip path}"
 kind="${2:?windows|linux|macos}"
 run="${3:-}"
@@ -61,15 +64,15 @@ fail=0
 bad() { echo "FAIL $*"; fail=1; }
 
 case "$kind" in
-  windows) top=opensro-windows; exe=OpenSRO.exe; lib=opensro_native.dll; bot=obot_godot.dll; extra=opensro-compatibility.bat ;;
-  linux) top=opensro-linux; exe=OpenSRO.x86_64; lib=libopensro_native.so; bot=libobot_godot.so; extra=opensro-compatibility.sh ;;
-  macos) top=opensro-macos; app=OpenSRO.app/Contents; exe=$app/MacOS/OpenSRO; pck=$app/Resources/OpenSRO.pck
-    lib=$app/Frameworks/libopensro_native.dylib; bot=$app/Frameworks/libobot_godot.dylib
+  windows) top=$low-windows; exe=$name.exe; lib=truesro_native.dll; bot=obot_godot.dll; extra=truesro-compatibility.bat ;;
+  linux) top=$low-linux; exe=$name.x86_64; lib=libtruesro_native.so; bot=libobot_godot.so; extra=truesro-compatibility.sh ;;
+  macos) top=$low-macos; app=$name.app/Contents; exe=$app/MacOS/$name; pck=$app/Resources/$name.pck
+    lib=$app/Frameworks/libtruesro_native.dylib; bot=$app/Frameworks/libobot_godot.dylib
     extra="$app/Info.plist $app/_CodeSignature/CodeResources pk2/PUT_YOUR_PK2_FILES_HERE.txt"
-    where="inside OpenSRO.app (Contents/Frameworks)" ;;
+    where="inside $name.app (Contents/Frameworks)" ;;
   *) echo "usage: $0 <zip> windows|linux|macos [--run]" >&2; exit 2 ;;
 esac
-pck="${pck:-OpenSRO.pck}"
+pck="${pck:-$name.pck}"
 [ -n "${where:-}" ] || where="next to the game's executable"
 
 listing=$(unzip -Z1 "$zip")
@@ -89,28 +92,28 @@ if [ "$kind" = macos ]; then
   [ "$(grep -c "^$top/[^/]*\.app/\$" <<< "$listing" || true)" = 1 ] || bad "$zip does not hold exactly one .app in $top/"
   seal="$dir/$app/_CodeSignature/CodeResources"
   if [ -f "$seal" ]; then
-    for f in Resources/OpenSRO.pck "Frameworks/${lib##*/}" "Frameworks/${bot##*/}"; do
+    for f in Resources/$name.pck "Frameworks/${lib##*/}" "Frameworks/${bot##*/}"; do
       grep -q "<key>$f</key>" "$seal" || bad "the bundle's seal does not list $f (put into the bundle after the export signed it?)"
     done
   fi
 fi
 if [ -f "$dir/$pck" ]; then
-  in_pck=$(LC_ALL=C grep -aoE 'res://opensro_native\.gdextension|opensro_native\.gdextension|\.godot/extension_list\.cfg' "$dir/$pck" | sort -u || true)
-  grep -q 'opensro_native.gdextension' <<< "$in_pck" || bad "OpenSRO.pck does not carry opensro_native.gdextension"
-  grep -q 'extension_list.cfg' <<< "$in_pck" || bad "OpenSRO.pck does not carry .godot/extension_list.cfg"
+  in_pck=$(LC_ALL=C grep -aoE 'res://truesro_native\.gdextension|truesro_native\.gdextension|\.godot/extension_list\.cfg' "$dir/$pck" | sort -u || true)
+  grep -q 'truesro_native.gdextension' <<< "$in_pck" || bad "$name.pck does not carry truesro_native.gdextension"
+  grep -q 'extension_list.cfg' <<< "$in_pck" || bad "$name.pck does not carry .godot/extension_list.cfg"
   # Round 915: the bot's library is described by a file the engine does not list
   # (OBotLibrary.CONFIG); it reaches the .pck only through the presets' include filter.
   LC_ALL=C grep -aq 'scripts/bot/obot_godot\.gdextension\.cfg' "$dir/$pck" \
-    || bad "OpenSRO.pck does not carry scripts/bot/obot_godot.gdextension.cfg (export_presets.cfg's include_filter)"
+    || bad "$name.pck does not carry scripts/bot/obot_godot.gdextension.cfg (export_presets.cfg's include_filter)"
 fi
 # The engine in the zip against the library's floor (round 760).
-floor=$(sed -n 's/^compatibility_minimum *= *"\{0,1\}\([0-9.]*\)"\{0,1\}.*/\1/p' "$here/../opensro_native.gdextension" | head -1)
+floor=$(sed -n 's/^compatibility_minimum *= *"\{0,1\}\([0-9.]*\)"\{0,1\}.*/\1/p' "$here/../truesro_native.gdextension" | head -1)
 engine=""
 if [ -f "$dir/$exe" ]; then
   engine=$(LC_ALL=C grep -aoE '[0-9]+\.[0-9]+(\.[0-9]+)?\.stable\.official' "$dir/$exe" | head -1 | sed 's/\.stable\.official//' || true)
   echo "engine: Godot ${engine:-unknown}; the library's floor: ${floor:-unknown}"
   if [ -z "$engine" ] || [ -z "$floor" ]; then
-    bad "could not read the engine version from $exe or the floor from opensro_native.gdextension"
+    bad "could not read the engine version from $exe or the floor from truesro_native.gdextension"
   elif [ "$(printf '%s\n%s\n' "$floor" "$engine" | sort -V | head -1)" != "$floor" ]; then
     bad "$exe is Godot $engine, below the native library's compatibility_minimum $floor"
   fi

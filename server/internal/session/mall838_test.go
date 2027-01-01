@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/buff"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/timedjob"
+	"github.com/TrueSRO/TrueSRO/server/internal/buff"
+	"github.com/TrueSRO/TrueSRO/server/internal/timedjob"
 )
 
 // Round 838: the mall's premium, pet and spirit items (goldtime.go,

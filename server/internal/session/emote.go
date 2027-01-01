@@ -26,19 +26,19 @@ package session
 //
 // OURS, disclosed:
 //
-//   - A dead character's request is dropped, as every OpenSRO handler drops
+//   - A dead character's request is dropped, as every TrueSRO handler drops
 //     a dead character's (the engine's handler tests nothing).
 //   - "Everyone" is the players in view that hold the character
 //     (sendAboutPlayerPacket, round 737), as broadcastMotion's.
-//   - The u32 id is OpenSRO's character id in the retail field.
+//   - The u32 id is TrueSRO's character id in the retail field.
 
 import (
 	"context"
 	"encoding/binary"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // OpEmote is the retail emote opcode, the request (u8) and the broadcast

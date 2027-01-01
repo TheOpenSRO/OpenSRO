@@ -1,7 +1,7 @@
 extends RefCounted
 class_name PartyMatchQa
 
-## OPENSRO_QA_PARTY's party-matching steps (round 714, lane C2; QA only).
+## TRUESRO_QA_PARTY's party-matching steps (round 714, lane C2; QA only).
 ## World3D's `_qa_party_do` hands any verb it does not know here; every step
 ## goes through the window's own controls, as a player's click would:
 ##

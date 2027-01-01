@@ -237,7 +237,7 @@ func _storage() -> void:
 	_check(none.active == 0 and not none.fullscreen and none.current().quality == VideoOptions.QUALITY_MIDDLE, "no file: Graphic 1, a window, Middle")
 	_chip_defaults(path)
 
-## Round 891: a weak graphics chip's first-start defaults (OPENSRO_GPU_VIDEO,
+## Round 891: a weak graphics chip's first-start defaults (TRUESRO_GPU_VIDEO,
 ## the native library's table: Intel Gen9's spec below).
 func _chip_defaults(saved_path: String) -> void:
 	var gen9 := "quality=1,texture_filtering=0,bloom=0"

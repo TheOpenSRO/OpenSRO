@@ -6,7 +6,7 @@ class_name GuildManageNet
 ## hand-over, the SP -> GP donation and the level-up -- and their replies, as
 ## sro_client.exe sends and reads them (the server's side is
 ## server/internal/session/guildmanage.go; docs/protocol/guild_census.md).
-## READ unless a line says otherwise. Strings are OpenSRO's u16 length +
+## READ unless a line says otherwise. Strings are TrueSRO's u16 length +
 ## UTF-8, as every guild message here (GuildOpsNet._str; the original's are
 ## ANSI bytes).
 

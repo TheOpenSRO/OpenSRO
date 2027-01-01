@@ -118,7 +118,7 @@ const FLAG_LOOP := 1
 const FLAG_PINGPONG := 2
 
 ## The meta a bound material carries its mod under (bind_like, describe).
-const META := "opensro_texani"
+const META := "truesro_texani"
 
 ## The data (BsrReader._read_texani).
 var spec: Dictionary

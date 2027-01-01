@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/skillparam"
+	"github.com/TrueSRO/TrueSRO/server/internal/skillparam"
 )
 
 // The uniques' minions (round 661): which of a unique's skills summon, what

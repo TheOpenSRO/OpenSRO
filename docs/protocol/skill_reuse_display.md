@@ -69,10 +69,10 @@ The same function draws the same +0x620 sheet, at the same 1/16 cells, for item 
 0x47, 0x33, 0x45, 0x13, 0x91, 0x21, 0x1a and quick slots of sub-kind 0x46 / 0x47 (or 0x8c with
 0x46), from the item cool-time functions `0x9b94d0` / `0x9ba560` / `0x9ba680` keyed by the item's
 type (`0x67dac0..0x67de4a`; the slot must hold an item, +0x390 with +0x28 set); and kind 0x0c sub-kind 0x4a when +0x658 is 100 and +0x65c is 0x3f7,
-from `IFMainPopup` `0x6a2b70` / `0x6a2b60`. OpenSRO draws the items' re-use since
+from `IFMainPopup` `0x6a2b70` / `0x6a2b60`. TrueSRO draws the items' re-use since
 round 826 (`world/item_cooldowns.gd`), in the bag and on the quick slots.
 
-## 5. OpenSRO
+## 5. TrueSRO
 
 - `SkillDelayOverlay.cell_region(sheet_size, grid, frame)`: the cell as a fraction of the loaded
   sheet (1/16, 1/4), so the measured 256 x 256 gives 16-pixel cells. `apply` puts one

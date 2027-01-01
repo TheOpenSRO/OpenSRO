@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
+	"github.com/TrueSRO/TrueSRO/server/internal/txn"
 )
 
 // SearchRow is one character a search found.

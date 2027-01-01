@@ -3,7 +3,7 @@
 Retail's "Additional Quick Slot" bar (`CIFExtQuickSlot`, `GDR_EXT_QUICK_SLOT`, window 133 / 0x85,
 `ginterface.txt` section `ExtQuickSlot`) and its option window (`CIFExtQuickSlotOption`), read in
 `sro_client.exe` (md5 `2a5794b72c90908d945be8b3f3f2edd4`; decompile `/var/tmp/decomp_client`, asm
-`/var/tmp/sro_client.asm` on the RE box), and OpenSRO's own extra bars built on it. Labels as
+`/var/tmp/sro_client.asm` on the RE box), and TrueSRO's own extra bars built on it. Labels as
 everywhere: **READ** (the binary), **MEASURED** (the archive, the user's screenshots, a run),
 **INFERRED**, **OURS**, **OPEN**.
 
@@ -156,7 +156,7 @@ Slots", `_FIXING_POSITION` "Lock Toolbar", `_TWO_LINE` "Two Lines", `UIIT_CTL_OP
 `UIIS_CTL_CONFIRM` "Confirm", `UIIT_CTL_APPLY` "Apply". Unused: `UIIT_STT_ADD_QUICKSLOT_EXSLOT2`
 "Extended Slot 2" (no reference in the exe or the layouts).
 
-## 7. OpenSRO's additions (OURS)
+## 7. TrueSRO's additions (OURS)
 
 The user's reference screenshots (a private server's client) show a SECOND bar with a page footer
 (◄ "F5" ► under a vertical bar, ▲ "F5" ▼ right of a horizontal one); its page F5 is empty while the
@@ -172,9 +172,9 @@ for retail's bar exactly, a second bar of ours with a footer, and room to add mo
   (`HudUnderbar.EXT_SLOT_BASE / EXT_BARS_MAX / EXT_PAGES_MAX / SLOT_COUNT`). The bottom bar makes
   the nodes on first asking (`lend_slot`) and registers them, so every quick-slot path works on
   them by index. Retail's 0..50 are unchanged.
-- **Where they are kept.** OpenSRO's quick-slot bar has lived on the CLIENT since round 639
+- **Where they are kept.** TrueSRO's quick-slot bar has lived on the CLIENT since round 639
   (`HotbarStore`, `user://quickslots.cfg`, OURS at the user's request; retail keeps it on the
-  server through 0x7158, and OpenSRO's server stores only 0x7158 type 2, the auto potion). Slots
+  server through 0x7158, and TrueSRO's server stores only 0x7158 type 2, the auto potion). Slots
   41..50 were already saved there (the store took 0..50); this round widens it to 0..250. No server
   or protocol change: an old client reading a new file skips the entries past 50 (its own range
   check) and drops them at its next save of that character's bar; a new client reads an old file
@@ -196,7 +196,7 @@ for retail's bar exactly, a second bar of ours with a footer, and room to add mo
 - **Keys.** Alt + 1..9, 0 fires the FIRST extra bar's page slot k (`KeyMap.resolve`,
   `ext_quickslot`). Every other modifier + digit is taken: Space (41..50) and Ctrl (select) by
   retail, Shift by retail's plain digit (`0x780610` tests no Shift). Retail's Alt + digit is unread
-  (its message map registers no `WM_SYSKEYDOWN`); before this round OpenSRO treated it as the plain
+  (its message map registers no `WM_SYSKEYDOWN`); before this round TrueSRO treated it as the plain
   digit. Bars 2.. have no keys (clickable only).
 - **Options and places persist** in the client's settings file (`ClientSettings`,
   `user://settings.cfg`), section `[ext_quick_slot]`: `options_<n>` (retail's six values, retail's

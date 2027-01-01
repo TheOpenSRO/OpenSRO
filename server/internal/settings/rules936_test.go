@@ -147,7 +147,7 @@ func TestRules936Unchanged934(t *testing.T) {
 func TestServerName936(t *testing.T) {
 	Reset()
 	t.Cleanup(Reset)
-	if Get().ServerName != DefaultServerName || DefaultServerName != "OpenSRO" {
+	if Get().ServerName != DefaultServerName || DefaultServerName != "TrueSRO" {
 		t.Fatalf("default %q", Get().ServerName)
 	}
 	s := Default()

@@ -4,9 +4,9 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/teleport"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/worldmap"
+	"github.com/TrueSRO/TrueSRO/server/internal/teleport"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/worldmap"
 )
 
 // Round 1288: a walk raises an event zone at its own cells, coming in and going

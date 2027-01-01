@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
 )
 
 // linkClient1300 is a proxy's end of a link, written after
@@ -255,7 +255,7 @@ func TestALinkIsClosedForABadFrame(t *testing.T) {
 	}
 	defer c.Close()
 	c.SetDeadline(time.Now().Add(10 * time.Second))
-	c.Write([]byte("OPENSRO-"))
+	c.Write([]byte("TRUESRO-"))
 	time.Sleep(20 * time.Millisecond)
 	c.Write([]byte("LINE/1\r\n12345678"))
 	if n, _ := c.Read(make([]byte, 1)); n != 0 {

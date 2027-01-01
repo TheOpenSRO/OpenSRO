@@ -30,10 +30,10 @@ const PERSON_SIZE := 2.0
 ## The bias of a body that never leaves level 0.
 const ALWAYS_FULL := 1.0e6
 ## On a character's skeleton: its gain (ClothDriver asks the same level).
-const GAIN_META := &"opensro_lod_gain"
+const GAIN_META := &"truesro_lod_gain"
 
-## QA: OPENSRO_QA_MESH_LOD=0 draws every body in full, for an A/B.
-static var enabled := OS.get_environment("OPENSRO_QA_MESH_LOD") != "0"
+## QA: TRUESRO_QA_MESH_LOD=0 draws every body in full, for an A/B.
+static var enabled := OS.get_environment("TRUESRO_QA_MESH_LOD") != "0"
 
 static func gain(size: float, scale: float) -> float:
 	return GAIN_BASE - GAIN_RADIUS * size * 0.5 * scale

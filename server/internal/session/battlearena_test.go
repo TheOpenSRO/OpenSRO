@@ -11,15 +11,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/arena"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gameworld"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/jobs"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/leveldata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/npcspawn"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/reftable"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/skill"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/arena"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/gameworld"
+	"github.com/TrueSRO/TrueSRO/server/internal/jobs"
+	"github.com/TrueSRO/TrueSRO/server/internal/leveldata"
+	"github.com/TrueSRO/TrueSRO/server/internal/npcspawn"
+	"github.com/TrueSRO/TrueSRO/server/internal/reftable"
+	"github.com/TrueSRO/TrueSRO/server/internal/skill"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 const arenaTestSchedule = `Name,DateStart,DateEnd,Interval,DayOfWeek,Hour,Minute,Second,Duration

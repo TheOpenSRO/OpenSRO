@@ -52,7 +52,7 @@ INFERRED or OURS are now READ, and three of them differ from what was built:
 
       The server's sell (`gs:0x6194e0`) writes that byte as the return of `GObjPC::0x42af00`:
       the book's new size (1..5), or 0xFF when the item is not booked.
-- **Fix:** if OpenSRO keeps its own shop protocol, record this as a DEPARTURE in `npc_gui.md` and
+- **Fix:** if TrueSRO keeps its own shop protocol, record this as a DEPARTURE in `npc_gui.md` and
   `r728.md`, with the layouts below. To match retail, drop 0x0118/0x0119 (there is no list
   request) and carry the book byte on the sell result. Replace 0x011A/0x011B with 0x7168 and
   0xB168, plus the type-0x22 move result. See the table at the end.
@@ -184,7 +184,7 @@ INFERRED or OURS are now READ, and three of them differ from what was built:
   - 0x1811 when the DB post fails.
 
   Ours shows `RE_BUY_OBJECT_CANT` for a full bag.
-- Retail also requires the NPC interaction (`gs:0x511860`). Ours, like OpenSRO's sell, checks
+- Retail also requires the NPC interaction (`gs:0x511860`). Ours, like TrueSRO's sell, checks
   nothing.
 - **Fix:** add a full-bag reason that maps to `UIIT_MSG_STRGERR_INVENTORY_FULL`. The NPC gate is
   for whenever sell gets one.

@@ -14,10 +14,10 @@ import (
 	"encoding/binary"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gameworld"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/registry"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/teleport"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/gameworld"
+	"github.com/TrueSRO/TrueSRO/server/internal/registry"
+	"github.com/TrueSRO/TrueSRO/server/internal/teleport"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // noticeDifficulty {u16 world} is the 0x300C word that tells a party which

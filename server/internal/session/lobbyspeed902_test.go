@@ -5,10 +5,10 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/metrics"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/skill"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
+	"github.com/TrueSRO/TrueSRO/server/internal/metrics"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/skill"
+	"github.com/TrueSRO/TrueSRO/server/internal/txn"
 )
 
 // Round 902: the character list re-read the skill reference rows one query

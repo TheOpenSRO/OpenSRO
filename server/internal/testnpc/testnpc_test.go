@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/npcspawn"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/npcspawn"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
 )
 
 // item builds a synthetic item (OURS test fixture: invented ids, code names
@@ -282,11 +282,11 @@ func TestNPCRecord(t *testing.T) {
 }
 
 // Against the player's own items.csv (EXTERNAL, never committed): the counts
-// each tab resolves to. Set OPENSRO_TEST_ITEMS_CSV to run it.
+// each tab resolves to. Set TRUESRO_TEST_ITEMS_CSV to run it.
 func TestBuiltinAgainstItemsCSV(t *testing.T) {
-	path := os.Getenv("OPENSRO_TEST_ITEMS_CSV")
+	path := os.Getenv("TRUESRO_TEST_ITEMS_CSV")
 	if path == "" {
-		t.Skip("OPENSRO_TEST_ITEMS_CSV not set")
+		t.Skip("TRUESRO_TEST_ITEMS_CSV not set")
 	}
 	f, err := os.Open(path)
 	if err != nil {
@@ -324,7 +324,7 @@ func TestBuiltinAgainstItemsCSV(t *testing.T) {
 	if n := assertEquipmentLevel101(t, s, items); n != 94 {
 		t.Errorf("%d equipment goods, want 94", n)
 	}
-	if want := os.Getenv("OPENSRO_TEST_ITEMS_SUMMARY"); want != "" && s.Summary() != want {
+	if want := os.Getenv("TRUESRO_TEST_ITEMS_SUMMARY"); want != "" && s.Summary() != want {
 		t.Errorf("summary\n%s\nwant\n%s", s.Summary(), want)
 	}
 }

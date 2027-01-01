@@ -2663,7 +2663,7 @@ func qa_pick(id: int) -> void:
 		return
 	print("QA WORLDMAP pick %d: no such icon" % id)
 
-## The QA hook's steps (OPENSRO_QA_WORLDMAP, World3D): a comma list of
+## The QA hook's steps (TRUESRO_QA_WORLDMAP, World3D): a comma list of
 ## `world`, `sign:<map id>` (the world map scrolled to the first sign linking
 ## to that map), `click:<map id>` (the same, then a real press and release on
 ## it through the viewport's own input), `dungeon:<id>`, `up`, `down`. Groups
@@ -2737,9 +2737,9 @@ func qa_report() -> String:
 		_auto, "(%.0f,%.0f)" % [(at as Vector2).x, (at as Vector2).y] if at != null else "none",
 		_signs.size(), _tiles.size()]
 
-## A map switch logged during a QA run (OPENSRO_QA_WORLDMAP set).
+## A map switch logged during a QA run (TRUESRO_QA_WORLDMAP set).
 func _qa_note(what: String) -> void:
-	if OS.get_environment("OPENSRO_QA_WORLDMAP") != "":
+	if OS.get_environment("TRUESRO_QA_WORLDMAP") != "":
 		print("QA WORLDMAP shows %s: %s" % [what, qa_report()])
 
 ## A `.dof` block's room name key (P4's first list by the block's room

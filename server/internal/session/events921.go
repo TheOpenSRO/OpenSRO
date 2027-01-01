@@ -13,13 +13,13 @@ import (
 	"context"
 	"sync/atomic"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/events"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/party"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/worldmap"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/events"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/party"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/worldmap"
 )
 
 // DefaultEventsPlusMin is -events-plus-min's default: plus_reached is

@@ -61,7 +61,7 @@ half zeroed. Heals with a kind-6 chain scale `v0`/`v2` by the share too (0x59431
 | (4, 24) line to the target | 115 |
 | (6, 24) chain | 99 |
 
-## OpenSRO (round 1004)
+## TrueSRO (round 1004)
 
 - The primary takes the first slot at 100%. Direct attacks and combo links use
   one cap and one falloff sequence across monsters, hostile players and eligible

@@ -1,14 +1,14 @@
 package session
 
 // The tools used on another item (round 838): TypeID 3/3/13/8, on
-// OpenSRO's use-item request (OpUseItem 0x008a). docs/protocol/item_switchers.md
+// TrueSRO's use-item request (OpUseItem 0x008a). docs/protocol/item_switchers.md
 // has the whole flow, client and server.
 //
 // RETAIL (READ, SR_GameServer CGItemExpendable::UseByKind 0x49c2b0, case 8;
 // the client's SendItem_HandleUseItem 0x796660): the gender switch tool
 // (ITEM_MALL_EQUIP_TRANSGENDER_1..4 and their event copies). The request
 // carries the target's wire slot -- the u8 0x704C appends after the slot and
-// the type word, bag index + 13 -- which OpenSRO's request carries as its
+// the type word, bag index + 13 -- which TrueSRO's request carries as its
 // Option byte, as the Nasrun extension's does (avataruse.go). The server:
 //
 //  1. the slot must be a bag slot, `(b - 13) < 99`, else 0x1882
@@ -36,7 +36,7 @@ package session
 // THE PRIVATE SERVER'S TOOLS (OURS). The archive's mall sells other 3/3/13/8
 // rows -- avatar, devil's spirit and flag gender switchers, fourteen weapon
 // type switchers and the model switchers -- whose effects lived in that
-// server's own filter, which OpenSRO does not have. Each is built here to its
+// server's own filter, which TrueSRO does not have. Each is built here to its
 // item's own description, on retail's request and with retail's slot rule
 // (an equipped target is 0x1882, which the descriptions' "unequip it first"
 // asks for too). Every counterpart is an archive row found by its code name
@@ -55,13 +55,13 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/cos"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
+	"github.com/TrueSRO/TrueSRO/server/internal/cos"
+	"github.com/TrueSRO/TrueSRO/server/internal/equipment"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/txn"
 )
 
 // switchToolTypeID4 is the tools' TypeID4 under 3/3/13 (UseByKind's

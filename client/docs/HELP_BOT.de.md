@@ -11,7 +11,7 @@ Tränke, hält Buffs aufrecht und mehr, wie sein **Profil** es sagt. Es ist nie 
 - Der Eintrag **Makro** im Aktionsfenster tut dasselbe.
 - Escape -> System -> **Makro**.
 
-Der Titel des Fensters ist der Name des Servers mit „Macro“ dahinter, etwa „OpenSRO Macro“. Das Fenster
+Der Titel des Fensters ist der Name des Servers mit „Macro“ dahinter, etwa „TrueSRO Macro“. Das Fenster
 zu schließen hält das Makro nicht an.
 
 ## Das Makro-Fenster

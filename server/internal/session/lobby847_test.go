@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/equipment"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
 )
 
 // Round 847: the character list draws a model-switched item as the world

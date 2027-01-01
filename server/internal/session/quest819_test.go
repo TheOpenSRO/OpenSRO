@@ -4,10 +4,10 @@ import (
 	"encoding/binary"
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/npctalk"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/party"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/quest"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/npctalk"
+	"github.com/TrueSRO/TrueSRO/server/internal/party"
+	"github.com/TrueSRO/TrueSRO/server/internal/quest"
 )
 
 // Round 819: the quest conversation as the original's (CBasicQuest's

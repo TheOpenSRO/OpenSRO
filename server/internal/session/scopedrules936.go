@@ -40,7 +40,7 @@ package session
 // The answers, each the client's own for the request (READ codes the
 // server already sends there):
 //
-//   - a gate or a walk-in: OpTeleportResult (OpenSRO's own reply, round 576)
+//   - a gate or a walk-in: OpTeleportResult (TrueSRO's own reply, round 576)
 //     refused with RuleErrScoped, a code no client table words, and the
 //     reason the client shows for a code it does not word (error_text.gd's
 //     teleport_line) -- the rule's message, else ScopedTeleportLine;
@@ -63,11 +63,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/events"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/worldmap"
+	"github.com/TrueSRO/TrueSRO/server/internal/events"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/settings"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/worldmap"
 )
 
 // scopedClock is the clock a rule's "when" is read on: the server's local

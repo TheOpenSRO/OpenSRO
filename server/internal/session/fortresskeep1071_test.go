@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/siege"
+	"github.com/TrueSRO/TrueSRO/server/internal/siege"
 )
 
 // A running war is stored as it goes, and one that ended while the server was

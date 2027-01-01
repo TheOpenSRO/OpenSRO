@@ -34,7 +34,7 @@ const CharInfoGold uint8 = 1
 // (0x4e58df: new level > old). The client knows the u16 is there by doing the
 // same level arithmetic on its own copy of the EXP.
 //
-// OpenSRO has no training camp, so Flags is always 0 and neither optional
+// TrueSRO has no training camp, so Flags is always 0 and neither optional
 // block is written (READ rule, applied to OURS state).
 type ExpGain struct {
 	// Source is the object the EXP came from: the kill path passes the

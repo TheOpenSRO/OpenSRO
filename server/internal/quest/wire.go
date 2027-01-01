@@ -44,8 +44,8 @@ const (
 	OpEventMessage uint16 = 0x30EC
 	// OpLog (OURS, 0x00B1): the character's quest section at entering the
 	// world, in the layout retail carries inside its character data
-	// (ICPlayer::FUN_009d9830): OpenSRO's character data is its own, so the
-	// section travels on its own. 0x00B1 was OpenSRO's own quest-list reply
+	// (ICPlayer::FUN_009d9830): TrueSRO's character data is its own, so the
+	// section travels on its own. 0x00B1 was TrueSRO's own quest-list reply
 	// before round 785 and is reused.
 	OpLog uint16 = 0x00B1
 )

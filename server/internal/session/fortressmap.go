@@ -3,8 +3,8 @@ package session
 import (
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/siege"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/siege"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // fortressMapEvery is how often everybody on a fortress's ground is told its

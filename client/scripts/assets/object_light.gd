@@ -79,7 +79,7 @@ class_name ObjectLight
 ## encoded result is the formula's (srr_obj_present, the inverse of Godot
 ## 4.2's filmic curve, as the select screen's bodies and the fog pass
 ## already undo it). OURS method, decided by measurement (WORLD_ISSUES round
-## 706). OPENSRO_QA_OBJ_TONEMAP=0 leaves the tone map on objects, for an A/B.
+## 706). TRUESRO_QA_OBJ_TONEMAP=0 leaves the tone map on objects, for an A/B.
 ##
 ## The light reaches the shaders as global uniforms (project.godot
 ## [shader_globals]); the object's colour is the material uniform
@@ -120,7 +120,7 @@ const GLOBAL_TONEMAP := &"srr_obj_tonemap"
 ## The material uniform (CharacterLight sets it on per-level copies).
 const OBJECT_COLOR_PARAM := &"object_color"
 ## On a per-level copy: the material it copies (with_object_color).
-const VARIANT_BASE_META := &"opensro_obj_color_base"
+const VARIANT_BASE_META := &"truesro_obj_color_base"
 ## base material instance id -> {level: WeakRef(copy)}; a copy lives as long
 ## as a mesh draws with it, and holds its base.
 static var _variants := {}
@@ -184,16 +184,16 @@ static func set_light(diffuse_channel: Color, ambient_channel: Color, bloom_on: 
 static func reapply() -> void:
 	set_light(_last_channels[0], _last_channels[1], _last_channels[2])
 
-## QA only: -1 follows OPENSRO_QA_OBJ_TONEMAP, 0 / 1 force (QaShotEnv's
+## QA only: -1 follows TRUESRO_QA_OBJ_TONEMAP, 0 / 1 force (QaShotEnv's
 ## `objtm=` key, per shot).
 static var qa_undo := -1
 
-## Whether the object shaders undo the tone map (OPENSRO_QA_OBJ_TONEMAP=0 or
+## Whether the object shaders undo the tone map (TRUESRO_QA_OBJ_TONEMAP=0 or
 ## a shot's `objtm=0`: they do not, QA only).
 static func undo_tonemap_enabled() -> bool:
 	if qa_undo >= 0:
 		return qa_undo == 1
-	return OS.get_environment("OPENSRO_QA_OBJ_TONEMAP") != "0"
+	return OS.get_environment("TRUESRO_QA_OBJ_TONEMAP") != "0"
 
 ## The tone map the shaders undo, from `env`: x exposure, y white, z 1 for
 ## Filmic, w 1 when the undo is on.

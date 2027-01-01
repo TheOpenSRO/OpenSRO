@@ -125,7 +125,7 @@ class_name HudQuickParty
 ## +0x12 = +0x13 = 0. So with no saved options the buff row is on (and the
 ## rows step 73) and both caution effects are off. +0x08's meaning ("Quick
 ## Party View Buff Status", UIIT_MSG_QUICK_PARTY_CHARACTER_BUFF) stays
-## INFERRED; OpenSRO has no Game options page to change them yet.
+## INFERRED; TrueSRO has no Game options page to change them yet.
 
 const REGISTRY_NAME := "GDR_QUICKPARTYBOARD"
 ## OURS: where the board goes with no ginterface entry (the entry's own 4,137).
@@ -254,7 +254,7 @@ class QuickSlot extends Control:
 	var name_label: Label
 	var masteries: Array[TextureRect] = []
 	var buffs: HudTargetBuffs
-	## +0x58 of the record (OPEN meaning; OpenSRO never sets it).
+	## +0x58 of the record (OPEN meaning; TrueSRO never sets it).
 	var record_58 := 0
 	var hp_ratio := 0.0
 	var mp_ratio := 0.0

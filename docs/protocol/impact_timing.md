@@ -63,7 +63,7 @@ return at `0x585840`. It makes no further damage call.
   0xB071 kind 2 and clearing the running cast before the debit and
   damage calls. Ordinary incoming damage alone has no such general
   cancellation rule. Movement checks skill-specific cancellation via
-  `0x4b0ff3` and `0x5a1744`. OpenSRO's broader mid-chain cancellation
+  `0x4b0ff3` and `0x5a1744`. TrueSRO's broader mid-chain cancellation
   is documented in [skill attacks](skill_attack.md).
 
 ## Timing checks (MEASURED from skill rows)
@@ -76,7 +76,7 @@ Of 582 chain heads in this set, 379 have a windup. All 1,246 linked
 rows in the set have zero. A chain scheduled after a delayed release
 must count the elapsed windup toward the first link's deadline.
 
-## OpenSRO messages (OURS)
+## TrueSRO messages (OURS)
 
 For a timed direct skill, the caster and nearby observers receive
 OpSkillCast start with the same cast ID. The server checks the pending

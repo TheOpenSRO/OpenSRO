@@ -1,7 +1,7 @@
 extends SceneTree
 
 ## Round 759: QaSwarmGear, the swarm's looks and gear for the offline lineup
-## (OPENSRO_QA_LINEUP=swarm), against `server/cmd/swarm`'s rules (gear.go's
+## (TRUESRO_QA_LINEUP=swarm), against `server/cmd/swarm`'s rules (gear.go's
 ## classify, catalogue and loadout; look.go's lookFor). Run headless on the
 ## render box: `client/tools/remote_godot.sh tests`. The rows are synthetic
 ## (codes in the item table's spelling, no game data).

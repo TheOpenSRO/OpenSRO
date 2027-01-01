@@ -237,7 +237,7 @@ after a refused one (s:0x485740).
 **Placing a named point** (c:0x9e11e0): a mover with a record walks there in one step. If a wall is between, the point
 resolve takes the surface nearest the named height (c:0x403dd0).
 
-## OpenSRO's walk
+## TrueSRO's walk
 
 `server/internal/navmesh` (`Step`, `WalkFrom`) and `client/scripts/nav/nav_walk.gd` are the same port of the
 step above, field and dungeon. The record is carried from step to step on both sides. The data for the server comes

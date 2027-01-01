@@ -2,7 +2,7 @@ extends RefCounted
 class_name SkinnedBsrAssembler
 
 ## Meta on a body material whose object carries an env-map mod (round 719).
-const ENV_MAPPED_META := "opensro_env_mapped"
+const ENV_MAPPED_META := "truesro_env_mapped"
 
 ## Assembles any character model -- NPC, monster or the player's own body
 ## -- from an open pk2 archive: skeleton, mesh pieces and materials, ready
@@ -701,7 +701,7 @@ static func _skinned_instance(
 	return mi
 
 ## Meta on a clip animation_for parsed: its file path, lower case.
-const CLIP_PATH_META := "opensro_clip_path"
+const CLIP_PATH_META := "truesro_clip_path"
 
 ## The animation an assembled character plays for one action type in one
 ## group -- the file's own table (BsrReader.ParsedObject.animation_for),

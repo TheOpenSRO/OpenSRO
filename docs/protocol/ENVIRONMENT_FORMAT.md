@@ -354,7 +354,7 @@ hides them below 0.1. LensFlare's header separates what is READ there from what 
 
 **SkyBox\glow.ddj is never drawn.** `Map::FUN_00a0d1b0` loads it into world +0x27db; the image's
 only other references are the release (0x9f66b3) and the constructor's zeroing (0xa2f90c).
-MEASURED: every texel is (R 252, G 58, B 4) with an alpha falloff -- **the red sun OpenSRO drew
+MEASURED: every texel is (R 252, G 58, B 4) with an alpha falloff -- **the red sun TrueSRO drew
 until round 786**, as a sprite tinted by SunColor in the light's direction. `Sun\lens2.ddj` is
 white with an alpha disc (255 to radius 36/64, 0 at 56/64); `Sun\lens3.ddj` is a white core
 fading to pale yellow (R 250, G 241, B 180 at radius 96/128; alpha-weighted mean 252, 248, 220).
@@ -386,7 +386,7 @@ fixed `normalize(-1, -1, 0)` (DAT_01109510, ObjectLight).
 The silhouettes the projector lays on the ground are rendered by `SWorld::vslot_025` from the
 fixed direction normalize(1, 1, 0) (0xa17b20..0xa17b34: fld1, fst, fstp, fldz, then the
 normalize 0x410cd0). **So retail's shadows keep one fixed direction** (the light's, reversed);
-a sun-following shadow was begun and never wired. OpenSRO's shadows that follow the sun are
+a sun-following shadow was begun and never wired. TrueSRO's shadows that follow the sun are
 OURS (NightLight).
 
 **What lights the world at night (READ, round 786).** Nothing but the record's keys. At the end
@@ -422,7 +422,7 @@ noon. The objects' light (ObjectLight's formula, a mid texel): env 23 0.36 again
 (82 %), env 15 0.33 to 0.38 against 0.52 (64-74 %). **Retail's own night is that bright**; round
 786's dark night is OURS (NightLight, the Night Darkness row).
 
-**What OpenSRO draws (round 786).** `DayCycle` (scripts/world/day_cycle.gd) is the record at the
+**What TrueSRO draws (round 786).** `DayCycle` (scripts/world/day_cycle.gd) is the record at the
 phase, the spline, the easing, the clamps, the sun's and moon's places; World3D samples the
 graphs ten times a second and eases every frame (OURS rate split), and writes the sky, the
 directional light and the objects' light (channels 2, 3), the terrain (`TerrainLight`: N.L and

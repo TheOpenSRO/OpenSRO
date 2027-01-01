@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/wiretext"
+	"github.com/TrueSRO/TrueSRO/server/internal/wiretext"
 )
 
 // This file holds payload encoding helpers shared across this package's

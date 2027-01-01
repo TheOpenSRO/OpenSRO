@@ -11,7 +11,7 @@
 // fixed by type (s:0x523f70 takes the client's slot when it is empty, else the
 // first empty one). The DISPLAY position is the client's, by type.
 //
-// OpenSRO keeps it as one more inventory container (internal/inventory, the
+// TrueSRO keeps it as one more inventory container (internal/inventory, the
 // bag's own store) on its own table, avatar_inventory_slots, with the bag's
 // columns: the item instance -- variance, plus, blue options, the advanced
 // elixir and the serial -- moves between the bag and the avatar slots
@@ -23,10 +23,10 @@ import (
 	"database/sql"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/equipment"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
 )
 
 // Slots is the avatar storage's size (READ s:0x4e1340: created with size 5;
@@ -119,7 +119,7 @@ const MaxEquipPosition = 12
 
 // CanBeEquipedAt is CGItemEquip::CanBeEquipedAt (s:0x497070) for an avatar
 // item, in its order: the position (0x1806), the rental (not modelled:
-// OpenSRO has no rentals), ReqGender (0x1816; 2 is either), the razed flag
+// TrueSRO has no rentals), ReqGender (0x1816; 2 is either), the razed flag
 // (not modelled), the four requirement pairs (0x186c, equipment.Check
 // Requirements: the character level; masteries and tiers are carried, not
 // enforced: no avatar row carries one, MEASURED round 877), ReqStr (0x1830), ReqInt (0x1831), the Country
@@ -152,7 +152,7 @@ func CanBeEquipedAt(c *character.Character, it *refdata.Item, position int) uint
 
 // The devil's spirit's expiry. Retail keeps it in the instance's Data word
 // (+0x38: the same field a weapon keeps its durability in; time32, 0 = never
-// awakened; READ s:0x42e5c3, s:0x498060). OpenSRO keeps it the same way, in
+// awakened; READ s:0x42e5c3, s:0x498060). TrueSRO keeps it the same way, in
 // the instance's Durability: the unix second it expires, and 0 or
 // durability.Untracked (-1) for one never awakened (OURS: the encoding of
 // "never" as either; a 3/1/14 row has no durability, MEASURED Dur 0).

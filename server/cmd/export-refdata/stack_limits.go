@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"encoding/csv"
 	"fmt"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/assetfs"
+	"github.com/TrueSRO/TrueSRO/server/internal/assetfs"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -49,7 +49,7 @@ func prepareStacks(pack string, paths []string) error {
 		return err
 	}
 	defer fs.Close()
-	raw, err := fs.ReadFile("opensro/migration/v1/stack_limits.csv")
+	raw, err := fs.ReadFile("truesro/migration/v1/stack_limits.csv")
 	if err != nil {
 		return err
 	}

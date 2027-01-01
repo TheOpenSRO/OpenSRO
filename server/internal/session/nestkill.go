@@ -3,9 +3,9 @@ package session
 import (
 	"sync/atomic"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/party"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/party"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // The kill's word to the nests (round 660, internal/nest; round 712). The
@@ -84,7 +84,7 @@ func noteMonsterKilled(hub *world.Hub, parties *party.Hub, hits []combat.Hit, m 
 // round 709 read the kill credit and the exp-share gate.
 //
 // The per-world PARTYMONSTER_SPAWN gate (0x6086eb, 0x609900) strips the party
-// flag in a data-driven (instance) world whose key is not ON. OpenSRO spawns
+// flag in a data-driven (instance) world whose key is not ON. TrueSRO spawns
 // only the field world (nest.FieldWorldID, internal/nest/join.go), where
 // whether an equivalent gate exists is OPEN; so no gate is applied.
 func partyMembersNear(hub *world.Hub, parties *party.Hub, hits []combat.Hit, m combat.Monster) int {

@@ -7,11 +7,11 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gameworld"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/npcspawn"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/siege"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/gameworld"
+	"github.com/TrueSRO/TrueSRO/server/internal/npcspawn"
+	"github.com/TrueSRO/TrueSRO/server/internal/siege"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // The fortresses' structures in the world (round 1058, docs/protocol/siege.md,

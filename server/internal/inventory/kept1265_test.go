@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
+	"github.com/TrueSRO/TrueSRO/server/internal/txn"
 )
 
 // Round 1265: whatever is done to a bag, in a transaction or not, undone or

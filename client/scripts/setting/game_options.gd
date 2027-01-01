@@ -19,7 +19,7 @@ const TAB_ETC := 196
 const TABS: Array[int] = [TAB_DISPLAY, TAB_COMMUNITY, TAB_NAMES, TAB_ETC]
 
 ## Per sub-tab, in slot order: [key, text id, default]. A row in NOT_BUILT is
-## drawn as the original has it but cannot be changed: OpenSRO has nothing yet
+## drawn as the original has it but cannot be changed: TrueSRO has nothing yet
 ## that it would switch (OURS).
 static var rows := {
 	TAB_DISPLAY: [

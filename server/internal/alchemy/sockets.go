@@ -5,7 +5,7 @@ package alchemy
 // _SocketStoneEraser. All READ. None of them can fail once its checks pass:
 // the rate is the constant 100 (0x504d00).
 
-import "github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
+import "github.com/TrueSRO/TrueSRO/server/internal/inventory"
 
 // The 0x6cxx refusals (docs/protocol/error_codes.md names each).
 const (

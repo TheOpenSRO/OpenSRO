@@ -2,9 +2,9 @@
 
 The quest system end to end: where each piece of a quest lives in the
 operator's own data, how the retail server runs it, the messages the retail
-client speaks, and what OpenSRO does. Labels: **READ** (from a binary, with
+client speaks, and what TrueSRO does. Labels: **READ** (from a binary, with
 the address), **MEASURED** (counted in the data), **INFERRED**, **OURS**
-(OpenSRO's own choice), **OPEN**.
+(TrueSRO's own choice), **OPEN**.
 
 `quest_scripting.md` is the older reverse-engineering trail (rounds 427-434);
 its conclusion that the classless quests are Lua is confirmed here with the
@@ -31,7 +31,7 @@ call `LuaSetAchievedItem(n, exp, spexp, gold, ...)` (0x86c2e0: +0x8c4,
 own `QNO_AA_*` quests (script EXP 7200, table 1337 -- a private-server
 modification) and QNO_CA_HUNTER_1, whose script has gold and skill EXP the
 other way round (table 6000 gold / 2700 skill EXP, script 2700 / 6000).
-OpenSRO pays the table row and falls back to the script's values only when a
+TrueSRO pays the table row and falls back to the script's values only when a
 quest has no row (OURS).
 
 ## 2. The Lua quest scripts
@@ -156,9 +156,9 @@ Strings are a u16 length and the bytes (`FUN_004f7a70`). All READ from
 |---|---|---|---|
 | 0x30D5 | S->C | u8 kind (1 add, 2 change, 3 remove, 4 remove), u32 quest, body for 1/2 | `FUN_008812b0`; body `FUN_008b94d0` |
 | body | | u8 counter (+8), u8 divide type (+9, the quest's +0x2e, `s:0x871bd0`; round 819), u8 flags; flags&4 u32 time left (minutes at bit 20, hours at bit 15, 0xffffffff none; round 1035); flags&8 u8 status; flags&0x10 u8 n x (u8 index -- the mission's +1, `s:0x91be70` --, u8 open flag, string text, u8 m, m x u32 value); flags&0x40 u8 n x u32 NPC RefObjID | |
-| (log) | S->C | u16 n x u32 completed; u8 n x (u32 quest, body); u8 n marks | `ICPlayer::FUN_009d9830`, inside retail's character data; OpenSRO sends it as **0x00B1 (OURS)** after the world entry |
+| (log) | S->C | u16 n x u32 completed; u8 n x (u32 quest, body); u8 n marks | `ICPlayer::FUN_009d9830`, inside retail's character data; TrueSRO sends it as **0x00B1 (OURS)** after the world entry |
 | 0x30D4 | S->C | u8 type, string text; type 4/5: u8 n x string; type 5: string, u32 | `FUN_00889d90` -> `FUN_006fc1c0`: type 1 one CONFIRM line (response 1), 3 YES (2) / NO (3), 4 a numbered list (response 5+i) |
-| 0x70D4 | C->S | u8 response | built with 0x30D4 at 0x7026be; the server handler is index 0x0d4 (`GObjPC_HandleTalkMenuSelectMsg_0d4`); OpenSRO accepts both |
+| 0x70D4 | C->S | u8 response | built with 0x30D4 at 0x7026be; the server handler is index 0x0d4 (`GObjPC_HandleTalkMenuSelectMsg_0d4`); TrueSRO accepts both |
 | 0x30DA | S->C | u32 quest, u8 seconds | a quest item's use began (`c:0x88d570` -> the delay bar `c:0x7b15a0`, kind 1); round 1035 |
 | 0x70DB | C->S | u32 quest | the bar's cancel (`c:0x81ee60` case 1); round 1171 |
 | 0x30D6 | S->C | u32 object, u8 flags, u8 mark (1 start, 2 going, 3 end, 4 r), u16, 12 bytes; u32 if flags&2 | `FUN_008811e0`; the u16 and 12 bytes INFERRED region and position |
@@ -212,7 +212,7 @@ Which NPC selects show "Talk" (id 2) is per player (0x4c9310's filter,
 `npcspawn/questtalk.go`): with the catalogue loaded, an NPC offers it exactly
 when it has quest business with the character.
 
-## 6. What OpenSRO decides (OURS)
+## 6. What TrueSRO decides (OURS)
 
 - **Kill credit goes to the killer** (`announceKill`); whether party members
   share it is OPEN. READ (round 819): a quest's kill event runs only past its party check
@@ -228,7 +228,7 @@ when it has quest business with the character.
   saved; a failed save refuses with {2, 2} and the quest stays unpaid.
 - **The talk** is bound to its character and to the NPC's reach (the select's
   300, `npcTarget`). It ends on 0x704B, except at the reward window, which
-  OpenSRO's client keeps open. It also ends on a teleport and on a character's
+  TrueSRO's client keeps open. It also ends on a teleport and on a character's
   entry. Retail (READ, round 785 review): 0x70D4 (0x516670) and 0x7515
   (0x51b370) test no distance themselves. They need the PC's selection of the
   NPC (`FUN_005165f0`), which breaks beyond 320 on a cell change (0x433270).
@@ -249,7 +249,7 @@ when it has quest business with the character.
   the high one (the window draws them "%s (%d/%d)"); +9 is the divide type (round 819). The
   client draws `qst_colorbar_green/red/lightgreen` for 1/2/3 into the texture of the row's control 19
   (`c:0x6e5c5d`), the content-view button. The same function then sets that texture again to the button's
-  own art, on every branch (`c:0x6e5760`), so the bar is never seen and OpenSRO draws none.
+  own art, on every branch (`c:0x6e5760`), so the bar is never seen and TrueSRO draws none.
 - **0x70D8** opens the reward window only for a quest that names no complete
   NPC; otherwise {2, 1}.
 - **Repeatable quests** (limit 0) can be taken again after being paid.
@@ -260,7 +260,7 @@ when it has quest business with the character.
 
 - The second level value (`LuaSetStartCodition`'s last argument, +0x820).
 - Which offers the first talk menu lists (a `LuaSetRealTime` quest at its limit says
-  `COUNT_LIMIT` when picked; OpenSRO's list leaves quests at their limit out, as before).
+  `COUNT_LIMIT` when picked; TrueSRO's list leaves quests at their limit out, as before).
 - The start branch's other COUNT_LIMIT test (the condition block's +0xc and +0x10).
 - Party credit.
 - `QNO_EU_EASTEU_21` and `QNO_EU_IVY_3`: instance quests no character can reach in this data.
@@ -400,7 +400,7 @@ CIFQuestReward on `resinfo\ifquestreward.txt`; its contents `GDR_QUESTREWARD_CON
 MEASURED (textquest_otherstring): 997 `<sml2>` strings, tags `br` 18415, `font` 6035, `strong` 6013;
 colours `255,226,74,0` 5016 (+16 doubled-quote), `255,44,15,1` 993 (+4), `255,255,0,0` 7. A quest's
 detail: orange bold headers (226, 74, 0), the plain lines in the record's black, the scenario
-paragraph in (44, 15, 1). OpenSRO: `PmlText` (client/scripts/ui/pml_text.gd), QuestHud.
+paragraph in (44, 15, 1). TrueSRO: `PmlText` (client/scripts/ui/pml_text.gd), QuestHud.
 
 ## 9. The quest list's world-map button (round 845)
 

@@ -4,7 +4,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/testdb"
+	"github.com/TrueSRO/TrueSRO/server/internal/testdb"
 )
 
 // TestMain holds the shared test-database lock for the whole package run, so

@@ -274,12 +274,12 @@ const LIFE_NEVER := 2
 
 ## The number of particles alive across every EfpSim (the global cap).
 static var live_total := 0
-## Round 761 (QA): the cap in force, MAX_TOTAL unless OPENSRO_QA_EFP_CAP
+## Round 761 (QA): the cap in force, MAX_TOTAL unless TRUESRO_QA_EFP_CAP
 ## names another (0: no global cap), for measuring what the cap saves.
 static var cap_total := _qa_cap()
 
 static func _qa_cap() -> int:
-	var v := OS.get_environment("OPENSRO_QA_EFP_CAP")
+	var v := OS.get_environment("TRUESRO_QA_EFP_CAP")
 	if v == "" or not v.is_valid_int():
 		return MAX_TOTAL
 	return int(v) if int(v) > 0 else 1 << 30

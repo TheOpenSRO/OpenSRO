@@ -7,13 +7,13 @@ import (
 	"sync"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/grounditem"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/metrics"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/nest"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/registry"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/trigger"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/grounditem"
+	"github.com/TrueSRO/TrueSRO/server/internal/metrics"
+	"github.com/TrueSRO/TrueSRO/server/internal/nest"
+	"github.com/TrueSRO/TrueSRO/server/internal/registry"
+	"github.com/TrueSRO/TrueSRO/server/internal/trigger"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // The world's passes (OURS cadence): the base tick, and the nest pass every

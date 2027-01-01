@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
 )
 
 // A continuation can run after the command has returned, even if no

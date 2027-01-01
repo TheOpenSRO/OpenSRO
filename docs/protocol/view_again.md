@@ -6,7 +6,7 @@ already in the world: the program is handed every frame from then on, but the sp
 players, pets and NPCs in view came before it. Monsters and ground items have list requests of
 their own (`0x0065`, `0x006A`); these three had none.
 
-OpenSRO's own design: the original game has nothing of the kind. Nothing in the world changes
+TrueSRO's own design: the original game has nothing of the kind. Nothing in the world changes
 and **no other session hears of it**.
 
 ## On the wire

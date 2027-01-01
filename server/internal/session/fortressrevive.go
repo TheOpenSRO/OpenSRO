@@ -4,8 +4,8 @@ import (
 	"context"
 	"log/slog"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/siege"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/siege"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // What a fortress's war does to the dead and to the guilds in it (round 1058).

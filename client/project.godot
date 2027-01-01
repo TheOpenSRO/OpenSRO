@@ -10,8 +10,14 @@ config_version=5
 
 [application]
 
-config/name="OpenSRO"
-config/description="OpenSRO: a clean-room Silkroad Online-style MMO client. Requires user-supplied *.pk2 data files at runtime."
+config/name="TrueSRO"
+; Round 1320: the macOS build for installs from before the rename (preset "macOS (old name)",
+; feature "oldname"). The engine names the program inside the bundle after config/name, and the
+; updater of those installs looks for "OpenSRO" there; its user folder is the same as everyone's.
+config/name.oldname="OpenSRO"
+config/use_custom_user_dir.oldname=true
+config/custom_user_dir_name.oldname="Godot/app_userdata/TrueSRO"
+config/description="TrueSRO: a clean-room Silkroad Online-style MMO client. Requires user-supplied *.pk2 data files at runtime."
 run/main_scene="res://scenes/Boot.tscn"
 ; Round 754 (the 4.7.2 spike): "4.7", as the 4.7 editor writes it on a save
 ; (ProjectSettings::save_custom adds the renderer's name); "4.8" from round 888. Below "4.6" Godot
@@ -24,7 +30,7 @@ config/features=PackedStringArray("4.8", "Forward Plus")
 [autoload]
 
 ; Round 704 (UserDataMigration): FIRST, so a player's settings are copied from
-; the old SRRevamp user folder before the Audio autoload reads them.
+; the old OpenSRO (or SRRevamp) user folder before the Audio autoload reads them.
 UserDataMigrator="*res://scripts/setting/user_data_migration.gd"
 NetClient="*res://scripts/net/net_client.gd"
 ; The client's sound (round 611): buses, options, the effect table, the
@@ -44,12 +50,12 @@ TrackpadWheel="*res://scripts/ui/trackpad_wheel.gd"
 [debug]
 
 ; Always write a real log file next to nothing needing a console -- a real
-; downloaded-exe player (OpenSRO, OpenSRO) has no terminal by default, so a bug
+; downloaded-exe player (TrueSRO, TrueSRO) has no terminal by default, so a bug
 ; report with "no logging to check" (2026-08-26, see docs/WORLD_ISSUES.md)
 ; had nothing to attach. Boot.gd prints the resolved absolute path once at
 ; startup so it's easy to find.
 file_logging/enable_file_logging=true
-file_logging/log_path="user://logs/opensro.log"
+file_logging/log_path="user://logs/truesro.log"
 file_logging/max_log_files=10
 
 [display]

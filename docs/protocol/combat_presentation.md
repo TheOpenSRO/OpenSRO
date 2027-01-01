@@ -1,8 +1,8 @@
-# The plain fight: what retail sends and draws, and what OpenSRO does (round 785)
+# The plain fight: what retail sends and draws, and what TrueSRO does (round 785)
 
 The basic combat loop -- a plain swing (the weapon's base attack skill), the
 keep-up, a monster's swing, the hit -- read off both binaries in round 785 and
-compared path by path with OpenSRO. Labels: READ (address), INFERRED, MEASURED,
+compared path by path with TrueSRO. Labels: READ (address), INFERRED, MEASURED,
 OURS, OPEN. The skill casts beyond the base attack are the skill lanes'
 (`skill_hit_block.md`, the cast presentation); the auto-command actor is
 `auto_command.md`.
@@ -103,7 +103,7 @@ OURS, OPEN. The skill casts beyond the base attack are the skill lanes'
 - **Frame rate (READ).** The turn, the clip time and the 100 ms delay all scale
   by the frame's milliseconds (`DAT_0110f7f8`, clamped to 3000).
 
-## What OpenSRO does (round 785)
+## What TrueSRO does (round 785)
 
 Server (`session/combat.go`, `keepup.go`, `monsterstrike.go`):
 
@@ -118,7 +118,7 @@ Server (`session/combat.go`, `keepup.go`, `monsterstrike.go`):
   silence. Every "too far away" names its monster and is preceded by
   `resyncMonster`: an `OpMonsterMoved` from where the server has the monster
   to its leg's end (a stop where it stands when it stands). OURS: retail's
-  server walks the player itself; OpenSRO's client walks.
+  server walks the player itself; TrueSRO's client walks.
 - `OpMonsterAttacked` carries the swung skill's id (a u32 after the wall block;
   the counter names the species' primary skill, characterdata col 83). The counter
   to a skill cast names it too; before the round 785 review it sent 0.
@@ -164,7 +164,7 @@ its events still count (0xa59970). The local player keeps the attack
 as the primary clip and mixes the reaction alongside it. Death and
 knockdown are separate transitions.
 
-OPEN: the +0x78 field gating the deco's turn; the hitcount ddj decoration (OpenSRO
+OPEN: the +0x78 field gating the deco's turn; the hitcount ddj decoration (TrueSRO
 draws a text number); the blocking/critical labels; what paces a monster's
 swings in the engine.
 
@@ -222,7 +222,7 @@ An aura's `.bsr` rows (the mall balloons, 65 ACT_L AT_LOOP rows) are not drawn
   distance, +0x30 spacing; +0x34 / +0x36 have no reader found, OPEN). With the
   flag set -- every AT_MOV_OPTION row, and the AT_MOV_1TAR rows of Cold Bingpan
   A/C/E -- the mover's goal is not the target but the start plus the distance
-  along the caster's heading + angle. In OpenSRO terms
+  along the caster's heading + angle. In TrueSRO terms
   `RemoteFacing.facing_of(heading + angle)`, the heading read off the drawn
   model's -Z front (`SkillEffects.heading_of`; the test holds a monster's and
   a player's body to it).
@@ -257,8 +257,8 @@ An aura's `.bsr` rows (the mall balloons, 65 ACT_L AT_LOOP rows) are not drawn
 - The fade-in over Fade's first value (`FUN_00a480e0`) is not drawn (OURS;
   the fade-out is, round 810).
 
-QA: `OPENSRO_QA_MOBCAST=<skill id>,...` has the first QA monster
-(`OPENSRO_QA_MOBS`) swing each skill at the player every 150 ticks, offline.
+QA: `TRUESRO_QA_MOBCAST=<skill id>,...` has the first QA monster
+(`TRUESRO_QA_MOBS`) swing each skill at the player every 150 ticks, offline.
 Tests: `client/scripts/effects/bsr_effect_test.gd` (synthetic rows, models and
 effects).
 

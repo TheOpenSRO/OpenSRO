@@ -7,11 +7,11 @@ import (
 	"fmt"
 	"log/slog"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/guild"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/guild"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // Guild opcodes, our own protocol. All require a prior OpLogin. Unlike
@@ -31,7 +31,7 @@ const (
 	// raises. Placeholder scaffolding like the rest of this block
 	// (docs/protocol/PROTOCOL_DECISION.md): the engine pushes the same two
 	// numbers as 0x38F5 types 5 and 6 through CGuild::BroadcastToLocalMember,
-	// which OpenSRO does not model, so the client asks instead.
+	// which TrueSRO does not model, so the client asks instead.
 	OpGuildPoints       uint16 = 0x0098 // client -> server
 	OpGuildPointsResult uint16 = 0x0099 // server -> client
 	// OpGuildLevel reports the requester's guild's level and what the next
@@ -289,7 +289,7 @@ func DecodeGuildLevelRequest(data []byte) (*GuildLevelRequest, error) {
 // always sent; on failure (Error != "") nothing follows. Code is the engine's
 // refusal code for a level-up the engine would refuse (guild.LevelUpCode:
 // 0x4c07, 0x4c0d, 0x4c1e, 0x4c21, 0x4c31, 0x4c32), which the client can show
-// in the game's own words, and 0 for OpenSRO's own failures. On success:
+// in the game's own words, and 0 for TrueSRO's own failures. On success:
 // the guild's id, its Level (u8), whether this reply raised it (u8), the
 // member cap at that level (u16, guild.MaxMembersFor) and what the next level
 // costs in gold and guild points (s64 each, guild.LevelUpCost; both 0 at
@@ -496,7 +496,7 @@ func handleGuildPoints(ctx context.Context, sess *gateway.Session, p *proto.Pack
 // takes it with an OffsetGold that cannot refuse, on the ShardManager job's
 // reply (trs_sm_guildjob::FUN_005c8fd0); DeductGold can, when the gold was
 // spent since the check, and that is reported as the gold refusal, 0x4c31.
-// OPENSRO'S OWN HANDLING, the round-487 rollback's counterpart: if the
+// TRUESRO'S OWN HANDLING, the round-487 rollback's counterpart: if the
 // store fails after the gold was taken (its UPDATE, read-back or commit),
 // the gold is given back with AddGold, and a failed refund is logged.
 //
@@ -512,7 +512,7 @@ func handleGuildPoints(ctx context.Context, sess *gateway.Session, p *proto.Pack
 //
 // A commit error is not proof the level was not kept: a connection that drops
 // after the server committed reports an error too (SQLStore.LevelUp). The
-// refund then pays back a level the guild kept. OpenSRO takes that side of
+// refund then pays back a level the guild kept. TrueSRO takes that side of
 // the ambiguity, since the other side loses the player's gold.
 //
 // The server pushes no gold update (as after founding): the client re-reads
@@ -655,7 +655,7 @@ func handleGuildCreate(ctx context.Context, sess *gateway.Session, p *proto.Pack
 	// FUN_005c8bf0 -> GObjPC::FUN_004e4140, OffsetGold(-500000)), after
 	// uniqueness is settled. See guild.CreateGoldRequired.
 	if err := chars.DeductGold(ctx, characterID, guild.CreateGoldRequired); err != nil {
-		// OPENSRO'S OWN HANDLING, not the engine's. OffsetGold has no
+		// TRUESRO'S OWN HANDLING, not the engine's. OffsetGold has no
 		// refusal path, but DeductGold can fail here if the gold was spent
 		// between the check above and now. Leaving the guild in place would
 		// found it for free, so it is taken down again: Leave disbands a guild
@@ -699,7 +699,7 @@ func handleGuildJoin(ctx context.Context, sess *gateway.Session, p *proto.Packet
 	if err != nil {
 		return sess.Send(&proto.Packet{Opcode: OpGuildJoinResult, Data: (&GuildResult{Error: "malformed request"}).Encode()})
 	}
-	// Round 822: joining by id is OpenSRO's own, a backdoor beside the
+	// Round 822: joining by id is TrueSRO's own, a backdoor beside the
 	// original's invitation (guildops.go): a GM account's only (the QA bots).
 	if !guildJoinAllowed(sess) {
 		return sess.Send(&proto.Packet{Opcode: OpGuildJoinResult, Data: (&GuildResult{Error: "UIIT_MSG_GUILDERR_PERMISSION_DENIED"}).Encode()})
@@ -739,7 +739,7 @@ func guildErrorMessage(err error) string {
 		// 0x4c18 GUILDERR_INVALID_GUILDNAME_LEN; the range is guild.ValidName's.
 		return "guild name must be 2 to 12 characters"
 	case errors.Is(err, guild.ErrNameNotAllowed):
-		// 0x4c19 GUILDERR_NOT_ALLOWED_GUILDNAME. Our wording: OpenSRO's guild
+		// 0x4c19 GUILDERR_NOT_ALLOWED_GUILDNAME. Our wording: TrueSRO's guild
 		// wire (0x0090/0x0091) carries a text, not the code.
 		return "that guild name is not allowed"
 	case errors.Is(err, guild.ErrCreatorDead):

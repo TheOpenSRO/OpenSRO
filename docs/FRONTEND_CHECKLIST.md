@@ -42,7 +42,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done (with the round/tag) · `[
 - [ ] The channel list (`login_chanel_window_01/02.ddj`, pstitle's Channel / ChannelList sections)
   -- not the server list, which is done (round 679)
 - [x] Keep every existing `NetClient` login/register wiring working (v0.1.103)
-- [x] **Logging in as retail does** (round 788): 0x6102 / 0xA102 to OpenSRO's server; the silent
+- [x] **Logging in as retail does** (round 788): 0x6102 / 0xA102 to TrueSRO's server; the silent
   checks (empty ID, password or server), the 3.0 s lock, the title's input off while answered, every
   message on window 500 (READ place and colour, `snd_error`, cleared after 15 s), each 0xA102 code's
   text from the player's textuisystem, the NETOFF drop box (Confirm quits) on the title, select and

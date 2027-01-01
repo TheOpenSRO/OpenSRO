@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.909**, updated 2026-12-31.
+Client **v0.1.910**, updated 2026-12-31.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -38,7 +38,7 @@ Client **v0.1.909**, updated 2026-12-31.
 ## Notes
 
 - Monster AI, aggro, combat and player death are off by default. The public server enables all four.
-- The Test Items NPC is a server option (OPENSRO_TEST_ITEMS_NPC), off by default.
+- The Test Items NPC is a server option (TRUESRO_TEST_ITEMS_NPC), off by default.
 
 ## Account & login
 
@@ -46,12 +46,12 @@ Create a character and pick a server.
 
 | Feature | Status | Notes |
 |---|---|---|
-| Login server | ✅ Supported | Sign in through OpenSRO or a server running OpenFilter. |
+| Login server | ✅ Supported | Sign in through TrueSRO or a server running OpenFilter. |
 | Login messages | ✅ Supported | See why login failed, how many attempts remain, or when a ban ends. |
 | Lost connections | ✅ Supported | If your connection drops or the game freezes, log in again after 30 seconds. |
 | Server list | ✅ Supported | See how busy each server is before joining. Crowded and FULL appear in red. |
 | Account registration | ✅ Supported | Create an account from the login screen. |
-| Languages | ✅ Supported | Play in English, Arabic, German, Spanish, Korean or Turkish, OpenSRO's own windows, messages and help included, and the macro understands names in all six. Click the globe on the login screen to change it. |
+| Languages | ✅ Supported | Play in English, Arabic, German, Spanish, Korean or Turkish, TrueSRO's own windows, messages and help included, and the macro understands names in all six. Click the globe on the login screen to change it. |
 | 3D title screen and intro | ✅ Supported | Fly over the world at startup. Servers can choose the intro, logo and music. |
 | Character select | ✅ Supported | Choose from up to four characters on a 3D stage. |
 | Character create: China | ✅ Supported | Choose a Chinese character and adjust height and build. |
@@ -60,7 +60,7 @@ Create a character and pick a server.
 | Character delete and restore | ✅ Supported | Restore a deleted character within seven days. |
 | Exit and Restart countdown | ✅ Supported | Logout takes 5 seconds by default, or 60 with trade goods. Click the ground to cancel. |
 | Name checks | ✅ Supported | Character and guild names follow the server’s naming rules. |
-| Retail login, both ways | ✅ Supported | OpenSRO and the original game can each reach character selection on the other’s servers. |
+| Retail login, both ways | ✅ Supported | TrueSRO and the original game can each reach character selection on the other’s servers. |
 | Account bans | ✅ Supported | See the reason and expiry for temporary or permanent bans. |
 | Account PIN (Character Lock) | ✅ Supported | Set a four-digit PIN. Five wrong guesses lock character selection for 30 minutes to 24 hours. |
 | PC limit and device bans | ✅ Supported | Set account limits per PC or block a device. Device IDs are optional and can be spoofed. |
@@ -376,7 +376,7 @@ Hear regional music, ambient sounds and combat effects.
 
 ## OpenFilter
 
-OpenFilter is an optional web panel and proxy for OpenSRO servers.
+OpenFilter is an optional web panel and proxy for TrueSRO servers.
 
 | Feature | Status | Notes |
 |---|---|---|
@@ -439,8 +439,8 @@ Extend the server and the bot, and customize game data, branding and asset packs
 | Feature | Status | Notes |
 |---|---|---|
 | Server plugins | ✅ Supported | Run your own programs beside the server through the [control API](docs/CONTROL_API.md). They can follow game events, give rewards, and show players menus and windows. OpenFilter works this way. |
-| Client plugins | 🟡 Partial | [oBot plugins](https://github.com/TheOpenSRO/oBot/blob/dev/docs/PLUGINS.md) run in a sandbox and act for your character. Name them in the built-in macro’s profile, or in oBot’s when it plays beside the client. They can’t add their own windows yet. |
-| Plugin API and SDK | ✅ Supported | Write oBot plugins in Rust or Python, [OpenFilter rules](https://github.com/TheOpenSRO/OpenFilter/blob/dev/docs/EXTENDING.md) in Rust, or use the control API from any language. |
+| Client plugins | 🟡 Partial | [oBot plugins](https://github.com/TrueSRO/oBot/blob/dev/docs/PLUGINS.md) run in a sandbox and act for your character. Name them in the built-in macro’s profile, or in oBot’s when it plays beside the client. They can’t add their own windows yet. |
+| Plugin API and SDK | ✅ Supported | Write oBot plugins in Rust or Python, [OpenFilter rules](https://github.com/TrueSRO/OpenFilter/blob/dev/docs/EXTENDING.md) in Rust, or use the control API from any language. |
 | Data-driven game tables | ✅ Supported | Customize items, monsters, skills, shops, teleports and quests through data files. |
 | Server options | ✅ Supported | Choose which gameplay systems your server runs. |
 | Custom NPCs | ✅ Supported | Add your own NPCs from a file: name, look and greeting, a store with your prices, and trips to other places. |

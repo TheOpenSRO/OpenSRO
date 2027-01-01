@@ -113,7 +113,7 @@ Four problems:
   - The lane's four runs did not pin the select screen's random hour.
   - QA_Wei's "before" ran at phase **0.2083** and its "after" at **0.75**: a different sun, sky and
     background. The QA_Aria pair happened to share 0.9583.
-  - `OPENSRO_QA_TITLE_HOUR` pins it (`title_intro.gd:304-310`). Pinned to 0.9583, this review's rerun
+  - `TRUESRO_QA_TITLE_HOUR` pins it (`title_intro.gd:304-310`). Pinned to 0.9583, this review's rerun
     reproduces the lane's QA_Aria "after" numbers exactly: median 0.845, p5 0.667, p95 0.883.
   - The same build at **0.75**, unpinned stock `qa_shot.sh` (`/var/tmp/r719rev/anew`), gives a
     different distribution for QA_Aria "after":
@@ -155,7 +155,7 @@ Four problems:
       (2,565 of QA_Wei's 21,407 pixels). A per-pixel least-squares alpha is steadier.
     - The UI dialog over the body's lower part is inside the mask.
 - **Fix:**
-  - Re-measure with `OPENSRO_QA_TITLE_HOUR` pinned, and bloom off (`OPENSRO_QA_VIDEO="bloom=0"`), or
+  - Re-measure with `TRUESRO_QA_TITLE_HOUR` pinned, and bloom off (`TRUESRO_QA_VIDEO="bloom=0"`), or
     both hours.
   - Report the residual against the linear-sheet prediction.
   - Replace the QA_Wei before/after rows.
@@ -362,7 +362,7 @@ Four problems:
 | `anew` | 0.75 (unpinned) | stock `qa_shot.sh`, QA_Aria pending, the lane's probe | finding 3's 0.75 rows |
 | `sh_new`, `sh_old` | 0.9583 | probe with body shadows left on (box-copy patch) | reproduces the lane's QA_Aria numbers exactly; shadow_detail=1, so no shadow at all |
 | `h1_new`, `h1_old` | 0.5833 | plus an alpha-1/255 shot (box-copy patch) | finding 1's table; finding 3 and 4's 0.5833 rows |
-| `sd_new`, `sd_old` | 0.5833 | same, `OPENSRO_QA_VIDEO="shadow_detail=2"` | finding 2, below |
+| `sd_new`, `sd_old` | 0.5833 | same, `TRUESRO_QA_VIDEO="shadow_detail=2"` | finding 2, below |
 
 **Finding 2, MEASURED (`sd_*`, Shadow Detail on, QA_Aria, hour 0.5833).** At 255 the body and
 its shadow change 17,534 pixels against the background, about 3,576 more than the same view without

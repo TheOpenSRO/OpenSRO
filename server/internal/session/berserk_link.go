@@ -5,10 +5,10 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/berserk"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/party"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/berserk"
+	"github.com/TrueSRO/TrueSRO/server/internal/party"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 var playerBerserk atomic.Pointer[berserk.Tracker]
@@ -98,7 +98,7 @@ func updateBerserkLinks(hub *world.Hub, parties *party.Hub, t *berserk.Tracker, 
 }
 
 // RunBerserkLinks rechecks movers, title changes, departures and staggered
-// activations. The polling interval is OpenSRO's, independent of orb drain.
+// activations. The polling interval is TrueSRO's, independent of orb drain.
 func RunBerserkLinks(ctx context.Context, h *world.Hub, p *party.Hub, t *berserk.Tracker) {
 	ticker := time.NewTicker(200 * time.Millisecond)
 	defer ticker.Stop()

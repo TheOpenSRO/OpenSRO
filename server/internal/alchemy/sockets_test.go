@@ -3,7 +3,7 @@ package alchemy
 import (
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
 )
 
 type rolls []int

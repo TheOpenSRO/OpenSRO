@@ -27,8 +27,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/events"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gm"
+	"github.com/TrueSRO/TrueSRO/server/internal/events"
+	"github.com/TrueSRO/TrueSRO/server/internal/gm"
 )
 
 // IdempotencyWindow is how long a request_id's first answer is kept (OURS;
@@ -268,7 +268,7 @@ func (s *Server) message(c *call) error {
 			from = s.serverName()
 		}
 		if from == "" {
-			from = "OpenSRO"
+			from = "TrueSRO"
 		}
 		if len(from) > MaxSenderBytes || !utf8.ValidString(from) || strings.IndexFunc(from, func(r rune) bool {
 			return unicode.IsSpace(r) || unicode.IsControl(r)

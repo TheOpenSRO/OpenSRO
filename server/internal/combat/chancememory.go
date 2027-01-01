@@ -52,7 +52,7 @@ const (
 	// ChanceIgnoreDefence is the roll of a player's p188 (a devil's spirit
 	// skill's 'msid', an avatar's 'mdia') to skip a monster's defence (round
 	// 838). The engine keys it 0x4D000000 | (skill id & 0xFFFFFF) ('M', READ
-	// Combat_ResolveDamage 0x58eddb..0x58ee35); OpenSRO keeps one streak per
+	// Combat_ResolveDamage 0x58eddb..0x58ee35); TrueSRO keeps one streak per
 	// attacker for it (OURS: not per skill).
 	ChanceIgnoreDefence ChanceKind = 0xC0
 )

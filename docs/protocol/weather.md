@@ -14,7 +14,7 @@ Changing kind changes what spawns immediately. A clear period stops new
 births and the old particles complete their flight. Fractional births
 carry into the next frame.
 
-OURS. OpenSRO reserves clear with amount zero for immediate removal. This
+OURS. TrueSRO reserves clear with amount zero for immediate removal. This
 lets the operator turn off precipitation, including pending lightning,
 without waiting for the last flakes to fall. The weather node sleeps once
 the last particles and transitions finish. A stalled frame can contribute
@@ -52,7 +52,7 @@ and mute controls. The flash uses a translucent overlay beneath the HUD.
 OPEN. The exact blend of the flash, original per-centre visibility test
 and snow drift timing differ from the Godot implementation. The client
 also has special weather override paths whose triggers remain uncertain.
-OpenSRO follows the incoming regional values.
+TrueSRO follows the incoming regional values.
 
 ## Checks
 

@@ -23,7 +23,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/session"
+	"github.com/TrueSRO/TrueSRO/server/internal/session"
 )
 
 var botMessengerTimed string

@@ -6,7 +6,7 @@
 // "Next Exp" a real level-9 character showed; see docs/LEVELING.md).
 //
 // No game data is committed: the operator runs this against their own client
-// and points the server at the CSV (OPENSRO_LEVELDATA_CSV).
+// and points the server at the CSV (TRUESRO_LEVELDATA_CSV).
 //
 // Usage:
 //
@@ -26,7 +26,7 @@ import (
 	"strings"
 	"unicode/utf16"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/assetfs"
+	"github.com/TrueSRO/TrueSRO/server/internal/assetfs"
 )
 
 // Column indices in leveldata.txt: level, then the exp to advance from it.

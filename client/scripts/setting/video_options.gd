@@ -234,7 +234,7 @@ const DEFAULT_BRIGHTNESS := 2
 ## section -- a first start, or a player who never stored the Option window.
 ## The table is the native library's chip table (native/src/gpu_choice.rs,
 ## PROFILES: chip family -> driver and these rows; Windows only), handed over
-## in OPENSRO_GPU_VIDEO in apply_spec's form. Intel Gen9 (HD/UHD/Iris 5xx-6xx)
+## in TRUESRO_GPU_VIDEO in apply_spec's form. Intel Gen9 (HD/UHD/Iris 5xx-6xx)
 ## has "quality=1,texture_filtering=0,bloom=0": Middle's rows with Texture
 ## Filtering (MSAA 2x) and Bloom off, which the window shows as User control
 ## (set_row's rule, as the original's). MEASURED on the HD 630 (round 890,
@@ -243,10 +243,10 @@ const DEFAULT_BRIGHTNESS := 2
 ## keeps the original's Middle. A saved record is never rewritten: any Apply or
 ## Confirm of the Option window saves both records (OptionVideoPage.store), so
 ## a player who ever stored it keeps what it held.
-const GPU_ENV_VIDEO := "OPENSRO_GPU_VIDEO"
+const GPU_ENV_VIDEO := "TRUESRO_GPU_VIDEO"
 
 ## A new record as this machine starts it: Middle and Normal (the original's),
-## then `spec`'s rows (OPENSRO_GPU_VIDEO; "" leaves Middle).
+## then `spec`'s rows (TRUESRO_GPU_VIDEO; "" leaves Middle).
 static func machine_profile(spec: String = OS.get_environment(GPU_ENV_VIDEO)) -> Profile:
 	var p := Profile.new()
 	apply_profile_spec(p, spec)
@@ -611,22 +611,22 @@ static func in_force() -> VideoOptions:
 		var spec := OS.get_environment(GPU_ENV_VIDEO)
 		if spec != "":
 			print("VideoOptions: graphics chip %s (%s): %d of 2 records had nothing saved and start from its defaults \"%s\"; graphic %d quality %d, texture_filtering %d, bloom %d" % [
-				OS.get_environment("OPENSRO_GPU_ADAPTER"), OS.get_environment("OPENSRO_GPU_PROFILE"), machine_defaults_used, spec,
+				OS.get_environment("TRUESRO_GPU_ADAPTER"), OS.get_environment("TRUESRO_GPU_PROFILE"), machine_defaults_used, spec,
 				_in_force.active + 1, _in_force.current().quality, _in_force.value(FILTERING), _in_force.value(BLOOM)])
 		_qa_override(_in_force)
 	return _in_force
 
-## QA hook (round 694, OURS): OPENSRO_QA_VIDEO="quality=0,shadow_detail=2,..."
+## QA hook (round 694, OURS): TRUESRO_QA_VIDEO="quality=0,shadow_detail=2,..."
 ## sets rows of the record in force for one run -- `quality`, `brightness`,
 ## `profile` (1 or 2) or a row's key (ROWS) -- in the order given, as the
 ## window would (set_row: a row after a quality switches to User). Nothing
 ## is saved. For measuring each setting's cost and look.
 static func _qa_override(o: VideoOptions) -> void:
-	var spec := OS.get_environment("OPENSRO_QA_VIDEO")
+	var spec := OS.get_environment("TRUESRO_QA_VIDEO")
 	if spec == "":
 		return
 	apply_spec(o, spec)
-	print("VideoOptions: OPENSRO_QA_VIDEO=%s -> graphic %d quality %d" % [spec, o.active + 1, o.current().quality])
+	print("VideoOptions: TRUESRO_QA_VIDEO=%s -> graphic %d quality %d" % [spec, o.active + 1, o.current().quality])
 
 ## Sets rows of `o` from "key=value,..." (see _qa_override): `profile` picks
 ## the record, the rest go to the record in force (apply_profile_spec).

@@ -6,7 +6,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
+	"github.com/TrueSRO/TrueSRO/server/internal/txn"
 )
 
 // PK is a character's murder (PK) record (round 897; docs/protocol/pvp.md

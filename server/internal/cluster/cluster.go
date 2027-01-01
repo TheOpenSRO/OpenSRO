@@ -1,4 +1,4 @@
-// Package cluster is one process's membership in a multi-process OpenSRO
+// Package cluster is one process's membership in a multi-process TrueSRO
 // (round 869 lane W2, OURS, docs/protocol/game_worlds.md 12): its host row
 // and heartbeat in the registry, the reaper, the presence directory (which
 // host holds which character), and request/reply and one-way messages to the
@@ -20,8 +20,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/bus"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/registry"
+	"github.com/TrueSRO/TrueSRO/server/internal/bus"
+	"github.com/TrueSRO/TrueSRO/server/internal/registry"
 )
 
 // Msg is one bus message.

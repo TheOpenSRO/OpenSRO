@@ -4,7 +4,7 @@ import (
 	"encoding/binary"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/wiretext"
+	"github.com/TrueSRO/TrueSRO/server/internal/wiretext"
 )
 
 // Round 844 (lane V): the whole war, READ in SR_GameServer.exe (s:) and

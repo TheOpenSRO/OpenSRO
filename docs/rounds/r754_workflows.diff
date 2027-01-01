@@ -15,7 +15,7 @@
          working-directory: client
 @@ -108,9 +110,11 @@
            native/build.sh linux-release
-           bash client/tools/check_native_library.sh client/native_bin/libopensro_native.so linux
+           bash client/tools/check_native_library.sh client/native_bin/libtruesro_native.so linux
        - name: Set up Godot
 +        # Round 754 draft: 4.7.2 (setup-godot v2.4.3 resolves the 4.7.2 assets and
 +        # installs the templates under export_templates/4.7.2.stable).
@@ -42,9 +42,9 @@
            include-templates: true
  
 @@ -109,9 +111,12 @@
-           mkdir -p build/windows dist/opensro-windows/pk2
-           godot --headless --path . --export-release "Windows Desktop" build/windows/OpenSRO.exe
-           cp -r build/windows/. dist/opensro-windows/
+           mkdir -p build/windows dist/truesro-windows/pk2
+           godot --headless --path . --export-release "Windows Desktop" build/windows/TrueSRO.exe
+           cp -r build/windows/. dist/truesro-windows/
 -          # Round 693: Forward+ is the default and Godot 4.2.2 does not fall
 +          # Round 693: Forward+ is the default and Godot 4.2.2 did not fall
            # back to OpenGL when Vulkan fails, so a PC without Vulkan starts
@@ -53,11 +53,11 @@
 +          # 4.4+ falls back by itself (rendering/rendering_device/
 +          # fallback_to_opengl3, default true); the launcher stays as the
 +          # player's explicit choice.
-           cp launchers/opensro-compatibility.bat dist/opensro-windows/
-           cp ../README.md dist/opensro-windows/README.md || true
-           bash ../native/third_party_notice.sh x86_64-pc-windows-gnu "${RUNNER_TEMP}/godot_licenses.txt" > dist/opensro-windows/THIRD_PARTY_NOTICES.txt
+           cp launchers/truesro-compatibility.bat dist/truesro-windows/
+           cp ../README.md dist/truesro-windows/README.md || true
+           bash ../native/third_party_notice.sh x86_64-pc-windows-gnu "${RUNNER_TEMP}/godot_licenses.txt" > dist/truesro-windows/THIRD_PARTY_NOTICES.txt
 @@ -142,8 +147,8 @@
-           cd dist && zip -r opensro-linux.zip opensro-linux
+           cd dist && zip -r truesro-linux.zip truesro-linux
  
        # Both zips must carry their library where the exported game looks for
 -      # it (next to the executable; Godot 4.2.2's OS::open_dynamic_library

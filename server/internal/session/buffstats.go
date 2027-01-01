@@ -12,10 +12,10 @@ import (
 	"math"
 	"os"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/buff"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/buff"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
 )
 
 // buffTotal is one param's sums for characterID: its active records and
@@ -197,9 +197,9 @@ func playerAbsorption(characterID int64, magical bool, attack combat.AttackType)
 	return f
 }
 
-// umduTrace (OPENSRO_UMDU_TRACE, QA only) logs each blow the umdu term
+// umduTrace (TRUESRO_UMDU_TRACE, QA only) logs each blow the umdu term
 // raises.
-var umduTrace = os.Getenv("OPENSRO_UMDU_TRACE") != ""
+var umduTrace = os.Getenv("TRUESRO_UMDU_TRACE") != ""
 
 // uniqueDamagePercent is the attacker's p259 (flat, slot 0); a test
 // replaces it.
@@ -279,7 +279,7 @@ func buffedBlock(characterID int64, base float64, att combat.AttackType) int {
 }
 
 // blockBonusParamOf is buff.BlockBonusParam for a blow's mask, with one
-// OURS fallback: a mask naming no damage bit is, in OpenSRO, a row from an
+// OURS fallback: a mask naming no damage bit is, in TrueSRO, a row from an
 // export predating the AttackType column (combat.AttackType.Known), not a
 // real 0, and it keeps the physical axis-1 param (136) it had before round
 // 894. The engine with a real 0 mask selects nothing.
@@ -312,7 +312,7 @@ func statsEnded(recs []buff.Record) bool {
 
 // pushOwnerStats sends a character its stats after a buff that wrote some
 // started or ended (round 785; retail pushes the changed params, 0x303D --
-// OpenSRO's stats result carries them all), clamping its HP and MP to a
+// TrueSRO's stats result carries them all), clamping its HP and MP to a
 // lowered maximum first.
 func pushOwnerStats(ownerID int64) {
 	d, ok := skillDeps()

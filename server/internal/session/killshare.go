@@ -5,13 +5,13 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/leveldata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/party"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/leveldata"
+	"github.com/TrueSRO/TrueSRO/server/internal/party"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/settings"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // The monster's death distributor (round 712, party lane S2): who a kill pays
@@ -171,11 +171,11 @@ func soloAward(hub *world.Hub, parties *party.Hub, m combat.Monster, id int64, d
 // -- in the world, alive, in the reference's world and within 1000 units of it
 // on the ground plane -- split the group's damage by level.
 //
-// "In the same world" is the engine's world id (slot 5); OpenSRO has one world
+// "In the same world" is the engine's world id (slot 5); TrueSRO has one world
 // and keeps characters in zone buckets, so a member counts in the reference's
 // zone (OURS, the approximation partyMembersNear and the aggro link already
 // make). The engine's delta helper (0x430ad0) zeroes y and adds 1920 per
-// region step, which OpenSRO's world coordinates already are, and answers
+// region step, which TrueSRO's world coordinates already are, and answers
 // 1e38 across the field/dungeon boundary, which a different zone stands for.
 func partyShare(hub *world.Hub, m combat.Monster, p *party.Party, damage int, refZone string, refX, refZ float64, countryOf func(int64) int) []killAward {
 	var ids []int64
@@ -349,7 +349,7 @@ func killReward(ctx context.Context, d combatDeps, m combat.Monster, a killAward
 
 // bestMastery is the character's highest mastery level, the reference of both
 // mastery-lag scales; -1 when it cannot be read, which leaves both at 1.0 --
-// the engine always has the number, so a missing one is OpenSRO's problem and
+// the engine always has the number, so a missing one is TrueSRO's problem and
 // should not cost a player 90 % of a kill (applyMasteryExpScale's rule).
 func bestMastery(ctx context.Context, d combatDeps, characterID int64) int {
 	if d.skills == nil {
@@ -392,7 +392,7 @@ func countryOfStore(ctx context.Context, chars character.Store) func(int64) int 
 // GObjPC_GainExpAndLevel writes it at the end of every award, and the kill
 // path calls it once per receiver), LAST: the level-up is announced first,
 // as GObjPC_SetLevel (0x4e4d90, called at 0x4e555e) sends 0x3054 and the
-// HP/MP update before 0x3056 is written (0x4e582d). OpenSRO's announcement is
+// HP/MP update before 0x3056 is written (0x4e582d). TrueSRO's announcement is
 // its own OpLevelUp (0x0067), not 0x3054. The killer's 0x3056 is not sent
 // here: grantKill puts it on the attack result, and the attack path sends it
 // after the killer's OpAttackResult and OpLevelUp. OpAttackResult's own EXP

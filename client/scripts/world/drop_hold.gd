@@ -24,7 +24,7 @@ class_name DropHold
 ## event 0xe for value 2; GlobalDataManager FUN_009ca260 enters state 1 on
 ## it). A dropper the client no longer has releases the item at once.
 ##
-## OpenSRO's counterpart of "still alive on this client": the monster has a
+## TrueSRO's counterpart of "still alive on this client": the monster has a
 ## body here and its death has not begun (World3D._begin_monster_death sets
 ## `death_begun`). The release paths are that death beginning, the body going,
 ## and FALLBACK_SECONDS after the drop arrived.

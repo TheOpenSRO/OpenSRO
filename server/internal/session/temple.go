@@ -19,10 +19,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gameworld"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gm"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/registry"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/teleport"
+	"github.com/TrueSRO/TrueSRO/server/internal/gameworld"
+	"github.com/TrueSRO/TrueSRO/server/internal/gm"
+	"github.com/TrueSRO/TrueSRO/server/internal/registry"
+	"github.com/TrueSRO/TrueSRO/server/internal/teleport"
 )
 
 // jobTemple is the running temple.

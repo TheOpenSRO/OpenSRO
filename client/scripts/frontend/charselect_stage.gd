@@ -32,7 +32,7 @@ const RADIUS := 1
 
 ## Meta on a mesh drawn through its translucent pair (_apply_alpha, round
 ## 719): the material it gets back at full alpha.
-const FADE_ORIGINAL_META := "opensro_select_fade_original"
+const FADE_ORIGINAL_META := "truesro_select_fade_original"
 
 var backdrop: FrontEndBackdrop = null
 var appearance: CharacterAppearance = null
@@ -204,18 +204,18 @@ func set_characters(records: Array, plan: Array) -> void:
 ## preview (round 685), the equipment window and the portrait draw bodies so;
 ## the select screen hung them in the backdrop with Godot's lit materials under
 ## World3D's tuned light (energy 0.3, OURS since round 43), which MEASURED
-## (the review, and OPENSRO_QA_SELECT_LUMA's per-body line) about 1.8x
+## (the review, and TRUESRO_QA_SELECT_LUMA's per-body line) about 1.8x
 ## darker than the same character in the preview at the same hour. Now each
 ## body wears PlayerPortrait's materials fed the backdrop's zone light, as
 ## CharCreatePreview does; the body hides (round 687) and default wear (round
 ## 685) are on the body before this and only its materials change.
-## OPENSRO_QA_SELECT_GODOT_LIGHT=1 (OURS, QA) keeps the old materials, for a
+## TRUESRO_QA_SELECT_GODOT_LIGHT=1 (OURS, QA) keeps the old materials, for a
 ## before/after on one build.
 var _lighter: PlayerPortrait = null
 var _zone_light: Array = []
 
 func _dress(body: Node) -> void:
-	if OS.get_environment("OPENSRO_QA_SELECT_GODOT_LIGHT") != "":
+	if OS.get_environment("TRUESRO_QA_SELECT_GODOT_LIGHT") != "":
 		return
 	if _lighter == null:
 		_lighter = PlayerPortrait.new()
@@ -571,11 +571,11 @@ func _process(delta: float) -> void:
 			lizard_clip_loops(_lizard_anim))
 		_qa_lizard_probe()
 
-## OPENSRO_QA_LIZARD_PROBE=<seconds> (OURS, QA; CharSelectQa): one line a
+## TRUESRO_QA_LIZARD_PROBE=<seconds> (OURS, QA; CharSelectQa): one line a
 ## frame about the lizard from its arrival, then the client quits.
 var _qa_lizard_until := -1.0
 func _qa_lizard_probe() -> void:
-	var want := OS.get_environment("OPENSRO_QA_LIZARD_PROBE")
+	var want := OS.get_environment("TRUESRO_QA_LIZARD_PROBE")
 	if want == "" or not want.is_valid_float():
 		return
 	if _qa_lizard_until < 0.0:
@@ -589,8 +589,8 @@ func _qa_lizard_probe() -> void:
 		Engine.get_frames_drawn(), t, _lizard_anim.animation_name, fposmod(t, dur) if dur > 0.0 else 0.0, dur,
 		s["meshes"], s["visible"], s["verts"], s["inside"], int(r.position.x), int(r.position.y), int(r.size.x), int(r.size.y),
 		s["cull_kept"], s["cull_meshes"], s["root"].x, s["root"].y, s["root"].z])
-	var dir := OS.get_environment("OPENSRO_QA_SELECT_SHOT_DIR")
-	var every := int(OS.get_environment("OPENSRO_QA_LIZARD_SHOT_EVERY"))
+	var dir := OS.get_environment("TRUESRO_QA_SELECT_SHOT_DIR")
+	var every := int(OS.get_environment("TRUESRO_QA_LIZARD_SHOT_EVERY"))
 	if dir != "" and every > 0 and Engine.get_frames_drawn() % every == 0:
 		get_viewport().get_texture().get_image().save_png("%s/lizard_%05d.png" % [dir, Engine.get_frames_drawn()])
 	if _clock >= _qa_lizard_until:
@@ -709,7 +709,7 @@ func _apply_alpha(d: Drawn) -> void:
 	# The page shows or hides the holder (show_page); the fade the body.
 	d.body.visible = d.alpha > 0.0
 	var a := clampf(d.alpha / 255.0, 0.0, 1.0)
-	# OPENSRO_QA_SELECT_INSTANCE_FADE=1 (OURS, QA): the drawing before round
+	# TRUESRO_QA_SELECT_INSTANCE_FADE=1 (OURS, QA): the drawing before round
 	# 719, for a before/after on one build.
 	if _qa_instance_fade:
 		for n in d.body.find_children("*", "GeometryInstance3D", true, false):
@@ -746,15 +746,15 @@ func _fade_particles(d: Drawn, a: float) -> void:
 			if g is GeometryInstance3D:
 				(g as GeometryInstance3D).transparency = 1.0 - a
 
-var _qa_instance_fade := OS.get_environment("OPENSRO_QA_SELECT_INSTANCE_FADE") != ""
+var _qa_instance_fade := OS.get_environment("TRUESRO_QA_SELECT_INSTANCE_FADE") != ""
 
 ## The depth passes' render priority: above the terrain's under-passes and
 ## water (-3) and the shadow catcher (-2), so those are drawn first and stay
 ## behind the body; the colour passes go at their source's priority + 1.
 const FADE_DEPTH_PRIORITY := 0
 ## Meta on the shadows-only twin of a faded mesh, and on the mesh the node.
-const FADE_TWIN_META := "opensro_select_fade_twin"
-const FADE_TWIN_NODE_META := "opensro_select_fade_twin_node"
+const FADE_TWIN_META := "truesro_select_fade_twin"
+const FADE_TWIN_NODE_META := "truesro_select_fade_twin_node"
 
 ## Puts `mi` on its materials' translucent pairs, with a shadows-only twin on
 ## its own materials. False when one of them has no pair (nothing changes).

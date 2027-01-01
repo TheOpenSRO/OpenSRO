@@ -12,7 +12,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
+	"github.com/TrueSRO/TrueSRO/server/internal/txn"
 )
 
 // AdminStore is the operator's guild changes.

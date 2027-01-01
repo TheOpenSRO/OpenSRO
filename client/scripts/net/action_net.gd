@@ -2,7 +2,7 @@ extends RefCounted
 class_name ActionNet
 
 ## Round 832: the character action request 0x7074 and its answer 0xB074, as
-## far as OpenSRO uses them (the trace), and the Extra tab's ping (OURS).
+## far as TrueSRO uses them (the trace), and the Extra tab's ping (OURS).
 ##
 ## READ, sro_client.exe:
 ##   - The trace: GInterfaceSend::FUN_00793b00 case 1003 sends

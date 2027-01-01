@@ -8,11 +8,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gameworld"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/npcspawn"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/quest"
-	reputation "github.com/TheOpenSRO/OpenSRO/server/internal/temple"
+	"github.com/TrueSRO/TrueSRO/server/internal/gameworld"
+	"github.com/TrueSRO/TrueSRO/server/internal/npcspawn"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/quest"
+	reputation "github.com/TrueSRO/TrueSRO/server/internal/temple"
 )
 
 func reputationForTest(t *testing.T) *reputation.MemStore {

@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/nest"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/reftable"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/trigger"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/nest"
+	"github.com/TrueSRO/TrueSRO/server/internal/reftable"
+	"github.com/TrueSRO/TrueSRO/server/internal/trigger"
 )
 
 // doorRef is world 63 with one trigger: hive 677 killed opens

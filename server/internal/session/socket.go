@@ -32,13 +32,13 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/alchemy"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/durability"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
+	"github.com/TrueSRO/TrueSRO/server/internal/alchemy"
+	"github.com/TrueSRO/TrueSRO/server/internal/durability"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/txn"
 )
 
 const (

@@ -19,15 +19,15 @@ race, extra stats requests, a gap in the spec's 0x304E section, and a missing ha
 - **Evidence:** in `GObjPC_GainExpAndLevel` (`gs:0x4e5250`) the level-up is applied first.
   `GObjPC_SetLevel` (`0x4e4d90`, called at `0x4e555e`) sends `0x3054` (`FUN_00430a00(0x3054)`) and the
   HP/MP delta. Then slot 157 (`+0x274`, `0x4e5783..0x4e5792`, arg `0x80`) runs. `0x3056` is
-  written last (`push 0x3056` at `0x4e582d`, sent at `0x4e5907`). OpenSRO sends 0x3056 to every
+  written last (`push 0x3056` at `0x4e582d`, sent at `0x4e5907`). TrueSRO sends 0x3056 to every
   receiver first, then `OpLevelUp` to the non-killers. The killer's `OpLevelUp` comes after its
   OpAttackResult, which itself comes after the 0x3056.
 - **Effect:** none functional in this client, because the banner and the gauge come from
   `OpLevelUp` and the stats reply. But the order is not the original's, and neither the comment nor
   the spec says so.
 - **Fix:** either send each non-killer's `OpLevelUp` before its 0x3056 (swap the two loops), or
-  label the order OURS in `distributeKill`'s comment and the spec's "OpenSRO (round 716)" list.
-  `OpLevelUp` is OpenSRO's own 0x0067 rather than 0x3054, so labelling it is reasonable.
+  label the order OURS in `distributeKill`'s comment and the spec's "TrueSRO (round 716)" list.
+  `OpLevelUp` is TrueSRO's own 0x0067 rather than 0x3054, so labelling it is reasonable.
 
 ### F2. MINOR / WRONG-LABEL: the level-110 clamp is keyed on the *starting* level in the original; `expAdded` clamps an award that crosses into 110
 
@@ -52,7 +52,7 @@ race, extra stats requests, a gap in the spec's 0x304E section, and a missing ha
 - **Where:** `client/scripts/World3D.gd:20825` (`_on_world_stats` sets `_last_known_gold`) and
   `20933-20941` (`_on_gold_total`).
 - **Evidence:** the original (`c:0x8a70d0` case 1) prints the rise over its own purse
-  (`IFMainPopup+0x378`), which only gold messages move. OpenSRO's client also takes the total from
+  (`IFMainPopup+0x378`), which only gold messages move. TrueSRO's client also takes the total from
   every stats reply. That includes the replies the server pushes unprompted: `regen.go:122`
   `pushStats` sends `OpCharacterStatsResult` on a regen or status tick, from another goroutine.
   In `grounditem.go:486-507`, every `AddGold` runs before any `tellGold`. A regen push that reads
@@ -87,7 +87,7 @@ race, extra stats requests, a gap in the spec's 0x304E section, and a missing ha
   the split sends kind 1. Separately, the client's item-move reply prints `UIIT_MSG_STATE_GAIN_GOLD`
   for the gold kind 0xfe from its own u32 (`c:0x87bedc..0x87bf20`). Whether the GameServer writes
   that reply to the picker of a split, and with the pile or the share, was not read. If it does, the
-  original's picker sees two lines (that reply's and the shown 0x304E), and OpenSRO's single line
+  original's picker sees two lines (that reply's and the shown 0x304E), and TrueSRO's single line
   is a further departure that the OURS note does not cover.
 - **Fix:** add the solo `OffsetGold(…, 0x19, 1, 0)` row to the spec. Add an OPEN line for the
   picker's item-move reply, or read its writer (the caller of slot 310) and settle it.
@@ -114,20 +114,20 @@ race, extra stats requests, a gap in the spec's 0x304E section, and a missing ha
   (`0x4e587d..0x4e58c1`). Then a u16 from `chardata+0x84`, only when the new level is above the
   old one (`0x4e58df..0x4e58fa`, `cmp [esp+0x18],[esp+0x1c]; jle`).
 - With a null camp pointer the flags are 0 (`0x4e57da..0x4e5823`). The kill path passes a non-null
-  one (`lea eax,[esp+0x74]` at `0x4eabda`), so the flags depend on camp membership, which OpenSRO
+  one (`lea eax,[esp+0x74]` at `0x4eabda`), so the flags depend on camp membership, which TrueSRO
   lacks. Flags 0 is right.
 - **The zero rule:** nothing is sent when the post-multiplier, post-clamp EXP and the skill EXP are
   both 0 (`0x4e5393..0x4e53a1` → `0x4e590c`). `sendExpGain` matches.
 - **The stat points:** `GObjPC_SetLevel` adds the points to `chardata+0x84` before the append, so
   the u16 is the **total unspent** after the level-up. `expGainFor` sends `levelUp.StatPoints`, the
   row's new total. That matches. The per-level count (5 in this GameServer's SetLevel against
-  OpenSRO's grounded 3) is pre-existing and not this round's.
+  TrueSRO's grounded 3) is pre-existing and not this round's.
 
 **The kill path:**
 - `CGObjPC::vslot_420` calls slot 92 (`call [esi+0x170]` at `0x4eabf9`) once per receiver, with
   `[[ebp+8]+8]`, the victim's unique id, as the source (`0x4eabd2..0x4eabd5`). The skill EXP is
   sign-extended from an int (`cdq` at `0x4eabe3`).
-- **The killer** is one of the receivers, so it gets its own 0x3056 in the original. OpenSRO sends
+- **The killer** is one of the receivers, so it gets its own 0x3056 in the original. TrueSRO sends
   it to every entry of `paid`, killer included. The status-tick and absent-killer paths
   (`status.go:744`, `grantKill`) go through `distributeKill` too, so a DoT kill now tells its
   killer for the first time.
@@ -141,7 +141,7 @@ race, extra stats requests, a gap in the spec's 0x304E section, and a missing ha
   reaches the requirement does it read the u16 into `+0x884` (`0x8a9928..0x8a997d`). It does this
   before its level loop.
 - So the lane's "remaining bytes" reader is a labelled OURS departure. With this server it is safe
-  in both directions: OpenSRO writes the u16 exactly when its own `Advance` raised the level, every
+  in both directions: TrueSRO writes the u16 exactly when its own `Advance` raised the level, every
   message is a separately framed packet, and at 110 the clamp (`req - cur - 1`) keeps a
   synchronised retail client off the u16 branch too. The spec's description of the client's rule
   is accurate.
@@ -198,7 +198,7 @@ race, extra stats requests, a gap in the spec's 0x304E section, and a missing ha
 
 ## Tests run
 
-- **Go:** `go test -count=1 -p 1 ./...` against the local `opensro_test` (Postgres reachable, DB
+- **Go:** `go test -count=1 -p 1 ./...` against the local `truesro_test` (Postgres reachable, DB
   present). **66 packages ok, 0 failing**, exit 0. `session` took 134.8 s; `charmsg`, `party` and
   `systems` passed.
 - **Box:**

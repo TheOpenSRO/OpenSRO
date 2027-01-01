@@ -6,10 +6,10 @@ import (
 	"log/slog"
 	"os"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/account"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/device"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/session"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
+	"github.com/TrueSRO/TrueSRO/server/internal/account"
+	"github.com/TrueSRO/TrueSRO/server/internal/device"
+	"github.com/TrueSRO/TrueSRO/server/internal/session"
+	"github.com/TrueSRO/TrueSRO/server/internal/txn"
 )
 
 // The device id's rules (round 905, OURS throughout --
@@ -18,28 +18,28 @@ import (
 // lines only. Both default to today's behaviour: no per-device limit, and a
 // client that sends no device id is let in.
 
-var maxAccountsPerDeviceEnv, maxAccountsPerDeviceEnvErr = envInt("OPENSRO_MAX_ACCOUNTS_PER_DEVICE", 0)
+var maxAccountsPerDeviceEnv, maxAccountsPerDeviceEnvErr = envInt("TRUESRO_MAX_ACCOUNTS_PER_DEVICE", 0)
 
 var maxAccountsPerDevice = flag.Int("max-accounts-per-device", maxAccountsPerDeviceEnv,
 	"accounts that may be logged in from one device id at once; past it the login is refused with the "+
-		"per-address message ([2,8]) and the connection closed. 0 is no limit (env OPENSRO_MAX_ACCOUNTS_PER_DEVICE; "+
+		"per-address message ([2,8]) and the connection closed. 0 is no limit (env TRUESRO_MAX_ACCOUNTS_PER_DEVICE; "+
 		"default 0). The id is what the client says: a modified client can send any. A client that sends none is never counted")
 
-var requireDeviceEnv, requireDeviceEnvErr = envBool("OPENSRO_REQUIRE_DEVICE_ID")
+var requireDeviceEnv, requireDeviceEnvErr = envBool("TRUESRO_REQUIRE_DEVICE_ID")
 
 var requireDevice = flag.Bool("require-device-id", requireDeviceEnv,
 	"refuse a login whose client sent no device id: clients older than round 905 and the original client on the "+
 		"retail listener ([2,6], closed). Default OFF: such a client is an unknown device and let in "+
-		"(env OPENSRO_REQUIRE_DEVICE_ID)")
+		"(env TRUESRO_REQUIRE_DEVICE_ID)")
 
 // applyDeviceRules checks the device flags and puts them in rules. A bad
 // value stops the server, as the other login settings do.
 func applyDeviceRules(rules *session.LoginRules, logger *slog.Logger) error {
 	if maxAccountsPerDeviceEnvErr != nil {
-		logger.Warn("OPENSRO_MAX_ACCOUNTS_PER_DEVICE is not a number; its default applies unless the flag is given", "err", maxAccountsPerDeviceEnvErr)
+		logger.Warn("TRUESRO_MAX_ACCOUNTS_PER_DEVICE is not a number; its default applies unless the flag is given", "err", maxAccountsPerDeviceEnvErr)
 	}
 	if requireDeviceEnvErr != nil {
-		logger.Warn("OPENSRO_REQUIRE_DEVICE_ID is not a boolean; a device id is optional unless -require-device-id is given", "err", requireDeviceEnvErr)
+		logger.Warn("TRUESRO_REQUIRE_DEVICE_ID is not a boolean; a device id is optional unless -require-device-id is given", "err", requireDeviceEnvErr)
 	}
 	if *maxAccountsPerDevice < 0 {
 		return fmt.Errorf("-max-accounts-per-device %d: want 0 or more", *maxAccountsPerDevice)

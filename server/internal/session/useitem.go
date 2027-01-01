@@ -9,21 +9,21 @@ import (
 	"sync"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/avatar"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/berserk"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gm"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/mana"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/siege"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/storage"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/wiretext"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/avatar"
+	"github.com/TrueSRO/TrueSRO/server/internal/berserk"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/equipment"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/gm"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/mana"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/siege"
+	"github.com/TrueSRO/TrueSRO/server/internal/storage"
+	"github.com/TrueSRO/TrueSRO/server/internal/wiretext"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // Using a consumable. Until now potions dropped, stacked in the bag and did
@@ -172,7 +172,7 @@ type UseItemResult struct {
 	CastMs uint32
 	// ItemID is the used item's ref id (round 779, OURS): retail's 0xB04C
 	// names the slot and the item's type word and the client finds the ref
-	// through the slot (Item_OnUseItemResult's FUN_008ba470); OpenSRO's
+	// through the slot (Item_OnUseItemResult's FUN_008ba470); TrueSRO's
 	// reply names the ref, so the casting bar can read the item's name and
 	// Param1 from the client's own item table. Set on an accepted scroll; 0
 	// otherwise. After CastMs, so an older decoder stops before it.
@@ -262,7 +262,7 @@ func DecodeUseItemResult(data []byte) (*UseItemResult, error) {
 // resurrection kind 3/3/13/6 (UseByKind 0x0049c2b0 case 6 -> FUN_0049ff20),
 // which refuses a user whose life state is not 2 with 0x1887
 // UIIT_MSG_STRGERR_ONLY_THE_DEAD_CAN_USE_RESURRECT_SCROLL and fills HP/MP only
-// as part of reviving a dead one (GObjPC::Revive) -- a use OpenSRO does not
+// as part of reviving a dead one (GObjPC::Revive) -- a use TrueSRO does not
 // model. That census is scoped to direct writes: UseByKind's cases 1..3 cast
 // the skill whose id is the row's Param1 (+0x2a0, looked up by FUN_0046c1f0,
 // applied by FUN_0059b8d0), and a pool write such a skill makes was not
@@ -398,7 +398,7 @@ func potionRestore(param1, param2, param3, param4, level, str, intel, maxHP, max
 //     is CGObj::IsExpendables (0x482db0): 1 when TID bit 1 is clear and
 //     TypeID1 and TypeID2 are both 3 (0x482dc0..0x482dd5). Bit 1 is itemdata
 //     column 8, 0 on every item row (docs/protocol/ground_items.md), so this
-//     is always 1 for a 3/3 item and OpenSRO does not ask it. FUN_004eb410
+//     is always 1 for a 3/3 item and TrueSRO does not ask it. FUN_004eb410
 //     then maps the kind to a bit through the jump table at 0x4eb574 and
 //     answers whether that bit is clear in the BYTE at [pc+0x30]+8 (0x4eb42b
 //     `movzx`).
@@ -428,7 +428,7 @@ func potionRestore(param1, param2, param3, param4, level, str, intel, maxHP, max
 //     record armed while others are queued is first decremented by the time
 //     since the last tick, not since the arm (FUN_004066a0 resets the clock
 //     only when the list is empty). So retail frees the bit on a tick, within
-//     about 0.3 s either side of the delay; OpenSRO frees it at the delay.
+//     about 0.3 s either side of the delay; TrueSRO frees it at the delay.
 //   - GObjPC::FUN_004e67b0 zeroes the whole word (0x4e67d0) but drops ONE
 //     type-6 record, not all of them: FUN_004066c0(6, 6) at 0x4e67c8, with
 //     EBX 0 (0x4e67c6), walks the manager's list, erases the first record
@@ -444,11 +444,11 @@ func potionRestore(param1, param2, param3, param4, level, str, intel, maxHP, max
 //     4.1 s in China, 15.1 s in Europe) has the new lock cleared early, when
 //     the stale record runs out. CGObjPC slots 306 and 307 (0x529b10,
 //     0x52cdb0) call it; their pet and mercenary versions set life state 2
-//     (docs/protocol/character_state.md). OpenSRO does not clear the lock
+//     (docs/protocol/character_state.md). TrueSRO does not clear the lock
 //     there, so a potion drunk just before one of those paths stays locked
 //     for the rest of its delay.
 //   - The lock lives on the PC object in the engine and in the handler here,
-//     so a relog inside the delay does not clear it in OpenSRO.
+//     so a relog inside the delay does not clear it in TrueSRO.
 const (
 	// potionReuseAbsoluteChina is the float32 1.1 at .rdata 0xb461b8 (bytes
 	// cd cc 8c 3f; 1.10000002 s, 24 ns over 1100 ms), loaded by
@@ -456,7 +456,7 @@ const (
 	potionReuseAbsoluteChina = 1100 * time.Millisecond
 	// potionReuseAbsoluteEurope is the float32 15.1 at 0xb461ac (bytes
 	// 9a 99 71 41; 15.1000004 s), 0x49b978 `fld DWORD`, for an absolute potion
-	// when the Country byte is non-zero. Every OpenSRO character is China
+	// when the Country byte is non-zero. Every TrueSRO character is China
 	// (characterCountry), so nothing selects it today.
 	potionReuseAbsoluteEurope = 15100 * time.Millisecond
 	// potionReusePercentage is the float32 4.1 at 0xb461b0 (bytes 33 33 83
@@ -540,7 +540,7 @@ var useItemClock = time.Now
 //
 // Slot 308 answers 1 after FUN_004ef450 whatever was queued (0x49b996), so
 // the potion is spent even when nothing lands -- at full HP, or with the pool
-// plus the queue already past the maximum. OpenSRO used to refuse such a
+// plus the queue already past the maximum. TrueSRO used to refuse such a
 // potion as "no need for that right now" and keep it.
 const (
 	// potionStepDivisor: FUN_0049a0c0's `mov eax,0x66666667; imul DWORD
@@ -598,7 +598,7 @@ func newPotionEntry(amount int) potionEntry {
 // LOCKING (round 511). The engine runs a PC's drink and its tick on the PC's
 // own thread, so for one character the read of the pools, the queue decision
 // and the write never interleave with a step; a step landing between the read
-// and the decision would skew the pool-plus-queue test. OpenSRO keeps that
+// and the decision would skew the pool-plus-queue test. TrueSRO keeps that
 // PER CHARACTER: drink and step hold the character's turn (turn) for the whole
 // read-decide-write, store calls included, so one character's drink and step
 // serialize with each other and with nothing else. The queue-wide mu guards
@@ -921,13 +921,13 @@ func (q *PotionQueue) drop(characterID int64) {
 //     slots 306 and 307 run while the life state is 1 (0x529b10, 0x52cdb0;
 //     round 508), empties both lists (0x4e67b7 -> FUN_0049a4c0), and
 //     ApplyHPMPDelta lands nothing unless GetLifeState is 1 (0x4a87e8 `cmp
-//     al,0x1`). With the flag off OpenSRO respawns a dead character at once
+//     al,0x1`). With the flag off TrueSRO respawns a dead character at once
 //     (monsterstrike.go, RespawnHP) and does not clear the queue there, so
 //     steps still queued land on the respawned character. With it ON both
 //     rules are modelled (round 549): the kill empties the queue (markDead ->
 //     drop) and potionQueueTick lands nothing on a dead character.
 //   - Panic and combustion cut every step through ApplyHPMPDelta (params
-//     143/144, UseItemHandler's note); OpenSRO has no status effects.
+//     143/144, UseItemHandler's note); TrueSRO has no status effects.
 func RunPotionQueue(ctx context.Context, hub *world.Hub, chars character.Store, q *PotionQueue, deps RegenDeps, logger *slog.Logger) {
 	ticker := time.NewTicker(potionTickInterval)
 	defer ticker.Stop()
@@ -1049,14 +1049,14 @@ func potionQueueTick(ctx context.Context, hub *world.Hub, chars character.Store,
 // destroying one would be the worst possible answer. That includes every
 // CanUse item that is not a recovery kind (round 491): a pet potion, a
 // resurrection scroll. The engine USES those -- each has its own DoJob branch
-// -- and OpenSRO models none of their effects, so it refuses them with the
-// restores-nothing reason and keeps the item. That refusal is OpenSRO's
+// -- and TrueSRO models none of their effects, so it refuses them with the
+// restores-nothing reason and keeps the item. That refusal is TrueSRO's
 // DISCLOSED GAP, not an engine refusal. The berserk potion is modelled since
 // round 632 (useBerserkPotion), the return scrolls since round 778, and the
 // universal and purification pills since round 786 (curepill.go), and the
 // resurrection scroll since round 873 (resurrectfill.go, usable while dead).
 //
-// The one non-recovery kind OpenSRO does model is the container expansion
+// The one non-recovery kind TrueSRO does model is the container expansion
 // (round 498, useExpansion): the warehouse item grows the account's
 // warehouse through warehouse (nil refuses it), and the bag item is refused.
 //
@@ -1067,7 +1067,7 @@ func potionQueueTick(ctx context.Context, hub *world.Hub, chars character.Store,
 //
 // zerk is the berserk tracker a berserk potion (TypeID 3/3/1/8, round 632)
 // fills; nil refuses such a potion as before. gate names the GM accounts,
-// whose berserk potions skip the reuse delay -- OpenSRO's own rule, OURS, at
+// whose berserk potions skip the reuse delay -- TrueSRO's own rule, OURS, at
 // the user's request (see useBerserkPotion); nil makes nobody a GM. keeper
 // holds the Energy of life scroll's grants (composite.go); nil refuses the
 // scroll.
@@ -1134,8 +1134,8 @@ func UseItemHandler(chars character.Store, inv inventory.Store, items combat.Ite
 		// and answers 0x1889 (0x510cd0) unless it is 1 (`cmp al,0x1` at
 		// 0x510ca6) -- or 2 for one TID class (`(tid & 0xf800) == 0x3000`
 		// under FUN_004929c0, `cmp al,0x2` at 0x510cb6), the kind usable while
-		// dead, which OpenSRO does not model (it refuses every non-recovery
-		// kind below anyway). The wording is OpenSRO's own; the engine's
+		// dead, which TrueSRO does not model (it refuses every non-recovery
+		// kind below anyway). The wording is TrueSRO's own; the engine's
 		// order is kept as far as the slot test, which comes after this here
 		// because the slot is read below.
 		// Round 873: the one kind usable while dead is the resurrection
@@ -1169,7 +1169,7 @@ func UseItemHandler(chars character.Store, inv inventory.Store, items combat.Ite
 		}
 		// The item's own CanUse bit (round 489): Item_HandleUseItem
 		// (0x00510980) -- after the empty-slot (0x1809) and rental-expiry
-		// (FUN_00492680, 0x183d) checks, which OpenSRO does not model here
+		// (FUN_00492680, 0x183d) checks, which TrueSRO does not model here
 		// (round 490), and the life-state check (0x1889), which it does since
 		// round 549 (above) -- calls vtable slot
 		// 0xe0 -- IGObj::CanUse, CGObj::CanUse 0x00483ee0 on every CGItem*
@@ -1420,7 +1420,7 @@ func UseItemHandler(chars character.Store, inv inventory.Store, items combat.Ite
 		// first, so a failed RemoveItem answered "using failed" and kept the
 		// potion unlocked while its first step had landed and four more were
 		// queued. Undoing a landed step would take a damage write that can
-		// fail in turn, so OpenSRO removes the potion first and lands it
+		// fail in turn, so TrueSRO removes the potion first and lands it
 		// second; a drink that fails leaves the pools and the queue as they
 		// were (PotionQueue.drink), and the potion is handed back the way
 		// useExpansion hands back its item (AddItemInstance). On success
@@ -1498,11 +1498,11 @@ const errStorageExpansionRefused = "the storage cannot be expanded that far"
 // `count <= cap - size` (0x4e197e `sub eax,ecx ; cmp eax,esi ; jl` refused)
 // and `size + count <= 0x63` (0x4e1986 `cmp ecx,0x63 ; jg` refused). The
 // engine's size counts the 13 equipment slots as well as the backpack
-// (inventory.go, "HOW TO READ THE BOUNDS BELOW"), so OpenSRO's is the bag's
+// (inventory.go, "HOW TO READ THE BOUNDS BELOW"), so TrueSRO's is the bag's
 // own size (`bag`, the character's -- round 633) + MaxEquipSlots. cap is
 // MaxSlotsDefault, 77: the quest flag that raises it to 99
 // (GObjPC::HasInventoryExpansionQuest, inventory.ExpansionQuestCodes) is not
-// modelled -- OpenSRO keeps no quest status 8. So the 32-slot item fits a bag
+// modelled -- TrueSRO keeps no quest status 8. So the 32-slot item fits a bag
 // of at most 32 (32 + 13 + 32 = 77), and never the test server's 96.
 func bagExpansionAllowed(bag, slots int) bool {
 	size := bag + equipment.MaxEquipSlots

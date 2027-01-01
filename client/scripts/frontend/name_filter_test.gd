@@ -9,7 +9,7 @@ extends SceneTree
 ## test (f1) and the guild test (f3); the code -> character step (OURS:
 ## Windows-1252); the create screen's name rule and the guild prompt's.
 ##
-## With OPENSRO_NAMEFILTER_MEDIA=<Media.pk2> (or `-- --media=<Media.pk2>`) it
+## With TRUESRO_NAMEFILTER_MEDIA=<Media.pk2> (or `-- --media=<Media.pk2>`) it
 ## also prints a measurement on
 ## the player's own archive: the Language, the list sizes, and a few names'
 ## verdicts (never the words).
@@ -145,9 +145,9 @@ func _init() -> void:
 		print("FAILURES: %d" % _failures)
 	quit(0)
 
-## The measurement on a real Media.pk2 (only with OPENSRO_NAMEFILTER_MEDIA).
+## The measurement on a real Media.pk2 (only with TRUESRO_NAMEFILTER_MEDIA).
 func _measure() -> void:
-	var path := OS.get_environment("OPENSRO_NAMEFILTER_MEDIA")
+	var path := OS.get_environment("TRUESRO_NAMEFILTER_MEDIA")
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--media="):
 			path = a.substr(8)

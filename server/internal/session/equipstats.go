@@ -22,7 +22,7 @@ package session
 // them again, and PublishEquipItemParams (0x4e3760) runs the option
 // operations only when the item's own publication succeeds (READ, round 769's
 // review). PublishEquipItemParams also gates the whole item on
-// CheckEquipRequirements (0x4919e0); from round 877 OpenSRO does too: every
+// CheckEquipRequirements (0x4919e0); from round 877 TrueSRO does too: every
 // sum here reads the worn items through countedWorn (gearcount.go), which
 // leaves out an item whose level or mastery requirement failed when it was
 // last published. The set items' opt-level bonus
@@ -34,13 +34,13 @@ import (
 	"context"
 	"sync/atomic"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/buff"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/durability"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/magicopt"
+	"github.com/TrueSRO/TrueSRO/server/internal/buff"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/durability"
+	"github.com/TrueSRO/TrueSRO/server/internal/equipment"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/magicopt"
 )
 
 var magicOptions atomic.Pointer[magicopt.Table]

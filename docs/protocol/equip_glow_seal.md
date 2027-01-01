@@ -19,13 +19,13 @@ address given), **MEASURED** (the box's archives in `/opt/sro-files/client/`, co
   rows (round 783, `test_items_npc.md`). In this archive every one of them carries the
   description `SN_ITEM_LOCKED_TT_DESC`, "Locked Item". Not one of them has a row in any of the
   three tables the glow and the effects come from (MEASURED, §2). So the original client, given a
-  +12 locked sword, draws a plain sword: no glow and no seal effect. OpenSRO did the same.
+  +12 locked sword, draws a plain sword: no glow and no seal effect. TrueSRO did the same.
 - **The UNLOCKED twins (`..._11_A_RARE_ACTIVE`, "Unlocked Item") carry both** (MEASURED, §2):
   - a glow type, so a coloured glow from +3 up (+12: yellow to gold, `option_texture20.ddj`);
   - three Nova effect files from `itemrare.txt`, at every plus, +0 included;
   - the +8..+100 sparkle from `itemoptionefp.txt`.
 
-  OpenSRO draws all of it already, for the player and for other players (rounds 734-746), and on
+  TrueSRO draws all of it already, for the player and for other players (rounds 734-746), and on
   the crowd's ghosts (round 764). Round 786 checked this live (§5).
 - **Armour never glows and has no seal effect** (READ, §3). Only the weapon and the shield do. No
   armour piece, locked or unlocked, is in any of the three tables (MEASURED).
@@ -169,9 +169,9 @@ and `ITEM_EVENT_CH_SHIELD_11_A_RARE`), so they get nothing either.
 alpha-test flag; MEASURED): `option_texture20.ddj`, MODULATE2X then ADD, (1.000, 1.000, 0.000) to
 (1.000, 0.800, 0.000) over 1,000 ms each way, scroll (0, ∓0.005) a step.
 
-## 4. The plus on the wire (READ; OpenSRO checked)
+## 4. The plus on the wire (READ; TrueSRO checked)
 
-| Whose | Retail (READ) | OpenSRO (checked this round) |
+| Whose | Retail (READ) | TrueSRO (checked this round) |
 |---|---|---|
 | Another player on spawn, `0x3015` | `GlobalDataManager::FUN_009de2f0` (0x9de2f0): u8 inventory size, u8 count, then per item u32 RefItemID and, when the type word passes `!(w & 2) && (b & 0x1c) == 0xc && (b & 0x60) == 0x20` (equipment), **u8 plus**. The server writes OptLevel + the advanced elixir (`CInstanceItem::vslot_010` 0x42e230 mode 2). | The entity snapshot's pluses tail (round 735, OURS framing): `session/world.go` `appendPluses`, from `equippedItems` → `equipment.Equipped.EffectivePlus()` (OptLevel + AdvElixir). `TestEntityEnteredPlusesTail`, `TestResultsPlusesTail`, `TestEquippedItemsCarryEffectivePlus`. |
 | Another player's equip change, `0x3038` / `0x3039` | `FUN_008a9260` (0x8a9260): u32 uid, u8 slot, u32 RefItemID, u8 plus for equipment; `0x3039` (`FUN_008a9560`) has no plus. | Retail `0x3038`/`0x3039` to the observers (round 735, `session/equip_broadcast.go`). |
@@ -186,7 +186,7 @@ characters. **No server change was needed.**
 The render box, `/var/tmp/glow/live.sh` (the in-memory server from this tree; two clients):
 - **Main client (rendered):** a china_man at the Test Items spot (Jangan, 1070, 950). He gives
   himself the unlocked Nova set at +12 with the GM's `/give <id> 1 12` and puts it on through the
-  real equip messages (`OPENSRO_QA_EQUIP_BAG`, new, OURS, QA only).
+  real equip messages (`TRUESRO_QA_EQUIP_BAG`, new, OURS, QA only).
 - **Second client (headless):** another player beside him, in an unlocked blade +12 with the
   locked shield and armour +12.
 
@@ -221,7 +221,7 @@ glow but no particle. `EquipFx.driver_for` makes the particle driver with `vp.ad
 Real play goes Boot → Login → select → world through scene changes, so the root is ready long
 before. A server run dresses after its equipment reply, which is after `_ready`. INFERRED: real
 play did not hit this. Every offline QA render that dressed the player with particle rows did: for
-example `OPENSRO_QA_EQUIP` with a seal or +8 weapon, and possibly perf runs that used such an
+example `TRUESRO_QA_EQUIP` with a seal or +8 weapon, and possibly perf runs that used such an
 `--env` (round 746's "player's own Nova spear" row). Those runs measured no particles.
 
 A viewport in the tree that is not yet ready now takes the driver deferred.
@@ -250,9 +250,9 @@ effects on equipment".
 - **`vsroplus_lib.dll`.** The client folder holds this 13 MB DLL beside `sro_client.exe`. It names
   none of `itemoption`, `itemrare`, `glow`, `_ACTIVE`, `LOCKED` or `nova` in plain ASCII or UTF-16
   (MEASURED, `strings`), so it may be packed. Whether it changes how locked items are drawn on the
-  operator's own client is not READ. OpenSRO follows `sro_client.exe` and the archive.
+  operator's own client is not READ. TrueSRO follows `sro_client.exe` and the archive.
 - **The set effect** (`ITEM_SETITEM_ACTIVE`, §3): what sets `+0x1a1`/`+0x1a2` and which effect file
-  plays are not traced. OpenSRO does not play it.
+  plays are not traced. TrueSRO does not play it.
 - Still open from `weapon_glow.md` §8: the two compound parts `FUN_00a60a90` passes (OPEN 4), the
   glow gate `FUN_00c43780` (OPEN 6), three flag-word bits (OPEN 8), and the Options window's
   "Effect quality" (OPEN 11).

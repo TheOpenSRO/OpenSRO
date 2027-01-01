@@ -14,19 +14,19 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/account"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/ai"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/leveldata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/party"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/quest"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/skill"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/account"
+	"github.com/TrueSRO/TrueSRO/server/internal/ai"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/equipment"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/leveldata"
+	"github.com/TrueSRO/TrueSRO/server/internal/party"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/quest"
+	"github.com/TrueSRO/TrueSRO/server/internal/skill"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // The monster AI tick (round 537). The AI tests below run on a seeded rng,
@@ -844,7 +844,7 @@ func TestMonsterListWaitsForAPushInFlight(t *testing.T) {
 
 // spawnFixture is the client's own OpMonsterSpawned fixture
 // (client/scripts/net/combat_test.gd, SPAWN_FIXTURE; docs/protocol/
-// monster_ai.md, "OpenSRO's own monster protocol"): monster 31 "Mob" /
+// monster_ai.md, "TrueSRO's own monster protocol"): monster 31 "Mob" /
 // MOB_TEST (a fixture species) at (100, 0, -200), 100/100 HP, level 1,
 // rarity 0, heading pi/2 (f32 0x3fc90fdb, facing +z). The server's encoder
 // must produce it byte for byte.

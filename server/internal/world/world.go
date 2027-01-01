@@ -17,10 +17,10 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combine"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/navmesh"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/combine"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/navmesh"
 )
 
 // Position is a point in 3D space. Units are arbitrary at this stage — no
@@ -33,7 +33,7 @@ type Position struct {
 	Foot navmesh.Foot
 }
 
-// LifeState is the engine's life-state byte as OpenSRO keeps it: chardata[0],
+// LifeState is the engine's life-state byte as TrueSRO keeps it: chardata[0],
 // read through IGObj::GetLifeState (vtable +0xf8) and written only through
 // IGObj::SetLifeState (+0x1f0) -- docs/protocol/character_state.md, "The life
 // state, and the siege revive countdown (round 411)" through "Life-state 2 is
@@ -709,7 +709,7 @@ func (h *Hub) ZoneCandidates(zone string, sessionIDs []uint64, through uint64) [
 }
 
 // LastPassHold is how long the last mover pass held the write lock
-// (opensro_world_mover_lock_hold_seconds).
+// (truesro_world_mover_lock_hold_seconds).
 func (h *Hub) LastPassHold() time.Duration { return time.Duration(h.passHold.Load()) }
 
 // Count returns how many characters are in the world now, in any zone: the

@@ -4,8 +4,8 @@ import (
 	"context"
 	"strings"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/buff"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/buff"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
 )
 
 // rmut names the hidden buff, not the resurrection cast. Some skill

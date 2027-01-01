@@ -87,7 +87,7 @@ func WaveMobKind(ownerJob byte) int {
 // WaveLevel is FUN_0060c4b0 (s:0x60c4b0): one wave monster's level from the
 // trade scale index scale and the owner's level (the larger of his level and
 // FUN_0059e870(+0xa30), a list's highest byte +0x20 -- OPEN which list;
-// OpenSRO passes the character level for both): p = max(scale, 1), doubled
+// TrueSRO passes the character level for both): p = max(scale, 1), doubled
 // when rand() % 100 < 2; then max(level - 4, 16) - ftol(float32(rand() /
 // 32767.0) x -4.0) - 1 + p, i.e. max(level - 4, 16) - 1 + p + 0..3 (4 only at
 // rand() == 32767).

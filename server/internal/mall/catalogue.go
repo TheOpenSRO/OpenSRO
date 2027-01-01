@@ -1,6 +1,6 @@
 // Package mall is the item mall's server side (round 837): the catalogue
 // built from the player's own textdata, the purchase's checks and payment,
-// the silk history and OpenSRO's item chest.
+// the silk history and TrueSRO's item chest.
 //
 // The specs are docs/protocol/item_mall_wire.md (the wire and SR_GameServer's
 // purchase path), item_mall_data.md (the tables) and item_mall.md (the
@@ -60,7 +60,7 @@ func (it Item) Expendable() bool {
 }
 
 // Stackable reports an item one slot can hold several of. INFERRED: the
-// engine asks the item (vslot 0x4c, item_mall_wire_verify.md W5), OpenSRO's
+// engine asks the item (vslot 0x4c, item_mall_wire_verify.md W5), TrueSRO's
 // bag stacks by MaxStack.
 func (it Item) Stackable() bool { return it.MaxStack > 1 }
 

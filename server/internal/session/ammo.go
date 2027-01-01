@@ -41,7 +41,7 @@ package session
 //     European).
 //   - The reload's and the deletion's answer is the worn list and the bag list
 //     (sendWornList, the bag's list reply), not retail's 0xB034 forms.
-//   - OpenSRO takes a cast's HP/MP before its blows are resolved, so a cast
+//   - TrueSRO takes a cast's HP/MP before its blows are resolved, so a cast
 //     whose ammunition ran out between the gate and the spend has paid them;
 //     retail's EngageSkill would not have. The gate makes that a race between
 //     two of the caster's own casts.
@@ -51,12 +51,12 @@ import (
 	"encoding/binary"
 	"log/slog"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/equipment"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
 )
 
 // OpAmmoCount is retail's 0x3201: the worn ammunition's count after a spend,

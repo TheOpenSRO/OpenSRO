@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proxyproto"
+	"github.com/TrueSRO/TrueSRO/server/internal/proxyproto"
 )
 
 func TestFrontNamesTheProxiedClient901(t *testing.T) {

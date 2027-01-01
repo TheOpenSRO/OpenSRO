@@ -4,7 +4,7 @@ import (
 	"math"
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/reftable"
+	"github.com/TrueSRO/TrueSRO/server/internal/reftable"
 )
 
 // TestZonePlacesFromObjectStrings: an OBJECT event zone stands at the named

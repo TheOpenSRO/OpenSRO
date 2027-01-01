@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/leveldata"
+	"github.com/TrueSRO/TrueSRO/server/internal/leveldata"
 
 	_ "github.com/jackc/pgx/v5/stdlib" // driver registration ("pgx")
 )

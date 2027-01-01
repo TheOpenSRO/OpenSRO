@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
 )
 
 // The real drop tables were loadable, the engine's roll was implemented and

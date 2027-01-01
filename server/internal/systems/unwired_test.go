@@ -51,7 +51,7 @@ var parked = map[string]string{
 	// (efp left this list in round 619: cmd/efpcensus imports it.)
 	"environment": "parses environment.ifo; lighting is a client concern, kept here with the other format readers",
 
-	// Recovered rule sets with no system in OpenSRO to attach to. Each one
+	// Recovered rule sets with no system in TrueSRO to attach to. Each one
 	// says so in its own package doc; this is the index of them.
 	// "academy" left this map in round 865: session/academy.go imports it
 	// (the academy, with its store); "persistence" with it (the academy's
@@ -116,7 +116,7 @@ func unimportedInternalPackages(t *testing.T) []string {
 
 	var out []string
 	for _, p := range pkgs {
-		needle := "OpenSRO/server/internal/" + p + `"`
+		needle := "TrueSRO/server/internal/" + p + `"`
 		imported := false
 		for _, f := range files {
 			if f.pkg == p {

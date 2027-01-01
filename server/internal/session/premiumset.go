@@ -6,11 +6,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/buff"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/skilljob"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/timedjob"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/buff"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/skilljob"
+	"github.com/TrueSRO/TrueSRO/server/internal/timedjob"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // Round 1100: a premium comes and goes as one.

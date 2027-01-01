@@ -450,7 +450,7 @@ type ItemPercent struct {
 //	P  = trunc(Price x q2); percent = P x 100 / Price
 //
 // The engine reads the rows from the DB, whose CurStockAmount lags the
-// NPC's live stock until it is written back (when is OPEN); OpenSRO has no
+// NPC's live stock until it is written back (when is OPEN); TrueSRO has no
 // write-back and reads the live stock where the NPC keeps the entry (OURS).
 // Rows come in ID order (INFERRED: the unordered SELECT's clustered key).
 func (b *Board) Percents(npc int64) []ItemPercent {

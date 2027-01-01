@@ -13,7 +13,7 @@ package control
 import (
 	"encoding/json"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/events"
+	"github.com/TrueSRO/TrueSRO/server/internal/events"
 )
 
 // given reports whether a raw JSON field was sent with a value.

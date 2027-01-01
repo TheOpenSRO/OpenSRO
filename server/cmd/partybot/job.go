@@ -6,12 +6,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/jobs"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/npctalk"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/session"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/worldmap"
+	"github.com/TrueSRO/TrueSRO/server/internal/equipment"
+	"github.com/TrueSRO/TrueSRO/server/internal/jobs"
+	"github.com/TrueSRO/TrueSRO/server/internal/npctalk"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/session"
+	"github.com/TrueSRO/TrueSRO/server/internal/worldmap"
 )
 
 // jobOpts is -mode job (round 802): one character that joins a job at its

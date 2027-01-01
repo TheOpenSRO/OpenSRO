@@ -8,7 +8,7 @@ class_name WalkClock
 ## steps a mover"): the mover's step is speed x the frame's elapsed seconds
 ## (the global 0x0110f7fc), so a slow or stalled frame takes one longer step
 ## and the mover is where its time has it. The server's leg is a clock too
-## (world.Mover.At: Src + speed x the time since Start). OpenSRO's walk steps
+## (world.Mover.At: Src + speed x the time since Start). TrueSRO's walk steps
 ## in Godot's physics ticks (1/60 s each), and Godot runs at most
 ## max_physics_steps_per_frame (8) ticks a frame and drops the rest of a longer
 ## frame's time: a frame of 724 ms ran 6 ticks, the walk lost 0.6 s (30 units

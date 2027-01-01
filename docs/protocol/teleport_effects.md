@@ -45,7 +45,7 @@ section") carries **particle mods**, kind `0x30000`, and a placed map object pla
   | `+0x53` | u8 | non-zero: a rotation follows |
   | `+0x54` | 3 x f32 | the rotation's angles, x / y / z radians (only when `+0x53`) |
 
-  OpenSRO reads it as `BsrReader.ParticleMod` / `ParticleEntry` (`BsrReader.particle_mods`).
+  TrueSRO reads it as `BsrReader.ParticleMod` / `ParticleEntry` (`BsrReader.particle_mods`).
 - **Placing it.** `CRTModParticle::vslot_001` (`0xc77a20`) builds one effect per entry: mode 0 through
   `FUN_00c818c0` (the bone found by name, `FUN_00c2c820`; no bone, no effect), otherwise
   `FUN_00c81820` (the offset copied to the effect's `+0x94`). The descriptor lands at the effect's
@@ -172,7 +172,7 @@ files carry particle mods (11,600 entries), **1,300 of them an `ambient` set**; 
 characters' status sets (`status_bad_burn`, ...), action-type sets and `system_appear`. 19 files'
 mod sections do not parse.
 
-## What OpenSRO does (round 720)
+## What TrueSRO does (round 720)
 
 - `BsrReader` reads the particle mods; `ObjectLoader` keeps a placed object's `ambient` entries on
   its committed node (`AmbientParticles.META_ENTRIES`).
@@ -240,7 +240,7 @@ all of them. Busiest regions (unseasonal): 92/201 and 103/68 (21 hosts, 82 entri
 124/247 (8, 65); the towns: Constantinople 105/79 30 hosts / 51 entries, Jangan 97/168 26 / 40,
 Alexandria 90/48 11 / 19 and 91/49 5 / 13, Hotan 92/135 4 / 19.
 
-**What OpenSRO does** (`WorldAmbientFx`, World3D `_world_fx`): every placed object (and compound
+**What TrueSRO does** (`WorldAmbientFx`, World3D `_world_fx`): every placed object (and compound
 child) with ambient entries registers as it is placed, with its list; every 100 ms (OURS) the hosts
 the view reaches are range-tested as READ -- "the view reaches" being the object's own box (its
 meshes and its effects' cull boxes) against the frustum, since the `.o2` lists a big object in every

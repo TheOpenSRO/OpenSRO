@@ -10,7 +10,7 @@ listelenir. Makro o zaman karakterini oyunun içinde senin yerine oynar: **profi
 - Eylem penceresindeki **Makro** girişi de aynısını yapar.
 - Escape -> Sistem -> **Makro**.
 
-Pencerenin başlığı sunucunun adı ve ardından "Macro"dur, örneğin "OpenSRO Macro". Pencereyi
+Pencerenin başlığı sunucunun adı ve ardından "Macro"dur, örneğin "TrueSRO Macro". Pencereyi
 kapatmak makroyu durdurmaz.
 
 ## Makro penceresi

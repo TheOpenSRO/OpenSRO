@@ -6,7 +6,7 @@ and what changed. Labels: READ (from the retail binaries on the render box), MEA
 OURS, OPEN. The round's log entry is `docs/WORLD_ISSUES.md`, "Round 786 (part): Monsters appear
 on time, and attacks register promptly".
 
-## The view window: OpenSRO's is retail's (READ, re-read this round)
+## The view window: TrueSRO's is retail's (READ, re-read this round)
 
 `SR_GameServer.exe` (`/var/tmp/SR_GameServer.exe`, objdump `/var/tmp/gs_full.asm`):
 
@@ -17,7 +17,7 @@ on time, and attacks register promptly".
 | An object entering a block | `CMsgBlock` slot 2 0x534340 | for each neighbour (the list at block+0x10, loop 0x5343b8..0x534402) and then the block itself (0x534407..0x534419): `FUN_00533e70(1)` (the block's objects to a player: the group spawn) and `FUN_00533f70` (the object's 0x3015 to the block's players) |
 
 So a player holds the objects of the 3 x 3 blocks of 320 around its own: a monster comes into
-view 320 to 640 units ahead on the axis it walks (round 664 read the same). OpenSRO:
+view 320 to 640 units ahead on the axis it walks (round 664 read the same). TrueSRO:
 `combat.CellSpan` 320, `session.AOIRadius` 1.
 
 `sro_client.exe` has no rule of its own that holds an object back or drops one by distance:
@@ -26,7 +26,7 @@ the 0x3015 handler creates the object and runs its body reader at once (`FUN_008
 despawn) and the world reset (`FUN_009c2c20`); the draw tests the frustum and picks a mesh LOD
 by distance / **800.0** (double 0xd83080, re-read) but never skips an object for distance
 (round 664). Every spawned character fades in over **2.0 s** (float 0xd86ecc, re-read;
-`CIDecoAppear`, round 676) and out over **1.5 s** (0xd819ec). OpenSRO draws both
+`CIDecoAppear`, round 676) and out over **1.5 s** (0xd819ec). TrueSRO draws both
 (`AppearFade`). So the original also shows a monster first 320-640 units off, fading in:
 **the distance was never the bug.**
 
@@ -34,7 +34,7 @@ by distance / **800.0** (double 0xd83080, re-read) but never skips an object for
 
 Method: the server from this branch with the Mac mini's flags (`-full-map`, the six monster
 switches; 67,266 monsters alive) and the prod data, on the render box; a QA client against it in
-real time (`QA_SHOT_REALTIME=1`, Forward+, 1280x720, 144 fps cap) with `OPENSRO_QA_LATENCY=1`
+real time (`QA_SHOT_REALTIME=1`, Forward+, 1280x720, 144 fps cap) with `TRUESRO_QA_LATENCY=1`
 (`LatencyProbe`, below); and `partybot -mode latency` for the server alone. Scripts:
 `/var/tmp/latency/live.sh`, `ab.sh`, `mab.sh`; logs `/var/tmp/latency/run/<run>/`.
 
@@ -46,7 +46,7 @@ real time (`QA_SHOT_REALTIME=1`, Forward+, 1280x720, 144 fps cap) with `OPENSRO_
   tick (`AOITick`, 100 ms, OURS; retail answers the block change in the move itself). At 105
   units/s that is under 10 units of run. Not a cause.
 - **The AI tick at 67k monsters**, sleep on: p50 0.007-0.08 ms, p99 under 0.3 ms, max 0.3 ms
-  (`OPENSRO_AI_TICK_STATS`). The attack handler runs on the session's reader goroutine and
+  (`TRUESRO_AI_TICK_STATS`). The attack handler runs on the session's reader goroutine and
   answers at once (sub-millisecond request->result on loopback, partybot, 40 attacks; with 300
   more bots moving around the probe, `-crowd 300`: p50 0.8 ms, max 1.1 ms, the AI tick p50
   0.13-0.17 ms, max 0.65 ms); its locks (the AI's `noteStruck`, the AOI's) wait at most one such
@@ -112,18 +112,18 @@ real time (`QA_SHOT_REALTIME=1`, Forward+, 1280x720, 144 fps cap) with `OPENSRO_
 - **An attack's request->result** against the box's server: p50 50-51 ms before (114 of 140
   between 20 and 60 ms), p50 2 ms after (71 of 87 under 20 ms); what is left over 200 ms is the
   re-use delay's deferral (retail's).
-- **TCP_NODELAY** on the game socket (`NetClient.no_delay_wanted`, `OPENSRO_NAGLE=1` restores
+- **TCP_NODELAY** on the game socket (`NetClient.no_delay_wanted`, `TRUESRO_NAGLE=1` restores
   Nagle). OURS: neither retail binary sets it -- `sro_client.exe`'s six `setsockopt` calls
   (IAT 0xd80624, WS2_32 #21; at 0x4b0586, 0x4b2640, 0x4c0731, 0x4c077e, 0x4c0801, 0x4c352d) and
   `SR_GameServer.exe`'s three (IAT 0xad942c; 0x965665, 0x9679c0, 0x969c2d) are all level
   `SOL_SOCKET` 0xffff (`SO_LINGER` 0x80, `SO_REUSEADDR` 4, `SO_SNDBUF` 0x1001, and a buffer-size loop at 0x4c0770 halving its caller's option down to 0x5b4) --
   but retail sends one request for the whole action (0x7074; the server walks the player into
-  reach, round 256), so nothing of its waits behind an unanswered packet. OpenSRO's client sends
+  reach, round 256), so nothing of its waits behind an unanswered packet. TrueSRO's client sends
   two, so it turns Nagle off.
 
 ## The QA probe
 
-`OPENSRO_QA_LATENCY=1` (`scripts/world/latency_probe.gd`):
+`TRUESRO_QA_LATENCY=1` (`scripts/world/latency_probe.gd`):
 
 - `QA LAT mob <id> via push|list wait <ms> (<none|template|region|queue>) dist at recv <u> at
   body <u> at <clock> frame <n>`: a monster from the moment its list or push is dispatched to its
@@ -132,8 +132,8 @@ real time (`QA_SHOT_REALTIME=1`, Forward+, 1280x720, 144 fps cap) with `OPENSRO_
   reach, and the server's answer as dispatched.
 - `QA LAT build <id> us: render_sync .., height .., instance .., ...`: where a body's build time
   went.
-- A/B switches in one build: `OPENSRO_QA_DUPLICATE=1` (bodies by `duplicate()`),
-  `OPENSRO_QA_NO_RENDER_SYNC=1`, `OPENSRO_NAGLE=1`.
+- A/B switches in one build: `TRUESRO_QA_DUPLICATE=1` (bodies by `duplicate()`),
+  `TRUESRO_QA_NO_RENDER_SYNC=1`, `TRUESRO_NAGLE=1`.
 - `partybot -mode latency` (server only): `-walk` times the enters against the bot's own block
   crossings; `-attacks` times OpAttack request->result after the stop report, `-nodelay=false` with
   Nagle on.

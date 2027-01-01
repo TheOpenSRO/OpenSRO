@@ -105,7 +105,7 @@ class_name GachaWindow
 ##   - A refusal (any code) clears busy and is written to the log: retail
 ##     keeps only the code's low byte, shows nothing for these codes and stays
 ##     busy, which would leave the window unclosable.
-##   - OpenSRO's server sends no 0x3040 for the card: the card's change is
+##   - TrueSRO's server sends no 0x3040 for the card: the card's change is
 ##     seen in the bag list that follows the result (World3D), and the cell's
 ##     flash is played then.
 ##   - PLAY stays disabled from the result until the status line is redrawn

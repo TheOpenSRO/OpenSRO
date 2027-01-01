@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/leveldata"
+	"github.com/TrueSRO/TrueSRO/server/internal/leveldata"
 )
 
 // utf16le encodes a string as UTF-16LE with a BOM, the form the Media text

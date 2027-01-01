@@ -5,11 +5,11 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // Rearranging the bag: what dragging a stack from one slot onto another
@@ -64,7 +64,7 @@ func InventoryMoveHandler(chars character.Store, inv inventory.Store, items Item
 			return nil
 		}
 		// CGObjPC::StorageOperation's opening StopMove (s:0x50f620); this is
-		// the retail 0x7034 bag-move type on OpenSRO's own message.
+		// the retail 0x7034 bag-move type on TrueSRO's own message.
 		haltForStorageOperation(hub, sess)
 		fail := func(reason string) error {
 			return sess.Send(&proto.Packet{Opcode: OpInventoryMoveResult, Data: (&InventoryListResult{Error: reason}).Encode()})
@@ -90,7 +90,7 @@ func InventoryMoveHandler(chars character.Store, inv inventory.Store, items Item
 		// Round 834: no bag move during an accepted exchange -- retail's
 		// StorageOperation refuses op 0 at INTERACTMODE 2 with 0x1834
 		// (s:0x50f7cd); the offered items name their bag slots. This
-		// result carries a text, so the wording is OpenSRO's own.
+		// result carries a text, so the wording is TrueSRO's own.
 		if exchangeEstablished(characterID) {
 			return fail("you cannot move items during an exchange")
 		}

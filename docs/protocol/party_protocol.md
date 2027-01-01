@@ -62,7 +62,7 @@ to the clients (READ).**
   `0x416876`). A failed relay comes back on `0x3c01` (`gs:MsgHandler_3c01 0x4169d0`), which
   answers the original sender on `(opcode & 0x3fff) | 0x8000` with `[u8 2][u16 code]`.
 
-**For OpenSRO (INFERRED):** this split does not change what the client sees. OpenSRO has one server
+**For TrueSRO (INFERRED):** this split does not change what the client sees. TrueSRO has one server
 process, so it can hold the party list itself and send the same client messages. The ShardManager's
 decisions still matter, because they choose which reply codes the client gets. They are recorded
 under each flow below.
@@ -74,7 +74,7 @@ under each flow below.
   the ids in the `0xb060`/`0xb067` acks are all JIDs (READ: `gs:0x5bae80` stores slot 2 in the
   record, `gs:0x514560`/`0x5146d0` compare slot 2 with `party+0xc`, `gs:0x5bb460` sends slot 2 in
   the ack). Whether retail's JID is the account id or the character id is INFERRED to be the account
-  id, from the name. OpenSRO only needs one stable u32 per online character, used the same way in
+  id, from the name. TrueSRO only needs one stable u32 per online character, used the same way in
   every party message.
 - **An invite target is a world object id**, the id of the selected object. `0x7060`/`0x7062` send
   it, and the server resolves it through `GObjPC::IsWithinInteractionRange(pc, &id, 0x26)` (READ
@@ -170,7 +170,7 @@ One byte, chosen when the party is created, stored at `party+0x10`.
 | C->S | `0x7062` | invite into my party | u32 target world id | READ both: `c:0x81c8f0`; `gs:0x514560` |
 | S->C | `0xb062` | invite result (to the inviter, errors only) | u8 result; 2: u16 code | READ both: `c:Party_OnJoinResult 0x8800b0`; `gs:0x5145f1`, `0x5bea65`. **One `0x7062` refusal goes out on `0xb060` instead**: when posting the invitation fails (`Party_SendInvitation` code 2, `gs:0x5be33c`), the 0x062 handler replies `0xb060 [2][2]` (`gs:0x5146bb mov ecx,0xb060`). Range, type and availability failures use `0xb062` (`gs:0x51465e`). `server_handlers.tsv` already lists both. Retail behaviour, copied as is (review of round 709) |
 | S->C | `0x3080` | invitation (to the invitee) | u8 kind (2 = new party, 3 = existing party), u32 inviter world id, u8 flags | READ client `c:0x88aa60` (reads 1, 4, then 1 for kinds 2/3); server `gs:trs_wait_response::vslot_004 0x46c8e0` (kind `+0x28`, inviter `+0x2c`, then for kinds 2/3 the byte `+0x34`, `gs:0x46c986`/`0x46c9a3`). The flags reach `+0x34` READ: `gs:0x5be2a5`/`0x5be311` load them into `EDI`, and `gs:0x4ea0d0` stores `EDI` at `trs+0x34` for kinds 2, 3 and 7 (`gs:0x4ea150`). The kind-3 transaction also holds the party id at `+0x24`, not sent (review of round 709) |
-| C->S | `0x3080` | invitation answer | u8 answer; 1: u8 1; 2: u16 code (0x2c0c for kind 2, 0x2c17 for kind 3) | READ client `c:0x81cc30`/`0x81ce00` (yes), `c:0x81cd20`/`0x81cef0` (no), and the auto-decline in `c:0x88aa60`. `gs:trs_wait_response::vslot_002 0x46cb30` reads one u8. The bytes after it are unread by this GameServer (READ). A join accepts only on 1 (`0x5be39f`); a formation on any non-zero byte (`test bl,bl`, `0x5be41c`), the client's "no" included -- OpenSRO accepts only 1 for both (OURS, round 710; step 4 below) |
+| C->S | `0x3080` | invitation answer | u8 answer; 1: u8 1; 2: u16 code (0x2c0c for kind 2, 0x2c17 for kind 3) | READ client `c:0x81cc30`/`0x81ce00` (yes), `c:0x81cd20`/`0x81cef0` (no), and the auto-decline in `c:0x88aa60`. `gs:trs_wait_response::vslot_002 0x46cb30` reads one u8. The bytes after it are unread by this GameServer (READ). A join accepts only on 1 (`0x5be39f`); a formation on any non-zero byte (`test bl,bl`, `0x5be41c`), the client's "no" included -- TrueSRO accepts only 1 for both (OURS, round 710; step 4 below) |
 | S->C | `0xb067` | join ack (to the invitee / joiner) | u8 result; 1: u32 own JID; 2: u16 code (`0x2c10` = timeout is special-cased) | READ both: `c:0x880120` ("OnJoinPartyAck"); `gs:0x5be848`, `0x5be95f`, `0x5bea6f`, `0x5bfd01` |
 | S->C | `0x3065` | full party info (to a member who just joined) | u8 mask (`0xff`), u32 party id, [mask&1: u32 leader JID, u8 flags], [mask&2: u8 count, count x member record] | READ both: `gs:0x5bc650`; `c:0x883cc0`. The client reads the party id **before** testing the mask. The server writes it inside `mask&1`. They agree because the mask is always `0xff` |
 | S->C | `0x3864` | party event | u8 kind, then per kind (next table) | READ both: `c:UI_PARTY::FUN_00886b10`; `gs:0x5bb670`, `0x5bc210`, `0x5bc390`, `0x5bdbd0`, `0x5bf150` |
@@ -294,7 +294,7 @@ Writer `sm:FUN_0044f640`. Reader `c:FUN_008841f0`. Sizes READ on both sides, in 
    u8). A join (kind 3) accepts on `cmp bl,1; jne` (`0x5be39f`), but a formation (kind 2) accepts
    on `test bl,bl; jne` (`0x5be41c`). So with this GameServer any non-zero byte forms the party,
    the stock client's "no" (`[2][0x2c0c]`, `c:0x81cd9b`) included: READ, and a bug in this
-   private-server build or a 0 the client never sends. **OURS (round 710): OpenSRO accepts only 1,
+   private-server build or a 0 the client never sends. **OURS (round 710): TrueSRO accepts only 1,
    for both kinds** (`party.DecodeAnswer`).
 
    Any of these sends `0xb060 [2][code]` to the inviter and `0xb067 [2][code]` to the invitee
@@ -572,11 +572,11 @@ From `docs/protocol/error_codes.md` (client names); where the code is sent is RE
 | party-match join request, the ShardManager | 15 s, backstop | `sm:0x79b018` = 15.0, stored at `+0x2c` by `sm:0x4206f0`, ticked by `sm:0x421de0` (ms / 1000.0). Seconds, READ. Fires only when the leader's client sends nothing |
 | the requester's join progress bar | 10 s, display only | `c:0x7322e0`: 200 ms ticks, `elapsed / 10000.0` (`c:0xdb3720`); fills and closes itself. The result arrives separately as `0xb06d` |
 
-## Gap list: OpenSRO today
+## Gap list: TrueSRO today
 
-| area | OpenSRO | retail |
+| area | TrueSRO | retail |
 |---|---|---|
-| opcodes | `session/party.go` and `client/scripts/net/party.gd`: `0x0080`..`0x0089` (create, join, leave, member joined/left, info), all OURS | everything in the opcode table above. **None of OpenSRO's party messages is retail.** |
+| opcodes | `session/party.go` and `client/scripts/net/party.gd`: `0x0080`..`0x0089` (create, join, leave, member joined/left, info), all OURS | everything in the opcode table above. **None of TrueSRO's party messages is retail.** |
 | payloads | names as strings and 64-bit character ids; create/leave send the character name | JIDs (u32), world object ids, the masked member record |
 | invitation | none: `Join(partyID)` joins directly by party id | `0x7060`/`0x7062` -> `0x3080` box -> answer -> `0xb060`/`0xb062`/`0xb067` -> `0x3065`/`0x3864` |
 | party types | none: EXP is shared unconditionally, cap 8 (`party.go` MaxSize; `MaxSizeNotShared` unused) | flags byte: exp share (cap 8/4), item share, anyone may invite |
@@ -599,7 +599,7 @@ From `docs/protocol/error_codes.md` (client names); where the code is sent is RE
 | `party.md` / `recovered_names.tsv`, `Party_UserMatches` | "WHAT THOSE VALUES ARE IS NOT CLAIMED" | `AL` = `GetJobState`, `CL` = the match entry's purpose byte (`gs:0x5bf358`). The table is the person-to-purpose job rule |
 | `party.md`, `Party_PostRequest` kinds | "WHAT EACH KIND MEANS DOWNSTREAM IS NOT CLAIMED" | 0xa register, 0xb change, 0xc delete, 0xd list page (`sm:0x44ec50`'s switch and its four handlers) |
 | `party.md`, "Whether the exp-sharing flag can change after creation" | open | No message changes it, in any of the three binaries (this page, "Party flags") |
-| `party.md`, size section | "OpenSRO's parties share experience unconditionally ... MaxSizeNotShared is recorded for completeness" | Still true of the code. The user wants the real party types, so the 4/8 split becomes live |
+| `party.md`, size section | "TrueSRO's parties share experience unconditionally ... MaxSizeNotShared is recorded for completeness" | Still true of the code. The user wants the real party types, so the 4/8 split becomes live |
 | `recovered_names.tsv` | `FUN_00514530` (index 0x061), `GObjPC_HandlePartyMsg_06b`/`_06c`/`_06d`, `FUN_00514900`, `FUN_0081cad0` | Proposed: `Party_HandleLeave_061`, `PartyMatch_HandleDeleteEntry_06b`, `PartyMatch_HandleListPage_06c`, `PartyMatch_HandleJoinRequest_06d`, `PartyMatch_HandleJoinAnswer_06e`, `SendPartyLeave_061`; client `FUN_00880010` -> `Party_OnCreateResult` (its own log string "OnCreatePartyAck"), `FUN_00880120` -> `Party_OnJoinPartyAck` ("OnJoinPartyAck"), `FUN_00883cc0` -> `Party_OnPartyInfo_3065`, `FUN_00883620` -> `Party_ReadMemberRecord`, `gs:FUN_00470ba0` -> `Party_WriteMemberRecord`, `FUN_008841f0` -> `PartyMatch_OnListPage`, `FUN_008847d0` -> `PartyMatch_OnJoinResult`, `FUN_00884660` -> `PartyMatch_OnJoinRequest_706d` |
 | `client_senders.tsv` | lacks `0x306e` and the party `0x3080` answers | add `0x306e CIFPartyMatchReqJoin::FUN_0081d210`; `0x3080` `FUN_0081cc30`/`0081cd20`/`0081ce00`/`0081cef0` |
 | `handler_payloads.tsv` | `0x069`/`0x06a` "expansion NOT confirmed -- dropped"; `0x06b`/`0x06c` client-only | `0x069`/`0x06a`: u32, u32, u8, u8, u8, u8, str (exact, `gs:0x5c2e10` vs `c:0x823c20`). `0x06b`: u32. `0x06c`: u8. `0x06e`: u32, u32, u8 (exact). `0x061`: empty (exact) |
@@ -626,7 +626,7 @@ are READ in `party_gui.md` §3. What is left:
 5. **How the client links a party member (JID) to a world object** for selection, distance and the
    portrait. The client looks members up **by name** for click-to-select (`party_gui.md` §7,
    `c:0x9c3640`) and by id for buffs (`c:0x9c35e0`); which id space that second lookup uses
-   against OpenSRO's spawns is for lane C3 to settle.
+   against TrueSRO's spawns is for lane C3 to settle.
 6. **Handler 0x06f's sender** (no client sender exists; harmless to leave unimplemented).
 7. **Logout and server migration**: the client shows reasons 1 and 3; the GameServer paths that
    send them were not read (`party_rules.md` reads the call sites as world exits, INFERRED).
@@ -702,20 +702,20 @@ u8 one included; for gold `UIIT_MSG_PARTYGET_GOLD` "[%d]gold is distributed to [
 GameServer never sends the gold form (round 712's review) and never sends it to the recipient, so
 only the member form is reached.
 
-### OpenSRO (round 716)
+### TrueSRO (round 716)
 
-- `server/internal/charmsg`: the 0x3056 and 0x304E kind 1 codecs. Flags are always 0: OpenSRO has
+- `server/internal/charmsg`: the 0x3056 and 0x304E kind 1 codecs. Flags are always 0: TrueSRO has
   no training camp (READ rule, OURS state).
 - Every receiver of a kill share, the killer included, is sent 0x3056 with its award (clamped only
   from a starting level of 110), its skill EXP and, after a level-up, its stat points
   (`session/rewardnotice.go`). Last, as the original: a non-killer gets its OpLevelUp first
   (`distributeKill`); the killer gets OpAttackResult, then OpLevelUp, then 0x3056 (the attack
-  path). OpenSRO's level-up announcement is its own OpLevelUp (0x0067), not 0x3054.
+  path). TrueSRO's level-up announcement is its own OpLevelUp (0x0067), not 0x3054.
   OpAttackResult's own EXP tail (round 639) stays on the wire for older clients; the client prints
   from 0x3056 now.
 - Every gold pick-up sends 0x304E kind 1 as the table above: every credited share of a split,
   the picker's included, shown; a solo picker unshown. A share that failed to credit is not told.
-  The picker's own line still comes from OpenSRO's pick-up reply, with the share (the original's
+  The picker's own line still comes from TrueSRO's pick-up reply, with the share (the original's
   `0xB034` u32 is OPEN, above).
 - The client decodes all three (`net/reward_notice.gd`, `PartyNet.decode_item_notice`) and prints
   the lines above. **OURS:** it takes 0x3056's stat-point u16 and 0x3068's class from the bytes
@@ -723,7 +723,7 @@ only the member form is reached.
   and it refreshes the EXP gauge and purse from the server's stats rather than advancing them itself
   (one coalesced request a frame). The gold line's base is seeded by the first stats reply and then
   moved by 0x304E and by stats replies this client asked for, never by an unprompted push (OURS:
-  OpenSRO's shop, trade and storage still change gold without a 0x304E).
+  TrueSRO's shop, trade and storage still change gold without a 0x304E).
 - **Not built:** the gain floated from the source object (`+0x759`/`+0x75a`), the death penalty's
   negative 0x3056 (the death path still uses its own refresh), and 0x304E's other kinds.
 
@@ -735,19 +735,19 @@ hard rules require. **OURS** marks this plan's own choices.
 
 ### Ground rules for every lane (OURS)
 
-- **Retail opcodes and layouts, on OpenSRO's game connection.**
+- **Retail opcodes and layouts, on TrueSRO's game connection.**
   - Round 708 put the first retail opcodes (`0x3017`/`0x3019`/`0x3018`) on that connection beside
-    OpenSRO's own; the party moves the same way.
-  - OpenSRO's `0x0080`..`0x0089` party messages and the debug party panel are retired, not kept
+    TrueSRO's own; the party moves the same way.
+  - TrueSRO's `0x0080`..`0x0089` party messages and the debug party panel are retired, not kept
     beside the retail ones (`feedback_match_retail_opcodes`).
-  - Party chat moves when chat does. It stays on `ChatParty` over OpenSRO's current chat messages,
+  - Party chat moves when chat does. It stays on `ChatParty` over TrueSRO's current chat messages,
     with the original's delivery rule: members only; the sender gets the line back and its client
     drops it.
 - **Ids.**
   - The member id on the wire is a u32 JID: one stable value per online character, the same in
     every party message.
   - The invite target is the u32 world id of the player the client selected.
-  - OpenSRO's players are still spawned with OpenSRO's own messages and carry 64-bit character
+  - TrueSRO's players are still spawned with TrueSRO's own messages and carry 64-bit character
     ids. So lane S1 fixes one u32 per online character, used both as the JID and as the id the
     client selects a player by (OURS, recorded in S1's round).
   - NPCs keep their own range from `npcspawn.UIDBase`.
@@ -775,7 +775,7 @@ hard rules require. **OURS** marks this plan's own choices.
 | **S1 server core** | `server/internal/party/` (rewritten: flags byte, cap 8/4 by bit 0, leader at index 0, join order, dissolve at two, leader passing, job table, state byte), `party/wire.go` (codecs), `session/party.go` (rewritten), `session/chat.go` (party delivery), `cmd/server/main.go` wiring, new `server/cmd/partybot` | `0x7060`/`0xb060`; `0x7062`/`0xb062`, including the `0xb060 [2][2]` quirk; `0x3080` both ways, with the 30 s timeout and `0x2c10`; `0xb067`; `0x3065`; `0x3864` kinds 1/2/3/6/9. Kind 6 member updates carry level, HP/MP tenths (sent only when a tenth changes), position, guild, masteries and name/model. `0x7061`; `0x7063`. The create ladder (level 5, 600 range, PC target, `CheckTargetAvailable`), the invite ladder and the job rule `0x2c23`. Party chat to members with the sender echoed | Go: golden bytes for every message; the ladder refusal codes in the engine's order; dissolve at two; leader succession; cap 4 vs 8; the job table. Live (QA client + partybot): two characters form a party by invite; a third is refused for the cap or the job; kick and leave send the right reasons; party chat reaches members only | none (first) |
 | **S2 sharing and party monsters** | `session/combat.go` (the kill distribution only), `leveldata` (the formulas), `rates` (the additive bonus), `session/grounditem.go` and `grounditem` (round robin, gold split, `0x3068`), `session/nestkill.go`, `cmd/server/nest.go` (arming), `combat` (party-monster factors) | The kill distributor: groups, kill credit, damage share. The exp-share split by level with the 10 %/20 % bonus and the 70 % damping; the free-for-all 3 %; the party-monster halving. SP alongside EXP; the rate bonus (≥ 1.01, additive, SP too); float32 rounding. Item round robin with the `EBX` fallback; the full-inventory refusal `0x18da`; the gold split; `0x3068` with 8-byte gold (OURS). Arming from the share count, and the `PARTYMONSTER_SPAWN` gate for instance worlds. Party monsters: HP ×10 (already done), EXP/SP ×7.5 and the rank factors, attack value ×1.2 | Go: `party_rules.md`'s worked examples as table tests; the round robin with a dead, other-world or distant last candidate; the gold remainder; arming only from exp-share kills. Live: two characters in an exp-share party kill a nest monster and both gain their split; a free-for-all party does not arm | S1 (party flags and members). The slot-332 EXP base stays OPEN: keep today's base and say so |
 | **S3 party matching** | new `server/internal/party/match.go` (listings, counter numbers that skip 0, 23-entry pages, the requester's own entry first), new `session/partymatch.go` | `0x7069`/`0xb069`, `0x706a`/`0xb06a`, `0x706b`/`0xb06b`, `0x706c`/`0xb06c`, `0x706d` both ways, `0x306e`, `0xb06d`. The register ladder: `0x2c1b`, `0x2c20`, `0x2c1d`, `0x2c08`, level 5; `0x2c26` is left out while `+0x13` is OPEN. **Round 713:** that list is the ShardManager's half; the GameServer's `CheckCanCreateForMatch` (`gs:0x514170`) runs first: `0x2c09`, `0x2c26`, level 5, `0x2c24`, then `0x2c0a` (no party) or `0x2c1d` (in a party), `0x2c28`; then the purpose rule `0x2c23` (`gs:0x5bf2a0` kind `0xa`). The join ladder, in order: `0x2c18`, `0x2c25`, `0x2c1c`, `0x2c13`/`0x2c14`, `0x2c23` twice, `0x2c1e`, `0x2c1f`, `0x2c0e`. The 15 s backstop; the leader's answer; forming a party from a party-less listing with its flags; the listing following a new leader and vanishing with its party | Go: golden bytes; paging at 23 with the requester's entry first; every refusal; the 15 s backstop gives answer 2. Live: one character lists, the other pages, requests and is accepted; a request outside the level range is refused `0x2c1e` | S1 (party hub API, codecs) |
-| **C1 client net and party window** | `client/scripts/net/party.gd` (retail codecs and handlers); `net/net_client.gd` (handler registration, signals); the party pane in `ui/hud/hud_main_popup.gd`; a new settings dialog script; the invitation popup; the `CIFCheckBox` and CIFSubFrame-text builders it needs in `ui/ui_builder.gd`. Retires World3D's debug party panel and `OPENSRO_QA_PARTY`, replaced by a retail-path QA hook | `party_gui.md` §1, §1b, §2, §6. The caption with the anyone-invite suffix; the type line and its colours. The leader row and seven rows: race from the model id, guild, HP/MP tenths, the Banish/Leave rule. The Invite/Set/Party match enable rules and the pet-to-owner invite; Dismiss = leave; the kick by row + 1. The settings block that the next create sends. The invitation popup, with the spawned-inviter rule and the auto-decline option. Refusals go to the system message window, type 4 | GD tests on the same golden fixtures as S1; window state tests. Live, with S1: the user's screenshots 01, 05 and 12 reproduced at the same layout | S1's codecs and fixtures (can start in parallel from this page; merges after S1) |
+| **C1 client net and party window** | `client/scripts/net/party.gd` (retail codecs and handlers); `net/net_client.gd` (handler registration, signals); the party pane in `ui/hud/hud_main_popup.gd`; a new settings dialog script; the invitation popup; the `CIFCheckBox` and CIFSubFrame-text builders it needs in `ui/ui_builder.gd`. Retires World3D's debug party panel and `TRUESRO_QA_PARTY`, replaced by a retail-path QA hook | `party_gui.md` §1, §1b, §2, §6. The caption with the anyone-invite suffix; the type line and its colours. The leader row and seven rows: race from the model id, guild, HP/MP tenths, the Banish/Leave rule. The Invite/Set/Party match enable rules and the pet-to-owner invite; Dismiss = leave; the kick by row + 1. The settings block that the next create sends. The invitation popup, with the spawned-inviter rule and the auto-decline option. Refusals go to the system message window, type 4 | GD tests on the same golden fixtures as S1; window state tests. Live, with S1: the user's screenshots 01, 05 and 12 reproduced at the same layout | S1's codecs and fixtures (can start in parallel from this page; merges after S1) |
 | **C2 party matching windows** | a new matching-window script (`GDR_PARTY_MATCH`); the register/modify, auto-match and delete-confirm dialogs; the leader's join popup; the join progress window; `net/party_match.gd` (OURS file split, registered from `net_client.gd`) | `party_gui.md` §3, §4, §5. 12 rows; the own entry pinned in light blue; the gold selection bar; Race and Purpose **as text** (user decision); level boxes 1..110. Client-side Search; the 2 s Refresh cooldown; the page spin; the enable rules; the job restriction on the objective radio; default titles. Auto match (client-side, up to 10). The popup's 10 s auto-answer 2 and the 10 s bar | GD tests: list fill, the search filter, the enable rules, the popup's timeout answer. Live, with S3: screenshots 02/06/07 (as text), 08 and 09 reproduced | S3 for live tests; C1 for the shared net registration |
 | **C3 HUD member boxes** | a new `ui/hud/hud_quick_party.gd` (`CIFQuickPartyWnd`); `hud_player_info.gd` (the yellow self-select glow and the leader flag); `ui/keymap.gd` (Ctrl+2..8); the target hand-off in World3D | `party_gui.md` §7. Slots at 4,137 with the column wrap. The 3D portraits (the PMI's constants). The five-step faraway overlay (exp-share only). HP/MP tenths and the caution effects. The leader flag and two mastery icons. Buffs only for spawned members. The teal select glow following the world target; click-to-select by name. The lock and drag reorder, shown above two members | GD tests: the overlay step by distance; the glow follows the target. Live: screenshots 03, 04, 10 and 11 reproduced. Perf gate | C1 (party state in the client) |
 

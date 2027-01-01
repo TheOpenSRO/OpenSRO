@@ -5,8 +5,8 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/timedjob"
+	"github.com/TrueSRO/TrueSRO/server/internal/equipment"
+	"github.com/TrueSRO/TrueSRO/server/internal/timedjob"
 )
 
 // Round 864 follow-up (OURS, a repair): before v0.1.634 a premium's UIL1

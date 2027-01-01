@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/skilljob"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/timedjob"
+	"github.com/TrueSRO/TrueSRO/server/internal/skilljob"
+	"github.com/TrueSRO/TrueSRO/server/internal/timedjob"
 )
 
 // SeedQAJobs (round 864 follow-up, OURS, a QA tool) puts rows into an

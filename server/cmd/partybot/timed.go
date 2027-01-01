@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/session"
+	"github.com/TrueSRO/TrueSRO/server/internal/session"
 )
 
 // Round 842 (QA aids): -gm-timed runs GM lines at set times after the bot

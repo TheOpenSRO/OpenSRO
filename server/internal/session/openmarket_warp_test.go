@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // A warp ends an open market search, as the original's cleanup does

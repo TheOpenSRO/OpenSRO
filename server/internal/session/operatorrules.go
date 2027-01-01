@@ -22,7 +22,7 @@ package session
 //   - a skill's learn: the learn reply 0xB0A1 shows a refusal under category
 //     5 (NetProcessInInterface::AddLearnedSkill, FUN_00778190(5, code)), and
 //     that table words three codes only: 0x3403 strength, 0x3404 intellect,
-//     0x340a skill points (c:0x7b9b71). None fits, so OURS: OpenSRO's learn
+//     0x340a skill points (c:0x7b9b71). None fits, so OURS: TrueSRO's learn
 //     reply carries the refusal's reason and a service line says it.
 //   - an item's use: the use-item reply 0xB04C, category 1
 //     (Item_OnUseItemResult, c:0x87b687 push 1), 0x183e
@@ -40,7 +40,7 @@ package session
 //     line), "the job item cannot be worn" -- the code the engine already
 //     answers for a suit above the job level (jobsuit.go).
 //
-// The skill and item answers are their keys on OpenSRO's wire (the reply's
+// The skill and item answers are their keys on TrueSRO's wire (the reply's
 // Error, which the client resolves through its own text table), with the
 // code where the reply has one.
 //
@@ -73,14 +73,14 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/device"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/events"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/jobs"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/pcspawn"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/device"
+	"github.com/TrueSRO/TrueSRO/server/internal/events"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/jobs"
+	"github.com/TrueSRO/TrueSRO/server/internal/pcspawn"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/settings"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // The event feed's codes for round 913's rules.

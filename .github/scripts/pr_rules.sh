@@ -42,7 +42,7 @@ if [ "${PR_OUTSIDE:-false}" = true ]; then
   while IFS=$'\t' read -r s name email; do
     who="$(tr '[:upper:]' '[:lower:]' <<< "$name $email")"
     case "$who" in
-      opensro\ * | *@opensro.org | *'[bot]'*)
+      truesro\ * | opensro\ * | *@opensro.org | *@truesro.com | *@truesro.org | *'[bot]'*)
         err "$s has \"$name <$email>\" as its author, not ${PR_AUTHOR:-you}. Commit under your own name; CONTRIBUTING.md, \"Your name on your work\", has the commands" ;;
     esac
   done < <(git log --no-merges --format='%h%x09%an%x09%ae' "$base..$head")

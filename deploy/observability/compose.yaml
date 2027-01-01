@@ -1,9 +1,9 @@
-# OpenSRO observability stack (round 858): Prometheus (metrics), Loki (logs)
+# TrueSRO observability stack (round 858): Prometheus (metrics), Loki (logs)
 # and Grafana (dashboards) on the monitoring container, CT 111 at
 # 192.168.10.86 on the Proxmox host 192.168.10.100. The prod server's host
 # runs Grafana Alloy (alloy/config.alloy), which pushes logs to Loki and
 # remote-writes metrics to Prometheus. See README.md.
-name: opensro-observability
+name: truesro-observability
 
 services:
   prometheus:

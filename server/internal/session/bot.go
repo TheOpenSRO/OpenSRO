@@ -9,13 +9,13 @@ import (
 	"sync"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/bot"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gm"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/metrics"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/bot"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/gm"
+	"github.com/TrueSRO/TrueSRO/server/internal/metrics"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/settings"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // OpBotHello is a client's declaration that a bot plays its session (round
@@ -108,7 +108,7 @@ func LiveBotRules() BotRules {
 }
 
 // BotSessions is the table of sessions whose bot state is on (round 907):
-// what the per-address limit counts, opensro_bots_online reads and /bots
+// what the per-address limit counts, truesro_bots_online reads and /bots
 // lists from. A session enters when a hello with state 1 is accepted and
 // leaves with a hello of state 0, a refused hello, or its end (Release, from
 // the gateway's OnDisconnect).
@@ -222,7 +222,7 @@ func (b *BotSessions) Count() int {
 }
 
 // ByKind counts the sessions whose bot state is on by kind name, every kind
-// present (0 for none), for opensro_bots_online.
+// present (0 for none), for truesro_bots_online.
 func (b *BotSessions) ByKind() map[string]int {
 	out := make(map[string]int, len(bot.Kinds))
 	for _, k := range bot.Kinds {
@@ -241,7 +241,7 @@ func (b *BotSessions) ByKind() map[string]int {
 
 // BotHelloHandler answers OpBotHello (round 907, OURS). A hello that can be
 // read is decided by bots under rules() (nil: LiveBotRules), counted
-// (opensro_bot_hellos_total) and answered with one OpBotAnswer carrying the
+// (truesro_bot_hellos_total) and answered with one OpBotAnswer carrying the
 // verdict and the policy now. Refused before the login, the answer is sent
 // and the session marked: its next frame is read and dropped and the
 // connection closed (BotRefusedGuard, first in the chain; this handler does

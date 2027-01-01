@@ -4,9 +4,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/academy"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/guild"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/trade"
+	"github.com/TrueSRO/TrueSRO/server/internal/academy"
+	"github.com/TrueSRO/TrueSRO/server/internal/guild"
+	"github.com/TrueSRO/TrueSRO/server/internal/trade"
 )
 
 // One open question a player (round 1142). The invitations -- exchange,

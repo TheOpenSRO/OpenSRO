@@ -8,15 +8,15 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/charlock"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/session"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/charlock"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/session"
 )
 
 // TestRetailAgentHonoursThePin: the original client has no PIN window, so on
 // an account with a PIN its list still works and its delete is refused, as
-// on OpenSRO's own connection (round 788 merge: main.go hands the agent the
+// on TrueSRO's own connection (round 788 merge: main.go hands the agent the
 // lobby behind session.CharacterLockGate; docs/protocol/pin.md).
 func TestRetailAgentHonoursThePin(t *testing.T) {
 	svc := &charlock.Service{Store: charlock.NewMemStore()}

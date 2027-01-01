@@ -5,7 +5,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/wiretext"
+	"github.com/TrueSRO/TrueSRO/server/internal/wiretext"
 )
 
 // Round 865 stage 2: the academy's wire, docs/protocol/academy.md sections
@@ -339,7 +339,7 @@ const (
 // both in front, as it does for a party's 0x706d, m:0x422230), then what
 // the game server wrote: the entry, the requester's key again, its level,
 // max level, body and name. MEASURED: the two keys are the same value, the
-// requester's account id; OpenSRO puts party.JIDOf's value there, as its
+// requester's account id; TrueSRO puts party.JIDOf's value there, as its
 // party matching does.
 type MatchJoinAsk struct {
 	JobID     uint32

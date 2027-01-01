@@ -18,7 +18,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
+	"github.com/TrueSRO/TrueSRO/server/internal/settings"
 )
 
 // routeGroup is one optional group: its name, the mux patterns it serves
@@ -280,9 +280,9 @@ func rulesCapability(set settings.Settings, now time.Time) RulesCapability {
 
 // LoginCapability is GET /v1/capabilities' "login" (round 936): the live
 // server name (the setting server_name), and whether the login asks an
-// image code (captcha). OpenSRO has none: the retail gateway skips the
+// image code (captcha). TrueSRO has none: the retail gateway skips the
 // image step (docs/protocol/opcodes/gateway.md, "IBUV skipped") and
-// OpenSRO's own login has no such step, so there is no setting for one.
+// TrueSRO's own login has no such step, so there is no setting for one.
 type LoginCapability struct {
 	ServerName string `json:"server_name"`
 	Captcha    bool   `json:"captcha"`

@@ -14,7 +14,7 @@ package session
 // 0x4c0d; guild level < 4 0x4c4a (FUN_005d0e80, the byte the level-up handler
 // caps at 5); not the master 0x4c1e (0x5d0f50); a crest already 0x4c4e /
 // none 0x4c4f. A union's (0x5c7710 / 0x5c77d0): level < 5 0x4c4a, not the
-// master 0x4c1e, no union 0x4c2f -- OpenSRO forms no unions, so a union crest
+// master 0x4c1e, no union 0x4c2f -- TrueSRO forms no unions, so a union crest
 // is always refused there. The client shows the item result's refusals
 // through category 1 (Item_OnUseItemResult c:0x87b689 -> 0x778190(1, code)),
 // which has no row for any of these: retail shows nothing. OURS: the reply's
@@ -25,7 +25,7 @@ package session
 // name, u32 rev} (0x5cc330 -> 0x5c4350); the client downloads the .crb from
 // the FTP host in Media.pk2's type.txt. OURS: the store keeps the bytes and
 // the client asks this server for them (OpCrestGet / OpCrestData) -- an FTP
-// server is not OpenSRO's to run.
+// server is not TrueSRO's to run.
 
 import (
 	"context"
@@ -33,12 +33,12 @@ import (
 	"errors"
 	"log/slog"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/guild"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/guild"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 const (

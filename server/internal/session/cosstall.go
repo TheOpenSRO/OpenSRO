@@ -3,7 +3,7 @@ package session
 import (
 	"math"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // A COS that gets nowhere (round 1056, READ SR_GameServer.exe;

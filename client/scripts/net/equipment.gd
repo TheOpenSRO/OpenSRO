@@ -172,8 +172,8 @@ static func decode_result(data: PackedByteArray) -> Result:
 ## (CInstanceItem::vslot_010 mode 2, 0x42e230). The 0x3038 handler ignores
 ## its slot byte (overwritten by the RefItemID; the slot comes from the item's
 ## type); the 0x3039 handler clears the message's slot (FUN_009daf70(slot,
-## 0, 0, 0)), so OpenSRO's client keys both by the slot byte, which for 0x3038
-## is the same equip slot. OpenSRO also sends a 0x3038 when a GM changes a
+## 0, 0, 0)), so TrueSRO's client keys both by the slot byte, which for 0x3038
+## is the same equip slot. TrueSRO also sends a 0x3038 when a GM changes a
 ## worn item's plus (OURS).
 const OP_EQUIP_BROADCAST := 0x3038   # server -> client
 const OP_UNEQUIP_BROADCAST := 0x3039 # server -> client
@@ -192,7 +192,7 @@ class Broadcast:
 	var own_ref: int = 0
 
 ## Decodes either broadcast; null when cut short. Retail's client reads the
-## plus byte when the item's type word says equipment; OpenSRO's server writes
+## plus byte when the item's type word says equipment; TrueSRO's server writes
 ## it by the same rule, so its presence is read from the length here.
 static func decode_broadcast(data: PackedByteArray) -> Broadcast:
 	if data.size() < 9:

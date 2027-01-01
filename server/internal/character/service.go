@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
+	"github.com/TrueSRO/TrueSRO/server/internal/txn"
 )
 
 // ServiceStore keeps what the private-server service scrolls (round 838,

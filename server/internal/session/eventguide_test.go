@@ -4,9 +4,9 @@ import (
 	"bytes"
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/npctalk"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/quest"
+	"github.com/TrueSRO/TrueSRO/server/internal/npctalk"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/quest"
 )
 
 // Round 1157: the pages of the new player's guide are kept per character and

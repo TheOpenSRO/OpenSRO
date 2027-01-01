@@ -142,7 +142,7 @@ so. If the user still wants the deselect, it is their decision to make against t
   player block's own caution also gates on `+0x12` (`0x7b8265..0x7b826e`).
 
   Cost to find: four lookups. "Could not be read" was not true.
-- **Effect:** every OpenSRO player sees the low-HP/MP blink on party boxes. A retail player who
+- **Effect:** every TrueSRO player sees the low-HP/MP blink on party boxes. A retail player who
   never opened the Game options never does.
 - **Fix:**
   - set `hp_caution := false` and `mp_caution := false`, and keep `show_buffs := true`;
@@ -196,7 +196,7 @@ so. If the user still wants the deselect, it is their decision to make against t
 - **Where:** the box, not the repo.
   - `ps` at review time showed PIDs `153836` and `165564`. Both are
     `/var/tmp/c3/bin/GodotC3 --headless … World3D.tscn`, user `ghidra`, PPID 1, with
-    `OPENSRO_QA_CHARACTER=Bram` and cwd `/opt/opensro-client-c3`.
+    `TRUESRO_QA_CHARACTER=Bram` and cwd `/opt/opensro-client-c3`.
   - They started at 06:17:16 and 06:22:45 (runs A2 and A3's second clients). They were still
     alive about 35 minutes later at 1.7 GB RSS each, about 6 % CPU each, and still appending to
     `/var/tmp/c3/liveA/second.log`.
@@ -353,7 +353,7 @@ so. If the user still wants the deselect, it is their decision to make against t
   - `0x77f230` calls `0x78f5f0(edi)` unconditionally after `0x9c3640` (`0x77f2fa..0x77f30e`).
     For an unspawned member, retail therefore sends `0x7045` with id 0, and the server refuses it.
   - The slot click `0x6d8500` sends only when found.
-  - OpenSRO's selection is local (round 622's design, not this lane's), so nothing is sent either
+  - TrueSRO's selection is local (round 622's design, not this lane's), so nothing is sent either
     way.
 - **Fix:** none needed in this round. Note it in `party_gui.md` §7's Ctrl line, for the day
   selection goes through `0x7045`/`0xB045`.
@@ -387,7 +387,7 @@ so. If the user still wants the deselect, it is their decision to make against t
 - **Leader flag on a slot** (`0x6d7db0`): manager `+0x14 ==` the slot's JID.
 - **Player block** (`0x7b7cae..0x7b7cd6`): glow iff the target window's id (`0x778140` → window
   0x10 → `0x698bd0`) is the player's own (`0xeef5e8`). This is the same as the lane's
-  `_selected_character == own` in every path OpenSRO has. The leader flag is
+  `_selected_character == own` in every path TrueSRO has. The leader flag is
   `Show(0x987080())`, manager `+0x0d`, at `0x7b81ba..0x7b81d9`.
 - **Ctrl+1..8** (`0x77f230`): `'1'` → `0x78f5f0(player+0xf8)`, which really selects yourself.
   Otherwise slot `key − 0x32` (`0x6da850`). `keymap.gd`'s mapping

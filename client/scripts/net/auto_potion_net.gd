@@ -7,7 +7,7 @@ class_name AutoPotionNet
 ## READ: retail's Confirm sends 0x7158 {u8 2, u16 HP, u16 MP, u16 abnormal,
 ## u8 delay} (CAutoPotion::Send 0x82d2e0; the server stores it unchecked,
 ## FUN_00407ee0) and reads the same seven bytes back from its character data
-## (0x8a7bd0). OpenSRO's character data is not retail's, so the client asks
+## (0x8a7bd0). TrueSRO's character data is not retail's, so the client asks
 ## for them once it is in the world (OP_LOAD, OURS) and they come back on
 ## OP_CONFIG (OURS), the same seven bytes.
 const OP_SAVE := 0x7158   # client -> server, retail's number and body

@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gameworld"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/reftable"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/species"
+	"github.com/TrueSRO/TrueSRO/server/internal/gameworld"
+	"github.com/TrueSRO/TrueSRO/server/internal/reftable"
+	"github.com/TrueSRO/TrueSRO/server/internal/species"
 )
 
 // A flag is kept among the structures with its skill, a called guard goes to the

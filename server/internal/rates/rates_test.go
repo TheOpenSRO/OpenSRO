@@ -21,7 +21,7 @@ func TestResolveMatchesTheEngineShape(t *testing.T) {
 		{"250, the engine's own exp cap, is 2.5x", "250", MaxRatio, 2.5},
 		{"past the engine's cap is honoured since round 904", "1000", MaxRatio, 10},
 		{"10000 is 100x", "10000", MaxRatio, 100},
-		{"100000 hits OpenSRO's cap exactly", "100000", MaxRatio, MaxRatio},
+		{"100000 hits TrueSRO's cap exactly", "100000", MaxRatio, MaxRatio},
 		{"above the cap is clamped, not rejected", "999999", MaxRatio, MaxRatio},
 		{"the hwan cap is the engine's", "9999", MaxHwanGainFactor, 10.0},
 
@@ -60,7 +60,7 @@ func TestRatesCannotGoBelowOne(t *testing.T) {
 	}
 }
 
-// TestEngineCapsAreRecorded keeps the READ ceilings: the raise is OpenSRO's
+// TestEngineCapsAreRecorded keeps the READ ceilings: the raise is TrueSRO's
 // and the engine's numbers stay on record next to it.
 func TestEngineCapsAreRecorded(t *testing.T) {
 	if EngineMaxExpRatio != 2.5 || EngineMaxPartyExpRatio != 2.5 || EngineMaxDropItemRatio != 3.0 ||

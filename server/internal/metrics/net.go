@@ -9,7 +9,7 @@ import (
 )
 
 // The gateway's families (internal/gateway): every connection, packet and
-// byte on every listener (OpenSRO's own and the retail agent's).
+// byte on every listener (TrueSRO's own and the retail agent's).
 var (
 	ConnectionsAccepted = factory.counter("gateway_connections_accepted_total",
 		"Client TCP connections accepted, every listener.")

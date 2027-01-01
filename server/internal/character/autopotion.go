@@ -6,7 +6,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
+	"github.com/TrueSRO/TrueSRO/server/internal/txn"
 )
 
 // AutoPotionStore keeps each character's auto potion settings (round 786):

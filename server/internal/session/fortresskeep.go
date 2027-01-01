@@ -6,7 +6,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/siege"
+	"github.com/TrueSRO/TrueSRO/server/internal/siege"
 )
 
 // Round 1071: a war outlives a restart of the server (docs/protocol/siege.md,

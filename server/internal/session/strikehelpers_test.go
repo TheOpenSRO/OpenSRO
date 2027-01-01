@@ -3,8 +3,8 @@ package session
 import (
 	"context"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/equipment"
 )
 
 // Whole-number views of the strike's terms, for the tests.

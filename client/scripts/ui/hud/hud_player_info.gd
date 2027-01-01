@@ -308,7 +308,7 @@ func _set_bar(gauge: TextureProgressBar, label: Label, current: int, maximum: in
 #     0x00d81950). player+0x20f8 is the Energy of life scroll's duration
 #     bonus: FUN_0089a0d0 stores the value of a timed job whose FourCC is
 #     0x706874 there (FUN_009d4e00) while the job has time left, and
-#     FUN_0089a1a0 clears it when that job ends. OpenSRO's server sends the
+#     FUN_0089a1a0 clears it when that job ends. TrueSRO's server sends the
 #     same bonus in its composite state (CompositeNet.State.bonus_seconds,
 #     set_hwan_time_bonus), the seconds its own berserk adds to param 60.
 #     "stones" is FUN_006ac0a0: +0x19c of each worn item's

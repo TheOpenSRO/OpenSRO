@@ -9,11 +9,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/ctf"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/npctalk"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/session"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/worldmap"
+	"github.com/TrueSRO/TrueSRO/server/internal/ctf"
+	"github.com/TrueSRO/TrueSRO/server/internal/npctalk"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/session"
+	"github.com/TrueSRO/TrueSRO/server/internal/worldmap"
 )
 
 // Capture the Flag (round 1041, -mode capflag NAME...): every NAME signs up

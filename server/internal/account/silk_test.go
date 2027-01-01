@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
+	"github.com/TrueSRO/TrueSRO/server/internal/txn"
 )
 
 // Round 837: the silk balances, the same rules on both stores.

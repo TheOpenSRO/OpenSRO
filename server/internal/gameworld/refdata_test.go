@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/reftable"
+	"github.com/TrueSRO/TrueSRO/server/internal/reftable"
 )
 
 // writeTable writes t as dir/<name>.csv.
@@ -141,12 +141,12 @@ func TestRefdataSynthetic(t *testing.T) {
 	}
 }
 
-// TestRefdataExport runs on an operator's real export (OPENSRO_GAMEWORLD_DIR,
+// TestRefdataExport runs on an operator's real export (TRUESRO_GAMEWORLD_DIR,
 // cmd/export-refdata -mode gameworlds): skipped without one.
 func TestRefdataExport(t *testing.T) {
-	dir := os.Getenv("OPENSRO_GAMEWORLD_DIR")
+	dir := os.Getenv("TRUESRO_GAMEWORLD_DIR")
 	if dir == "" {
-		t.Skip("OPENSRO_GAMEWORLD_DIR not set (the export of cmd/export-refdata -mode gameworlds)")
+		t.Skip("TRUESRO_GAMEWORLD_DIR not set (the export of cmd/export-refdata -mode gameworlds)")
 	}
 	ref, err := LoadDir(dir)
 	if err != nil {

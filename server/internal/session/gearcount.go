@@ -34,7 +34,7 @@ package session
 // 286 / 561 / 141. So the snapshot below is the original's, not a cache
 // artefact.
 //
-// OpenSRO keeps that snapshot per character: the worn slots whose item
+// TrueSRO keeps that snapshot per character: the worn slots whose item
 // failed the test when it was last published ("held"). It is computed at a
 // world entry (gearAtEntry) and on a level change (the character store's
 // level hook), a successful equip clears its slot (it passed the test), an
@@ -47,9 +47,9 @@ import (
 	"context"
 	"sync"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/skill"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/equipment"
+	"github.com/TrueSRO/TrueSRO/server/internal/skill"
 )
 
 // gearEntry is one character's snapshot: the level it was taken at, the

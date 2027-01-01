@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/npcspawn"
+	"github.com/TrueSRO/TrueSRO/server/internal/npcspawn"
 )
 
 // Round 1064: the items a guild uses in its war (docs/protocol/siege.md, "Using

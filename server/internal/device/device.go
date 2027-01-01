@@ -35,7 +35,7 @@ const TagLen = 12
 const domain = "opensro-device-id-v1:"
 
 // ID is a device id. The zero value is "no device": a client that sent none
-// (an older OpenSRO client, or the original client on the retail listener).
+// (an older TrueSRO client, or the original client on the retail listener).
 type ID [Size]byte
 
 // IsZero reports whether id is the zero id, "no device".

@@ -21,19 +21,19 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/account"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/cos"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gm"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/guild"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/guildstorage"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/jobs"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/magicopt"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/skill"
+	"github.com/TrueSRO/TrueSRO/server/internal/account"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/cos"
+	"github.com/TrueSRO/TrueSRO/server/internal/equipment"
+	"github.com/TrueSRO/TrueSRO/server/internal/gm"
+	"github.com/TrueSRO/TrueSRO/server/internal/guild"
+	"github.com/TrueSRO/TrueSRO/server/internal/guildstorage"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/jobs"
+	"github.com/TrueSRO/TrueSRO/server/internal/magicopt"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/settings"
+	"github.com/TrueSRO/TrueSRO/server/internal/skill"
 )
 
 // The SQL stores have every read the routes need.
@@ -315,7 +315,7 @@ func TestControl923Capabilities(t *testing.T) {
 		}
 	}
 	if n := countMetric(t, "characters.read", "disabled"); n < 2 {
-		t.Errorf("opensro_control_requests_total{characters.read,disabled} %v", n)
+		t.Errorf("truesro_control_requests_total{characters.read,disabled} %v", n)
 	}
 	for _, p := range []string{"/v1/characters/Aria/items", "/v1/guilds/Lions", "/v1/unions"} {
 		if code, _ := f.get(p); code != 200 {
@@ -680,7 +680,7 @@ func TestControl923NoSecretsAuditMetrics(t *testing.T) {
 	for _, ep := range []string{"capabilities", "characters", "character", "character_items", "account_storage", "guilds", "guild",
 		"guild_storage", "unions", "union"} {
 		if n := countMetric(t, ep, "ok"); n < 1 {
-			t.Errorf("opensro_control_requests_total{%s,ok} %v", ep, n)
+			t.Errorf("truesro_control_requests_total{%s,ok} %v", ep, n)
 		}
 	}
 	// A 404 counts as not_found, a 400 as bad_request.

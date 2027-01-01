@@ -9,7 +9,7 @@ import (
 	"math"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
+	"github.com/TrueSRO/TrueSRO/server/internal/txn"
 )
 
 // Round 1063: what a fortress's blacksmith and trainer make for the guild that

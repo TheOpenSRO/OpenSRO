@@ -258,7 +258,7 @@ impl Task for Helper {
 /// Round 763's review, L2: below this many particle-steps (`work_of`) a batch runs on the calling
 /// thread alone. A helper descheduled on a busy machine holds the caller up for a time slice,
 /// which a small batch cannot win back (MEASURED: docs/rounds/r763.md section 9). The client
-/// passes it (EfpSimNative.POOL_MIN_WORK, OPENSRO_EFP_POOL_MIN_WORK).
+/// passes it (EfpSimNative.POOL_MIN_WORK, TRUESRO_EFP_POOL_MIN_WORK).
 pub const POOL_MIN_WORK: i64 = 4000;
 
 /// The batch's work estimate: per effect (particles + 1) x the frames it will step.

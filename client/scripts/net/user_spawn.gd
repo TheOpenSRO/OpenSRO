@@ -192,7 +192,7 @@ static func peek_ref(r: NpcSpawnNet.Reader) -> int:
 	return r.data.decode_u32(r.pos)
 
 ## One record from r, read as the client reads it. null with r.error set on a
-## bad record, or on a form OpenSRO's server never sends (a mask, a
+## bad record, or on a form TrueSRO's server never sends (a mask, a
 ## destination, buffs, a ride: their widths depend on more than this reader
 ## models).
 static func read_record(r: NpcSpawnNet.Reader, types: Types) -> Record:

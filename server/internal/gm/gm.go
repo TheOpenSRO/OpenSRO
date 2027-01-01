@@ -7,7 +7,7 @@
 // original-client feature, and nothing in it is presented as one.
 //
 // The gate is a list of account usernames (the -gm-accounts flag, env
-// OPENSRO_GM_ACCOUNTS); with none named, nobody is a GM. Every command,
+// TRUESRO_GM_ACCOUNTS); with none named, nobody is a GM. Every command,
 // allowed or refused, is logged with the account that sent it.
 //
 // The commands only call the stores' existing methods: a level-up here is
@@ -28,22 +28,22 @@ import (
 	"strings"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/account"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/berserk"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/charlock"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/device"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/guild"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/leveldata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/mana"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/party"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/skill"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/account"
+	"github.com/TrueSRO/TrueSRO/server/internal/berserk"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/charlock"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/device"
+	"github.com/TrueSRO/TrueSRO/server/internal/equipment"
+	"github.com/TrueSRO/TrueSRO/server/internal/guild"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/leveldata"
+	"github.com/TrueSRO/TrueSRO/server/internal/mana"
+	"github.com/TrueSRO/TrueSRO/server/internal/party"
+	"github.com/TrueSRO/TrueSRO/server/internal/settings"
+	"github.com/TrueSRO/TrueSRO/server/internal/skill"
+	"github.com/TrueSRO/TrueSRO/server/internal/txn"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // Gate is the set of account usernames allowed to run GM commands.
@@ -52,7 +52,7 @@ type Gate struct {
 }
 
 // ParseAccounts builds a Gate from a comma-separated list of usernames, the
-// form the -gm-accounts flag and OPENSRO_GM_ACCOUNTS take. Names are
+// form the -gm-accounts flag and TRUESRO_GM_ACCOUNTS take. Names are
 // trimmed of surrounding whitespace; empty entries are ignored; the case is
 // the one the account store holds (accounts.username), compared exactly.
 func ParseAccounts(list string) *Gate {

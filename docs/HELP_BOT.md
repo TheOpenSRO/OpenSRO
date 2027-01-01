@@ -11,7 +11,7 @@ potions, keeps buffs on, and more, as its **profile** says. It is never on by it
 - The **Macro** entry in the Action window does the same.
 - Escape -> System -> **Macro**.
 
-The window's title is the server's name followed by "Macro", such as "OpenSRO Macro". Closing
+The window's title is the server's name followed by "Macro", such as "TrueSRO Macro". Closing
 the window does not stop the macro.
 
 ## The Macro window

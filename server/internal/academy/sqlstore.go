@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/persistence"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
+	"github.com/TrueSRO/TrueSRO/server/internal/persistence"
+	"github.com/TrueSRO/TrueSRO/server/internal/txn"
 )
 
 // SQLStore is a Store on PostgreSQL, its tables persistence.AcademySchema.

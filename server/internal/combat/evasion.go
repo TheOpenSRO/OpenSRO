@@ -16,7 +16,7 @@ package combat
 // MATTR_EVADE_CRITICAL on a shield, MATTR_BLOCKRATE on a shield against
 // MATTR_EVADE_BLOCK on a weapon.
 //
-// Who opposes what, in OpenSRO's three attack directions:
+// Who opposes what, in TrueSRO's three attack directions:
 //
 //	player -> monster   crit   opposed by the MONSTER's 'evcr'   grounded zero
 //	player -> monster   block  opposed by the PLAYER's  'evbl'   the worn options

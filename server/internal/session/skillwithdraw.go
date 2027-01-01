@@ -27,10 +27,10 @@ package session
 // step in their order. A refusal answers {2, code} at once (s:0x516b54,
 // s:0x516d4b); a success answers {1, ...} after the executor's database job
 // (AQ_SkillManager_SendQueryReply s:0x59edc0 cases 2 and 3) and the character
-// stat block follows (vslot 0x538, 0x303D; OpenSRO's OpCharacterStatsResult,
+// stat block follows (vslot 0x538, 0x303D; TrueSRO's OpCharacterStatsResult,
 // pushOwnerStats).
 //
-// What the executor sends on the way, in its order, each as OpenSRO already
+// What the executor sends on the way, in its order, each as TrueSRO already
 // tells its client the same change:
 //   - the potions (DelItem_EXT, reason 3, one a level, from the first bag slot
 //     on, s:0x59f7b0): the bag list (OpInventoryListResult), as the ammunition
@@ -40,7 +40,7 @@ package session
 //   - the SP (OffsetSkillPoint(+sp, 1), then FUN_004e3fb0(2, 1)): 0x304E kind 2
 //     (charmsg.EncodeSkillPoints);
 //   - a skill's running buffs (0xB072 {1, token} per record whose
-//     SkillActionHandler(6) answers 3, s:0x59faaf..0x59faed): OpenSRO's
+//     SkillActionHandler(6) answers 3, s:0x59faaf..0x59faed): TrueSRO's
 //     OpBuffEnd, which is how its client hears any buff end. Its passive is
 //     dropped and the remaining level's re-applied (s:0x59fc38..0x59fc69):
 //     invalidatePassives recomputes them from what is known.
@@ -59,16 +59,16 @@ import (
 	"strings"
 	"sync/atomic"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/buff"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/charmsg"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/skill"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/buff"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/charmsg"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/skill"
+	"github.com/TrueSRO/TrueSRO/server/internal/txn"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // The withdrawal's opcodes (READ, see the file comment).
@@ -160,7 +160,7 @@ func EncodeMasteryWithdrawOK(mastery uint32, level uint8) []byte {
 // withdrawBook is what the validators read: the character's learned skills,
 // masteries, gold and potions, and the two tables the prices come from.
 type withdrawBook struct {
-	// known is every learned skill row. OpenSRO keeps one row per learned
+	// known is every learned skill row. TrueSRO keeps one row per learned
 	// level (the learn path adds level N beside N-1); the engine keeps one
 	// learned entry per group, the top level, which tops gives.
 	known     []*refdata.Skill

@@ -2,7 +2,7 @@
 
 Recovered in round 607. Labels: **read** = from the binary at the cited address;
 **measured** = counted in the archive or a dump; **inferred** = a conclusion from
-read or measured facts, with its basis; **ours** = OpenSRO's own choice.
+read or measured facts, with its basis; **ours** = TrueSRO's own choice.
 
 Sources: `SR_GameServer.exe` (`/var/tmp/SR_GameServer.exe`, dump
 `/var/tmp/decomp_server`, asm `/var/tmp/srv.asm`), `sro_client.exe`
@@ -192,7 +192,7 @@ The client never names a sit clip: its sit entry (`0xa5a270`) plays action type
 the previous state mask had bit 3 (standing), type **13** with `(0xd, 0, 200, 0,
 1.0, 1.0)`; its stand entry (`0xa5a160`) plays type **15** when the previous mask
 had bit 6 (sitting), then enters state 8 (unread). The type is resolved in the
-body `.bsr`'s animation group, falling back to `default`. OpenSRO's two bodies:
+body `.bsr`'s animation group, falling back to `default`. TrueSRO's two bodies:
 
 | body | 13 sit down | 14 loop | 15 stand up |
 |---|---|---|---|
@@ -203,7 +203,7 @@ Other bodies use other sets (`chinaman_fighter_a_*`, `chinaman_merchant_a_*`,
 `chinawoman_merchant_a_*`, `chinawoman_kangsi_a_*`, ...); `sit_bodies.txt` has
 every body.
 
-## OpenSRO
+## TrueSRO
 
 - **Server** (`server/internal/session/motion.go`, `regen.go`,
   `server/internal/mana`): `0x704f` toggles through the 1.5 s CHANGEMOTION, the
@@ -231,7 +231,7 @@ every body.
   (inferred from re-creation, not read); the refusal text for `0x3009`; the
   results' `Seated` tail (the retail spawn packet's motion field was not
   read); a character alive at HP 0 (being killed, or an HP-cost caster)
-  regenerates no HP -- MP still -- because OpenSRO's blow and death are not
+  regenerates no HP -- MP still -- because TrueSRO's blow and death are not
   one step as the engine's are (the window is narrowed, not closed); the gate's
   KNOCKDOWN and SKILL_ACTIONOFF states do not exist here. SKILL_PROTECTIONWALL
   (0x11) does since round 640: a wall's engage sets it, its end stands the
@@ -270,11 +270,11 @@ From the action window (`docs/WORLD_ISSUES.md`, "Round 781 (part): the action wi
   refused unless the state is STAND, WALK or RUN; otherwise slot `0x4bc` (`CGObjPC::vslot_303` ->
   `GObjPC::FUN_004aa3c0` -> `CGObjMobile::vslot_303`) sets the run flag to `value != 2`, a mover's
   state becomes WALK or RUN (`SetMotionState(2 + run, 0xff, 0)` while slot `0x4c0` answers 1), and
-  the broadcast goes out. No stop, no 1.5 s. OpenSRO: `motionTracker.walkRunLocked`, the legs at
+  the broadcast goes out. No stop, no 1.5 s. TrueSRO: `motionTracker.walkRunLocked`, the legs at
   `PlayerWalkSpeed` (`motionSpeed`), the spawn record's run flag 0; a zone change runs again (OURS).
 - **Emote (READ, `GObjPC::FUN_004b1630`, handler index `0x091` through `0x4b23d0` and CGObjPC's
   vtable `+0x600`):** one u8 read, `0x3091 {+8 the unique id, the byte}` sent through
-  `FUN_00484d90`; no test of state or byte. OpenSRO: `session.EmoteHandler`.
+  `FUN_00484d90`; no test of state or byte. TrueSRO: `session.EmoteHandler`.
 
 ## Round 808: a click while seated stands, and does nothing else
 
@@ -297,7 +297,7 @@ READ, `sro_client.exe` (the full notes in round 808's WORLD_ISSUES entry):
 - **Another player's** `0xB021` while it sits would not move its body (state 9 needs STAND); retail
   clients never send one.
 
-OpenSRO: `World3D._stand_instead` -- the ground and sky click, the walk to talk, the basic attack
+TrueSRO: `World3D._stand_instead` -- the ground and sky click, the walk to talk, the basic attack
 (monster, player, COS), and every walk order (`_issue_walk`, `_start_heading_run`) ask to stand and
 stop; a skill's, a PvP attack's or a friendly cast's walk into reach and a ground item out of reach
 stand the player the same way (OURS for those paths); a skill in reach is still cast from the seat.

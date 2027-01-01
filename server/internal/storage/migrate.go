@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
 )
 
 // LegacyWarehouseTable is the per-character warehouse table this server

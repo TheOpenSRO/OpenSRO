@@ -2,12 +2,12 @@ package session
 
 // The party, on the original's opcodes (round 710). docs/protocol/
 // party_protocol.md (round 709) is the contract: every message here is
-// retail's, byte for byte, built by internal/party/wire.go. OpenSRO's own
+// retail's, byte for byte, built by internal/party/wire.go. TrueSRO's own
 // 0x0080..0x0089 party messages are retired.
 //
 // Who decides what. Retail splits the party between the GameServer (the invite
 // ladders, the member records, the replies) and the ShardManager (the party
-// list, formation, join, removal, leader succession). OpenSRO has one process:
+// list, formation, join, removal, leader succession). TrueSRO has one process:
 // party.Hub is the ShardManager's half, this file the GameServer's.
 //
 // What is OURS here, each labelled where it is done:
@@ -28,22 +28,22 @@ import (
 	"sync"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/guild"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/mana"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/npcspawn"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/party"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/skill"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/trade"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/worldmap"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/guild"
+	"github.com/TrueSRO/TrueSRO/server/internal/mana"
+	"github.com/TrueSRO/TrueSRO/server/internal/npcspawn"
+	"github.com/TrueSRO/TrueSRO/server/internal/party"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/settings"
+	"github.com/TrueSRO/TrueSRO/server/internal/skill"
+	"github.com/TrueSRO/TrueSRO/server/internal/trade"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/worldmap"
 )
 
 // partyWorldID is the world id a member record carries (retail vtable slot 5
-// GetWorldID). OURS: OpenSRO has one field world and sends 1, the id of
+// GetWorldID). OURS: TrueSRO has one field world and sends 1, the id of
 // _RefGame_World's INS_DEFAULT in the user's shard export (EXTERNAL).
 const partyWorldID uint32 = 1
 
@@ -125,8 +125,8 @@ func (d PartyDeps) memberOf(e world.Entity) party.Member {
 }
 
 // checkCanCreate is CParty::CheckCanCreate (READ, GS 0x513f90), in its order:
-// the slot-0x244 test (0x2c19; what it tests is OPEN, OpenSRO never refuses
-// it), the character lock (0x2c09; OpenSRO has none), not alive (0x2c09), a
+// the slot-0x244 test (0x2c19; what it tests is OPEN, TrueSRO never refuses
+// it), the character lock (0x2c09; TrueSRO has none), not alive (0x2c09), a
 // state byte other than 0 or 4 together with an exclusive interaction (0x2c09),
 // then level < 5 (0x2c0a).
 func (d PartyDeps) checkCanCreate(e world.Entity) uint16 {
@@ -155,7 +155,7 @@ func canCreateParty(level int) bool {
 // nothing (or another world); 4 out of range; 3 when it names something that
 // is not a player.
 //
-// OURS: OpenSRO's monster ids overlap its character ids, so a target is looked
+// OURS: TrueSRO's monster ids overlap its character ids, so a target is looked
 // up among the players only, and only an NPC uid (npcspawn.UIDBase and up)
 // can be told apart as "not a player". A monster's id that no player shares
 // answers 0.
@@ -175,11 +175,11 @@ func (d PartyDeps) reachTarget(caller world.Entity, target uint32) (world.Entity
 }
 
 // checkTargetAvailable is CParty::CheckTargetAvailable (READ, GS 0x514010, in
-// its order): locked 0x2c06 (OpenSRO has no lock); not alive and not dead 3
+// its order): locked 0x2c06 (TrueSRO has no lock); not alive and not dead 3
 // (a character is always one of the two here); in a party 0x2c12 when it is
 // the caller's, else 0x2c18; holding a match entry 0x2c25; then the state byte
 // or an exclusive interaction: 1 or 3 give 0x2c1f, 4 gives 0x2c25, anything
-// else 0x2c06; a battle-arena opponent 0x2c28 (OpenSRO has no arena).
+// else 0x2c06; a battle-arena opponent 0x2c28 (TrueSRO has no arena).
 func (d PartyDeps) checkTargetAvailable(caller, target world.Entity) uint16 {
 	if tp, in := d.Parties.Get(target.CharacterID); in {
 		if cp, cin := d.Parties.Get(caller.CharacterID); cin && cp.ID == tp.ID {
@@ -400,7 +400,7 @@ func handlePartyAnswer(ctx context.Context, sess *gateway.Session, data []byte, 
 	}
 	// The state byte is 1 while the invitation is pending; the derived state
 	// says otherwise only when the invitee got into a party meanwhile (OURS:
-	// the one way OpenSRO's derived byte can leave 1 with an invitation out).
+	// the one way TrueSRO's derived byte can leave 1 with an invitation out).
 	if _, in := d.Parties.Get(me.CharacterID); in {
 		d.failInvite(inv, party.CodePostFailed)
 		return
@@ -669,7 +669,7 @@ type memberSample struct {
 // partySlowRefresh is how often a member's guild and masteries are read
 // again for the update sampler. OURS: both change on rare events (a guild
 // joined or left, a mastery raised) which the engine announces at once
-// (events 0x10 and 0x20 of vslot_323); OpenSRO samples them every 10 s
+// (events 0x10 and 0x20 of vslot_323); TrueSRO samples them every 10 s
 // instead of reading two stores for every member every second. A join's
 // record is always read fresh.
 const partySlowRefresh = 10 * time.Second
@@ -729,9 +729,9 @@ func (d PartyDeps) sample(ctx context.Context, m party.Member, prev *memberSampl
 // partyPosition is a record's position: the region and the region-local x,
 // y (height), z, each truncated to an integer as ftol does (READ, GS
 // 0x5bb030..0x5bb05d, from pc+0x84..+0x90). ok is false for a zone with no
-// region frame: OpenSRO then sends no position at all (OURS: the bit is left
+// region frame: TrueSRO then sends no position at all (OURS: the bit is left
 // out of the mask, rather than a region 0 with world coordinates cut to u16).
-// No zone OpenSRO serves lacks a frame today.
+// No zone TrueSRO serves lacks a frame today.
 func partyPosition(e world.Entity) (region uint16, x, y, z int32, ok bool) {
 	// In a dungeon (round 773): the rid and dungeon-space x, y, z, which the
 	// record carries as i32 (internal/party's wire, bit 15).
@@ -748,7 +748,7 @@ func partyPosition(e world.Entity) (region uint16, x, y, z int32, ok bool) {
 }
 
 // topMasteries is the two masteries a record shows. OURS: the engine's pick
-// (GObjPC::FUN_005a1890) is OPEN; OpenSRO shows the two highest-levelled
+// (GObjPC::FUN_005a1890) is OPEN; TrueSRO shows the two highest-levelled
 // masteries above level 0, the lower id first on a tie, and 0 for an empty
 // slot (a new character shows none, as the user's screenshot 08 does).
 func topMasteries(levels map[int64]int) (uint32, uint32) {

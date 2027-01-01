@@ -1,8 +1,8 @@
 package session
 
 import (
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // Round 786's test helpers over the hub's hold (world.Entity.Held), apart

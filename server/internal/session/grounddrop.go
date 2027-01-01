@@ -9,12 +9,12 @@ import (
 	"math/rand"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/grounditem"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/grounditem"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // A player puts an item or gold down on the ground (round 893). Retail's own
@@ -43,7 +43,7 @@ import (
 //     (GObjPC::FUN_004901c0, the owner-released message) when CanTrade
 //     holds. No exported item is droppable and not tradeable (round 893,
 //     15,338 rows: 6,934 droppable, 0 of them with CanTrade 0), so every
-//     player drop is released at once; OpenSRO drops it owned by nobody;
+//     player drop is released at once; TrueSRO drops it owned by nobody;
 //   - the gold op s:0x526b00: 0x1834 at an interaction mode other than 0;
 //     0x1829 for an amount of 0 or less; 2 for more than 100,000,000
 //     (0x5f5e100, s:0x526b5a); 0x180f for more than the purse holds; the

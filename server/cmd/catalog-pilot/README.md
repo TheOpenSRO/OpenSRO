@@ -27,7 +27,7 @@ and gameplay differences before attempting a conversion.
 
 ## Reading the pack
 
-All entries live under `opensro/migration/v1/`. Nothing shadows a game
+All entries live under `truesro/migration/v1/`. Nothing shadows a game
 table or path. CSV files use UTF-8. Column numbers refer to zero-based
 source fields, including Service.
 
@@ -177,7 +177,7 @@ No coordinates are inferred for unlisted targets.
 ### Disposable PostgreSQL restore
 
 Use a dedicated local cluster without network listeners. Restore a sanitized
-snapshot into a fresh database named `opensro_rehearsal`. Preserve sequence
+snapshot into a fresh database named `truesro_rehearsal`. Preserve sequence
 high-water marks, including the shared item serial sequence. Keep a clean
 restore for rollback. Stop every process using the copy. Set PGHOST to the
 private Unix socket directory and PGPORT to that cluster's port. Check the
@@ -185,8 +185,8 @@ data directory and identity before running the transaction.
 
 ```sh
 cd "$PRIVATE/game"
-psql -X -d opensro_rehearsal -c 'SHOW data_directory'
-psql -X -d opensro_rehearsal -f "$TOOL/rehearse.sql"
+psql -X -d truesro_rehearsal -c 'SHOW data_directory'
+psql -X -d truesro_rehearsal -f "$TOOL/rehearse.sql"
 ```
 
 The SQL file is a separate operator step. It checks the complete item and

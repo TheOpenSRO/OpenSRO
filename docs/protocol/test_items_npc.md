@@ -20,9 +20,9 @@ resolved by the server at boot.
 | Facing | wInitialDir 8192 (45°, compass 45: north-east -- the user, round 784: "rotate the npc 90 degrees to the right so it's facing north east"; it faced 24424, compass 315.8, toward the town's spawn, before) | OURS |
 | Offers | interaction 1 (the store) only | OURS |
 | Prices | 0 gold for its goods, at its store only | OURS (the user's) |
-| Switch | `-test-items-npc` / `OPENSRO_TEST_ITEMS_NPC=1`, default off | OURS |
+| Switch | `-test-items-npc` / `TRUESRO_TEST_ITEMS_NPC=1`, default off | OURS |
 
-**The spot, MEASURED** (`OPENSRO_QA_SHOP_STEPS=cols:...`, the walkable graph of region 97/168 on the
+**The spot, MEASURED** (`TRUESRO_QA_SHOP_STEPS=cols:...`, the walkable graph of region 97/168 on the
 render box): the straight midpoint of the two NPCs, (1041.2, 921.7), is in the dragon fountain's
 basin -- its only surface is the basin floor at -54.39, and the first build stood the NPC there,
 22 units under the square (the client's own placement line: "height -54.39 (record -32.40)"). Over a
@@ -165,7 +165,7 @@ cost their price in gold.
 
 ## Buying
 
-The buy is OpenSRO's `OpShopBuy` (item id, quantity), as at every store. **Free (OURS, the user's):**
+The buy is TrueSRO's `OpShopBuy` (item id, quantity), as at every store. **Free (OURS, the user's):**
 `OpShopList` answers 0 and `OpShopBuy` takes no gold -- and tests none, so a character with 0 gold
 buys -- for an item that is one of the NPC's goods **while the session's open interaction is that
 NPC's store** (INTERACTMODE 6 from its `0x7046 {1}`). The same item with no store open, or at any
@@ -292,7 +292,7 @@ otherwise status 3 ("This NPC does not offer that." / "You are too far away from
 running and no instance row it answers status 2, "You have no Forgotten World timers to reset.".
 0x00BD..0x00BF were free in `server/` and `client/scripts` (grep, 2026-11-09).
 
-Why a message of OpenSRO's own clears the client (READ, sro_client.exe): the original has none. Its
+Why a message of TrueSRO's own clears the client (READ, sro_client.exe): the original has none. Its
 0x320C kind 0x0C does nothing for a remaining time <= 0 (c:0x88dad0), and its 0x3077 restore
 (c:0x88e090: {u8 n, n x (u32 item, u32 ms)}, then the skills') sets a cool time through std::map inserts
 (c:0x9b95d0 by group, c:0x9b99d0 by id), which keep an entry already there -- it cannot shorten or clear

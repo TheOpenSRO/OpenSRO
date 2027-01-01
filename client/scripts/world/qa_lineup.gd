@@ -5,52 +5,52 @@ class_name QaLineup
 ## PLAYER path -- World3D._spawn_or_update_other, exactly what a server's
 ## OpEntityEntered with a model builds -- and measured there.
 ##
-##   OPENSRO_QA_LINEUP=all | <id>[:<scale>],... | none
+##   TRUESRO_QA_LINEUP=all | <id>[:<scale>],... | none
 ##       which bodies (all = the 52); none spawns nothing and measures the
 ##       player and the other players a server put in the world
-##   OPENSRO_QA_LINEUP_WEAPONS=rotate | each | none
+##   TRUESRO_QA_LINEUP_WEAPONS=rotate | each | none
 ##       rotate: Figure i holds its race's catalogue weapon i mod n (default);
 ##       each:   one body per Figure per weapon of its race (364 bodies);
 ##       none:   bare-handed
-##   OPENSRO_QA_LINEUP_ACTIONS=stand,run,sit,attack   phases, in order
-##   OPENSRO_QA_LINEUP_PHASE=<seconds>                each phase's length (8)
-##   OPENSRO_QA_LINEUP_COLUMNS=<n>                    bodies a row (13)
-##   OPENSRO_QA_LINEUP_DELAY=<seconds>                wait after the ground is there (3),
+##   TRUESRO_QA_LINEUP_ACTIONS=stand,run,sit,attack   phases, in order
+##   TRUESRO_QA_LINEUP_PHASE=<seconds>                each phase's length (8)
+##   TRUESRO_QA_LINEUP_COLUMNS=<n>                    bodies a row (13)
+##   TRUESRO_QA_LINEUP_DELAY=<seconds>                wait after the ground is there (3),
 ##                                                     so the QA camera has settled
-##   OPENSRO_QA_LINEUP_QUIT=1                         quit when the last phase is measured
-##   OPENSRO_QA_LINEUP_SHOTS=<dir>                    save the screen at each measure
+##   TRUESRO_QA_LINEUP_QUIT=1                         quit when the last phase is measured
+##   TRUESRO_QA_LINEUP_SHOTS=<dir>                    save the screen at each measure
 ##                                                     (<dir>/lineup_<phase>_<action>.png)
-##   OPENSRO_QA_LINEUP_ASIDE=<units>                  first step the player that far to its
+##   TRUESRO_QA_LINEUP_ASIDE=<units>                  first step the player that far to its
 ##                                                     right (a live pair then stands apart)
-##   OPENSRO_QA_LINEUP_KITS="<slot>=<id>[+<plus>],..;.."  (round 734) one body per
+##   TRUESRO_QA_LINEUP_KITS="<slot>=<id>[+<plus>],..;.."  (round 734) one body per
 ##                                                     `;` part, each the FIRST lineup
 ##                                                     Figure in its kit with these slots
 ##                                                     put on at these pluses (the glow,
 ##                                                     EquipGlow): the weapon glow tiers
 ##                                                     side by side, or a crowd of them
-##   OPENSRO_QA_LINEUP_SPACING=<x>[,<z>]              the gaps between bodies (14, 22)
-##   OPENSRO_QA_LINEUP_COUNT=<n>                      (round 736) the body list cycled
+##   TRUESRO_QA_LINEUP_SPACING=<x>[,<z>]              the gaps between bodies (14, 22)
+##   TRUESRO_QA_LINEUP_COUNT=<n>                      (round 736) the body list cycled
 ##                                                     (or cut) to n bodies: a crowd
-##   OPENSRO_QA_LINEUP_PLUS=<p>                       (round 736) every lineup weapon and
+##   TRUESRO_QA_LINEUP_PLUS=<p>                       (round 736) every lineup weapon and
 ##                                                     shield at +p (the glow and, from +8,
 ##                                                     the particles); not with KITS
-##   OPENSRO_QA_CROWD_STEPS=...                       (round 736) the crowd's cost split
+##   TRUESRO_QA_CROWD_STEPS=...                       (round 736) the crowd's cost split
 ##                                                     after the spawn (QaCrowdProbe's header)
-##   OPENSRO_QA_LINEUP_TURNS=<deg>,<deg>,..           (round 741) body i turned by entry
+##   TRUESRO_QA_LINEUP_TURNS=<deg>,<deg>,..           (round 741) body i turned by entry
 ##                                                     i mod n beyond facing the camera
-##   OPENSRO_QA_LINEUP_WALKUP=<seconds>               (round 756) the walk-up: the lineup
+##   TRUESRO_QA_LINEUP_WALKUP=<seconds>               (round 756) the walk-up: the lineup
 ##                                                     arrives one 320-unit message block
 ##                                                     at a time, nearest block first, each
 ##                                                     as one group spawn (World3D's
 ##                                                     0x3017..0x3018 bracket), a block
 ##                                                     every <seconds> -- what crossing
 ##                                                     block borders toward a crowd sends
-##   OPENSRO_QA_LINEUP_BUFFS=1                         (round 756's review, F1) one OpBuffStart
+##   TRUESRO_QA_LINEUP_BUFFS=1                         (round 756's review, F1) one OpBuffStart
 ##                                                     a body (skill 0: no aura drawn) through
 ##                                                     World3D._on_buff_started right after
 ##                                                     its page, as the server orders them
 ##                                                     (playerview.go); `QA BUFFS` times them
-##   OPENSRO_QA_LINEUP_RUNAT=<s>                      (round 756's review, F3) every lineup body
+##   TRUESRO_QA_LINEUP_RUNAT=<s>                      (round 756's review, F3) every lineup body
 ##                                                     starts walking <s> s after the spawn (one
 ##                                                     server tick of moves); `QA RUNAT` times it
 ##                                                     and counts the ghosts before and after
@@ -68,7 +68,7 @@ class_name QaLineup
 ## CPU-skinned vertex of the body (the sum the GPU does) against the walkable
 ## surface under the body (_ground_at), so + is floating and - is sunk. Then a summary per phase:
 ##   LINEUP SUMMARY action <a>: <n> bodies, <t> TPOSE, feet min/max, <f> beyond
-##   the tolerance (OPENSRO_QA_LINEUP_TOLERANCE, 1.0 units)
+##   the tolerance (TRUESRO_QA_LINEUP_TOLERANCE, 1.0 units)
 
 const COLUMNS := 13
 ## OURS, for the kit only: the weapons drawn with the race's shield beside them
@@ -103,34 +103,34 @@ var _since_spawn := 0.0
 var _run_at := -1.0
 
 static func from_env(w: Node) -> QaLineup:
-	var spec := OS.get_environment("OPENSRO_QA_LINEUP")
+	var spec := OS.get_environment("TRUESRO_QA_LINEUP")
 	if spec == "":
 		return null
 	var q := QaLineup.new()
 	q.world = w
-	var a := OS.get_environment("OPENSRO_QA_LINEUP_ACTIONS")
+	var a := OS.get_environment("TRUESRO_QA_LINEUP_ACTIONS")
 	if a != "":
 		q.actions = a.split(",", false)
-	var ph := OS.get_environment("OPENSRO_QA_LINEUP_PHASE")
+	var ph := OS.get_environment("TRUESRO_QA_LINEUP_PHASE")
 	if ph.is_valid_float():
 		q.phase_seconds = float(ph)
-	var c := OS.get_environment("OPENSRO_QA_LINEUP_COLUMNS")
+	var c := OS.get_environment("TRUESRO_QA_LINEUP_COLUMNS")
 	if c.is_valid_int():
 		q.columns = maxi(1, int(c))
-	var dl := OS.get_environment("OPENSRO_QA_LINEUP_DELAY")
+	var dl := OS.get_environment("TRUESRO_QA_LINEUP_DELAY")
 	if dl.is_valid_float():
 		q.spawn_delay = float(dl)
-	var tol := OS.get_environment("OPENSRO_QA_LINEUP_TOLERANCE")
+	var tol := OS.get_environment("TRUESRO_QA_LINEUP_TOLERANCE")
 	if tol.is_valid_float():
 		q.tolerance = float(tol)
-	var sp := OS.get_environment("OPENSRO_QA_LINEUP_SPACING").split(",", false)
+	var sp := OS.get_environment("TRUESRO_QA_LINEUP_SPACING").split(",", false)
 	if sp.size() >= 1 and sp[0].is_valid_float():
 		q.spacing_x = float(sp[0])
 	if sp.size() >= 2 and sp[1].is_valid_float():
 		q.spacing_z = float(sp[1])
 	return q
 
-## OPENSRO_QA_LINEUP_KITS (round 734): [[equipped overrides, pluses], ...],
+## TRUESRO_QA_LINEUP_KITS (round 734): [[equipped overrides, pluses], ...],
 ## one per `;` part (EquipGlow.parse_loadout); [] when unset.
 static func parse_kits(spec: String) -> Array:
 	var out: Array = []
@@ -138,7 +138,7 @@ static func parse_kits(spec: String) -> Array:
 		out.append(EquipGlow.parse_loadout(part))
 	return out
 
-var _probe_steps := OS.get_environment("OPENSRO_QA_CROWD_STEPS") != ""
+var _probe_steps := OS.get_environment("TRUESRO_QA_CROWD_STEPS") != ""
 
 ## Called every physics frame by World3D once the player's body is built.
 func step(delta: float) -> void:
@@ -155,14 +155,14 @@ func step(delta: float) -> void:
 	if not _spawned:
 		if not _ground_ready():
 			return
-		# The QA camera hooks (OPENSRO_QA_YAW/_PITCH/_DIST) settle in the
+		# The QA camera hooks (TRUESRO_QA_YAW/_PITCH/_DIST) settle in the
 		# first ticks; the lineup is laid out in front of where they leave
 		# the camera.
 		_wait += delta
 		if _wait < spawn_delay:
 			return
 		_spawned = true
-		var aside := OS.get_environment("OPENSRO_QA_LINEUP_ASIDE")
+		var aside := OS.get_environment("TRUESRO_QA_LINEUP_ASIDE")
 		if aside.is_valid_float():
 			var b: Basis = world.player.global_transform.basis
 			world.player.global_position += b.x.normalized() * float(aside)
@@ -204,7 +204,7 @@ func step(delta: float) -> void:
 		if _phase >= actions.size():
 			_done = true
 			print("LINEUP DONE")
-			if OS.get_environment("OPENSRO_QA_LINEUP_QUIT") != "":
+			if OS.get_environment("TRUESRO_QA_LINEUP_QUIT") != "":
 				world.get_tree().quit()
 			return
 		_start_phase()
@@ -227,7 +227,7 @@ func _ground_at(p: Vector3) -> float:
 func _spawn(appearance: CharacterAppearance) -> void:
 	var cat := appearance.catalog()
 	var ids: Array = []
-	var spec := OS.get_environment("OPENSRO_QA_LINEUP")
+	var spec := OS.get_environment("TRUESRO_QA_LINEUP")
 	if spec == "none":
 		# Spawn nothing: measure the player and the other players a server
 		# put in the world (the live test, round 689).
@@ -252,10 +252,10 @@ func _spawn(appearance: CharacterAppearance) -> void:
 			var kv := String(part).split(":")
 			if kv[0].is_valid_int():
 				ids.append([int(kv[0]), _int_of(kv[1]) if kv.size() > 1 else CharacterAppearance.DEFAULT_SCALE])
-	var mode := OS.get_environment("OPENSRO_QA_LINEUP_WEAPONS")
+	var mode := OS.get_environment("TRUESRO_QA_LINEUP_WEAPONS")
 	if mode == "":
 		mode = "rotate"
-	var kits := parse_kits(OS.get_environment("OPENSRO_QA_LINEUP_KITS"))
+	var kits := parse_kits(OS.get_environment("TRUESRO_QA_LINEUP_KITS"))
 	if not kits.is_empty() and not ids.is_empty():
 		var e0 := cat.get_entry(int(ids[0][0]))
 		for kit in kits:
@@ -282,13 +282,13 @@ func _spawn(appearance: CharacterAppearance) -> void:
 			specs.append({"ref": int(pair[0]), "scale": int(pair[1]), "weapon": int(w), "race": race, "woman": woman})
 		k += 1
 	# Round 736: a crowd of n, the list cycled; every weapon and shield at +p.
-	var count := OS.get_environment("OPENSRO_QA_LINEUP_COUNT")
+	var count := OS.get_environment("TRUESRO_QA_LINEUP_COUNT")
 	if count.is_valid_int() and int(count) > 0 and not specs.is_empty():
 		var cycled: Array = []
 		for i in range(int(count)):
 			cycled.append((specs[i % specs.size()] as Dictionary).duplicate())
 		specs = cycled
-	var plus := OS.get_environment("OPENSRO_QA_LINEUP_PLUS")
+	var plus := OS.get_environment("TRUESRO_QA_LINEUP_PLUS")
 	if plus.is_valid_int() and mode != "kits" and spec != "swarm":
 		for sp in specs:
 			sp["pluses"] = {EquipmentNet.SLOT_WEAPON: int(plus), EquipmentNet.SLOT_SHIELD: int(plus)}
@@ -310,13 +310,13 @@ func _spawn(appearance: CharacterAppearance) -> void:
 	# bodies (MEASURED, round 739).
 	var kit_cache := {}
 	var qa_usec := 0
-	# OPENSRO_QA_LINEUP_TURNS="0,45,90,..." (round 741): body i turned that
+	# TRUESRO_QA_LINEUP_TURNS="0,45,90,..." (round 741): body i turned that
 	# many more degrees (i mod the list), so one run sees a weapon at many
 	# headings.
 	var turns: Array = []
-	for t in OS.get_environment("OPENSRO_QA_LINEUP_TURNS").split(",", false):
+	for t in OS.get_environment("TRUESRO_QA_LINEUP_TURNS").split(",", false):
 		turns.append(float(t))
-	var walkup := OS.get_environment("OPENSRO_QA_LINEUP_WALKUP")
+	var walkup := OS.get_environment("TRUESRO_QA_LINEUP_WALKUP")
 	var by_block := {}
 	var direct: Array = []
 	for i in range(specs.size()):
@@ -353,9 +353,9 @@ func _spawn(appearance: CharacterAppearance) -> void:
 	# Round 762: the lineup arrives as one group spawn (bracketed as NetClient
 	# brackets a 0x3017..0x3018), as a world entry's window does, not as
 	# 1,000 single arrivals each pumping.
-	# OPENSRO_QA_LINEUP_STEP_MS=<ms>: handed over a frame's share at a time,
+	# TRUESRO_QA_LINEUP_STEP_MS=<ms>: handed over a frame's share at a time,
 	# as NetClient hands a group over since round 762 (GROUP_STEP_USEC).
-	var step_ms := OS.get_environment("OPENSRO_QA_LINEUP_STEP_MS")
+	var step_ms := OS.get_environment("TRUESRO_QA_LINEUP_STEP_MS")
 	if not direct.is_empty() and step_ms.is_valid_float():
 		_direct = direct
 		_direct_step_usec = int(float(step_ms) * 1000.0)
@@ -396,7 +396,7 @@ func _spawn(appearance: CharacterAppearance) -> void:
 	spawn_t0 += qa_usec
 	if walkup.is_valid_float():
 		spawn_t0 = Time.get_ticks_usec()
-	var ra := OS.get_environment("OPENSRO_QA_LINEUP_RUNAT")
+	var ra := OS.get_environment("TRUESRO_QA_LINEUP_RUNAT")
 	if ra.is_valid_float():
 		_run_at = float(ra)
 	if QaCrowdProbe.wanted():
@@ -406,24 +406,24 @@ func _spawn(appearance: CharacterAppearance) -> void:
 		_probe.setup(world, bodies, spawn_t0)
 	if walkup.is_valid_float():
 		_spawn_page(_pages.pop_front())
-	elif OS.get_environment("OPENSRO_QA_LINEUP_BUFFS") != "":
+	elif OS.get_environment("TRUESRO_QA_LINEUP_BUFFS") != "":
 		var all_ids: Array = []
 		for b in bodies:
 			all_ids.append(int(b["id"]))
 		_qa_buffs(all_ids)
 
-## Round 759 (OPENSRO_QA_LINEUP=swarm): OPENSRO_QA_LINEUP_COUNT bodies (1,000
+## Round 759 (TRUESRO_QA_LINEUP=swarm): TRUESRO_QA_LINEUP_COUNT bodies (1,000
 ## unless set) dressed as the live swarm dresses its bots (QaSwarmGear: its
 ## looks, its gear catalogue from the item table, its pluses).
-## OPENSRO_QA_LINEUP_SWARM_SEED picks another crowd of the same mix.
+## TRUESRO_QA_LINEUP_SWARM_SEED picks another crowd of the same mix.
 func _swarm_specs(cat: CharCatalog) -> void:
 	var gear := QaSwarmGear.new()
-	var sd := OS.get_environment("OPENSRO_QA_LINEUP_SWARM_SEED")
+	var sd := OS.get_environment("TRUESRO_QA_LINEUP_SWARM_SEED")
 	if sd.is_valid_int():
 		gear.seed = int(sd)
 	var t0 := Time.get_ticks_usec()
 	gear.build(world._item_rows)
-	var count := OS.get_environment("OPENSRO_QA_LINEUP_COUNT")
+	var count := OS.get_environment("TRUESRO_QA_LINEUP_COUNT")
 	var n := int(count) if count.is_valid_int() and int(count) > 0 else 1000
 	var figs := {}
 	for i in range(n):
@@ -476,7 +476,7 @@ func _qa_run_all() -> void:
 	print("QA RUNAT %d bodies set walking %.1f s after the spawn in %.1f ms; ghosts %d before, %d after" % [bodies.size(), _since_spawn,
 		(Time.get_ticks_usec() - t0) / 1000.0, before, int((crowd as CrowdGpu).ghost_count()) if crowd != null else 0])
 
-## Round 762: the direct group's next share (OPENSRO_QA_LINEUP_STEP_MS), one
+## Round 762: the direct group's next share (TRUESRO_QA_LINEUP_STEP_MS), one
 ## body at least, bracketed.
 var _direct: Array = []
 var _direct_at := 0
@@ -526,7 +526,7 @@ func _spawn_page(page: Array) -> void:
 	for args in page:
 		_spawn_one(args)
 	world._on_user_group_end()
-	if OS.get_environment("OPENSRO_QA_LINEUP_BUFFS") != "":
+	if OS.get_environment("TRUESRO_QA_LINEUP_BUFFS") != "":
 		_qa_buffs(ids)
 	print("LINEUP: walk-up page of %d bodies spawned in %.1f ms (%d page(s) left)" % [page.size(), (Time.get_ticks_usec() - t0) / 1000.0, _pages.size()])
 
@@ -675,7 +675,7 @@ func _measure() -> void:
 		print("LINEUP %-28s %6d scale 0x%02x weapon %5d group %-14s action %-6s clip %-40s posed %-5s feet %+.3f" % [
 			r[0], r[1], r[2], r[3], r[4], action, clip, "yes" if posed else "TPOSE", feet])
 	print("LINEUP SUMMARY action %s: %d bodies, %d TPOSE, feet %+.3f .. %+.3f, %d beyond %.2f" % [action, n, tposes, lo, hi, beyond, tolerance])
-	var dir := OS.get_environment("OPENSRO_QA_LINEUP_SHOTS")
+	var dir := OS.get_environment("TRUESRO_QA_LINEUP_SHOTS")
 	if dir != "":
 		DirAccess.make_dir_recursive_absolute(dir)
 		var img := world.get_viewport().get_texture().get_image()

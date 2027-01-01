@@ -32,13 +32,13 @@ class_name CharacterLight
 ## Godot's instance buffer, and Compatibility has none).
 
 ## The ShadowMap a terrain group carries (World3D._terrain_commit).
-const SHADOW_META := &"opensro_shadow_map"
+const SHADOW_META := &"truesro_shadow_map"
 ## Per-body memory.
-const META_VALUE := &"opensro_obj_color"
-const META_POINT := &"opensro_dungeon_point"
-const META_POS := &"opensro_obj_color_at"
-const META_MESHES := &"opensro_obj_color_meshes"
-const META_VISITS := &"opensro_obj_color_visits"
+const META_VALUE := &"truesro_obj_color"
+const META_POINT := &"truesro_dungeon_point"
+const META_POS := &"truesro_obj_color_at"
+const META_MESHES := &"truesro_obj_color_meshes"
+const META_VISITS := &"truesro_obj_color_visits"
 
 ## BodyPulse.ORIGINAL_META: a mesh drawing a pulse's own tinted copy (spelled
 ## out so this script does not name BodyPulse, which names it;
@@ -57,11 +57,11 @@ var _queue: Array = []
 var _i := 0
 ## Bodies whose colour was (re)applied, for the log and the tests.
 var applied := 0
-## QA only: OPENSRO_QA_CHARLIGHT=1 prints every change (`QA CHARLIGHT`).
-var _qa := OS.get_environment("OPENSRO_QA_CHARLIGHT") != ""
-## QA only: OPENSRO_QA_CHARLIGHT_VALUE=<f> draws every character at <f>
+## QA only: TRUESRO_QA_CHARLIGHT=1 prints every change (`QA CHARLIGHT`).
+var _qa := OS.get_environment("TRUESRO_QA_CHARLIGHT") != ""
+## QA only: TRUESRO_QA_CHARLIGHT_VALUE=<f> draws every character at <f>
 ## (the round 706 review's A/B of copies against their base).
-var _qa_value := OS.get_environment("OPENSRO_QA_CHARLIGHT_VALUE").to_float() if OS.get_environment("OPENSRO_QA_CHARLIGHT_VALUE").is_valid_float() else -1.0
+var _qa_value := OS.get_environment("TRUESRO_QA_CHARLIGHT_VALUE").to_float() if OS.get_environment("TRUESRO_QA_CHARLIGHT_VALUE").is_valid_float() else -1.0
 
 func _init(region_lookup: Callable = Callable()) -> void:
 	lookup = region_lookup

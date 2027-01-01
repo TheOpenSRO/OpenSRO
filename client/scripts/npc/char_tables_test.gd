@@ -86,7 +86,7 @@ func _archive(path: String, files: Dictionary) -> void:
 
 
 func _init() -> void:
-	var path := "user://opensro_char_tables_test.pk2"
+	var path := "user://truesro_char_tables_test.pk2"
 	_archive(path, {
 		"characterdata.txt": _utf16("CharacterData_1000.txt\r\nCharacterData_45000.txt\r\n"),
 		"characterdata_1000.txt": _utf16(_row(1907, "CHAR_CH_MAN_ADVENTURER", "prim\\mtrl\\man.bsr", 50) + "\r\n"),
@@ -117,7 +117,7 @@ func _init() -> void:
 	DirAccess.remove_absolute(path)
 
 	# Round 1039: the temple's rows, from parts the index does not name.
-	var tpath := "user://opensro_char_tables_temple_test.pk2"
+	var tpath := "user://truesro_char_tables_temple_test.pk2"
 	_archive(tpath, {
 		"characterdata.txt": _utf16("CharacterData_1000.txt\r\n"),
 		"characterdata_1000.txt": _utf16(_row(500, "NPC_JUPITER_LISTED", "npc\\listed.bsr", 30) + "\r\n"),
@@ -142,7 +142,7 @@ func _init() -> void:
 	DirAccess.remove_absolute(tpath)
 
 	# No index: the legacy list.
-	var lpath := "user://opensro_char_tables_legacy_test.pk2"
+	var lpath := "user://truesro_char_tables_legacy_test.pk2"
 	_archive(lpath, {"characterdata_5000.txt": _utf16(_row(777, "MOB_LEGACY_ONLY", "prim\\mtrl\\legacy.bsr", 30) + "\r\n")})
 	CharTables.clear_shared()
 	var lm := Pk2Reader.open(lpath)
@@ -154,7 +154,7 @@ func _init() -> void:
 
 	# The item preload, waited for on a world's early exit (the review's
 	# finding 5): wait_pending keeps its rows as the shared ones.
-	var ipath := "user://opensro_char_tables_items_test.pk2"
+	var ipath := "user://truesro_char_tables_items_test.pk2"
 	_archive(ipath, {"itemdata.txt": _utf16("ItemData_1000.txt\r\n"),
 		"itemdata_1000.txt": _utf16(_item_row(101, "ITEM_CH_SWORD_01_A") + "\r\n")})
 	ItemTableReader.clear_shared()

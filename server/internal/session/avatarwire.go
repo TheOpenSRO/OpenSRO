@@ -10,7 +10,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/wiretext"
+	"github.com/TrueSRO/TrueSRO/server/internal/wiretext"
 )
 
 const (
@@ -21,7 +21,7 @@ const (
 	ItemMoveBagToAvatar byte = 0x24
 
 	// OpAvatarList and OpAvatarListResult carry the avatar inventory to its
-	// owner (OURS: OpenSRO has no 0x3013, so the client asks for it as it
+	// owner (OURS: TrueSRO has no 0x3013, so the client asks for it as it
 	// asks for the bag and the worn list). The reply's payload is exactly
 	// 0x3013's avatar section (READ c:0x9d9c39, s:0x4ba720 mode 1). 0x0044
 	// and 0x0045 were free in server/ and client/scripts (grep, 2026-10-16).

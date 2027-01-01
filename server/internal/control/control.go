@@ -29,13 +29,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/account"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/announce"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/device"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/events"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gm"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/metrics"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/worldmap"
+	"github.com/TrueSRO/TrueSRO/server/internal/account"
+	"github.com/TrueSRO/TrueSRO/server/internal/announce"
+	"github.com/TrueSRO/TrueSRO/server/internal/device"
+	"github.com/TrueSRO/TrueSRO/server/internal/events"
+	"github.com/TrueSRO/TrueSRO/server/internal/gm"
+	"github.com/TrueSRO/TrueSRO/server/internal/metrics"
+	"github.com/TrueSRO/TrueSRO/server/internal/worldmap"
 )
 
 // Limits (OURS).
@@ -61,7 +61,7 @@ type Player struct {
 	Level       int    `json:"level"`
 	// Zone is the named town the character stands in (the nearest town's
 	// area in the open world), a dungeon's label, or "other" -- the
-	// opensro_players_online_by_zone label.
+	// truesro_players_online_by_zone label.
 	Zone string `json:"zone"`
 	// Region is the 16-bit region id the character stands in, 0 when its
 	// zone has none.
@@ -337,7 +337,7 @@ func (s *Server) serve(e endpoint) http.Handler {
 		if !ok {
 			// Before the routing: an unauthenticated caller learns nothing
 			// about the paths. The token presented is never logged.
-			w.Header().Set("WWW-Authenticate", `Bearer realm="opensro-control"`)
+			w.Header().Set("WWW-Authenticate", `Bearer realm="truesro-control"`)
 			writeError(w, &apiError{http.StatusUnauthorized, "unauthorized", "a valid bearer token is required"})
 			metrics.ControlRequest("unknown", "unauthorized")
 			s.log.Warn("control API: refused, no valid token", "remote", r.RemoteAddr, "method", r.Method, "path", r.URL.Path)

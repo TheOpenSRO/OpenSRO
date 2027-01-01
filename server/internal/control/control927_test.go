@@ -8,8 +8,8 @@ package control
 import (
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/events"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/worldmap"
+	"github.com/TrueSRO/TrueSRO/server/internal/events"
+	"github.com/TrueSRO/TrueSRO/server/internal/worldmap"
 )
 
 func TestControl927LocalSentBack(t *testing.T) {

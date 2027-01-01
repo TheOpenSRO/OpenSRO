@@ -24,7 +24,7 @@ is about ten lines.
   the thread key" block. It also covers Godot's own GL fall-back (r760 section 13, item 2).
 - **Evidence (MEASURED, a real update).** The real v0.1.513 Linux release zip (4.2.2) was installed
   with the `override.cfg` that 4.2.2's RendererChoice writes (`renderer/rendering_method=
-  "gl_compatibility"`, no thread key) and started on Xvfb, with `OPENSRO_QA_UPDATE_URL` pointing at a
+  "gl_compatibility"`, no thread key) and started on Xvfb, with `TRUESRO_QA_UPDATE_URL` pointing at a
   local release of this head (re-exported as `v0.1.514`). The update installed and relaunched, and
   the new client logged:
   `RENDERER: running=gl_compatibility ... chosen=gl_compatibility render_thread=separate -> recorded
@@ -61,7 +61,7 @@ is about ten lines.
     README.
 - **Why it matters.** v0.1.513's updater (unchanged, and it is the code that runs the update)
   installs whatever `releases/latest` is, then relaunches. On such a machine the new exe never
-  starts. `UpdateInstaller.cleanup()` only runs in the new client, so `OpenSRO.exe.old-update` /
+  starts. `UpdateInstaller.cleanup()` only runs in the new client, so `TrueSRO.exe.old-update` /
   `.pck.old-update` / the DLL's aside stay on disk. The player is stranded until they rename them
   back by hand (`docs/NATIVE_ON_WINDOWS.md` has the steps).
 - **Fix.**
@@ -124,7 +124,7 @@ is about ten lines.
    - `check_release_zip.sh`'s new engine/floor and notices checks are sound: they read
      `4.7.2.stable.official` from the exe and use `sort -V` against the floor.
    - **The update path (MEASURED, above).** The real v0.1.513 zip updated to this head:
-     - the download was verified, and README, notices, launcher, `libopensro_native.so`, the exe
+     - the download was verified, and README, notices, launcher, `libtruesro_native.so`, the exe
        and the `.pck` were installed;
      - the relaunch came up on 4.7.2 with `native readers ON` and printed the summary;
      - asides were removed;
@@ -182,7 +182,7 @@ is about ten lines.
 6. **Settings migration.**
    - Everything in `user://` is ConfigFile text: `settings.cfg`, `quickslots.cfg`.
    - Key bindings are not stored (Keymap is fixed).
-   - Shader and pipeline caches are keyed by the engine. The `user://` folder name ("OpenSRO") is
+   - Shader and pipeline caches are keyed by the engine. The `user://` folder name ("TrueSRO") is
      unchanged.
    - Nothing is in a 4.2-only format. The `settings.cfg` read-back was MEASURED (above).
    - `npcpos.txt`'s `E` exponents now parse as floats (4.7.2's `is_valid_float`, mirrored in
@@ -203,7 +203,7 @@ is about ten lines.
 - The Linux export, built the release way: the release `.so` (zig, glibc 2.28), import,
   `check_scripts` ALL LOAD, `print_godot_licenses` ("GODOT ENGINE 4.7.2-stable (official)"),
   `--export-release Linux` on the 4.7.2 templates, `third_party_notice.sh`, the launcher. The
-  in-client docs bundle was skipped. `check_release_zip.sh dist/opensro-linux.zip linux --run`:
+  in-client docs bundle was skipped. `check_release_zip.sh dist/truesro-linux.zip linux --run`:
   "engine: Godot 4.7.2; the library's floor: 4.7", `native readers ON` as shipped, `OFF` with the
   library renamed, **ok**.
 - The update path: v0.1.513 (the GitHub release zip) to this head, on Xvfb: installed, relaunched,

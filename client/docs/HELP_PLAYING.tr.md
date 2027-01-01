@@ -270,7 +270,7 @@ dünya sessizdir ve günlük bunu söyler.
 
 ## Bot programları (bot bridge)
 
-OpenSRO, bir bot programının istemcinin yanında çalışıp karakterini onun üzerinden oynamasına izin verir. Sen
+TrueSRO, bir bot programının istemcinin yanında çalışıp karakterini onun üzerinden oynamasına izin verir. Sen
 açmadıkça kapalıdır.
 
 - **Açmak için:** Escape -> Sistem -> **Seçenek** -> **Ek ayarlar** -> **Bot programına izin
@@ -294,10 +294,10 @@ açmadıkça kapalıdır.
 - **Oturumu kapatmak** Sistem menüsündeki **Yeniden başlat** ile olur (Escape), orijinaldeki gibi.
 - **Shift+F3**: hata ayıklama paneli (sürüm, konum, varlıklar, yükleme,
   performans, bölge yolculuğu), yalnızca geliştirici sürümünde: kaynak koddan çalıştırılınca ya da
-  `OPENSRO_DEV=1` ile veya `settings.cfg` içinde `[dev]` altında
+  `TRUESRO_DEV=1` ile veya `settings.cfg` içinde `[dev]` altında
   `tools=true` ile başlatılınca. Oyuncu sürümünde Shift+F3, F3'tür. (Shift+F1'in
   bölge kutusu ile oturum kapatma düğmesi ve Shift+F2'nin hata ayıklama sekmeleri ilk prototipe aitti;
   yerlerini orijinalin pencereleri aldı.)
 
-Oturum günlüğün `user://logs/opensro.log` dosyasına kaydedilir; tam olarak nerede olduğunu görmek ya da
+Oturum günlüğün `user://logs/truesro.log` dosyasına kaydedilir; tam olarak nerede olduğunu görmek ya da
 klasörü masaüstünde açmak için `/log` yaz.

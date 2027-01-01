@@ -8,7 +8,7 @@ import (
 	"strings"
 	"sync/atomic"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/clientpacks"
+	"github.com/TrueSRO/TrueSRO/server/internal/clientpacks"
 )
 
 // startClientPacks turns the -client-packs flags into the manifest the

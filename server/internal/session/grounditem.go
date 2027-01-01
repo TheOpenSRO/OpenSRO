@@ -11,17 +11,17 @@ import (
 	"sort"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/grounditem"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/metrics"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/party"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/grounditem"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/metrics"
+	"github.com/TrueSRO/TrueSRO/server/internal/party"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/txn"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // Items on the ground. A kill no longer drops straight into the killer's
@@ -339,9 +339,9 @@ func DecodePickUpResult(data []byte) (*PickUpResult, error) {
 // Each stack is placed the way the engine places it (round 785,
 // grounditem.Scatter, READ FUN_0048fdf0): on a ring 8 to 20 units from the
 // corpse at a random angle, every stack drawn on its own, with no test against
-// the stacks already there. Until round 785 OpenSRO used its own 2-unit disc,
+// the stacks already there. Until round 785 TrueSRO used its own 2-unit disc,
 // which put a kill's stacks on top of one another (the user's log: 52 Gold and
-// an HP herb 1.95 units apart). The y stays the corpse's: OpenSRO's server has
+// an HP herb 1.95 units apart). The y stays the corpse's: TrueSRO's server has
 // no navmesh height (the engine's ResolveCellAndHeight), and the client grounds
 // the stack under its x, z.
 func dropKillLoot(ground *grounditem.Hub, hub *world.Hub, monster combat.Monster, killerID int64, gold int64, drops []LootDrop) []grounditem.Item {
@@ -637,7 +637,7 @@ func GroundItemHandler(chars character.Store, hub *world.Hub, ground *grounditem
 				return reply(&PickUpResult{Code: grounditem.ErrCannotPick, GroundItemID: req.GroundItemID})
 			}
 			// The engine measures the 10 units in 3-D. Here the vertical term is
-			// dropped ON PURPOSE: OpenSRO's monsters (and so their drops) sit
+			// dropped ON PURPOSE: TrueSRO's monsters (and so their drops) sit
 			// at a placeholder y of 0 (combat.Monster: "own design placeholder
 			// position") while clients report their real terrain height, so
 			// a faithful 3-D distance in Jangan is ~50 units of pure height
@@ -712,7 +712,7 @@ func GroundItemHandler(chars character.Store, hub *world.Hub, ground *grounditem
 					// refused 0x18da UIIT_MSG_STRGERR_PARTY_INVENTORY_FULL
 					// and the item stays on the ground (READ, GS
 					// FUN_00526090 0x52633d-0x5263a8). The member is told
-					// 0x1807 in retail (op result 0xb034), which OpenSRO
+					// 0x1807 in retail (op result 0xb034), which TrueSRO
 					// has no message for (GAP).
 					return reply(&PickUpResult{Code: ErrPartyInventoryFull, GroundItemID: it.ID})
 				}
@@ -780,7 +780,7 @@ func GroundItemHandler(chars character.Store, hub *world.Hub, ground *grounditem
 // 0xec5fb8 + 10 * 0x28) plays action type 38 -- the body's `_pickup` clip --
 // once, and whose event handler (0xa59a60) leaves it when the clip ends.
 //
-// OURS: the order. The engine sends it after the add; OpenSRO sends the
+// OURS: the order. The engine sends it after the add; TrueSRO sends the
 // picker's PickUpResult, then this, then the zone's OpGroundItemRemoved (the
 // engine's despawn of the picked item was not traced).
 const OpPickUpMotion uint16 = 0x3036
@@ -806,14 +806,14 @@ func DecodePickUpMotion(data []byte) (*PickUpMotion, error) {
 }
 
 // PickUpMotionAngle is 0x3036's angle byte for a picker at (px, pz) and an
-// item at (ix, iz), in OpenSRO's frame. READ, the engine's (0x526422 ..
+// item at (ix, iz), in TrueSRO's frame. READ, the engine's (0x526422 ..
 // 0x526473): atan2 of the vector between the two positions, in degrees
 // (* 57.29578, .rdata 0xb45c38), / 360.0 (0xb45c30) * 255.0 (0xb460e8),
 // truncated toward zero (the control word's 0xc00) and stored as its low byte,
 // so a negative angle wraps. The engine's atan2 is taken in its region frame,
-// x east and z north; OpenSRO's z runs the other way (the client's region
+// x east and z north; TrueSRO's z runs the other way (the client's region
 // group mirrors z, RemoteFacing's note), so the engine's angle is
-// world.WireAngle of the heading OpenSRO computes toward the item -- the
+// world.WireAngle of the heading TrueSRO computes toward the item -- the
 // mapping every other wire angle this server sends uses -- taken into
 // (-180, 180] degrees as atan2 answers. That the vector runs from the picker
 // to the item (not back) is INFERRED: the item's position is copied at

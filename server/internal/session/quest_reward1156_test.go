@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/quest"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/quest"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
 )
 
 // Round 1156: a reward the player picks from gives exactly the picked item,

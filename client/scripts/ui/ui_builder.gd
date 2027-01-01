@@ -427,7 +427,7 @@ func build_control(def: UiLayoutParser.ControlDef) -> Control:
 const STYLE_HIDDEN_AT_CREATION := 0x40
 
 ## Where build_control stashes the rect the layout asked for.
-const AUTHORED_RECT_META := "opensro_authored_rect"
+const AUTHORED_RECT_META := "truesro_authored_rect"
 
 ## Re-applies every authored rect, after the tree has settled.
 ##
@@ -477,20 +477,20 @@ static func apply_authored_rects(root: Node) -> void:
 ## Arial fallback): GDR_PMI_TXT_HP, 124x12 with a 13-pixel line, now starts at
 ## y 25 rather than 26. That the client's text height (the extent 0x64d9b0
 ## reads at +0xde) equals Godot's line height for the same face is INFERRED.
-const RELAY_META := "opensro_label_relay"
+const RELAY_META := "truesro_label_relay"
 ## Marks a label this builder made for a CIFStatic's or CIFButton's text:
 ## the ones the client lays out with 0x64d9b0, and so the only ones
 ## place_label moves.
 ## Other labels that carry an authored rect (a window's caption strip) keep
 ## their rect as before -- their draw was not read.
-const STATIC_TEXT_META := "opensro_static_text"
+const STATIC_TEXT_META := "truesro_static_text"
 ## Marks a CIFStatic's own text, which is cut when it is too long (LabelPeek); a
 ## CIFButton's is not, but a tab's is. Its value is the overrun left alone.
-const CUT_META := "opensro_cut"
+const CUT_META := "truesro_cut"
 ## A text label's ClientRect (left, top, right, bottom insets, as the layout
 ## writes them), and an art static's def.
-const CLIENT_RECT_META := "opensro_client_rect"
-const STATIC_DEF_META := "opensro_static_def"
+const CLIENT_RECT_META := "truesro_client_rect"
+const STATIC_DEF_META := "truesro_static_def"
 
 ## The rect a control's text is laid out in. READ: 0x64d9b0 asks 0x652800
 ## for it, which takes the control's rect and moves its left and top in by
@@ -1558,7 +1558,7 @@ func _build_generic(def: UiLayoutParser.ControlDef) -> Control:
 	return ctrl
 
 ## Where a CIFPML node keeps its record (PmlText.put_on).
-const PML_DEF_META := "opensro_pml_def"
+const PML_DEF_META := "truesro_pml_def"
 
 ## Loads a .ddj texture from Media.pk2, using an in-memory cache to avoid duplicate decodes.
 ## `cache` false leaves the texture out of the builder's cache, which keeps
@@ -1669,9 +1669,9 @@ func load_texture_region(ddj_path: String, uv_lt: Vector2, uv_rb: Vector2) -> Te
 ## (TextStringManager 0x8cac30 -- round 634's review), so it would ask GDI
 ## for Arial there. The later row opens the stock table that follows the
 ## private server's one, and by the USER DECISION of 2026-10-05 the stock row
-## wins in such a joined table (UiTextTable.select_rows), so OpenSRO asks for
+## wins in such a joined table (UiTextTable.select_rows), so TrueSRO asks for
 ## **Tahoma**. MEASURED, round 725: the user's original draws the herbalist's
-## first greeting line 286 px wide and the tax line 253 px, where OpenSRO's
+## first greeting line 286 px wide and the tax line 253 px, where TrueSRO's
 ## Arial draws 279 and 244 -- the original's face is wider than Arial, as
 ## Tahoma is (a hint, not a proof of the face). The bundled files are TaeUtum, SeUtum, Arial Rounded MT Bold
 ## (`fonts\\`) and Arial (`vplus\\vfont.ttf`); Tahoma, if named, is a
@@ -1955,7 +1955,7 @@ func font_at(_index: int) -> FontFile:
 ## each set bit stored as an opaque texel (READ) -- and drawn 1:1, since it
 ## never scales its UI. So a glyph pixel is the text colour or nothing.
 ##
-## OpenSRO retains the original sizes and uses grayscale coverage for
+## TrueSRO retains the original sizes and uses grayscale coverage for
 ## curved strokes. `apply_ui_theme` sets up the controls under a UI root:
 ##   - a Theme whose default font is the client's face at FontIndex 0's
 ##     12 px, so a Label, Button, LineEdit or RichTextLabel made in code

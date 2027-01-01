@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/guild"
+	"github.com/TrueSRO/TrueSRO/server/internal/guild"
 )
 
 // Round 814: /guildlevel raises the GM's own guild through the store's own

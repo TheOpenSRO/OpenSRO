@@ -1,8 +1,8 @@
 package session
 
 import (
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
 )
 
 // One cast reserves ammunition and charges weapon wear once, regardless

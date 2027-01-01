@@ -43,11 +43,11 @@ package session
 // screen on a new connection. A return scroll's cast is refused 0x0802
 // (MEASURED, "Cannot exit the game while teleporting.").
 //
-// OpenSRO: the countdown is settings.LogoutSeconds / LogoutTradeSeconds (the
+// TrueSRO: the countdown is settings.LogoutSeconds / LogoutTradeSeconds (the
 // READ 5 and 60 by default), its own one-second ticker per session. OURS,
 // disclosed: the battle state refuses without the job-state-4 exception
-// (OpenSRO's job state has no 4 in that sense; fortress wars are not
-// modelled); the teleport state is OpenSRO's scroll cast (scrollHolds); after
+// (TrueSRO's job state has no 4 in that sense; fortress wars are not
+// modelled); the teleport state is TrueSRO's scroll cast (scrollHolds); after
 // 0x300A the server closes the connection itself if the client has not
 // within logoutCloseGrace (the original's agent ends the session; a client
 // that ignored 0x300A would otherwise stay). While the countdown runs an
@@ -61,10 +61,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/settings"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 const (

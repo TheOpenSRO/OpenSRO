@@ -1,7 +1,7 @@
 package main
 
 // Round 936 on the real server (this package's binary, -in-memory): the
-// server name's boot value is -retail-shard-name (OPENSRO_RETAIL_SHARD_NAME),
+// server name's boot value is -retail-shard-name (TRUESRO_RETAIL_SHARD_NAME),
 // a bad one stops the boot (exit 2), a change through /v1/settings outlives
 // a restart and null puts the flag's back; teleport rules with "to" and
 // "when" read back canonical; the region reads answer, a character counted
@@ -16,7 +16,7 @@ import (
 )
 
 func TestControl936RealServer(t *testing.T) {
-	bad := runServer906(t, "-in-memory -addr "+freePort(t), "OPENSRO_RETAIL_SHARD_NAME= Spaced")
+	bad := runServer906(t, "-in-memory -addr "+freePort(t), "TRUESRO_RETAIL_SHARD_NAME= Spaced")
 	select {
 	case err := <-bad.exited:
 		ee, ok := err.(*exec.ExitError)
@@ -28,7 +28,7 @@ func TestControl936RealServer(t *testing.T) {
 	}
 
 	dir := t.TempDir()
-	s := startServer906(t, dir, "OPENSRO_RETAIL_SHARD_NAME=Boot Shard")
+	s := startServer906(t, dir, "TRUESRO_RETAIL_SHARD_NAME=Boot Shard")
 	name := func() any {
 		fields, _ := s.must("GET", "/v1/settings", "")["settings"].(map[string]any)
 		return fields["server_name"]
@@ -76,7 +76,7 @@ func TestControl936RealServer(t *testing.T) {
 	// the flag's back.
 	a.conn.Close()
 	s.stop()
-	s = startServer906(t, dir, "OPENSRO_RETAIL_SHARD_NAME=Boot Shard")
+	s = startServer906(t, dir, "TRUESRO_RETAIL_SHARD_NAME=Boot Shard")
 	if got := name(); got != "Live Shard" {
 		t.Fatalf("after the restart %v", got)
 	}

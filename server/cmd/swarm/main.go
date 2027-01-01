@@ -89,8 +89,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/pcspawn"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/session"
+	"github.com/TrueSRO/TrueSRO/server/internal/pcspawn"
+	"github.com/TrueSRO/TrueSRO/server/internal/session"
 )
 
 type config struct {
@@ -238,7 +238,7 @@ type stateFile struct {
 }
 
 func defaultState(prefix string) string {
-	return filepath.Join(os.TempDir(), "opensro-swarm-"+prefix+".json")
+	return filepath.Join(os.TempDir(), "truesro-swarm-"+prefix+".json")
 }
 
 func readState(path string) (stateFile, error) {
@@ -369,10 +369,10 @@ func up(cfg config) error {
 			room-- // the probe's
 		}
 		if room < 1 {
-			return fmt.Errorf("no room: %d of %d in the world (-headroom %d); raise the server's -max-players / OPENSRO_MAX_PLAYERS", status.Current, status.Max, cfg.headroom)
+			return fmt.Errorf("no room: %d of %d in the world (-headroom %d); raise the server's -max-players / TRUESRO_MAX_PLAYERS", status.Current, status.Max, cfg.headroom)
 		}
 		if room < cfg.n {
-			log.Printf("WARNING: the server takes %d players (%d in the world now, -headroom %d): running %d bots, not %d. Raise its -max-players / OPENSRO_MAX_PLAYERS for more.",
+			log.Printf("WARNING: the server takes %d players (%d in the world now, -headroom %d): running %d bots, not %d. Raise its -max-players / TRUESRO_MAX_PLAYERS for more.",
 				status.Max, status.Current, cfg.headroom, room, cfg.n)
 			cfg.n = room
 		}
@@ -638,7 +638,7 @@ func main() {
 	fs.StringVar(&cfg.addr, "addr", "", "the server's gateway, HOST:PORT")
 	fs.StringVar(&cfg.pg, "pg", os.Getenv("SWARM_PG"), "the server's Postgres DSN (env SWARM_PG)")
 	fs.StringVar(&cfg.prefix, "prefix", "swarm", "bot accounts are named PREFIX0000..: 5-8 lowercase letters")
-	fs.StringVar(&cfg.state, "state", "", "the state file (default $TMPDIR/opensro-swarm-PREFIX.json)")
+	fs.StringVar(&cfg.state, "state", "", "the state file (default $TMPDIR/truesro-swarm-PREFIX.json)")
 	fs.IntVar(&cfg.n, "n", 1000, "up: how many bots; items: how many loadouts to print")
 	fs.IntVar(&cfg.walkPct, "walk", 10, "up: percent of the bots that click-move")
 	fs.Float64Var(&cfg.rate, "rate", 20, "up: connection attempts a second (logins and reconnects)")
@@ -670,7 +670,7 @@ func main() {
 	fs.IntVar(&hc.potions, "potions", 500, "up -hunt: health potions and mana potions in a bot's bag, each")
 	fs.IntVar(&hc.scrolls, "revive-scrolls", 10, "up -hunt: resurrection scrolls in a bot's bag (0: none; the bot is then revived at its return point)")
 	fs.StringVar(&hc.loot, "loot", "gold", "up -hunt: what a bot picks up: gold, all or none")
-	fs.StringVar(&hc.profiles, "profiles", "", "up -hunt: where the bots' oBot profiles are written (default $TMPDIR/opensro-swarm-PREFIX-hunt)")
+	fs.StringVar(&hc.profiles, "profiles", "", "up -hunt: where the bots' oBot profiles are written (default $TMPDIR/truesro-swarm-PREFIX-hunt)")
 	fs.StringVar(&hc.obot, "obot", os.Getenv("SWARM_OBOT"), "up -hunt: the obot program that plays the bots (env SWARM_OBOT)")
 	fs.IntVar(&hc.fleetProcs, "fleet-procs", 1, "up -hunt: how many `obot fleet` processes share the bots")
 	fs.IntVar(&hc.stepMs, "fleet-step-ms", 50, "up -hunt: how often a fleet steps each bot, milliseconds")

@@ -7,15 +7,15 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/buff"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/skilljob"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/buff"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/equipment"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/skilljob"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // The skill items (round 838): TypeID 3/3/13/1..3, an item whose use casts
@@ -59,7 +59,7 @@ import (
 // INFERRED, the overlap: the job's start sets the row's overlap bits without
 // testing them, and the cbuf path calls no Skill_CheckUseConditions, so the
 // engine's own refusal for a second item of one family was not found on
-// this path (OPEN). OpenSRO runs the book's recast rule (buff.Books.
+// this path (OPEN). TrueSRO runs the book's recast rule (buff.Books.
 // CheckOverlap: FUN_0059d870's bit test) BEFORE the spend and refuses with
 // 0x300c, so the item is kept -- what the scroll's description says
 // ("Cannot be used with another item or skill that has a similar effect")
@@ -73,7 +73,7 @@ import (
 // description reads "This scroll cannot be used with other character effect
 // scrolls". The rows' overlap bytes only keep one per kind (horns 0x31/0x9b/
 // 0x94, crowns 0x6d, capes 0x55, wings 'rcur', trails 0x57/0xb3/0xe2), so
-// OpenSRO adds the description's rule: a visual -- a VSROEDITORCOM visual or
+// TrueSRO adds the description's rule: a visual -- a VSROEDITORCOM visual or
 // trail, or a Godbless wing, which the mall sells beside them -- is refused
 // with 0x1894's text while another visual runs. Refused, not replaced: the
 // description says "cannot be used with", and the engine's answer to an

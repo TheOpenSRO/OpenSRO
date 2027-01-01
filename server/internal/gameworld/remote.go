@@ -17,10 +17,10 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/grounditem"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/registry"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/grounditem"
+	"github.com/TrueSRO/TrueSRO/server/internal/registry"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // Placer places instances on hosts (the session layer's cluster glue).

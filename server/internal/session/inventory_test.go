@@ -8,20 +8,20 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/account"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/account"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
 )
 
 // inventoryTestDSN points at a local PostgreSQL instance for tests.
-// Override with OPENSRO_TEST_POSTGRES_DSN if your dev setup differs.
+// Override with TRUESRO_TEST_POSTGRES_DSN if your dev setup differs.
 func inventoryTestDSN() string {
-	if v := os.Getenv("OPENSRO_TEST_POSTGRES_DSN"); v != "" {
+	if v := os.Getenv("TRUESRO_TEST_POSTGRES_DSN"); v != "" {
 		return v
 	}
-	return "postgres://postgres:postgres@localhost:5432/opensro_test?sslmode=disable"
+	return "postgres://postgres:postgres@localhost:5432/truesro_test?sslmode=disable"
 }
 
 func TestInventorySlotSnapshotRoundTrip(t *testing.T) {

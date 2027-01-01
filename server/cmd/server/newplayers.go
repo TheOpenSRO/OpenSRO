@@ -6,8 +6,8 @@ import (
 	"log/slog"
 	"os"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/account"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
+	"github.com/TrueSRO/TrueSRO/server/internal/account"
+	"github.com/TrueSRO/TrueSRO/server/internal/settings"
 )
 
 // What new players start with (rounds 1293 and 1294, OURS): the boot values of
@@ -21,14 +21,14 @@ type newPlayerFlags struct {
 }
 
 func registerNewPlayerFlags(fs *flag.FlagSet) *newPlayerFlags {
-	silk, silkErr := envInt("OPENSRO_NEW_ACCOUNT_SILK", 0)
-	gold, goldErr := envInt("OPENSRO_NEW_CHARACTER_GOLD", 0)
+	silk, silkErr := envInt("TRUESRO_NEW_ACCOUNT_SILK", 0)
+	gold, goldErr := envInt("TRUESRO_NEW_CHARACTER_GOLD", 0)
 	return &newPlayerFlags{
 		silk: fs.Int("new-account-silk", silk,
 			"own silk an account registered from now on starts with (round 1293, OURS; 0 gives none)"),
 		gold: fs.Int("new-character-gold", gold,
 			"the gold a new character starts with (round 1293, OURS; 0 keeps the default)"),
-		items: fs.String("new-character-items", os.Getenv("OPENSRO_NEW_CHARACTER_ITEMS"),
+		items: fs.String("new-character-items", os.Getenv("TRUESRO_NEW_CHARACTER_ITEMS"),
 			"items put into a new character's bag besides its clothes and weapon: \"CODE_NAME:count,CODE_NAME:count\" (round 1293, OURS)"),
 		envErr: errors.Join(silkErr, goldErr),
 	}
@@ -39,7 +39,7 @@ func registerNewPlayerFlags(fs *flag.FlagSet) *newPlayerFlags {
 // before the control state file's overrides. What cannot be used is left out.
 func (f *newPlayerFlags) apply(logger *slog.Logger) {
 	if f.envErr != nil {
-		logger.Warn("OPENSRO_NEW_ACCOUNT_SILK or OPENSRO_NEW_CHARACTER_GOLD is not a number and is left out", "err", f.envErr)
+		logger.Warn("TRUESRO_NEW_ACCOUNT_SILK or TRUESRO_NEW_CHARACTER_GOLD is not a number and is left out", "err", f.envErr)
 	}
 	items, err := settings.UsableGifts(settings.GiftList(*f.items))
 	if err != nil {

@@ -18,8 +18,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/session"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/session"
 )
 
 var botRules struct {

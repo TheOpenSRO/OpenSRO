@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
 )
 
 func member(id int64, name string) Member {

@@ -5,7 +5,7 @@ import (
 	"errors"
 	"math"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/wiretext"
+	"github.com/TrueSRO/TrueSRO/server/internal/wiretext"
 )
 
 // The retail COS messages (round 795; READ from both binaries, the tables

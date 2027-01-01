@@ -5,10 +5,10 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/worldclock"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/worldclock"
 )
 
 // The game clock's two messages (round 786, docs/protocol/game_clock.md).
@@ -88,7 +88,7 @@ func EncodeCelestialUpdate(t worldclock.Time) []byte {
 
 // sendCelestialPosition tells an entering character the game clock (0x3020).
 // The uid is the low 32 bits of the character id, as every retail message
-// OpenSRO sends (round 710).
+// TrueSRO sends (round 710).
 func sendCelestialPosition(sess *gateway.Session, characterID int64, now time.Time) error {
 	if !clockAtEntry.Load() {
 		return nil

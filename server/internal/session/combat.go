@@ -12,26 +12,26 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/berserk"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/buff"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/charmsg"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/durability"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/grounditem"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/jobs"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/leveldata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/mana"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/party"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/quest"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/skill"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/berserk"
+	"github.com/TrueSRO/TrueSRO/server/internal/buff"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/charmsg"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/durability"
+	"github.com/TrueSRO/TrueSRO/server/internal/equipment"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/grounditem"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/jobs"
+	"github.com/TrueSRO/TrueSRO/server/internal/leveldata"
+	"github.com/TrueSRO/TrueSRO/server/internal/mana"
+	"github.com/TrueSRO/TrueSRO/server/internal/party"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/quest"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/settings"
+	"github.com/TrueSRO/TrueSRO/server/internal/skill"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // Combat opcodes, our own protocol. OpAttack requires a prior successful
@@ -802,15 +802,15 @@ type MonsterSnapshot struct {
 // MonsterRarityBodyBit marks a rarity word that carries the body byte in its
 // third byte (bits 16..23, round 805). OURS framing of the original's one
 // extra byte after the class byte (CGObjMob::vslot_294 s:0x4c19d6 sends it for
-// an NPC thief or hunter only; OpenSRO sends it for every monster to a client
+// an NPC thief or hunter only; TrueSRO sends it for every monster to a client
 // that asked, and the client reads it for those two kinds).
 const MonsterRarityBodyBit = 0x200
 
 // MonsterRarityPartyBit is where the rarity word carries the party flag
 // (round 660): bit 8, above every rank (0..8). OURS, an additive placeholder
-// like every OpenSRO field (docs/protocol/PROTOCOL_DECISION.md). Retail
+// like every TrueSRO field (docs/protocol/PROTOCOL_DECISION.md). Retail
 // sends one byte, `class | party << 4` (CICMonster::vslot_025 0x9d3850: `and
-// cl,0xf` to +0x7ac at 0x9d38e1, `shr al,4` to +0x7ad at 0x9d38e7); OpenSRO's
+// cl,0xf` to +0x7ac at 0x9d38e1, `shr al,4` to +0x7ad at 0x9d38e7); TrueSRO's
 // rarity word is a u32 already, so the flag rides in its second byte.
 const MonsterRarityPartyBit = 0x100
 
@@ -997,7 +997,7 @@ func monsterPartyAsked(sess *gateway.Session) bool {
 // (OpGroundItemSpawned 0x006c, docs/protocol/ground_items.md): one packet to
 // every session in the zone, a failed write left to that session's reader.
 //
-// Behind cmd/server's -monster-spawn-push (OPENSRO_MONSTER_SPAWN_PUSH), OFF by
+// Behind cmd/server's -monster-spawn-push (TRUESRO_MONSTER_SPAWN_PUSH), OFF by
 // default: off, nothing is sent and the wire is what it was. It is flipped only
 // once a client release that draws the push is out; an older client ignores
 // 0x007E with an "unhandled opcode" warning.
@@ -1010,7 +1010,7 @@ const OpMonsterSpawned uint16 = 0x007e // server -> every session in the zone: a
 
 // MonsterSpawned is the OpMonsterSpawned payload: one record in
 // OpMonsterListResult's own encoding, then an f32 heading in radians from +x
-// toward +z (OpenSRO's world frame, never an engine angle). A new message
+// toward +z (TrueSRO's world frame, never an engine angle). A new message
 // rather than a longer list record: the list's records carry no per-record
 // length, so no record can grow without breaking every client.
 type MonsterSpawned struct {
@@ -1438,7 +1438,7 @@ func performAttack(
 	// one of strike's: the level penalty on the skill's flat damage, the
 	// base row's mastery scale, the share
 	// percentage after mitigation, the multi-hit loop with each hit rolled on
-	// its own. One difference is the engine's and now OpenSRO's: a magical
+	// its own. One difference is the engine's and now TrueSRO's: a magical
 	// swing (a staff's) no longer crits (magic never crits, READ).
 	//
 	// The guarantees of the combat lane hold: the blow is applied once
@@ -1814,7 +1814,7 @@ func weaponInstance(e equipment.Equipped) combat.Instance {
 // passes CGItemEquip::CheckEquipRequirements, calls Char_PublishCombatStats
 // (0x00497830) with the ITEM -- +0x198 -> param 5, +0x1a8 -> param 6 -- so a
 // shield's defence counts exactly as armour's does (round 246; until then
-// OpenSRO left the shield out of the sum). A weapon's block carries no
+// TrueSRO left the shield out of the sum). A weapon's block carries no
 // defence (its branch never stores +0x198), so weapons add nothing here.
 //
 // Until 2026-09-19 this summed PhysDefenseMax, a disclosed stand-in from
@@ -2030,7 +2030,7 @@ func defenderMagicArmorBase(ctx context.Context, characterID int64, intel int, e
 // twin: the worn armour and shield, each piece's range through its instance's
 // variance group (armourGroup for the six armour slots, shieldGroup for the
 // shield), summed before buffs and truncated only for display (the engine keeps floats and
-// OpenSRO's wire field is an int32).
+// TrueSRO's wire field is an int32).
 //
 // Round 769: each piece also adds its per-plus increment (rangeOf's third
 // value: column 67 physical, 78 magical) times its plus (READ,

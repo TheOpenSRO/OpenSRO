@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/account"
+	"github.com/TrueSRO/TrueSRO/server/internal/account"
 )
 
 // DefaultTokenTTL is how long a login the gateway admitted waits for the

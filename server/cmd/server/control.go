@@ -15,59 +15,59 @@ import (
 	"os"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/announce"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/control"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/events"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gm"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/session"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/announce"
+	"github.com/TrueSRO/TrueSRO/server/internal/control"
+	"github.com/TrueSRO/TrueSRO/server/internal/events"
+	"github.com/TrueSRO/TrueSRO/server/internal/gm"
+	"github.com/TrueSRO/TrueSRO/server/internal/session"
+	"github.com/TrueSRO/TrueSRO/server/internal/settings"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // startedAt is the process's start, for /v1/status's uptime.
 var startedAt = time.Now()
 
-var controlAddr = flag.String("control-addr", os.Getenv("OPENSRO_CONTROL_ADDR"),
-	"serve the live control API (docs/CONTROL_API.md) on this host:port, e.g. 127.0.0.1:9470 (env OPENSRO_CONTROL_ADDR). "+
+var controlAddr = flag.String("control-addr", os.Getenv("TRUESRO_CONTROL_ADDR"),
+	"serve the live control API (docs/CONTROL_API.md) on this host:port, e.g. 127.0.0.1:9470 (env TRUESRO_CONTROL_ADDR). "+
 		"Empty (the default) is off. A non-loopback address is refused unless -control-allow-remote is set: the API has no TLS")
 
-var controlAllowRemoteEnv, controlAllowRemoteEnvErr = envBool("OPENSRO_CONTROL_ALLOW_REMOTE")
+var controlAllowRemoteEnv, controlAllowRemoteEnvErr = envBool("TRUESRO_CONTROL_ALLOW_REMOTE")
 
 var controlAllowRemote = flag.Bool("control-allow-remote", controlAllowRemoteEnv,
-	"let -control-addr be a non-loopback address (env OPENSRO_CONTROL_ALLOW_REMOTE). Default off; put your own TLS and firewall in front")
+	"let -control-addr be a non-loopback address (env TRUESRO_CONTROL_ALLOW_REMOTE). Default off; put your own TLS and firewall in front")
 
-var controlTokenFile = flag.String("control-token-file", os.Getenv("OPENSRO_CONTROL_TOKEN_FILE"),
+var controlTokenFile = flag.String("control-token-file", os.Getenv("TRUESRO_CONTROL_TOKEN_FILE"),
 	"the control API's bearer tokens, one \"name:secret\" (or a bare secret) per line, at least 16 characters each; "+
-		"required with -control-addr (env OPENSRO_CONTROL_TOKEN_FILE). Keep it mode 0600")
+		"required with -control-addr (env TRUESRO_CONTROL_TOKEN_FILE). Keep it mode 0600")
 
-var controlStateFile = flag.String("control-state-file", os.Getenv("OPENSRO_CONTROL_STATE_FILE"),
+var controlStateFile = flag.String("control-state-file", os.Getenv("TRUESRO_CONTROL_STATE_FILE"),
 	"keep the control API's setting overrides and notice schedule in this JSON file, written atomically, and apply them at boot "+
-		"over the flags (env OPENSRO_CONTROL_STATE_FILE). Empty (the default): changes last until the server stops")
+		"over the flags (env TRUESRO_CONTROL_STATE_FILE). Empty (the default): changes last until the server stops")
 
-var controlEventsSizeEnv, controlEventsSizeEnvErr = envInt("OPENSRO_CONTROL_EVENTS_SIZE", events.DefaultCapacity)
+var controlEventsSizeEnv, controlEventsSizeEnvErr = envInt("TRUESRO_CONTROL_EVENTS_SIZE", events.DefaultCapacity)
 
 var controlEventsSize = flag.Int("control-events-size", controlEventsSizeEnv,
-	fmt.Sprintf("how many of the newest events GET /v1/events keeps in memory (round 908; env OPENSRO_CONTROL_EVENTS_SIZE), 1..%d",
+	fmt.Sprintf("how many of the newest events GET /v1/events keeps in memory (round 908; env TRUESRO_CONTROL_EVENTS_SIZE), 1..%d",
 		events.MaxCapacity))
 
-var eventsPlusMinEnv, eventsPlusMinEnvErr = envInt("OPENSRO_EVENTS_PLUS_MIN", session.DefaultEventsPlusMin)
+var eventsPlusMinEnv, eventsPlusMinEnvErr = envInt("TRUESRO_EVENTS_PLUS_MIN", session.DefaultEventsPlusMin)
 
 var eventsPlusMin = flag.Int("events-plus-min", eventsPlusMinEnv,
 	fmt.Sprintf("the event feed's plus_reached is published for a successful reinforce to this plus or higher "+
-		"(round 921; env OPENSRO_EVENTS_PLUS_MIN), 1..%d", settings.DefaultMaxPlus))
+		"(round 921; env TRUESRO_EVENTS_PLUS_MIN), 1..%d", settings.DefaultMaxPlus))
 
 // controlTokens checks the control flags right after the flags are parsed: a
 // bad address, a missing or bad token file stop the server before anything
 // loads. nil tokens: the API is off.
 func controlTokens(logger *slog.Logger) ([]control.Token, error) {
 	if controlAllowRemoteEnvErr != nil {
-		logger.Warn("OPENSRO_CONTROL_ALLOW_REMOTE is not a boolean; loopback only unless -control-allow-remote is given",
+		logger.Warn("TRUESRO_CONTROL_ALLOW_REMOTE is not a boolean; loopback only unless -control-allow-remote is given",
 			"err", controlAllowRemoteEnvErr)
 	}
 	// Round 908: the event feed's size, checked whether the API is on or
 	// not (the feed fills either way; the API reads it).
 	if controlEventsSizeEnvErr != nil {
-		return nil, fmt.Errorf("OPENSRO_CONTROL_EVENTS_SIZE: %v", controlEventsSizeEnvErr)
+		return nil, fmt.Errorf("TRUESRO_CONTROL_EVENTS_SIZE: %v", controlEventsSizeEnvErr)
 	}
 	if *controlEventsSize < 1 || *controlEventsSize > events.MaxCapacity {
 		return nil, fmt.Errorf("-control-events-size %d: want 1..%d", *controlEventsSize, events.MaxCapacity)
@@ -75,7 +75,7 @@ func controlTokens(logger *slog.Logger) ([]control.Token, error) {
 	events.Default.Resize(*controlEventsSize)
 	// Round 921: plus_reached's threshold, checked with the feed's size.
 	if eventsPlusMinEnvErr != nil {
-		return nil, fmt.Errorf("OPENSRO_EVENTS_PLUS_MIN: %v", eventsPlusMinEnvErr)
+		return nil, fmt.Errorf("TRUESRO_EVENTS_PLUS_MIN: %v", eventsPlusMinEnvErr)
 	}
 	if *eventsPlusMin < 1 || *eventsPlusMin > settings.DefaultMaxPlus {
 		return nil, fmt.Errorf("-events-plus-min %d: want 1..%d", *eventsPlusMin, settings.DefaultMaxPlus)

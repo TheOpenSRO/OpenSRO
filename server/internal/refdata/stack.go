@@ -1,6 +1,6 @@
 package refdata
 
-import "github.com/TheOpenSRO/OpenSRO/server/internal/settings"
+import "github.com/TrueSRO/TrueSRO/server/internal/settings"
 
 // Resolve after copying a reference row. Neither the cache nor server
 // baselines are changed by live category settings.

@@ -52,7 +52,7 @@ static func is_shop_key(key: String) -> bool:
 ## The tab group a store line's key names; "" for the "Buy" stand-in.
 static func tabgroup_of(key: String) -> String:
 	return key.substr(SHOP_KEY_PREFIX.length()) if key.begins_with(SHOP_KEY_PREFIX) else ""
-## The guild NPC's two lines OpenSRO offers (round 521). FUN_00700440's id
+## The guild NPC's two lines TrueSRO offers (round 521). FUN_00700440's id
 ## 0x0f block (lookup `mov byte [esp+0x1c],0xf` at 0x70105e) emits item 0x12
 ## when FUN_009870e0 answers 0 (0x701096 `call 0x9870e0`, 0x70109d
 ## `je 0x701165`, then 0x701165-0x70116c `push 0; push 0x12; push ebx;
@@ -193,7 +193,7 @@ static func _pp_parse_greetings(data: PackedByteArray) -> Dictionary:
 ##
 ## Until round 727 the client derived the lines from the NPC's codename and
 ## refshopgroup.txt (services_for, OURS). Which lines an NPC shows is server
-## data in the original, and now in OpenSRO too: the server's
+## data in the original, and now in TrueSRO too: the server's
 ## npcspawn.Interactions builds each NPC's set (CGObjNPCNPC::Create's
 ## codename rules, shop ownership for id 1, the quest census for id 2, the
 ## teleport columns for 7, 9 and 8).
@@ -410,7 +410,7 @@ static func gate_ids(has_links: bool, designate: bool, recall: bool) -> PackedBy
 ## never offered secession (the 0x1c push is only in the zero branch). Round
 ## 822: the master gets item 0x14, GUILD_BREAK_STRID ("guild_disband", box
 ## 0x13 then 0x70F1); the master's other items (0x17 level up, 0x18
-## MASTERLEAVE, 0x1b GUILD_COMPENSATION) have no server in OpenSRO yet and
+## MASTERLEAVE, 0x1b GUILD_COMPENSATION) have no server in TrueSRO yet and
 ## are not offered. Items 0x19/0x1a (MASTERRELEASE / MRELEASE_VOTE), 0x1d
 ## (GUILD_WAREHOUSE) and 0x43 (GP_HISTORY), which a member also gets, have no
 ## server either and are not offered -- this project's choice, not a claim
@@ -592,7 +592,7 @@ const TELEPORT_TARGET_STRID := "UIIT_CTL_TELEPORT_TARGET"
 ## (0x4c6df7, 0x4c775c) go through slot 0x318 instead. The refdata-driven
 ## inserts register only ids 7, 8 and 9 (character_state.md, rounds 454-455).
 ## The fortress smiths are kept although their repair is not built, because
-## this list is the id-4 set and not a list of the NPCs OpenSRO spawns.
+## this list is the id-4 set and not a list of the NPCs TrueSRO spawns.
 const REPAIR_PATTERNS := [
 	"NPC_CH_SMITH",
 	"NPC_CH_ARMOR",

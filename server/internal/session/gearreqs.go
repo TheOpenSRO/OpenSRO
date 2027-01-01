@@ -81,7 +81,7 @@ package session
 // Rogue's and Bard's weapon buffs, the Chinese shield and bow buffs and the
 // spirits' (kind 14).
 //
-// OURS: OpenSRO keeps no passive records. A character's passives are a
+// OURS: TrueSRO keeps no passive records. A character's passives are a
 // computed set (passives.go); it is computed over what is worn, and thrown
 // away -- to be computed again -- at each moment the engine re-checks, so the
 // two agree at every moment a player can observe.
@@ -90,11 +90,11 @@ import (
 	"context"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/avatar"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/durability"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/avatar"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/durability"
+	"github.com/TrueSRO/TrueSRO/server/internal/equipment"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // gearState is what a list is walked over: the worn, unbroken items' slots

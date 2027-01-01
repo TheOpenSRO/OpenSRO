@@ -15,7 +15,7 @@ import (
 	"encoding/binary"
 	"errors"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/wiretext"
+	"github.com/TrueSRO/TrueSRO/server/internal/wiretext"
 )
 
 // The opcodes (READ, party_protocol.md "Opcode table"). C->S from the client,
@@ -322,7 +322,7 @@ func EncodeAnswerNo(code uint16) []byte { return appendU16([]byte{2}, code) }
 // formation on `test bl,bl; jne` (0x5be41c), so any non-zero byte -- the stock
 // client's "no", [2][0x2c0c] (c:0x81cd9b) -- would form the party. That is the
 // private-server build's bug or a 0 the client never sends; copying it would
-// turn every "No" into a "Yes", so OpenSRO declines everything but 1 for both
+// turn every "No" into a "Yes", so TrueSRO declines everything but 1 for both
 // kinds.
 func DecodeAnswer(b []byte) (accept bool, err error) {
 	if len(b) < 1 {

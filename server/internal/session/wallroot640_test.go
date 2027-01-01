@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 func (w *wallWorld) pos(t *testing.T) world.Position {

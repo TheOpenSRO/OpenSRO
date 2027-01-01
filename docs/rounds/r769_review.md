@@ -38,7 +38,7 @@ database, so the SQL stores were not exercised.
   - So "the publisher zeroes a broken item's params" is true in effect; the citation should be
     0x4e7100 / 0x4e3760.
 - **Requirements gate: not modelled.** PublishEquipItemParams first gates the whole item, white
-  stats and options together, on CGItemEquip::CheckEquipRequirements 0x4919e0. OpenSRO counts
+  stats and options together, on CGItemEquip::CheckEquipRequirements 0x4919e0. TrueSRO counts
   options whatever the requirements say. This is harmless only while a worn item can never fail its
   requirements. Mark it OPEN.
 
@@ -96,7 +96,7 @@ retail clamps there is OPEN; label it OURS.
 
 - `useitem.go:1096`: potionRestore is passed `owned.Str` / `owned.Int`. Its own READ comment
   (useitem.go:220-249) says the engine uses `GetParam(1)` / `(2)`, which is now the total. The line
-  "OpenSRO models no Str/Int bonuses" (useitem.go:246) is now false. Absolute potions under-heal for
+  "TrueSRO models no Str/Int bonuses" (useitem.go:246) is now false. Absolute potions under-heal for
   geared players.
 - `gm.go:837/842`: `/level` refills MP with `MaxMPFor(newInt, want)` and prints HP/MP without the
   bonus.

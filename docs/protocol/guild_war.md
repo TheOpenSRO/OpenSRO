@@ -115,7 +115,7 @@ Code: `server/internal/guild/war.go`, `war_rules.go`, `war_store.go`, `sqlstore_
   victim's GuildWarKilled (s:0x5cb430); a side reaching the victory target wins at once (m:0x43c320).
 - **The death** (GObjPC_OnDeath s:0x4e6980, cause 5): no murder points; a victim above level 10
   loses 20 x the level's exp unit (DeathPenaltyKilledByPlayer) and no SP. OPEN: the item-drop roll
-  (OpenSRO drops nothing on any death) and the killer's exp reward.
+  (TrueSRO drops nothing on any death) and the killer's exp reward.
 - **OPEN:** GUILDWARERR_NOT_WEAR_JOBITEM (0x18c3, a server refusal: job items cannot be equipped
   during guild wars) is not built; instance entry is refused 0x1c39 during a war (s:0x415eb0) --
   the instance is not identified.
@@ -152,7 +152,7 @@ Code: `server/internal/guild/war.go`, `war_rules.go`, `war_store.go`, `sqlstore_
 
 - The ShardManager keeps `_GUILDWAR` (WarEndTime a wall-clock time, PointGain written on every kill)
   and `_GUILD.Booty`, so wars, their points and an unclaimed reward survive a restart and the 1 s check
-  picks up. OpenSRO: `guild_wars` (id, war_type, victory_index, lodged_gold, war_end_time NULL for
+  picks up. TrueSRO: `guild_wars` (id, war_type, victory_index, lodged_gold, war_end_time NULL for
   none, guild_a, guild_b, points_a, points_b, started_at) and `guild_war_booty`, created by the store
   itself; the members' counters are guild_members' war_kill / war_killed / contribution. The server
   loads the wars at start.
@@ -168,5 +168,5 @@ Code: `server/internal/guild/war.go`, `war_rules.go`, `war_store.go`, `sqlstore_
   (the client shows nothing for them -- no row in its category-0x10 table); why 0x1a and 0x1b both
   exist (the client treats them alike); NOT_WEAR_JOBITEM; the 0x1c39 instance; the death item roll;
   the killer's exp; the spawn record's war byte (the guild block's first u8 after the three u32 is 1
-  when the guild has no war, s:0x4e5e21; OpenSRO writes 0); the client's 0x7074 {2} cancel at 0x1c
-  (OpenSRO's keep-up stops at the next refused swing).
+  when the guild has no war, s:0x4e5e21; TrueSRO writes 0); the client's 0x7074 {2} cancel at 0x1c
+  (TrueSRO's keep-up stops at the next refused swing).

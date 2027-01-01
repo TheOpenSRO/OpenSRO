@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
 )
 
 // A mask requires a dead monster. A live target, a retired monster ID

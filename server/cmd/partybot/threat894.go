@@ -8,8 +8,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/session"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/session"
 )
 
 // Round 894 (-mode threat): two players on one monster, for the threat
@@ -19,7 +19,7 @@ import (
 // swinging, a click every -threat-every. Each bot prints every
 // OpMonsterAttacked and OpMonsterMoved it is sent for that monster, so the
 // log shows whom the monster swings at before and after B out-hates A; the
-// server's AI trace (OPENSRO_AI_TRACE=1) shows the credits and the
+// server's AI trace (TRUESRO_AI_TRACE=1) shows the credits and the
 // "retargets" line. Both accounts must be GM accounts (-gm-accounts) for
 // /level, /spawn and /heal.
 

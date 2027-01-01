@@ -93,7 +93,7 @@ func _test_menus() -> void:
 			"[url=shop:STORE_CH_POTION_GROUP1]2. Purchase/ Sell recovery liquid medicine[/url]",
 			"[url=withdraw_skill]3. Withdrawing Skill[/url]", "[url=end]4. End conversation.[/url]"]),
 		"the herbalist's four lines, as the original's (got %s)" % [drawn])
-	# What OpenSRO's server sends the herbalist ({1, 2}; id 10 OPEN).
+	# What TrueSRO's server sends the herbalist ({1, 2}; id 10 OPEN).
 	_check(_keys(NpcServiceReader.services_from_ids(PackedByteArray([1, 2]), lines)) == ["talk", "shop:STORE_CH_POTION_GROUP1"],
 		"{1, 2}: talk, the store line")
 	# The Dimensional Gate in 1llywhJ.png: {7, 8}.

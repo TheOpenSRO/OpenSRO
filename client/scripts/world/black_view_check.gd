@@ -46,15 +46,15 @@ class_name BlackViewCheck
 ## rendering_device_driver_d3d12.cpp, 4.8-stable, READ) and Vulkan as "Vulkan
 ## device was lost" (drivers/vulkan/rendering_device_driver_vulkan.cpp,
 ## READ). Godot keeps the previous session's log as
-## `opensro<date>T<time>.log` beside the new one (core/io/logger.cpp,
+## `truesro<date>T<time>.log` beside the new one (core/io/logger.cpp,
 ## RotatedFileLogger::rotate_file, READ), so at the same moment this reads that
 ## file's tail once and, when it finds one of DEVICE_PATTERNS, gives the same
 ## advice. Lines of its own (PREFIX) are skipped.
 ##
-## QA (the render box has no such driver): OPENSRO_QA_BLACKVIEW=force takes
+## QA (the render box has no such driver): TRUESRO_QA_BLACKVIEW=force takes
 ## the black verdict whatever the frames say (they are still measured and
 ## logged); =measure:<seconds> measures a frame every <seconds>, logs it and
-## acts on nothing (for the MEASURED table); OPENSRO_QA_PREV_LOG=<file> reads
+## acts on nothing (for the MEASURED table); TRUESRO_QA_PREV_LOG=<file> reads
 ## that file as the previous session's log.
 
 const PREFIX := "BLACKVIEW"
@@ -99,7 +99,7 @@ const DEVICE_PATTERNS := [
 	["vulkan_device_lost", "vk_error_device_lost"],
 ]
 const LOG_DIR := "user://logs"
-const LOG_BASE := "opensro"
+const LOG_BASE := "truesro"
 
 ## The advice kinds (finished's "advice").
 const ADVICE_BLACK := "black_view"
@@ -147,13 +147,13 @@ var prev_log := ""
 ## Tests: time between samples and before the first (s).
 var first_delay := FIRST_DELAY_S
 var sample_gap := SAMPLE_GAP_S
-## OPENSRO_QA_BLACKVIEW.
-var qa := OS.get_environment("OPENSRO_QA_BLACKVIEW")
+## TRUESRO_QA_BLACKVIEW.
+var qa := OS.get_environment("TRUESRO_QA_BLACKVIEW")
 
 ## Whether World3D should arm one now: not yet run in this process, and
 ## something is drawn (a headless run draws nothing).
 static func should_arm() -> bool:
-	if OS.get_environment("OPENSRO_QA_BLACKVIEW").begins_with("measure"):
+	if OS.get_environment("TRUESRO_QA_BLACKVIEW").begins_with("measure"):
 		return not ran_in_process
 	return not ran_in_process and DisplayServer.get_name() != "headless"
 
@@ -241,7 +241,7 @@ static func sample_text(m: Dictionary) -> String:
 
 # --- The previous session's log ---------------------------------------------------
 
-## The newest `opensro<date>T<time>.log` in `dir` (Godot's rotated copy of
+## The newest `truesro<date>T<time>.log` in `dir` (Godot's rotated copy of
 ## the previous session's log), or "".
 static func previous_log_path(dir: String = LOG_DIR, base: String = LOG_BASE) -> String:
 	var da := DirAccess.open(dir)
@@ -366,7 +366,7 @@ func run() -> void:
 		return
 	var black := forced or verdict(samples)
 	var verdict_word := "black" if black else ("gave_up" if gave_up else "not_black")
-	var prev := prev_log if prev_log != "" else OS.get_environment("OPENSRO_QA_PREV_LOG")
+	var prev := prev_log if prev_log != "" else OS.get_environment("TRUESRO_QA_PREV_LOG")
 	if prev == "":
 		prev = previous_log_path()
 	var loss := find_device_loss(read_tail(prev)) if prev != "" else []
@@ -382,7 +382,7 @@ func run() -> void:
 	for s in samples:
 		readbacks.append(int(s.get("readback_us", -1)))
 	var line := "%s: verdict=%s%s samples=%d renderer=%s driver=%s adapter=\"%s\" vendor=\"%s\" api=\"%s\" driver_info=\"%s\" thresholds=dark<=%d share>=%.2f x%d readback_us=%s waited_s=%.1f prev_log=\"%s\" device_loss=%s advice=%s" % [
-		PREFIX, verdict_word, " (forced by OPENSRO_QA_BLACKVIEW)" if forced else "", samples.size(), running,
+		PREFIX, verdict_word, " (forced by TRUESRO_QA_BLACKVIEW)" if forced else "", samples.size(), running,
 		RendererChoice.running_driver(), RenderingServer.get_video_adapter_name(), RenderingServer.get_video_adapter_vendor(),
 		RenderingServer.get_video_adapter_api_version(), driver_info, DARK_MAX, BLACK_SHARE, SAMPLES, str(readbacks), waited,
 		prev.get_file() if prev != "" else "(none)", "%s (%s)" % [loss[0], loss[1]] if not loss.is_empty() else "none",
@@ -390,7 +390,7 @@ func run() -> void:
 	print(line)
 	finished.emit({"verdict": verdict_word, "advice": advice, "samples": samples, "line": line})
 
-## OPENSRO_QA_BLACKVIEW=measure:<s>: a sample every <s> seconds, logged, never acted on.
+## TRUESRO_QA_BLACKVIEW=measure:<s>: a sample every <s> seconds, logged, never acted on.
 func _measure_forever(every: float) -> void:
 	var n := 0
 	while is_inside_tree():

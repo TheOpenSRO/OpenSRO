@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/durability"
+	"github.com/TrueSRO/TrueSRO/server/internal/durability"
 )
 
 // a lookup that gives one item id a durability range and everything else none.

@@ -4,10 +4,10 @@ import (
 	"math/rand"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/ai"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/cos"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/ai"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/cos"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // A companion that fights (round 1139): TypeID4 8, CGObjCOS_Assaulter. The one

@@ -5,7 +5,7 @@ class_name AutoUpdater
 ## for a newer version than this build, download the matching
 ## platform zip, check it against the SHA-256 the release lists, install it
 ## over this install from inside the running game (UpdateInstaller: anything in
-## use is renamed aside, never overwritten -- opensro_native.dll is loaded by
+## use is renamed aside, never overwritten -- truesro_native.dll is loaded by
 ## this very process), then start the new executable once this process has
 ## exited, and quit.
 ##
@@ -42,9 +42,11 @@ signal update_failed(reason: String)
 const RELEASES_URL := "https://opensro.org/updates/client.json"
 ## QA hook (round 668): a different "latest release" endpoint, so the whole
 ## update can be run against a local server. OURS.
-const QA_URL_ENV := "OPENSRO_QA_UPDATE_URL"
-const STAGING_DIR := "opensro_update_staging"
-const RELAUNCH_BAT := "opensro_update_relaunch.bat"
+const QA_URL_ENV := "TRUESRO_QA_UPDATE_URL"
+const STAGING_DIR := "truesro_update_staging"
+const RELAUNCH_BAT := "truesro_update_relaunch.bat"
+## What a client from before the rename (round 1320) leaves behind.
+const OLD_RELAUNCH_BAT := "opensro_update_relaunch.bat"
 ## How long the relaunch waits for this process to exit before starting the
 ## new one anyway: 60 polls about a second apart. OURS.
 const RELAUNCH_POLLS := 60
@@ -88,7 +90,7 @@ func _auth_headers(extra: Array[String] = []) -> PackedStringArray:
 	return request_headers(_use_token, extra)
 
 static func request_headers(with_token: bool, extra: Array[String] = []) -> PackedStringArray:
-	var headers: Array[String] = ["User-Agent: opensro-client"]
+	var headers: Array[String] = ["User-Agent: truesro-client"]
 	headers.append_array(extra)
 	if with_token and UpdateChecker.GITHUB_TOKEN != "":
 		headers.append("Authorization: Bearer %s" % UpdateChecker.GITHUB_TOKEN)
@@ -102,11 +104,13 @@ static func should_retry_without_token(sent_token: bool, response_code: int) -> 
 ## A launcher-managed installation pins a matching client and asset pack.
 ## Its local override.cfg opts out of public releases before any request.
 static func managed_install() -> bool:
-	return ProjectSettings.get_setting("opensro/updates/managed", false) == true
+	# The second key is the one a launcher wrote before the rename.
+	return ProjectSettings.get_setting("truesro/updates/managed", false) == true \
+		or ProjectSettings.get_setting("opensro/updates/managed", false) == true
 
 func check_for_update() -> void:
 	if managed_install():
-		print("OpenSRO: launcher manages updates, skipping public releases")
+		print("TrueSRO: launcher manages updates, skipping public releases")
 		up_to_date.emit()
 		return
 	var err := _check_request.request(releases_url(), _auth_headers())
@@ -115,7 +119,7 @@ func check_for_update() -> void:
 
 func _on_check_completed(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
 	if result == HTTPRequest.RESULT_SUCCESS and should_retry_without_token(_use_token, response_code):
-		print("OpenSRO update: the embedded token was refused (HTTP %d); checking again without it" % response_code)
+		print("TrueSRO update: the embedded token was refused (HTTP %d); checking again without it" % response_code)
 		_use_token = false
 		check_for_update()
 		return
@@ -133,7 +137,7 @@ func _on_check_completed(result: int, response_code: int, _headers: PackedString
 		return
 
 	var assets: Array = parsed.get("assets", [])
-	var asset_name := UpdateChecker.asset_name_for_os(OS.get_name())
+	var asset_name := UpdateChecker.asset_name_for_os(OS.get_name(), OS.get_executable_path())
 	if asset_name == "":
 		check_failed.emit("no build published for this platform (%s)" % OS.get_name())
 		return
@@ -170,13 +174,13 @@ func _on_download_completed(result: int, response_code: int, _headers: PackedStr
 		update_failed.emit("the download is damaged or not the release's file (%s)" % problem)
 		return
 	if _pending_digest == "":
-		print("OpenSRO update: %s downloaded, NOT verified (the release lists no SHA-256), sha256 %s" % [_pending_asset_name, actual])
+		print("TrueSRO update: %s downloaded, NOT verified (the release lists no SHA-256), sha256 %s" % [_pending_asset_name, actual])
 	else:
-		print("OpenSRO update: %s downloaded and verified, sha256 %s" % [_pending_asset_name, actual])
+		print("TrueSRO update: %s downloaded and verified, sha256 %s" % [_pending_asset_name, actual])
 	_apply_update(zip_path)
 
 func _download_target_path() -> String:
-	return work_dir_for(OS.get_executable_path(), OS.get_name()).path_join("opensro_update.zip")
+	return work_dir_for(OS.get_executable_path(), OS.get_name()).path_join("truesro_update.zip")
 
 ## The .app the executable is in ("<bundle>.app/Contents/MacOS/<exe>"), or ""
 ## off macOS and for a bare executable.
@@ -243,13 +247,13 @@ func _apply_update(zip_path: String) -> void:
 	var stager := UpdateStager.new()
 	var staged := stager.stage(zip_path, staging_dir, work_dir)
 	for line in stager.lines:
-		print("OpenSRO update: " + line)
+		print("TrueSRO update: " + line)
 	if not staged.ok:
 		DirAccess.remove_absolute(zip_path)
 		update_failed.emit("could not unpack %s, nothing was changed (%s)" % [_pending_tag, staged.reason])
 		return
 
-	# The zip wraps everything in one folder ("opensro-windows/", release.yml).
+	# The zip wraps everything in one folder ("truesro-windows/", release.yml).
 	var extracted_root := staging_dir
 	var top_dirs := DirAccess.get_directories_at(staging_dir)
 	if top_dirs.size() == 1 and DirAccess.get_files_at(staging_dir).is_empty():
@@ -268,7 +272,7 @@ func _apply_update(zip_path: String) -> void:
 	var installer := UpdateInstaller.new()
 	var outcome := installer.install(extracted_root, install_dir, list_files(extracted_root), exe_rel_for(exe_path, OS.get_name()))
 	for line in installer.lines:
-		print("OpenSRO update: " + line)
+		print("TrueSRO update: " + line)
 	remove_tree(staging_dir)
 	DirAccess.remove_absolute(zip_path)
 
@@ -281,7 +285,7 @@ func _apply_update(zip_path: String) -> void:
 		return
 
 	var pid := _relaunch(exe_path, install_dir)
-	print("OpenSRO update: installed %s, %s" % [_pending_tag,
+	print("TrueSRO update: installed %s, %s" % [_pending_tag,
 		"restarting (the new client starts as soon as this one has exited)" if pid > 0 else "start the game again (could not start it)"])
 	get_tree().quit()
 
@@ -312,7 +316,7 @@ func _relaunch(exe_path: String, install_dir: String) -> int:
 ##   the OEM code page, so a UTF-8 path such as C:\Users\José\... would be
 ##   mangled. Every path is relative to the script's own folder, %~dp0, which
 ##   cmd keeps as UTF-16. Only the executable's NAME is written, and only when
-##   it is plain ASCII (otherwise "OpenSRO.exe", release.yml's name).
+##   it is plain ASCII (otherwise "TrueSRO.exe", release.yml's name).
 ## - `tasklist /FO CSV` prints `"name","<pid>",...` for a live process; the
 ##   quoted PID is matched (`find """<pid>"""`), not just any comma (L4).
 ## v0.1.464's own batch file has the OEM problem too (PRE-EXISTING): an install
@@ -321,7 +325,7 @@ func _relaunch(exe_path: String, install_dir: String) -> int:
 static func windows_relaunch_script(pid: int, exe_path: String) -> String:
 	var exe_name := exe_path.get_file()
 	if not _is_ascii(exe_name):
-		exe_name = "OpenSRO.exe"
+		exe_name = "TrueSRO.exe"
 	return "\r\n".join(PackedStringArray([
 		"@echo off",
 		"set /a n=0",
@@ -358,14 +362,14 @@ static func windows_relaunch_args(bat: String) -> PackedStringArray:
 ## positional parameters, never spliced into the script.
 static func linux_relaunch_args(pid: int, exe_path: String) -> PackedStringArray:
 	var script := "i=0; while kill -0 \"$1\" 2>/dev/null && [ \"$i\" -lt %d ]; do sleep 0.5; i=$((i+1)); done; cd \"$(dirname \"$2\")\" && exec \"$2\"" % RELAUNCH_POLLS
-	return PackedStringArray(["-c", script, "opensro-relaunch", str(pid), exe_path])
+	return PackedStringArray(["-c", script, "truesro-relaunch", str(pid), exe_path])
 
 ## The same wait, then the bundle opened the way the Finder opens it (`open
 ## -n`: a new instance, in front), since the files changed under the one that
 ## just exited.
 static func macos_relaunch_args(pid: int, bundle: String) -> PackedStringArray:
 	var script := "i=0; while kill -0 \"$1\" 2>/dev/null && [ \"$i\" -lt %d ]; do sleep 0.5; i=$((i+1)); done; exec /usr/bin/open -n \"$2\"" % RELAUNCH_POLLS
-	return PackedStringArray(["-c", script, "opensro-relaunch", str(pid), bundle])
+	return PackedStringArray(["-c", script, "truesro-relaunch", str(pid), bundle])
 
 ## At startup in an exported build: finish the last update's cleanup and put
 ## its summary into this log.
@@ -376,12 +380,13 @@ static func after_update_startup() -> void:
 	var work_dir := work_dir_for(OS.get_executable_path(), OS.get_name())
 	var installer := UpdateInstaller.new()
 	for line in installer.take_summary(work_dir):
-		print("OpenSRO update (last run): " + line)
+		print("TrueSRO update (last run): " + line)
 	for line in installer.cleanup(install_dir):
-		print("OpenSRO update: " + line)
-	var bat := install_dir.path_join(RELAUNCH_BAT)
-	if FileAccess.file_exists(bat):
-		DirAccess.remove_absolute(bat)
+		print("TrueSRO update: " + line)
+	for name in [RELAUNCH_BAT, OLD_RELAUNCH_BAT]:
+		var bat := install_dir.path_join(name)
+		if FileAccess.file_exists(bat):
+			DirAccess.remove_absolute(bat)
 	UpdateFs.new().remove_tree(work_dir.path_join(STAGING_DIR))
 
 ## Every file under root, relative to it, "/"-separated.

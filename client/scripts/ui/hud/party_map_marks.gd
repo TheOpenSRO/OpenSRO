@@ -27,7 +27,7 @@ extends RefCounted
 ##   In screen space (y down) that is atan2(oy, ox) - pi. READ.
 ## - One mark per member, every frame (vslot_013 is the draw), after the other
 ##   signs and the academy marks, then the quest marks (+0x3c0 questarrow,
-##   +0x3c4 questnpc, 0x664ae6..; OpenSRO draws none), and the player's own
+##   +0x3c4 questnpc, 0x664ae6..; TrueSRO draws none), and the player's own
 ##   arrow (+0x374) last. READ.
 ##
 ## **The world map** (CNIFWorldMap::FUN_0061eec0, 0x61f8c0..0x61ffce): every

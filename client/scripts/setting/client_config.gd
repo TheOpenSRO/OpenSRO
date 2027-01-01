@@ -22,7 +22,7 @@ class_name ClientConfig
 ##     source: mixed                   # or pk2 / pk3 (round 789, Pk2Config.source_mode)
 ##   servers:
 ##     MyServer:                       # the name the login screen shows
-##       type: opensro                 # REQUIRED: opensro or legacy
+##       type: truesro                 # REQUIRED: truesro or legacy
 ##       gateway: { address: login.example.com, port: 15779 }
 ##       agent:   { address: agent.example.com, port: 15884 }
 ##     Other:
@@ -34,20 +34,20 @@ class_name ClientConfig
 ##   another; the client connects to its gateway. Absent or empty: today's
 ##   editable host:port field.
 ## - `type` (round 681, OURS, required) is the protocol the server speaks:
-##   `opensro`, this project's own (the status is asked with 0x0007), or
+##   `truesro`, this project's own (the status is asked with 0x0007), or
 ##   `legacy`, the original gateway protocol (the status is the gateway's own
 ##   shard list, asked the way the retail client asks: ServerStatus,
 ##   RetailGatewayClient). An entry without a type, or with another word, is
 ##   skipped with a warning. Once this project's server also speaks the
 ##   original protocol (the superset plan, docs/protocol/PROTOCOL_DECISION.md),
-##   `opensro` will mean "also has our extensions" rather than another wire.
+##   `truesro` will mean "also has our extensions" rather than another wire.
 ## - `gateway` is where the client connects (address + port), as retail's
 ##   DIVISIONINFO.TXT host list and GATEPORT.TXT port are (README).
 ## - `agent`: retail's gateway hands the client its agent server's address in
 ##   the login reply. Round 788: for a `legacy` server a configured agent
 ##   stands in for the address the gateway names -- a proxy or private-server
 ##   feature (OURS, RetailLogin); this project's server is one process with no
-##   such hand-off, so an `opensro` entry's is kept unused.
+##   such hand-off, so an `truesro` entry's is kept unused.
 ## - `display.renderer` (round 693, OURS): `forward_plus` (the default) or
 ##   `compatibility`. Godot picks its renderer before any script runs, so
 ##   Boot records the word in `override.cfg` beside the game
@@ -64,7 +64,7 @@ class_name ClientConfig
 ##   -- `pk2` (the retail .pk2 only; asset packs ignored), `pk3` (the base
 ##   archives converted to .pk3; no .pk2 read) or `mixed` (the default: the
 ##   packs over the base archives). Read at the first archive open
-##   (Pk2Config.source_mode); OPENSRO_ASSET_SOURCE overrides it. The operator
+##   (Pk2Config.source_mode); TRUESRO_ASSET_SOURCE overrides it. The operator
 ##   steps are deploy/README.md's "Asset packs".
 ## - `global.region` is parsed and kept, reserved: what it may drive is in
 ##   deploy/README.md ("Configuring the client").
@@ -81,19 +81,19 @@ const DEFAULT_PORT := 15779
 const NAME_MAX := 32
 const SERVERS_MAX := 64
 ## Round 681: the values of a server's `type`.
-const TYPES := ["opensro", "legacy"]
-## Round 704: the project was called srrevamp until 2026-10-03, and a
-## config.yaml written before then names this project's servers
-## `type: srrevamp`. The file lives beside the game, untouched by the update,
-## so the old word is still read as `opensro`, with a warning to rename it.
-const OLD_TYPE_NAME := "srrevamp"
+const TYPES := ["truesro", "legacy"]
+## The project was called srrevamp until round 704 and OpenSRO until round
+## 1320, and a config.yaml written before then names this project's servers
+## `type: srrevamp` or `type: opensro`. The file lives beside the game, untouched by the update,
+## so the old word is still read as `truesro`, with a warning to rename it.
+const OLD_TYPE_NAMES := ["srrevamp", "opensro"]
 
 class ServerEntry:
 	var name := ""
 	var gateway_host := ""
 	var gateway_port := DEFAULT_PORT
-	## "opensro" or "legacy" (TYPES).
-	var type := "opensro"
+	## "truesro" or "legacy" (TYPES).
+	var type := "truesro"
 	var agent_host := ""
 	var agent_port := 0
 	## The YAML line the entry starts on is not tracked; its order is.
@@ -116,10 +116,10 @@ var servers: Array = [] # of ServerEntry, in the file's order
 ## Where it was read from ("" when no file).
 var source := ""
 
-## `<executable's folder>/setting`, or OPENSRO_SETTING_DIR (a developer's or
+## `<executable's folder>/setting`, or TRUESRO_SETTING_DIR (a developer's or
 ## a QA run's own folder), as custom_dir and the pk2 folder are found.
 static func setting_dir() -> String:
-	var env := OS.get_environment("OPENSRO_SETTING_DIR")
+	var env := OS.get_environment("TRUESRO_SETTING_DIR")
 	if env != "":
 		return env
 	return GameFolder.dir().path_join("setting")
@@ -251,9 +251,9 @@ static func _entry(name: String, v, where: String, warnings: PackedStringArray) 
 		warnings.append("%s: server '%s' has no type (one of: %s) -- skipped" % [where, n, ", ".join(TYPES)])
 		return null
 	var type := str(t).strip_edges()
-	if type == OLD_TYPE_NAME:
-		warnings.append("%s: server '%s' type '%s' is the project's old name -- read as 'opensro'; rename it in the file" % [where, n, type])
-		type = "opensro"
+	if type in OLD_TYPE_NAMES:
+		warnings.append("%s: server '%s' type '%s' is the project's old name -- read as 'truesro'; rename it in the file" % [where, n, type])
+		type = "truesro"
 	if not (type in TYPES):
 		warnings.append("%s: server '%s' type '%s' is not one of: %s -- skipped" % [where, n, type, ", ".join(TYPES)])
 		return null

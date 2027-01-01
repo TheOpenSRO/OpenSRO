@@ -13,19 +13,19 @@
 #   WINBOX_HOSTS=/path/to/hosts     lines "name address [tags...]"; # comments
 #   WINBOX_KEY=/path/to/private_key
 #   WINBOX_USER=user                the machines' signed-in desktop user
-#   WINBOX_ROOT='C:\OpenSRO-test'   (optional) the folder on each machine
+#   WINBOX_ROOT='C:\TrueSRO-test'   (optional) the folder on each machine
 #   WINBOX_OUT=/var/tmp/winbox      (optional) where runs are brought back to
 #   WINBOX_PRESENTMON=/path/PresentMon.exe  (optional) copied by `setup`
 #
 # Usage: winbox.sh <host|all|tag> <command> [args]
 #   setup                      folders, the two tasks, crash dumps (LocalDumps), the tools
 #   pk2 <dir>                  copy <dir>/*.pk2 to <root>\pk2 (skips archives of the same size)
-#   build <zip> <name>         unpack a release zip (opensro-windows.zip) as <root>\builds\<name>,
+#   build <zip> <name>         unpack a release zip (truesro-windows.zip) as <root>\builds\<name>,
 #                              its pk2 folder a junction to <root>\pk2
 #   run <job-file> [name]      run a job (below) on the desktop, wait, bring the run back to
 #                              $WINBOX_OUT/<host>/<name>/ and print its result and summary lines
 #   shot [name]                a screenshot of the desktop, brought back
-#   stop                       stop the runner and every OpenSRO.exe / PresentMon.exe under <root>
+#   stop                       stop the runner and every TrueSRO.exe / PresentMon.exe under <root>
 #   ps <script.ps1>            run a PowerShell script over SSH (no desktop) and print its output
 #   info                       the graphics adapter, driver and dxdiag's display page (feature
 #                              levels, memory), brought back as <name>/dxdiag.txt
@@ -36,7 +36,7 @@
 #   @HOST@, @ADDR@, @N@        anywhere in a line: the machine's name, address and place in the
 #                              hosts file (1, 2, ...), e.g. a server port per machine: 1793@N@
 #   name=<run name>            build=<install under builds\>      args=<game arguments>
-#   env=NAME=value             (repeatable) set for the game, e.g. env=OPENSRO_QA_SERVER=host:port
+#   env=NAME=value             (repeatable) set for the game, e.g. env=TRUESRO_QA_SERVER=host:port
 #   override=keep|none|d3d12|vulkan|opengl3   what override.cfg beside the exe says (default keep;
 #                              every choice also flushes the log per line, for the stamps)
 #   fresh_userdata=1           delete the game's user data first (settings, logs, shader caches)
@@ -57,7 +57,7 @@ set -u
 CONF="${WINBOX_CONF:-$HOME/.config/opensro/winbox.conf}"
 [ -f "$CONF" ] && . "$CONF"
 : "${WINBOX_HOSTS:?set WINBOX_HOSTS (in $CONF)}" "${WINBOX_KEY:?set WINBOX_KEY}" "${WINBOX_USER:?set WINBOX_USER}"
-ROOT="${WINBOX_ROOT:-C:\\OpenSRO-test}"
+ROOT="${WINBOX_ROOT:-C:\\TrueSRO-test}"
 ROOT_FWD="${ROOT//\\//}"
 OUT="${WINBOX_OUT:-/var/tmp/winbox}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -123,7 +123,7 @@ one() {
     put "$ip" "$zip" "$ROOT_FWD/zips/$bname.zip"
     ps1 "$ip" "\$ErrorActionPreference = 'Stop'
 \$d = '$ROOT\\builds\\$bname'; \$t = '$ROOT\\zips\\$bname.unz'
-Get-Process OpenSRO -ErrorAction SilentlyContinue | Where-Object { \$_.Path -like \"\$d\\*\" } | Stop-Process -Force
+Get-Process TrueSRO -ErrorAction SilentlyContinue | Where-Object { \$_.Path -like \"\$d\\*\" } | Stop-Process -Force
 if (Test-Path \$t) { Remove-Item -Recurse -Force \$t }
 # The pk2 junction goes first, on its own: a recursive delete must never follow it into the archives.
 \$j = Get-Item \"\$d\\pk2\" -Force -ErrorAction SilentlyContinue
@@ -186,7 +186,7 @@ cmd /c mklink /J \"\$d\\pk2\" '$ROOT\\pk2' | Out-Null
     else echo "$name: no dxdiag.txt"; fi ;;
   stop)
     ps1 "$ip" "Stop-ScheduledTask -TaskName 'OpenSROTest-Runner' -ErrorAction SilentlyContinue
-Get-Process OpenSRO, PresentMon -ErrorAction SilentlyContinue | Where-Object { \$_.Path -like '$ROOT\\*' } | ForEach-Object { Stop-Process -Id \$_.Id -Force; \"$name: stopped \$(\$_.ProcessName) \$(\$_.Id)\" }" ;;
+Get-Process TrueSRO, PresentMon -ErrorAction SilentlyContinue | Where-Object { \$_.Path -like '$ROOT\\*' } | ForEach-Object { Stop-Process -Id \$_.Id -Force; \"$name: stopped \$(\$_.ProcessName) \$(\$_.Id)\" }" ;;
   ps)
     local f=${1:?ps <script.ps1>}
     ps1 "$ip" "$(cat "$f")" | sed "s/^/$name: /" ;;

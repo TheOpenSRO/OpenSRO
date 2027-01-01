@@ -1,4 +1,4 @@
-// Package gameworld is OpenSRO's game worlds (round 869,
+// Package gameworld is TrueSRO's game worlds (round 869,
 // docs/protocol/game_worlds.md): the reference tables of a world, a group
 // and a region set (this file), the instance unit World and its Manager
 // (world.go, manager.go), the instance lifecycle (lifecycle.go), the entry
@@ -18,9 +18,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/reftable"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/siege"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/trigger"
+	"github.com/TrueSRO/TrueSRO/server/internal/reftable"
+	"github.com/TrueSRO/TrueSRO/server/internal/siege"
+	"github.com/TrueSRO/TrueSRO/server/internal/trigger"
 )
 
 // OpenWorldID is INS_DEFAULT, the open world (MEASURED _RefGame_World row 1;

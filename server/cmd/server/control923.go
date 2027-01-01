@@ -11,26 +11,26 @@ import (
 	"log/slog"
 	"os"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/account"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/control"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/cos"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/guild"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/guildstorage"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/jobs"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/magicopt"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/session"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/skill"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/account"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/control"
+	"github.com/TrueSRO/TrueSRO/server/internal/cos"
+	"github.com/TrueSRO/TrueSRO/server/internal/equipment"
+	"github.com/TrueSRO/TrueSRO/server/internal/guild"
+	"github.com/TrueSRO/TrueSRO/server/internal/guildstorage"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/jobs"
+	"github.com/TrueSRO/TrueSRO/server/internal/magicopt"
+	"github.com/TrueSRO/TrueSRO/server/internal/session"
+	"github.com/TrueSRO/TrueSRO/server/internal/settings"
+	"github.com/TrueSRO/TrueSRO/server/internal/skill"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
-var controlDisabledRoutes = flag.String("control-disabled-routes", os.Getenv("OPENSRO_CONTROL_DISABLED_ROUTES"),
+var controlDisabledRoutes = flag.String("control-disabled-routes", os.Getenv("TRUESRO_CONTROL_DISABLED_ROUTES"),
 	"the control API's optional route groups to turn off, comma-separated names as GET /v1/capabilities lists them "+
 		"(e.g. characters.read,storage.read): their routes answer 403 and the capabilities say false. Changeable live as "+
-		"the setting control_disabled_routes (env OPENSRO_CONTROL_DISABLED_ROUTES; default none). An unknown name stops the server")
+		"the setting control_disabled_routes (env TRUESRO_CONTROL_DISABLED_ROUTES; default none). An unknown name stops the server")
 
 // applyControlRoutes puts -control-disabled-routes in the settings
 // registry, before the control state file's overrides; an unknown group

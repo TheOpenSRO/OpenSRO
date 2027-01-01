@@ -10,7 +10,7 @@ import (
 
 	_ "github.com/jackc/pgx/v5/stdlib"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gameworld"
+	"github.com/TrueSRO/TrueSRO/server/internal/gameworld"
 )
 
 // An opening gives the rooms to the side with more points and starts the
@@ -83,9 +83,9 @@ func TestWire(t *testing.T) {
 }
 
 func TestSQLStore(t *testing.T) {
-	dsn := os.Getenv("OPENSRO_TEST_POSTGRES_DSN")
+	dsn := os.Getenv("TRUESRO_TEST_POSTGRES_DSN")
 	if dsn == "" {
-		t.Skip("no OPENSRO_TEST_POSTGRES_DSN")
+		t.Skip("no TRUESRO_TEST_POSTGRES_DSN")
 	}
 	db, err := sql.Open("pgx", dsn)
 	if err != nil {

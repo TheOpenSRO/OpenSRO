@@ -2,14 +2,14 @@
 
 Retail's "Stall network" (`UIIT_STT_WARENETWORK_TITLE`): a window that searches the items other
 players have put on sale in their stalls and buys one without walking to the stall. What the
-original game has of it, what this client build left switched off, and what OpenSRO builds.
+original game has of it, what this client build left switched off, and what TrueSRO builds.
 Player stalls themselves are `stall.md` (round 839, lane S); this file adds to it.
 
 **Labels.** READ: read in the code -- `c:` sro_client.exe (`/var/tmp/decomp_client`, objdump of
 `/opt/sro-files/client/sro_client.exe`), `s:` SR_GameServer.exe (`/var/tmp/decomp_server`,
 `/var/tmp/srv.asm`), `sm:` SR_ShardManager.exe (`/var/tmp/decomp_shardmgr`) on the render box -- or
 in the archive (Media.pk2, read on the box; nothing copied into the repo). MEASURED: counted on the
-box. INFERRED: concluded, with the reason. OURS: OpenSRO's own choice. OPEN: not settled.
+box. INFERRED: concluded, with the reason. OURS: TrueSRO's own choice. OPEN: not settled.
 
 Code: `server/internal/session/stallnet.go` (the handlers, the search, the remote sale; the
 network answers of 0x70BA in `stall.go`), `server/internal/stall` (the stall's network flag, the
@@ -66,7 +66,7 @@ Three things are switched off in this build:
    and the game server both bind the table `_FleaMarketNetwork` (sm:0x645e50, s:0x854887): AbleOpen,
    CharID, Slot, TidGroupID, ItemClass, ItemCount, MakeZone, Cash (u64).
 
-So the feature is real in this client's code and data, and dead in this build. **OpenSRO builds it,
+So the feature is real in this client's code and data, and dead in this build. **TrueSRO builds it,
 and switches the three things on (OURS, disclosed):** the underbar's item 120 is shown, the Start
 button asks the type-1001 question with the REGIST_01..03 text, and the server answers 0x7461..0x7463
 by the rules below. Everything the client does with the answers is the client's own code.
@@ -254,7 +254,7 @@ the icon 27; the name 20 (275 wide, centred) in `frame_msg_` 14; the count 21 an
   record 27 (type 18, no class name: a plain `CNIFWnd`) is never fetched and no SetItem runs in the
   box's code. **The buy box shows no tooltip.**
 
-**What OpenSRO builds.** `StallNetworkWindow.item_slot` (the fill and clear) ->
+**What TrueSRO builds.** `StallNetworkWindow.item_slot` (the fill and clear) ->
 `StallNetworkController._item_slot`: the icon host gets `HudPanels._set_item_tip(host, ref,
 "stall_network", row)` -- the bag's `ItemTooltipBubble` and `ItemTooltipLines` -- with the instance from
 the shown record (`instance_at`), and the seal star; a fill under the pointer shows the help at once. In
@@ -328,7 +328,7 @@ cur/max.
 - **Persistence.** The registration is live state, like the stall it belongs to (a restart closes
   every stall). The sale is `stall_sales` with two columns more, `network` and `commission`, added by
   the package's idempotent DDL (`ALTER TABLE .. ADD COLUMN IF NOT EXISTS`). `_FleaMarketNetwork`
-  (retail's persisted index, MakeZone for the shard's game servers) has no OpenSRO table: one
+  (retail's persisted index, MakeZone for the shard's game servers) has no TrueSRO table: one
   process holds every stall.
 
 ## 6. OURS, disclosed

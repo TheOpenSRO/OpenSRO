@@ -12,10 +12,10 @@ import (
 	"errors"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/jobs"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/pvp"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/jobs"
+	"github.com/TrueSRO/TrueSRO/server/internal/pvp"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
 )
 
 // TitleReader is character.TitleStore's read: the title byte (the engine's

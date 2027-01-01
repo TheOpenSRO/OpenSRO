@@ -11,8 +11,8 @@ package session
 import (
 	"strconv"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/events"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/events"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
 )
 
 // playerEvent is an event of kind for the player on sess: its account, its

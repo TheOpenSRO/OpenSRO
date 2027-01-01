@@ -102,7 +102,7 @@ walls for a dungeon and keeps them within 150 (OURS).
 `0x74B2` client to server, no body: signs up, or takes the name back
 (`c:0x703767`). So-Ok's line comes with the NPC's byte of the select reply
 `0xB045`: 1 sign up, 2 take back, 0 no line (`s:0x645790`, `c:0x6f8560`).
-OpenSRO takes the request only from a player who has So-Ok open.
+TrueSRO takes the request only from a player who has So-Ok open.
 
 `0x34B1` server to client (`c:0x4f8890`), a first byte:
 

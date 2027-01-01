@@ -3,7 +3,7 @@ package session
 import (
 	"math"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // Collision per kind of mover (round 851; docs/protocol/opcodes/movement.md,

@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // Round 832: 0xB074 is {u8 result, u8 depth} plus a u16 code for result 3
@@ -130,7 +130,7 @@ func TestTraceRunsUntilTheTargetDies(t *testing.T) {
 	}
 }
 
-// No one by that id (OpenSRO's client sends 0 for a selection that is not a
+// No one by that id (TrueSRO's client sends 0 for a selection that is not a
 // player): started, then ended on the first tick -- retail's IsPC refusal.
 func TestTraceOfNoOneEndsAtOnce(t *testing.T) {
 	f := traceFixture(t)

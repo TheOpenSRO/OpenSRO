@@ -1,16 +1,16 @@
 # ![TrueSRO](docs/images/truesro.jpg)
 
 <p align="center">
-  <a href="https://discord.gg/kFeVtDX35"><img alt="Join OpenSRO on Discord" src="https://img.shields.io/badge/Discord-5865F2?style=for-the-badge&amp;logo=discord&amp;logoColor=white"></a>
+  <a href="https://discord.gg/kFeVtDX35"><img alt="Join TrueSRO on Discord" src="https://img.shields.io/badge/Discord-5865F2?style=for-the-badge&amp;logo=discord&amp;logoColor=white"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/License-MIT-257749?style=for-the-badge"></a>
-  <a href="https://opensro.org/"><img alt="OpenSRO website" src="https://img.shields.io/badge/Website-B8301F?style=for-the-badge"></a>
-  <a href="https://github.com/TheOpenSRO/OpenSRO/releases"><img alt="Total downloads across all OpenSRO releases" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FTheOpenSRO%2FOpenSRO%2Fbadges%2Fdownloads.json&amp;style=for-the-badge"></a>
+  <a href="https://opensro.org/"><img alt="TrueSRO website" src="https://img.shields.io/badge/Website-B8301F?style=for-the-badge"></a>
+  <a href="https://github.com/TrueSRO/TrueSRO/releases"><img alt="Total downloads across all TrueSRO releases" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FTrueSRO%2FTrueSRO%2Fbadges%2Fdownloads.json&amp;style=for-the-badge"></a>
 </p>
 
-OpenSRO is an independent, open-source implementation of Silkroad Online, built from scratch.
+TrueSRO is an independent, open-source implementation of Silkroad Online, built from scratch.
 Play on an existing server, host a world for friends, or contribute to the Godot client and Go server.
 
-**[Download](https://github.com/TheOpenSRO/OpenSRO/releases/latest)** ·
+**[Download](https://github.com/TrueSRO/TrueSRO/releases/latest)** ·
 [Screenshots](https://opensro.org/#gameplay) ·
 [Features](FEATURES.md)
 
@@ -25,24 +25,24 @@ which runs without a Godot installation.
 
 | Download the latest client (ZIP) | Launch |
 | --- | --- |
-| [Windows 10+ (x64)](https://github.com/TheOpenSRO/OpenSRO/releases/latest/download/opensro-windows.zip) | `OpenSRO.exe` |
-| [Linux (x64, glibc 2.34+)](https://github.com/TheOpenSRO/OpenSRO/releases/latest/download/opensro-linux.zip) | `OpenSRO.x86_64` |
-| [macOS (Apple silicon)](https://github.com/TheOpenSRO/OpenSRO/releases/latest/download/opensro-macos.zip) | `OpenSRO.app` |
+| [Windows 10+ (x64)](https://github.com/TrueSRO/TrueSRO/releases/latest/download/truesro-windows.zip) | `TrueSRO.exe` |
+| [Linux (x64, glibc 2.34+)](https://github.com/TrueSRO/TrueSRO/releases/latest/download/truesro-linux.zip) | `TrueSRO.x86_64` |
+| [macOS (Apple silicon)](https://github.com/TrueSRO/TrueSRO/releases/latest/download/truesro-macos.zip) | `TrueSRO.app` |
 
 1. **Unzip the download** into a folder you can write to.
 2. **Copy your game files** into the included `pk2` folder. At minimum, copy `Data.pk2`,
-   `Map.pk2` and `Media.pk2`. On macOS, keep `pk2` beside `OpenSRO.app`.
-3. **Launch OpenSRO.** Choose a server from **LIST** or enter the address from your
+   `Map.pk2` and `Media.pk2`. On macOS, keep `pk2` beside `TrueSRO.app`.
+3. **Launch TrueSRO.** Choose a server from **LIST** or enter the address from your
    server operator. The default port is `15779`.
 4. **Sign in** and create or select a character. For a new account, enter a username and
    password and select **Register** first.
 
-[Client setup and troubleshooting](https://github.com/TheOpenSRO/OpenSRO/blob/dev/docs/CLIENT_SETUP.md) ·
-[Controls and gameplay](https://github.com/TheOpenSRO/OpenSRO/blob/dev/docs/HELP_PLAYING.md)
+[Client setup and troubleshooting](https://github.com/TrueSRO/TrueSRO/blob/dev/docs/CLIENT_SETUP.md) ·
+[Controls and gameplay](https://github.com/TrueSRO/TrueSRO/blob/dev/docs/HELP_PLAYING.md)
 
 ## Run a local server
 
-To try OpenSRO locally with Go 1.25, run these commands from the repository root.
+To try TrueSRO locally with Go 1.25, run these commands from the repository root.
 
 ```sh
 cd server
@@ -56,7 +56,7 @@ For leveling, skills and items, [load the server’s reference data](server/READ
 ## Contribute
 
 - **Report a bug.** Type `/copy` in chat, review the report for private information, and
-  [open an issue](https://github.com/TheOpenSRO/OpenSRO/issues/new) with steps to reproduce it.
+  [open an issue](https://github.com/TrueSRO/TrueSRO/issues/new) with steps to reproduce it.
 - **Work on the code.** Start with the [Godot client](client/), [Go server](server/README.md)
   or [Rust asset readers](native/README.md). Follow the [contribution guide](CONTRIBUTING.md)
   and open pull requests against `dev`.
@@ -65,7 +65,7 @@ Please keep game files out of contributions. See the [asset and code policy](doc
 
 ## Disclaimer & Acknowledgments
 
-OpenSRO is an independent, community-driven open-source project. It is not affiliated with,
+TrueSRO is an independent, community-driven open-source project. It is not affiliated with,
 endorsed by, sponsored by, or officially connected to WEMADE MAX Co., Ltd., Joymax, or any
 official Silkroad Online publisher.
 
@@ -73,7 +73,7 @@ Silkroad Online is a registered trademark of WEMADE MAX Co., Ltd. All original g
 artwork, characters, music, trademarks, and other intellectual property remain the property
 of their respective owners.
 
-OpenSRO's [MIT license](LICENSE) applies exclusively to its original source code. No rights
+TrueSRO's [MIT license](LICENSE) applies exclusively to its original source code. No rights
 to third-party intellectual property are granted.
 
 The client ships Google's [Noto Color Emoji](https://github.com/googlefonts/noto-emoji) font under

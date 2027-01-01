@@ -17,10 +17,10 @@ import (
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"golang.org/x/crypto/bcrypt"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/openmarket"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/storage"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/worldmap"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/openmarket"
+	"github.com/TrueSRO/TrueSRO/server/internal/storage"
+	"github.com/TrueSRO/TrueSRO/server/internal/worldmap"
 )
 
 func openDB(dsn string) (*sql.DB, error) {

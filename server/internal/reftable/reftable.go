@@ -5,7 +5,7 @@
 // without a UTF-8 byte-order mark. It is what cmd/export-refdata's
 // -mode gameworlds reads (round 869) and what internal/gameworld and
 // internal/trigger read the normalised CSVs back with. OURS: the format is
-// OpenSRO's own; the tables and their columns are the shard database's.
+// TrueSRO's own; the tables and their columns are the shard database's.
 package reftable
 
 import (

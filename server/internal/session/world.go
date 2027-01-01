@@ -11,16 +11,16 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/berserk"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gm"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/metrics"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/siege"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/worldmap"
+	"github.com/TrueSRO/TrueSRO/server/internal/berserk"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/equipment"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/gm"
+	"github.com/TrueSRO/TrueSRO/server/internal/metrics"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/siege"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/worldmap"
 )
 
 // World opcodes, our own protocol. OpEnterWorld requires a prior OpLogin;
@@ -119,7 +119,7 @@ func (e *EntitySnapshot) Encode() []byte {
 // heading as a u16 wire angle -- proto.EncodeMovementAngle of
 // world.WireAngle(Heading), the client's FUN_009c40b0 adding pi/2 back.
 // Retail's spawn carries the angle among its position fields (FUN_009c3a70);
-// OpenSRO's goes last so an older client, whose decode_entity_entered reads
+// TrueSRO's goes last so an older client, whose decode_entity_entered reads
 // one snapshot and stops, is unaffected.
 //
 // Round 689: then the model, a u32 RefObjID and the u8 scale byte, when the
@@ -263,7 +263,7 @@ func equippedItems(ctx context.Context, eq equipment.Store, characterID int64) [
 // 0x3015 spawn (READ: the client's CICUser vslot 25, 0x9de2f0, reads u32
 // RefItemID then, for equipment, a u8 plus; the server writes it with
 // CInstanceItem::vslot_010 mode 2, 0x42e230, as OptLevel + the advanced
-// elixir sum). OpenSRO's snapshot lists its items mid-payload, so the value
+// elixir sum). TrueSRO's snapshot lists its items mid-payload, so the value
 // rides a trailing block an older decoder stops before (OURS framing, retail
 // content): a u8 count, then a u8 slot and a u8 plus per entry. It is the
 // LAST field of each payload that carries it -- after OpEntityEntered's
@@ -863,7 +863,7 @@ func frameFor(zone string) string {
 	return fmt.Sprintf("%d/%d", rx, ry)
 }
 
-// singleFrame is cmd/server's -single-frame (OPENSRO_SINGLE_FRAME), OFF by
+// singleFrame is cmd/server's -single-frame (TRUESRO_SINGLE_FRAME), OFF by
 // default (round 571): every zone with a frame in ONE world frame, centred on
 // worldmap.WorldOrigin (Jangan's 97/168), and in ONE hub bucket,
 // worldmap.WorldBucket, where every roster monster is kept too -- so a player
@@ -953,7 +953,7 @@ type MoveRequest struct {
 	// (docs/protocol/opcodes/movement.md; proto.Movement): kind 0, the
 	// command byte (RunCommand, proto.MovementCommandForward from the sky
 	// click) and the u16 wire angle (RunAngle). The framing -- a heading form
-	// riding on a position -- is OURS: OpenSRO's movement is client-
+	// riding on a position -- is OURS: TrueSRO's movement is client-
 	// authoritative positions, retail's is 0x7021 requests the server steps.
 	Run        bool
 	RunCommand byte
@@ -1195,7 +1195,7 @@ var zoneChangeAnyone atomic.Bool
 
 // zoneChangeAllowed reports whether username may send OpChangeZone (round
 // 854): only a GM account (-gm-accounts, the gate GMCommandHandler was made
-// with). OpChangeZone is OpenSRO's own message, the developer panel's zone
+// with). OpChangeZone is TrueSRO's own message, the developer panel's zone
 // box and town buttons; before this round any living player could warp
 // anywhere with it.
 func zoneChangeAllowed(username string) bool {
@@ -1209,7 +1209,7 @@ func zoneChangeAllowed(username string) bool {
 // (World3D's ZONE_SPAWN_LOCAL, worldmap.LandingSpot) -- or else mid.
 //
 // Round 764 (OURS): retail's server places the character and its client goes
-// there; OpenSRO's client picks the spot for a zone change, so the server now
+// there; TrueSRO's client picks the spot for a zone change, so the server now
 // lands it where the client will stand. Landing it at the middle, the
 // arrival's view window was the middle's -- its group spawns sent for blocks
 // the client did not stand among -- and the placement that followed was a
@@ -1551,7 +1551,7 @@ func WorldDisconnectHandler(hub *world.Hub, chars character.Store) func(sess *ga
 				"zone", zoneLabelOf(left))
 		}
 		// The players in view drop it: retail's 0x3016 (round 737,
-		// playerview.go; CMsgBlock slot 3 -> FUN_00534050), where OpenSRO
+		// playerview.go; CMsgBlock slot 3 -> FUN_00534050), where TrueSRO
 		// sent its own OpEntityLeft. The save goes after the notice: the
 		// store write can wait up to positionSaveTimeout, and the others'
 		// leave must not wait on it (round 573's review).
@@ -1954,7 +1954,7 @@ func handleChangeZone(ctx context.Context, sess *gateway.Session, p *proto.Packe
 		return sess.Send(&proto.Packet{Opcode: OpChangeZoneResult, Data: (&ChangeZoneResult{Reason: "not in the world"}).Encode()})
 	}
 	// A dead character does not change zone (round 549, deadstate.go). OWN
-	// DESIGN, disclosed: OpenSRO's zone change is its own discrete warp with
+	// DESIGN, disclosed: TrueSRO's zone change is its own discrete warp with
 	// no retail message to read a life-state test from, and round 548's
 	// client keeps its dead state across a ChangeZoneResult -- so a warp
 	// would put a held die pose at the new zone's spawn. Refusing keeps the

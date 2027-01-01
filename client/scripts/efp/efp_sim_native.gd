@@ -19,8 +19,8 @@ class_name EfpSimNative
 ## still EfpSim in GDScript, under EfpSim's global cap; the native masters
 ## have none (USER DECISION 2026-10-09, `native_cap` below).
 ##
-## **The fallback.** Without the library (or with OPENSRO_NATIVE=0, or
-## OPENSRO_EFP_NATIVE=0 for this alone, or a template the packer refuses) the
+## **The fallback.** Without the library (or with TRUESRO_NATIVE=0, or
+## TRUESRO_EFP_NATIVE=0 for this alone, or a template the packer refuses) the
 ## masters are EfpSim and step as before. Nothing names the native classes as
 ## types: they are looked up by name, so the client compiles without them.
 ##
@@ -42,7 +42,7 @@ const EFP_API := 3
 ## Threads a batch uses at most by default, the main thread included (OURS,
 ## round 763's measurement: docs/rounds/r763.md sections 3 and 9). Bounded
 ## further by Godot's WorkerThreadPool size and the machine's cores;
-## OPENSRO_EFP_THREADS sets it (1 = the main thread alone). The pool is used
+## TRUESRO_EFP_THREADS sets it (1 = the main thread alone). The pool is used
 ## only for a batch of at least pool_min_work particle-steps (its review, L2).
 const DEFAULT_THREADS := 4
 ## Floats an instance takes in a MultiMesh buffer (TRANSFORM_3D, colours,
@@ -56,13 +56,13 @@ const STRIDE := 20
 ## (skills, auras, the world's effects) keeps meaning what it meant, and the
 ## masters' particles neither count against it nor are refused by it.
 static var live_native := 0
-## The native masters' cap: none (UNBOUNDED) unless OPENSRO_QA_EFP_CAP names
+## The native masters' cap: none (UNBOUNDED) unless TRUESRO_QA_EFP_CAP names
 ## one (QA; the same switch as EfpSim's, round 761), or a test sets it.
 const UNBOUNDED := 1 << 30
 static var native_cap := _native_cap()
 
 static func _native_cap() -> int:
-	var v := OS.get_environment("OPENSRO_QA_EFP_CAP")
+	var v := OS.get_environment("TRUESRO_QA_EFP_CAP")
 	if v == "" or not v.is_valid_int() or int(v) <= 0:
 		return UNBOUNDED
 	return int(v)
@@ -83,7 +83,7 @@ static var _batch: Object = null
 static var threads := 1
 static var helpers := 0
 ## Round 763's review, L2: below this many particle-steps a batch runs on the
-## main thread alone (core/efp_batch.rs POOL_MIN_WORK; OPENSRO_EFP_POOL_MIN_WORK
+## main thread alone (core/efp_batch.rs POOL_MIN_WORK; TRUESRO_EFP_POOL_MIN_WORK
 ## sets it, 0: the pool whenever there are helpers).
 static var pool_min_work := 4000
 ## The one log line saying whether the masters simulate natively, and why.
@@ -94,8 +94,8 @@ static func available() -> bool:
 	if not _checked:
 		_checked = true
 		var why := ""
-		if OS.get_environment("OPENSRO_EFP_NATIVE") == "0":
-			why = "forced off by OPENSRO_EFP_NATIVE=0"
+		if OS.get_environment("TRUESRO_EFP_NATIVE") == "0":
+			why = "forced off by TRUESRO_EFP_NATIVE=0"
 		elif not NativeAssets.available():
 			why = "native readers off"
 		elif not (ClassDB.class_exists(SIM_CLASS) and ClassDB.class_exists(TEMPLATE_CLASS) and ClassDB.class_exists(BATCH_CLASS)):
@@ -129,13 +129,13 @@ static func configure(want: int = -1) -> void:
 	var cores := maxi(OS.get_processor_count(), 1)
 	var n := want
 	if n <= 0:
-		var env := OS.get_environment("OPENSRO_EFP_THREADS")
+		var env := OS.get_environment("TRUESRO_EFP_THREADS")
 		n = int(env) if env.is_valid_int() and int(env) > 0 else mini(DEFAULT_THREADS, mini(cores, godot_pool_threads()))
-	if OS.get_environment("OPENSRO_QA_EFP_THREADS") == "0":
+	if OS.get_environment("TRUESRO_QA_EFP_THREADS") == "0":
 		n = 1
 	threads = clampi(n, 1, maxi(cores, 1))
 	helpers = threads - 1
-	var mw := OS.get_environment("OPENSRO_EFP_POOL_MIN_WORK")
+	var mw := OS.get_environment("TRUESRO_EFP_POOL_MIN_WORK")
 	if mw.is_valid_int():
 		pool_min_work = maxi(int(mw), 0)
 	elif _batch != null and _batch.has_method("pool_min_work"):

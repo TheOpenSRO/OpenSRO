@@ -13,7 +13,7 @@ import (
 	"errors"
 	"math"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // actionBlockMarker opens an ActionBlock (OURS, version 1).

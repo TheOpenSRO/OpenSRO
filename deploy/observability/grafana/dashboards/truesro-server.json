@@ -1,9 +1,9 @@
 {
-  "uid": "opensro-server",
-  "title": "OpenSRO server",
+  "uid": "truesro-server",
+  "title": "TrueSRO server",
   "description": "The game server's health, players, gateway, loops, world, combat, economy, database and Go runtime (round 858).",
   "tags": [
-    "opensro"
+    "truesro"
   ],
   "timezone": "browser",
   "editable": true,
@@ -26,10 +26,10 @@
           "uid": "prometheus"
         },
         "query": {
-          "query": "label_values(opensro_build_info{job=\"opensro-server\"}, instance)",
+          "query": "label_values(truesro_build_info{job=\"truesro-server\"}, instance)",
           "refId": "inst"
         },
-        "definition": "label_values(opensro_build_info{job=\"opensro-server\"}, instance)",
+        "definition": "label_values(truesro_build_info{job=\"truesro-server\"}, instance)",
         "refresh": 2,
         "includeAll": true,
         "allValue": ".*",
@@ -63,7 +63,7 @@
         "enable": true,
         "iconColor": "purple",
         "name": "Server restarts",
-        "expr": "changes(opensro_start_time_seconds{job=\"opensro-server\", instance=~\"$instance\"}[2m]) > 0",
+        "expr": "changes(truesro_start_time_seconds{job=\"truesro-server\", instance=~\"$instance\"}[2m]) > 0",
         "step": "60s",
         "titleFormat": "server restarted",
         "textFormat": ""
@@ -72,7 +72,7 @@
   },
   "links": [
     {
-      "title": "OpenSRO logs",
+      "title": "TrueSRO logs",
       "type": "link",
       "url": "/d/opensro-logs/opensro-logs",
       "targetBlank": false
@@ -106,7 +106,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max(time() - timestamp(opensro_build_info{job=\"opensro-server\", instance=~\"$instance\"})) < bool 60",
+          "expr": "max(time() - timestamp(truesro_build_info{job=\"truesro-server\", instance=~\"$instance\"})) < bool 60",
           "refId": "A",
           "legendFormat": "__auto"
         }
@@ -157,7 +157,7 @@
     {
       "type": "stat",
       "title": "Version",
-      "description": "The running build (opensro_build_info).",
+      "description": "The running build (truesro_build_info).",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -168,7 +168,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "opensro_build_info{job=\"opensro-server\", instance=~\"$instance\"}",
+          "expr": "truesro_build_info{job=\"truesro-server\", instance=~\"$instance\"}",
           "refId": "A",
           "legendFormat": "{{version}} {{commit}}"
         }
@@ -225,7 +225,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "time() - max(opensro_start_time_seconds{job=\"opensro-server\", instance=~\"$instance\"})",
+          "expr": "time() - max(truesro_start_time_seconds{job=\"truesro-server\", instance=~\"$instance\"})",
           "refId": "A",
           "legendFormat": "__auto"
         }
@@ -283,7 +283,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(opensro_players_online{job=\"opensro-server\", instance=~\"$instance\"})",
+          "expr": "sum(truesro_players_online{job=\"truesro-server\", instance=~\"$instance\"})",
           "refId": "A",
           "legendFormat": "__auto"
         }
@@ -341,7 +341,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(opensro_gateway_connections_active{job=\"opensro-server\", instance=~\"$instance\"})",
+          "expr": "sum(truesro_gateway_connections_active{job=\"truesro-server\", instance=~\"$instance\"})",
           "refId": "A",
           "legendFormat": "__auto"
         }
@@ -399,7 +399,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(opensro_log_messages_total{job=\"opensro-server\", instance=~\"$instance\", level=\"ERROR\"}[5m])) * 60",
+          "expr": "sum(rate(truesro_log_messages_total{job=\"truesro-server\", instance=~\"$instance\", level=\"ERROR\"}[5m])) * 60",
           "refId": "A",
           "legendFormat": "__auto"
         }
@@ -462,7 +462,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(increase(opensro_panics_recovered_total{job=\"opensro-server\", instance=~\"$instance\"}[1h]))",
+          "expr": "sum(increase(truesro_panics_recovered_total{job=\"truesro-server\", instance=~\"$instance\"}[1h]))",
           "refId": "A",
           "legendFormat": "__auto"
         }
@@ -525,7 +525,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(opensro_db_errors_total{job=\"opensro-server\", instance=~\"$instance\"}[5m])) * 60",
+          "expr": "sum(rate(truesro_db_errors_total{job=\"truesro-server\", instance=~\"$instance\"}[5m])) * 60",
           "refId": "A",
           "legendFormat": "__auto"
         }
@@ -588,7 +588,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max(histogram_quantile(0.99, sum by (loop, le) (rate(opensro_loop_tick_seconds_bucket{job=\"opensro-server\", instance=~\"$instance\"}[5m]))))",
+          "expr": "max(histogram_quantile(0.99, sum by (loop, le) (rate(truesro_loop_tick_seconds_bucket{job=\"truesro-server\", instance=~\"$instance\"}[5m]))))",
           "refId": "A",
           "legendFormat": "__auto"
         }
@@ -651,7 +651,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(opensro_loop_overruns_total{job=\"opensro-server\", instance=~\"$instance\"}[5m])) * 60",
+          "expr": "sum(rate(truesro_loop_overruns_total{job=\"truesro-server\", instance=~\"$instance\"}[5m])) * 60",
           "refId": "A",
           "legendFormat": "__auto"
         }
@@ -714,7 +714,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max(time() - opensro_loop_last_tick_timestamp_seconds{job=\"opensro-server\", instance=~\"$instance\", loop!=\"mover\"})",
+          "expr": "max(time() - truesro_loop_last_tick_timestamp_seconds{job=\"truesro-server\", instance=~\"$instance\", loop!=\"mover\"})",
           "refId": "A",
           "legendFormat": "__auto"
         }
@@ -777,7 +777,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max(go_goroutines{job=\"opensro-server\", instance=~\"$instance\"})",
+          "expr": "max(go_goroutines{job=\"truesro-server\", instance=~\"$instance\"})",
           "refId": "A",
           "legendFormat": "__auto"
         }
@@ -835,7 +835,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max(go_memstats_heap_inuse_bytes{job=\"opensro-server\", instance=~\"$instance\"})",
+          "expr": "max(go_memstats_heap_inuse_bytes{job=\"truesro-server\", instance=~\"$instance\"})",
           "refId": "A",
           "legendFormat": "__auto"
         }
@@ -893,7 +893,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(process_cpu_seconds_total{job=\"opensro-server\", instance=~\"$instance\"}[5m]))",
+          "expr": "sum(rate(process_cpu_seconds_total{job=\"truesro-server\", instance=~\"$instance\"}[5m]))",
           "refId": "A",
           "legendFormat": "__auto"
         }
@@ -952,7 +952,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "histogram_quantile(0.99, sum by (le) (rate(go_sched_latencies_seconds_bucket{job=\"opensro-server\", instance=~\"$instance\"}[5m])))",
+          "expr": "histogram_quantile(0.99, sum by (le) (rate(go_sched_latencies_seconds_bucket{job=\"truesro-server\", instance=~\"$instance\"}[5m])))",
           "refId": "A",
           "legendFormat": "__auto"
         }
@@ -1014,7 +1014,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max(opensro_world_mover_lock_hold_seconds{job=\"opensro-server\", instance=~\"$instance\"})",
+          "expr": "max(truesro_world_mover_lock_hold_seconds{job=\"truesro-server\", instance=~\"$instance\"})",
           "refId": "A",
           "legendFormat": "__auto"
         }
@@ -1076,7 +1076,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(opensro_world_entities{job=\"opensro-server\", instance=~\"$instance\", kind=\"monster\"})",
+          "expr": "sum(truesro_world_entities{job=\"truesro-server\", instance=~\"$instance\", kind=\"monster\"})",
           "refId": "A",
           "legendFormat": "__auto"
         }
@@ -1147,7 +1147,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (zone) (opensro_players_online_by_zone{job=\"opensro-server\", instance=~\"$instance\"})",
+          "expr": "sum by (zone) (truesro_players_online_by_zone{job=\"truesro-server\", instance=~\"$instance\"})",
           "refId": "A",
           "legendFormat": "{{zone}}"
         }
@@ -1210,7 +1210,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (state) (opensro_sessions{job=\"opensro-server\", instance=~\"$instance\"})",
+          "expr": "sum by (state) (truesro_sessions{job=\"truesro-server\", instance=~\"$instance\"})",
           "refId": "A",
           "legendFormat": "{{state}}"
         }
@@ -1273,7 +1273,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (result) (rate(opensro_logins_total{job=\"opensro-server\", instance=~\"$instance\"}[$__rate_interval])) * 60",
+          "expr": "sum by (result) (rate(truesro_logins_total{job=\"truesro-server\", instance=~\"$instance\"}[$__rate_interval])) * 60",
           "refId": "A",
           "legendFormat": "{{result}}"
         }
@@ -1336,7 +1336,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (reason) (rate(opensro_gateway_disconnects_total{job=\"opensro-server\", instance=~\"$instance\"}[$__rate_interval])) * 60",
+          "expr": "sum by (reason) (rate(truesro_gateway_disconnects_total{job=\"truesro-server\", instance=~\"$instance\"}[$__rate_interval])) * 60",
           "refId": "A",
           "legendFormat": "{{reason}}"
         }
@@ -1399,7 +1399,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(opensro_world_entries_total{job=\"opensro-server\", instance=~\"$instance\"}[$__rate_interval])) * 60",
+          "expr": "sum(rate(truesro_world_entries_total{job=\"truesro-server\", instance=~\"$instance\"}[$__rate_interval])) * 60",
           "refId": "A",
           "legendFormat": "world entries"
         },
@@ -1408,7 +1408,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (op) (rate(opensro_character_ops_total{job=\"opensro-server\", instance=~\"$instance\"}[$__rate_interval])) * 60",
+          "expr": "sum by (op) (rate(truesro_character_ops_total{job=\"truesro-server\", instance=~\"$instance\"}[$__rate_interval])) * 60",
           "refId": "B",
           "legendFormat": "character {{op}}"
         }
@@ -1484,7 +1484,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (dir) (rate(opensro_gateway_packets_total{job=\"opensro-server\", instance=~\"$instance\"}[$__rate_interval]))",
+          "expr": "sum by (dir) (rate(truesro_gateway_packets_total{job=\"truesro-server\", instance=~\"$instance\"}[$__rate_interval]))",
           "refId": "A",
           "legendFormat": "{{dir}}"
         }
@@ -1547,7 +1547,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (dir) (rate(opensro_gateway_bytes_total{job=\"opensro-server\", instance=~\"$instance\"}[$__rate_interval]))",
+          "expr": "sum by (dir) (rate(truesro_gateway_bytes_total{job=\"truesro-server\", instance=~\"$instance\"}[$__rate_interval]))",
           "refId": "A",
           "legendFormat": "{{dir}}"
         }
@@ -1610,7 +1610,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (group) (rate(opensro_gateway_packets_total{job=\"opensro-server\", instance=~\"$instance\", dir=\"in\"}[$__rate_interval]))",
+          "expr": "sum by (group) (rate(truesro_gateway_packets_total{job=\"truesro-server\", instance=~\"$instance\", dir=\"in\"}[$__rate_interval]))",
           "refId": "A",
           "legendFormat": "{{group}}"
         }
@@ -1673,7 +1673,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "histogram_quantile(0.99, sum by (group, le) (rate(opensro_gateway_handler_seconds_bucket{job=\"opensro-server\", instance=~\"$instance\"}[$__rate_interval])))",
+          "expr": "histogram_quantile(0.99, sum by (group, le) (rate(truesro_gateway_handler_seconds_bucket{job=\"truesro-server\", instance=~\"$instance\"}[$__rate_interval])))",
           "refId": "A",
           "legendFormat": "{{group}}"
         }
@@ -1736,7 +1736,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (group, kind) (rate(opensro_gateway_handler_errors_total{job=\"opensro-server\", instance=~\"$instance\"}[$__rate_interval])) * 60",
+          "expr": "sum by (group, kind) (rate(truesro_gateway_handler_errors_total{job=\"truesro-server\", instance=~\"$instance\"}[$__rate_interval])) * 60",
           "refId": "A",
           "legendFormat": "{{group}} {{kind}}"
         }
@@ -1799,7 +1799,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "topk(15, sum by (opcode, group) (rate(opensro_gateway_packets_total{job=\"opensro-server\", instance=~\"$instance\", dir=\"in\"}[$__range])))",
+          "expr": "topk(15, sum by (opcode, group) (rate(truesro_gateway_packets_total{job=\"truesro-server\", instance=~\"$instance\", dir=\"in\"}[$__range])))",
           "refId": "A",
           "legendFormat": "{{opcode}} ({{group}})",
           "instant": true,
@@ -1858,7 +1858,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "topk(15, sum by (opcode, group) (rate(opensro_gateway_packets_total{job=\"opensro-server\", instance=~\"$instance\", dir=\"out\"}[$__range])))",
+          "expr": "topk(15, sum by (opcode, group) (rate(truesro_gateway_packets_total{job=\"truesro-server\", instance=~\"$instance\", dir=\"out\"}[$__range])))",
           "refId": "A",
           "legendFormat": "{{opcode}} ({{group}})",
           "instant": true,
@@ -1917,7 +1917,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(opensro_world_broadcast_deliveries_total{job=\"opensro-server\", instance=~\"$instance\"}[$__rate_interval])) / sum(rate(opensro_world_broadcasts_total{job=\"opensro-server\", instance=~\"$instance\"}[$__rate_interval]))",
+          "expr": "sum(rate(truesro_world_broadcast_deliveries_total{job=\"truesro-server\", instance=~\"$instance\"}[$__rate_interval])) / sum(rate(truesro_world_broadcasts_total{job=\"truesro-server\", instance=~\"$instance\"}[$__rate_interval]))",
           "refId": "A",
           "legendFormat": "recipients per broadcast"
         },
@@ -1926,7 +1926,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (reason) (increase(opensro_gateway_send_stalls_total{job=\"opensro-server\", instance=~\"$instance\"}[$__rate_interval]))",
+          "expr": "sum by (reason) (increase(truesro_gateway_send_stalls_total{job=\"truesro-server\", instance=~\"$instance\"}[$__rate_interval]))",
           "refId": "B",
           "legendFormat": "stalled: {{reason}}"
         }
@@ -2002,7 +2002,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "histogram_quantile(0.99, sum by (loop, le) (rate(opensro_loop_tick_seconds_bucket{job=\"opensro-server\", instance=~\"$instance\"}[$__rate_interval])))",
+          "expr": "histogram_quantile(0.99, sum by (loop, le) (rate(truesro_loop_tick_seconds_bucket{job=\"truesro-server\", instance=~\"$instance\"}[$__rate_interval])))",
           "refId": "A",
           "legendFormat": "{{loop}}"
         }
@@ -2065,7 +2065,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "histogram_quantile(0.5, sum by (loop, le) (rate(opensro_loop_tick_seconds_bucket{job=\"opensro-server\", instance=~\"$instance\"}[$__rate_interval])))",
+          "expr": "histogram_quantile(0.5, sum by (loop, le) (rate(truesro_loop_tick_seconds_bucket{job=\"truesro-server\", instance=~\"$instance\"}[$__rate_interval])))",
           "refId": "A",
           "legendFormat": "{{loop}}"
         }
@@ -2128,7 +2128,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (loop) (rate(opensro_loop_overruns_total{job=\"opensro-server\", instance=~\"$instance\"}[$__rate_interval])) * 60",
+          "expr": "sum by (loop) (rate(truesro_loop_overruns_total{job=\"truesro-server\", instance=~\"$instance\"}[$__rate_interval])) * 60",
           "refId": "A",
           "legendFormat": "{{loop}}"
         }
@@ -2191,7 +2191,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "time() - opensro_loop_last_tick_timestamp_seconds{job=\"opensro-server\", instance=~\"$instance\"}",
+          "expr": "time() - truesro_loop_last_tick_timestamp_seconds{job=\"truesro-server\", instance=~\"$instance\"}",
           "refId": "A",
           "legendFormat": "{{loop}}"
         }
@@ -2254,7 +2254,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max(opensro_world_mover_lock_hold_seconds{job=\"opensro-server\", instance=~\"$instance\"})",
+          "expr": "max(truesro_world_mover_lock_hold_seconds{job=\"truesro-server\", instance=~\"$instance\"})",
           "refId": "A",
           "legendFormat": "mover pass lock hold"
         },
@@ -2263,7 +2263,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "histogram_quantile(0.99, sum by (le) (rate(go_sched_latencies_seconds_bucket{job=\"opensro-server\", instance=~\"$instance\"}[$__rate_interval])))",
+          "expr": "histogram_quantile(0.99, sum by (le) (rate(go_sched_latencies_seconds_bucket{job=\"truesro-server\", instance=~\"$instance\"}[$__rate_interval])))",
           "refId": "B",
           "legendFormat": "scheduler latency p99"
         }
@@ -2339,7 +2339,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (kind) (opensro_world_entities{job=\"opensro-server\", instance=~\"$instance\"})",
+          "expr": "sum by (kind) (truesro_world_entities{job=\"truesro-server\", instance=~\"$instance\"})",
           "refId": "A",
           "legendFormat": "{{kind}}"
         }
@@ -2402,7 +2402,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (kind) (rate(opensro_move_legs_total{job=\"opensro-server\", instance=~\"$instance\"}[$__rate_interval])) * 60",
+          "expr": "sum by (kind) (rate(truesro_move_legs_total{job=\"truesro-server\", instance=~\"$instance\"}[$__rate_interval])) * 60",
           "refId": "A",
           "legendFormat": "leg {{kind}}"
         },
@@ -2411,7 +2411,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (reason) (rate(opensro_move_leg_ends_total{job=\"opensro-server\", instance=~\"$instance\"}[$__rate_interval])) * 60",
+          "expr": "sum by (reason) (rate(truesro_move_leg_ends_total{job=\"truesro-server\", instance=~\"$instance\"}[$__rate_interval])) * 60",
           "refId": "B",
           "legendFormat": "ended: {{reason}}"
         },
@@ -2420,7 +2420,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(opensro_move_corrections_total{job=\"opensro-server\", instance=~\"$instance\"}[$__rate_interval])) * 60",
+          "expr": "sum(rate(truesro_move_corrections_total{job=\"truesro-server\", instance=~\"$instance\"}[$__rate_interval])) * 60",
           "refId": "C",
           "legendFormat": "corrections"
         }
@@ -2483,7 +2483,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (result) (rate(opensro_move_claims_total{job=\"opensro-server\", instance=~\"$instance\"}[$__rate_interval])) * 60",
+          "expr": "sum by (result) (rate(truesro_move_claims_total{job=\"truesro-server\", instance=~\"$instance\"}[$__rate_interval])) * 60",
           "refId": "A",
           "legendFormat": "{{result}}"
         }
@@ -2546,7 +2546,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (kind) (rate(opensro_teleports_total{job=\"opensro-server\", instance=~\"$instance\"}[$__rate_interval])) * 60",
+          "expr": "sum by (kind) (rate(truesro_teleports_total{job=\"truesro-server\", instance=~\"$instance\"}[$__rate_interval])) * 60",
           "refId": "A",
           "legendFormat": "{{kind}}"
         }
@@ -2609,7 +2609,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (reason) (rate(opensro_zone_change_refused_total{job=\"opensro-server\", instance=~\"$instance\"}[$__rate_interval])) * 60",
+          "expr": "sum by (reason) (rate(truesro_zone_change_refused_total{job=\"truesro-server\", instance=~\"$instance\"}[$__rate_interval])) * 60",
           "refId": "A",
           "legendFormat": "{{reason}}"
         }
@@ -2672,7 +2672,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (verb, result) (rate(opensro_gm_commands_total{job=\"opensro-server\", instance=~\"$instance\"}[$__rate_interval])) * 60",
+          "expr": "sum by (verb, result) (rate(truesro_gm_commands_total{job=\"truesro-server\", instance=~\"$instance\"}[$__rate_interval])) * 60",
           "refId": "A",
           "legendFormat": "{{verb}} {{result}}"
         }
@@ -2748,7 +2748,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(opensro_skill_casts_total{job=\"opensro-server\", instance=~\"$instance\"}[$__rate_interval]))",
+          "expr": "sum(rate(truesro_skill_casts_total{job=\"truesro-server\", instance=~\"$instance\"}[$__rate_interval]))",
           "refId": "A",
           "legendFormat": "skill casts"
         },
@@ -2757,7 +2757,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (target, source) (rate(opensro_combat_damage_events_total{job=\"opensro-server\", instance=~\"$instance\"}[$__rate_interval]))",
+          "expr": "sum by (target, source) (rate(truesro_combat_damage_events_total{job=\"truesro-server\", instance=~\"$instance\"}[$__rate_interval]))",
           "refId": "B",
           "legendFormat": "blows on {{target}} ({{source}})"
         }
@@ -2820,7 +2820,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (target, source) (rate(opensro_combat_damage_total{job=\"opensro-server\", instance=~\"$instance\"}[$__rate_interval]))",
+          "expr": "sum by (target, source) (rate(truesro_combat_damage_total{job=\"truesro-server\", instance=~\"$instance\"}[$__rate_interval]))",
           "refId": "A",
           "legendFormat": "{{target}} ({{source}})"
         }
@@ -2883,7 +2883,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(opensro_monsters_spawned_total{job=\"opensro-server\", instance=~\"$instance\"}[$__rate_interval])) * 60",
+          "expr": "sum(rate(truesro_monsters_spawned_total{job=\"truesro-server\", instance=~\"$instance\"}[$__rate_interval])) * 60",
           "refId": "A",
           "legendFormat": "monsters spawned"
         },
@@ -2892,7 +2892,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(opensro_monsters_killed_total{job=\"opensro-server\", instance=~\"$instance\"}[$__rate_interval])) * 60",
+          "expr": "sum(rate(truesro_monsters_killed_total{job=\"truesro-server\", instance=~\"$instance\"}[$__rate_interval])) * 60",
           "refId": "B",
           "legendFormat": "monsters killed"
         },
@@ -2901,7 +2901,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(opensro_monsters_removed_total{job=\"opensro-server\", instance=~\"$instance\"}[$__rate_interval])) * 60",
+          "expr": "sum(rate(truesro_monsters_removed_total{job=\"truesro-server\", instance=~\"$instance\"}[$__rate_interval])) * 60",
           "refId": "C",
           "legendFormat": "monsters removed"
         },
@@ -2910,7 +2910,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(opensro_player_deaths_total{job=\"opensro-server\", instance=~\"$instance\"}[$__rate_interval])) * 60",
+          "expr": "sum(rate(truesro_player_deaths_total{job=\"truesro-server\", instance=~\"$instance\"}[$__rate_interval])) * 60",
           "refId": "D",
           "legendFormat": "player deaths"
         },
@@ -2919,7 +2919,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(opensro_player_revives_total{job=\"opensro-server\", instance=~\"$instance\"}[$__rate_interval])) * 60",
+          "expr": "sum(rate(truesro_player_revives_total{job=\"truesro-server\", instance=~\"$instance\"}[$__rate_interval])) * 60",
           "refId": "E",
           "legendFormat": "player revives"
         }
@@ -2995,7 +2995,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (dir) (rate(opensro_gold_total{job=\"opensro-server\", instance=~\"$instance\"}[$__rate_interval])) * 60",
+          "expr": "sum by (dir) (rate(truesro_gold_total{job=\"truesro-server\", instance=~\"$instance\"}[$__rate_interval])) * 60",
           "refId": "A",
           "legendFormat": "{{dir}}"
         }
@@ -3058,7 +3058,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (kind) (rate(opensro_items_dropped_total{job=\"opensro-server\", instance=~\"$instance\"}[$__rate_interval])) * 60",
+          "expr": "sum by (kind) (rate(truesro_items_dropped_total{job=\"truesro-server\", instance=~\"$instance\"}[$__rate_interval])) * 60",
           "refId": "A",
           "legendFormat": "dropped {{kind}}"
         },
@@ -3067,7 +3067,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (by, kind) (rate(opensro_items_picked_total{job=\"opensro-server\", instance=~\"$instance\"}[$__rate_interval])) * 60",
+          "expr": "sum by (by, kind) (rate(truesro_items_picked_total{job=\"truesro-server\", instance=~\"$instance\"}[$__rate_interval])) * 60",
           "refId": "B",
           "legendFormat": "picked {{kind}} by {{by}}"
         },
@@ -3076,7 +3076,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(opensro_items_expired_total{job=\"opensro-server\", instance=~\"$instance\"}[$__rate_interval])) * 60",
+          "expr": "sum(rate(truesro_items_expired_total{job=\"truesro-server\", instance=~\"$instance\"}[$__rate_interval])) * 60",
           "refId": "C",
           "legendFormat": "expired"
         }
@@ -3139,7 +3139,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (result) (increase(opensro_mall_purchases_total{job=\"opensro-server\", instance=~\"$instance\"}[1h]))",
+          "expr": "sum by (result) (increase(truesro_mall_purchases_total{job=\"truesro-server\", instance=~\"$instance\"}[1h]))",
           "refId": "A",
           "legendFormat": "mall {{result}}"
         },
@@ -3148,7 +3148,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(increase(opensro_silk_spent_total{job=\"opensro-server\", instance=~\"$instance\"}[1h]))",
+          "expr": "sum(increase(truesro_silk_spent_total{job=\"truesro-server\", instance=~\"$instance\"}[1h]))",
           "refId": "B",
           "legendFormat": "silk spent"
         },
@@ -3157,7 +3157,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(increase(opensro_gacha_draws_total{job=\"opensro-server\", instance=~\"$instance\"}[1h]))",
+          "expr": "sum(increase(truesro_gacha_draws_total{job=\"truesro-server\", instance=~\"$instance\"}[1h]))",
           "refId": "C",
           "legendFormat": "gacha draws"
         }
@@ -3220,7 +3220,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (event) (increase(opensro_stall_events_total{job=\"opensro-server\", instance=~\"$instance\"}[1h]))",
+          "expr": "sum by (event) (increase(truesro_stall_events_total{job=\"truesro-server\", instance=~\"$instance\"}[1h]))",
           "refId": "A",
           "legendFormat": "stall {{event}}"
         },
@@ -3229,7 +3229,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (result) (increase(opensro_exchanges_total{job=\"opensro-server\", instance=~\"$instance\"}[1h]))",
+          "expr": "sum by (result) (increase(truesro_exchanges_total{job=\"truesro-server\", instance=~\"$instance\"}[1h]))",
           "refId": "B",
           "legendFormat": "exchange {{result}}"
         },
@@ -3238,7 +3238,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(opensro_world_entities{job=\"opensro-server\", instance=~\"$instance\", kind=\"stall\"})",
+          "expr": "sum(truesro_world_entities{job=\"truesro-server\", instance=~\"$instance\", kind=\"stall\"})",
           "refId": "C",
           "legendFormat": "stalls standing"
         }
@@ -3301,7 +3301,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (group) (rate(opensro_gateway_packets_total{job=\"opensro-server\", instance=~\"$instance\", dir=\"in\", group=~\"guild|social|economy\"}[$__rate_interval])) * 60",
+          "expr": "sum by (group) (rate(truesro_gateway_packets_total{job=\"truesro-server\", instance=~\"$instance\", dir=\"in\", group=~\"guild|social|economy\"}[$__rate_interval])) * 60",
           "refId": "A",
           "legendFormat": "{{group}}"
         }
@@ -3377,7 +3377,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (pool, op) (rate(opensro_db_queries_total{job=\"opensro-server\", instance=~\"$instance\"}[$__rate_interval]))",
+          "expr": "sum by (pool, op) (rate(truesro_db_queries_total{job=\"truesro-server\", instance=~\"$instance\"}[$__rate_interval]))",
           "refId": "A",
           "legendFormat": "{{pool}} {{op}}"
         }
@@ -3440,7 +3440,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "histogram_quantile(0.99, sum by (pool, le) (rate(opensro_db_query_seconds_bucket{job=\"opensro-server\", instance=~\"$instance\"}[$__rate_interval])))",
+          "expr": "histogram_quantile(0.99, sum by (pool, le) (rate(truesro_db_query_seconds_bucket{job=\"truesro-server\", instance=~\"$instance\"}[$__rate_interval])))",
           "refId": "A",
           "legendFormat": "{{pool}} p99"
         }
@@ -3503,7 +3503,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (pool, op, table) (rate(opensro_db_errors_total{job=\"opensro-server\", instance=~\"$instance\"}[$__rate_interval])) * 60",
+          "expr": "sum by (pool, op, table) (rate(truesro_db_errors_total{job=\"truesro-server\", instance=~\"$instance\"}[$__rate_interval])) * 60",
           "refId": "A",
           "legendFormat": "{{pool}} {{op}} {{table}}"
         }
@@ -3566,7 +3566,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (db_name) (go_sql_in_use_connections{job=\"opensro-server\", instance=~\"$instance\"})",
+          "expr": "sum by (db_name) (go_sql_in_use_connections{job=\"truesro-server\", instance=~\"$instance\"})",
           "refId": "A",
           "legendFormat": "{{db_name}} in use"
         },
@@ -3575,7 +3575,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (db_name) (go_sql_idle_connections{job=\"opensro-server\", instance=~\"$instance\"})",
+          "expr": "sum by (db_name) (go_sql_idle_connections{job=\"truesro-server\", instance=~\"$instance\"})",
           "refId": "B",
           "legendFormat": "{{db_name}} idle"
         },
@@ -3584,7 +3584,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (db_name) (go_sql_max_open_connections{job=\"opensro-server\", instance=~\"$instance\"})",
+          "expr": "sum by (db_name) (go_sql_max_open_connections{job=\"truesro-server\", instance=~\"$instance\"})",
           "refId": "C",
           "legendFormat": "{{db_name}} max"
         }
@@ -3647,7 +3647,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (db_name) (rate(go_sql_wait_count_total{job=\"opensro-server\", instance=~\"$instance\"}[$__rate_interval]))",
+          "expr": "sum by (db_name) (rate(go_sql_wait_count_total{job=\"truesro-server\", instance=~\"$instance\"}[$__rate_interval]))",
           "refId": "A",
           "legendFormat": "{{db_name}} waits/s"
         },
@@ -3656,7 +3656,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (db_name) (rate(go_sql_wait_duration_seconds_total{job=\"opensro-server\", instance=~\"$instance\"}[$__rate_interval]))",
+          "expr": "sum by (db_name) (rate(go_sql_wait_duration_seconds_total{job=\"truesro-server\", instance=~\"$instance\"}[$__rate_interval]))",
           "refId": "B",
           "legendFormat": "{{db_name}} wait s/s"
         }
@@ -3719,7 +3719,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "topk(12, sum by (table) (rate(opensro_db_queries_total{job=\"opensro-server\", instance=~\"$instance\"}[$__range])))",
+          "expr": "topk(12, sum by (table) (rate(truesro_db_queries_total{job=\"truesro-server\", instance=~\"$instance\"}[$__range])))",
           "refId": "A",
           "legendFormat": "{{table}}",
           "instant": true,
@@ -3778,7 +3778,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (pool, result) (rate(opensro_db_transactions_total{job=\"opensro-server\", instance=~\"$instance\"}[$__rate_interval]))",
+          "expr": "sum by (pool, result) (rate(truesro_db_transactions_total{job=\"truesro-server\", instance=~\"$instance\"}[$__rate_interval]))",
           "refId": "A",
           "legendFormat": "{{pool}} {{result}}"
         }
@@ -3854,7 +3854,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max(go_memstats_heap_inuse_bytes{job=\"opensro-server\", instance=~\"$instance\"})",
+          "expr": "max(go_memstats_heap_inuse_bytes{job=\"truesro-server\", instance=~\"$instance\"})",
           "refId": "A",
           "legendFormat": "heap in use"
         },
@@ -3863,7 +3863,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max(go_memstats_heap_alloc_bytes{job=\"opensro-server\", instance=~\"$instance\"})",
+          "expr": "max(go_memstats_heap_alloc_bytes{job=\"truesro-server\", instance=~\"$instance\"})",
           "refId": "B",
           "legendFormat": "heap alloc"
         },
@@ -3872,7 +3872,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max(process_resident_memory_bytes{job=\"opensro-server\", instance=~\"$instance\"})",
+          "expr": "max(process_resident_memory_bytes{job=\"truesro-server\", instance=~\"$instance\"})",
           "refId": "C",
           "legendFormat": "resident"
         }
@@ -3935,7 +3935,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max(go_goroutines{job=\"opensro-server\", instance=~\"$instance\"})",
+          "expr": "max(go_goroutines{job=\"truesro-server\", instance=~\"$instance\"})",
           "refId": "A",
           "legendFormat": "goroutines"
         },
@@ -3944,7 +3944,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max(go_threads{job=\"opensro-server\", instance=~\"$instance\"})",
+          "expr": "max(go_threads{job=\"truesro-server\", instance=~\"$instance\"})",
           "refId": "B",
           "legendFormat": "threads"
         },
@@ -3953,7 +3953,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max(process_open_fds{job=\"opensro-server\", instance=~\"$instance\"})",
+          "expr": "max(process_open_fds{job=\"truesro-server\", instance=~\"$instance\"})",
           "refId": "C",
           "legendFormat": "open fds"
         }
@@ -4016,7 +4016,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(go_gc_duration_seconds_count{job=\"opensro-server\", instance=~\"$instance\"}[$__rate_interval]))",
+          "expr": "sum(rate(go_gc_duration_seconds_count{job=\"truesro-server\", instance=~\"$instance\"}[$__rate_interval]))",
           "refId": "A",
           "legendFormat": "GC cycles / s"
         },
@@ -4025,7 +4025,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max(go_gc_duration_seconds{job=\"opensro-server\", instance=~\"$instance\", quantile=\"1\"})",
+          "expr": "max(go_gc_duration_seconds{job=\"truesro-server\", instance=~\"$instance\", quantile=\"1\"})",
           "refId": "B",
           "legendFormat": "longest pause (s)"
         }
@@ -4088,7 +4088,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(process_cpu_seconds_total{job=\"opensro-server\", instance=~\"$instance\"}[$__rate_interval]))",
+          "expr": "sum(rate(process_cpu_seconds_total{job=\"truesro-server\", instance=~\"$instance\"}[$__rate_interval]))",
           "refId": "A",
           "legendFormat": "cpu"
         }
@@ -4151,7 +4151,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (level) (rate(opensro_log_messages_total{job=\"opensro-server\", instance=~\"$instance\"}[$__rate_interval])) * 60",
+          "expr": "sum by (level) (rate(truesro_log_messages_total{job=\"truesro-server\", instance=~\"$instance\"}[$__rate_interval])) * 60",
           "refId": "A",
           "legendFormat": "{{level}}"
         }

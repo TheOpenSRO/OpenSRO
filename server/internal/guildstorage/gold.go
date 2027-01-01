@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"sync"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
+	"github.com/TrueSRO/TrueSRO/server/internal/txn"
 )
 
 // MemGold is the in-memory GoldStore (tests and -in-memory): every change

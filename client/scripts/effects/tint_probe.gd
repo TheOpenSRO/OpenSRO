@@ -5,7 +5,7 @@ class_name TintProbe
 ## colour pulse of an abnormal state or of berserk (StateLook, BerserkLook)
 ## is the object shader's `object_tint`, w 1 while it runs (object.gdshaderinc).
 ## A body is "tinted" when a mesh of it draws a material whose object_tint is
-## on -- whatever the pulse's books say. QA (OPENSRO_QA_TINT_PROBE, World3D)
+## on -- whatever the pulse's books say. QA (TRUESRO_QA_TINT_PROBE, World3D)
 ## and the tests read it; nothing in the game does.
 
 ## {meshes: int, tinted: int, colour: Color or null} for `body`'s meshes

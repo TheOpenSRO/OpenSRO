@@ -6,18 +6,18 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/berserk"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/leveldata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/mana"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/skill"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/worldmap"
+	"github.com/TrueSRO/TrueSRO/server/internal/berserk"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/equipment"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/leveldata"
+	"github.com/TrueSRO/TrueSRO/server/internal/mana"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/skill"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/worldmap"
 )
 
 // The gate is a plain username list: trimmed, case kept, nobody by default.
@@ -28,18 +28,18 @@ func TestGate(t *testing.T) {
 	if ParseAccounts("").Allows("alice") || ParseAccounts("").Allows("") {
 		t.Fatal("an empty list allowed someone")
 	}
-	g := ParseAccounts(" opensro, opensrogm ,,")
-	for _, name := range []string{"opensro", "opensrogm"} {
+	g := ParseAccounts(" truesro, truesrogm ,,")
+	for _, name := range []string{"truesro", "truesrogm"} {
 		if !g.Allows(name) {
 			t.Errorf("%q should be allowed", name)
 		}
 	}
-	for _, name := range []string{"Opensro", "OPENSROGM", "", " ", "opensr"} {
+	for _, name := range []string{"Truesro", "TRUESROGM", "", " ", "opensr"} {
 		if g.Allows(name) {
 			t.Errorf("%q should be refused", name)
 		}
 	}
-	if got := strings.Join(g.Names(), ","); got != "opensro,opensrogm" {
+	if got := strings.Join(g.Names(), ","); got != "truesro,truesrogm" {
 		t.Errorf("Names() = %q", got)
 	}
 }

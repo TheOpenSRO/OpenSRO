@@ -227,7 +227,7 @@ Forward+.
 | `remote_godot.sh tests` (same) | **ran 263 suite(s), 0 failing** (MEASURED; includes `const_array_lint_test`, `efp_sim_test._batch`, `crowd_gpu_test`, `crowd_ghost_test`) |
 | the cap probe (F1), headless, lane lock | MEASURED, F1's table |
 | `perf_gate.sh --base 2e646fb4 --sites jangan --frames 40000` | **NOT RUN** |
-| `crowd_run` `OPENSRO_QA_LINEUP=swarm` 7000, `abbc993b` vs `d2e61a2a` | **NOT RUN** |
+| `crowd_run` `TRUESRO_QA_LINEUP=swarm` 7000, `abbc993b` vs `d2e61a2a` | **NOT RUN** |
 | pixel A/B (swarm 1,000: natural light, `CHARLIGHT_VALUE=0.35`, after churn/redress/reglow; Compatibility) | **NOT RUN** |
 | stress 3 x 300 s swarm (dest + churn + reglow + redress, one with `zone`) | **NOT RUN** |
 
@@ -244,10 +244,10 @@ each under the shared lock:
 
 ```
 flock /var/tmp/godot-lock/lock <dir>/tools/crowd_run.sh <dir> /var/tmp/r759rev/swarm7000.log 7000 base,dest0.02,base \
-  OPENSRO_QA_LINEUP=swarm OPENSRO_QA_CROWD_DELAY=45 OPENSRO_QA_LINEUP_COLUMNS=100 OPENSRO_QA_LINEUP_SPACING=4,5 \
-  OPENSRO_QA_OTHER_BUILD_BUDGET_MS=300 OPENSRO_QA_OTHER_BUILD_HITCH_MS=400 OPENSRO_QA_CROWD_PERSEC=1 OPENSRO_QA_CROWD_SECONDS=15
+  TRUESRO_QA_LINEUP=swarm TRUESRO_QA_CROWD_DELAY=45 TRUESRO_QA_LINEUP_COLUMNS=100 TRUESRO_QA_LINEUP_SPACING=4,5 \
+  TRUESRO_QA_OTHER_BUILD_BUDGET_MS=300 TRUESRO_QA_OTHER_BUILD_HITCH_MS=400 TRUESRO_QA_CROWD_PERSEC=1 TRUESRO_QA_CROWD_SECONDS=15
 # A/B with churn: 1000, steps ab,dest0.05+churn0.05+redress0.02+reglow0.02,base,ab,base,ab, COLUMNS=40 SPACING=8,10,
-#   SECONDS=20, OPENSRO_QA_CROWD_SHOTS=<dir>; then frame_ab.py on each ab_<n>_gpu.png / _near.png with the far box.
+#   SECONDS=20, TRUESRO_QA_CROWD_SHOTS=<dir>; then frame_ab.py on each ab_<n>_gpu.png / _near.png with the far box.
 # stress: 3000 and 7000, steps dest0.02+churn0.01+reglow0.005(+redress0.005)(,zone), SECONDS=300, CROWD_TIMEOUT=2400.
 ```
 

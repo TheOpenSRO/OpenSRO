@@ -5,8 +5,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/assetfs"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/quest"
+	"github.com/TrueSRO/TrueSRO/server/internal/assetfs"
+	"github.com/TrueSRO/TrueSRO/server/internal/quest"
 )
 
 // The split indexes name the sections. Their files contain just rows.

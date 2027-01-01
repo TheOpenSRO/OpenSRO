@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/uihook"
+	"github.com/TrueSRO/TrueSRO/server/internal/settings"
+	"github.com/TrueSRO/TrueSRO/server/internal/uihook"
 )
 
 // fakeUI949: Aria (alice) can show the hook, Bram (bob) cannot, nobody else

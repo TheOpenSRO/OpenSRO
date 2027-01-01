@@ -13,11 +13,11 @@ import (
 	"path/filepath"
 	"slices"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/assetfs"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/pk2"
+	"github.com/TrueSRO/TrueSRO/server/internal/assetfs"
+	"github.com/TrueSRO/TrueSRO/server/internal/pk2"
 )
 
-const prefix = "opensro/migration/v1/"
+const prefix = "truesro/migration/v1/"
 
 func sortedKeys[K ~int | ~string, V any](m map[K]V) []K { return slices.Sorted(maps.Keys(m)) }
 

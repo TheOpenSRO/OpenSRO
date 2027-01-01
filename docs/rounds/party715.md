@@ -64,7 +64,7 @@ INFERRED, OURS, OPEN.
   player and each member are, the selection, buffs, a bare body per model id), the slot click,
   **Ctrl+1** (select self, `0x77f230` -> `0x78f5f0`) and **Ctrl+2..8** (slot n-2's member by
   name, `0x6da850`), both no-ops before; the PMI glow per rendered frame. QA steps on
-  `OPENSRO_QA_PARTY`: `qpclick:<name>`, `selfselect`, `qplock`, `qplog`.
+  `TRUESRO_QA_PARTY`: `qpclick:<name>`, `selfselect`, `qplock`, `qplog`.
 - **`server/cmd/partybot`**: `-tp "x z"` and `-tp2 "x z" -tp2-after D` (a GM `/tp` on entry and
   again D after joining a party), so a live run can stand bot members at chosen distances (OURS,
   a QA tool; no game code).
@@ -77,9 +77,9 @@ INFERRED, OURS, OPEN.
 | the lock button's hover/press/disable art from the `_focus/_press/_disable` files | INFERRED | the builder's convention for every CIFButton; retail sets the normal art by the button's SetTexture |
 | caution sprite: one frame per 100 ms | INFERRED | `0x654730(t)` frames by a timer period `+0x34c` (READ); that the period is the layout's `Speed=100` is the inference; retail phases it on the player block's counter (window 0xb `+0x460`), here on the clock |
 | ~~`0x7fab90(1,1)`~~ | **READ (review fix 2)** | one row a list: at most 6 buffs and 6 states |
-| the record's byte `+0x58` | OPEN | OpenSRO never sets it, so the caution test treats it as 0 |
+| the record's byte `+0x58` | OPEN | TrueSRO never sets it, so the caution test treats it as 0 |
 | the HP gauge's 0.2 at HP 0 (`0x6d9303`) | OPEN | `0x6d9250` writes 0.2 into the gauge's `+900` and `+0x380`, then `0x6d7db0` (same rebuild) writes the raw ratio into `+900`; which of the two the gauge draws is not read. Drawn: the raw ratio |
-| dungeon positions (`region & 0x8000`) in the record distance | OPEN | OpenSRO sends none (S1 omits the position bit); taken as plain region math |
+| dungeon positions (`region & 0x8000`) in the record distance | OPEN | TrueSRO sends none (S1 omits the position bit); taken as plain region math |
 
 ## Corrections to existing records (applied in `party_gui.md` §7)
 
@@ -165,7 +165,7 @@ The first run, kept for the record (reeds and cross included), was of `0ccd00a1`
 the two orphaned second clients (review finding 3):
 
 `client/tools/perf_gate.sh --base 85e6c063 --sites jangan,reeds,cross --frames 12000 --env
-'OPENSRO_QA_VIDEO_STEPS=quality=0|quality=1'` (the working tree at `0ccd00a1`'s client code
+'TRUESRO_QA_VIDEO_STEPS=quality=0|quality=1'` (the working tree at `0ccd00a1`'s client code
 against `int/party`; 1280x720, Forward+ on the RX 7600, median of 3):
 
 ```
@@ -200,10 +200,10 @@ after the gate run and touch only in-party frames.
 | 3 | renamed binaries, orphans | the coordinator killed the two orphans; `/var/tmp/c3/bin` deleted; every box run after this used the stock `remote_godot.sh` / `perf_gate.sh` on the shared lock; the notes above strike the method |
 | 4 | mastery icon 1 | retail's rule reproduced and labelled READ: icon 2 hidden by the reset and shown iff its record exists; icon 1 shown when its record exists and never hidden after (`0x6d8630`, `0x6d9495`, `0x6d951b`). Tested, including the stale first icon on a reused slot |
 | 5 | per-frame cost, claim scope | the tick allocates nothing: the player's region/local come from two value callables backed by World3D fields updated once a frame (`_update_party_here`, from the minimap's own lookup), each slot is paired with its member by `state.member(s.jid)` (no `shown_members()` array), the caution's nested array is two plain calls. A kind-6 member update now emits `PartyState.member_updated(jid)` instead of `changed`: the board refills that one slot (no rebuild) and the party window redraws only while shown (a hidden one redraws when it next shows; OURS). The timing claim reworded ("the world's lookups stubbed"): 18.7 us a frame now |
-| 6 | gate table was not of the head | rerun on the head `23aa94e1` (the review-fix client), jangan, with no other lane's Godot running and the orphans gone (`--frames 12000 --env 'OPENSRO_QA_VIDEO_STEPS=quality=0\|quality=1'`, median of 3): frame 1.47 -> 1.47 ms SAME, entry 9505 -> 9515 ms SAME, freeze 3289 -> 3303 ms SAME, hitches 4 -> 4 SAME. (A first attempt without `--frames` collected too few fps samples and printed "missing numbers"; not a result.) |
+| 6 | gate table was not of the head | rerun on the head `23aa94e1` (the review-fix client), jangan, with no other lane's Godot running and the orphans gone (`--frames 12000 --env 'TRUESRO_QA_VIDEO_STEPS=quality=0\|quality=1'`, median of 3): frame 1.47 -> 1.47 ms SAME, entry 9505 -> 9515 ms SAME, freeze 3289 -> 3303 ms SAME, hitches 4 -> 4 SAME. (A first attempt without `--frames` collected too few fps samples and printed "missing numbers"; not a result.) |
 | 7 | slots paired by position | `tick` looks each slot's member up by its own JID (`0x6d7f40` -> `0x992260`) |
 | 8 | the miss cache changed `_party_body`'s answers | `_party_body` is exact again; the board has its own `_party_body_for_board` with the id and miss tables, cleared when the party is left |
 | 9 | lock label | READ (`0x6db2ab`, `0x6db325..0x6db33c`) |
 | 10 | caution period evidence | the addresses added to the INFERRED note (code header and the table above) |
-| 11 | Ctrl+n on an unspawned member | noted in `party_gui.md` §7: retail sends `0x7045` with id 0 there; OpenSRO's selection is local, so nothing is sent |
+| 11 | Ctrl+n on an unspawned member | noted in `party_gui.md` §7: retail sends `0x7045` with id 0 there; TrueSRO's selection is local, so nothing is sent |
 | frames | Dex's leftover selection in frame 525 | said in the run's notes above |

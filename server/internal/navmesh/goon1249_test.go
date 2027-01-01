@@ -6,7 +6,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/worldmap"
+	"github.com/TrueSRO/TrueSRO/server/internal/worldmap"
 )
 
 // Round 1249: a walk taken in stages, each from where the last one ended at

@@ -9,12 +9,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gameworld"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/grounditem"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/nest"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/species"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/gameworld"
+	"github.com/TrueSRO/TrueSRO/server/internal/grounditem"
+	"github.com/TrueSRO/TrueSRO/server/internal/nest"
+	"github.com/TrueSRO/TrueSRO/server/internal/species"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 func TestPillarSummon(t *testing.T) {

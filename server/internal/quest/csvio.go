@@ -14,7 +14,7 @@ import (
 // The exported catalogue is a directory of four CSVs (round 785), written by
 // cmd/export-refdata -mode quests and read by cmd/server's -quests-dir. They
 // are derived from the operator's own archives and server files; none ships
-// with OpenSRO.
+// with TrueSRO.
 const (
 	FileQuests      = "quests.csv"
 	FileMissions    = "quest_missions.csv"

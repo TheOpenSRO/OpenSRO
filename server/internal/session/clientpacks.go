@@ -4,9 +4,9 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/clientpacks"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/clientpacks"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
 )
 
 // The packs a client needs (round 789, lane U; docs/protocol/asset_packs.md,

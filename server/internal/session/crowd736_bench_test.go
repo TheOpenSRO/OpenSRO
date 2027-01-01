@@ -22,12 +22,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/equipment"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // Round 736, crowd scale: what the server does when N players stand in one
@@ -59,7 +59,7 @@ import (
 //     rule; the layouts are "town" (one 3 x 3 window around the arrival
 //     point), "field" (10 x 10 blocks) and "block" (one block: everyone sees
 //     everyone, round 736's fan-out, to measure C2 alone).
-//     OPENSRO_CROWD736_LAYOUTS picks them ("block/serial,town/parallel").
+//     TRUESRO_CROWD736_LAYOUTS picks them ("block/serial,town/parallel").
 //   - The moves are the real handleMove (world.go), called from the test
 //     goroutine with the server-side session -- the gateway read loop's
 //     decode of a 12-byte payload is skipped. Each player moves once per
@@ -72,10 +72,10 @@ import (
 //
 // Run the table (about two minutes):
 //
-//	OPENSRO_CROWD736=1 go test -count=1 -p 1 -run 'TestCrowd736Measure' -v ./internal/session/
+//	TRUESRO_CROWD736=1 go test -count=1 -p 1 -run 'TestCrowd736Measure' -v ./internal/session/
 //
-// OPENSRO_CROWD736_N picks the sizes (default "20,200,1000"). Without
-// OPENSRO_CROWD736 only the N=20 smoke run (TestCrowd736Smoke) runs.
+// TRUESRO_CROWD736_N picks the sizes (default "20,200,1000"). Without
+// TRUESRO_CROWD736 only the N=20 smoke run (TestCrowd736Smoke) runs.
 
 // opCrowdHello is the child's first frame on each connection: u32 index. A
 // test-only opcode.
@@ -256,8 +256,8 @@ func runCrowd(t *testing.T, n int, layout, drive, model string, seconds int) cro
 	// The child: this binary, its own test-db lock directory (TestMain's
 	// flock would otherwise wait on ours).
 	cmd := exec.Command(os.Args[0], "-test.run", "^TestCrowd736Child$", "-test.count=1")
-	cmd.Env = append(os.Environ(), "OPENSRO_CROWD736_CHILD="+addr,
-		"OPENSRO_CROWD736_CONNS="+strconv.Itoa(n+1), "TMPDIR="+t.TempDir())
+	cmd.Env = append(os.Environ(), "TRUESRO_CROWD736_CHILD="+addr,
+		"TRUESRO_CROWD736_CONNS="+strconv.Itoa(n+1), "TMPDIR="+t.TempDir())
 	cmd.Stderr = os.Stderr
 	in, _ := cmd.StdinPipe()
 	outPipe, _ := cmd.StdoutPipe()
@@ -541,14 +541,14 @@ func (r crowdResult) log(t *testing.T) {
 }
 
 // TestCrowd736Child is the child process's side: it dials the parent's
-// server OPENSRO_CROWD736_CONNS times, says hello on each, drains each socket
+// server TRUESRO_CROWD736_CONNS times, says hello on each, drains each socket
 // counting bytes and frames, and answers "snap" on stdin with the counts.
 func TestCrowd736Child(t *testing.T) {
-	addr := os.Getenv("OPENSRO_CROWD736_CHILD")
+	addr := os.Getenv("TRUESRO_CROWD736_CHILD")
 	if addr == "" {
 		t.Skip("the child process of TestCrowd736Smoke/Measure")
 	}
-	n, _ := strconv.Atoi(os.Getenv("OPENSRO_CROWD736_CONNS"))
+	n, _ := strconv.Atoi(os.Getenv("TRUESRO_CROWD736_CONNS"))
 	bytes := make([]atomic.Int64, n)
 	frames := make([]atomic.Int64, n)
 	moves := make([]atomic.Int64, n)
@@ -631,7 +631,7 @@ func TestCrowd736Child(t *testing.T) {
 // mover pass's crossings), the arrival burst fits, and the arrival list's
 // frame limit is where the encoder says.
 func TestCrowd736Smoke(t *testing.T) {
-	if os.Getenv("OPENSRO_CROWD736_CHILD") != "" {
+	if os.Getenv("TRUESRO_CROWD736_CHILD") != "" {
 		t.Skip("child")
 	}
 	r := runCrowd(t, 20, "town", "serial", "dest", 5)
@@ -654,35 +654,35 @@ func TestCrowd736Smoke(t *testing.T) {
 	}
 }
 
-// TestCrowd736Measure is the table: N = 20 / 200 / 1000 (OPENSRO_CROWD736_N),
+// TestCrowd736Measure is the table: N = 20 / 200 / 1000 (TRUESRO_CROWD736_N),
 // the town (one 3x3 window) and the field (10x10 blocks) driven serially,
 // and the town again with one goroutine per mover.
 func TestCrowd736Measure(t *testing.T) {
-	if os.Getenv("OPENSRO_CROWD736") == "" || os.Getenv("OPENSRO_CROWD736_CHILD") != "" {
-		t.Skip("set OPENSRO_CROWD736=1 to run the crowd table")
+	if os.Getenv("TRUESRO_CROWD736") == "" || os.Getenv("TRUESRO_CROWD736_CHILD") != "" {
+		t.Skip("set TRUESRO_CROWD736=1 to run the crowd table")
 	}
 	sizes := []int{20, 200, 1000}
-	if s := os.Getenv("OPENSRO_CROWD736_N"); s != "" {
+	if s := os.Getenv("TRUESRO_CROWD736_N"); s != "" {
 		sizes = nil
 		for _, f := range strings.Split(s, ",") {
 			v, _ := strconv.Atoi(f)
 			sizes = append(sizes, v)
 		}
 	}
-	// Round 749: OPENSRO_CROWD736_MODELS picks the move models (default
+	// Round 749: TRUESRO_CROWD736_MODELS picks the move models (default
 	// "dest"; "pos1,pos20,dest" for the comparison) and
-	// OPENSRO_CROWD736_SECONDS the simulated seconds.
+	// TRUESRO_CROWD736_SECONDS the simulated seconds.
 	models := []string{"dest"}
-	if s := os.Getenv("OPENSRO_CROWD736_MODELS"); s != "" {
+	if s := os.Getenv("TRUESRO_CROWD736_MODELS"); s != "" {
 		models = strings.Split(s, ",")
 	}
 	for _, n := range sizes {
 		seconds := max(3, 4000/n)
-		if s := os.Getenv("OPENSRO_CROWD736_SECONDS"); s != "" {
+		if s := os.Getenv("TRUESRO_CROWD736_SECONDS"); s != "" {
 			seconds, _ = strconv.Atoi(s)
 		}
 		layouts := [][2]string{{"town", "serial"}, {"field", "serial"}, {"town", "parallel"}, {"block", "serial"}, {"block", "parallel"}}
-		if s := os.Getenv("OPENSRO_CROWD736_LAYOUTS"); s != "" {
+		if s := os.Getenv("TRUESRO_CROWD736_LAYOUTS"); s != "" {
 			layouts = nil
 			for _, f := range strings.Split(s, ",") {
 				if l, d, ok := strings.Cut(f, "/"); ok {

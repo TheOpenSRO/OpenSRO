@@ -18,7 +18,7 @@ import (
 )
 
 func TestControl923RealServer(t *testing.T) {
-	s := startServer906(t, t.TempDir(), "OPENSRO_CONTROL_DISABLED_ROUTES=unions.read")
+	s := startServer906(t, t.TempDir(), "TRUESRO_CONTROL_DISABLED_ROUTES=unions.read")
 	a := dial906(t, s.gw, "Aria923")
 	a.enter("aria923", true)
 	b := dial906(t, s.gw, "Bram923")

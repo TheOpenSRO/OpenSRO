@@ -4,7 +4,7 @@ An independent adversarial review of `0cce33ed` (the failing tests) and `da1f7fb
 branch `worktree-agent-a31702fafba667e05`. This review is Go only; it ran no Godot and changed no
 code. Labels:
 - **MEASURED**: a run against local Postgres 16 on the Claude workstation, in private databases
-  (`opensro_test_r743rev`, `_s`, `_old`, `_mig`, `opensro_bench_old/new`);
+  (`truesro_test_r743rev`, `_s`, `_old`, `_mig`, `truesro_bench_old/new`);
 - **INFERRED**: from reading the code.
 
 ## Verdict
@@ -304,7 +304,7 @@ absolute purse that could overwrite a trade.
 - the GM gold commands;
 - the global-chat item cost.
 
-**Not present in OpenSRO yet:** stalls, COS or pet inventory, death drops and a player drop.
+**Not present in TrueSRO yet:** stalls, COS or pet inventory, death drops and a player drop.
 
 **The round's listed opens are accurate:** the teleport fee, repair, the guild, item use,
 equipment serials and cross-table uniqueness.
@@ -346,5 +346,5 @@ this.
   swords from one unequip, and a sword both worn and in the bag.
 
 **The scratch tests** behind findings 1, 2 and 4 and the benchmarks were not committed. The
-private databases were dropped afterwards, along with the stale `opensro_test_r743` and
-`opensro_test_r743b`.
+private databases were dropped afterwards, along with the stale `truesro_test_r743` and
+`truesro_test_r743b`.

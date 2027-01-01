@@ -14,7 +14,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/metrics"
+	"github.com/TrueSRO/TrueSRO/server/internal/metrics"
 )
 
 // Shared links to the proxy (round 1300, OURS; docs/protocol/proxy_link.md).

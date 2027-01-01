@@ -248,7 +248,7 @@ const EXCHANGE_FIRST_ROW_KEYS := {
 }
 
 ## **Round 788: the title's login messages keep the client's own first row
-## too.** MEASURED: the real sro_client.exe under Wine against OpenSRO's
+## too.** MEASURED: the real sro_client.exe under Wine against TrueSRO's
 ## server (round 788, lane R) showed a wrong password as "You have entered
 ## the incorrect password! Please try again! Out of a maximum of 0 attempts,
 ## you have used 0 attempt(s)." -- the FIRST row of

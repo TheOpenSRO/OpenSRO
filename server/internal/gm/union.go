@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-// UnionControl is /union's hook (round 842, OURS: a test tool -- OpenSRO
+// UnionControl is /union's hook (round 842, OURS: a test tool -- TrueSRO
 // has none of the original's union request flow yet). The session layer
 // fills it in.
 type UnionControl interface {

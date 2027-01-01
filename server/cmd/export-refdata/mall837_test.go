@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/mall"
+	"github.com/TrueSRO/TrueSRO/server/internal/mall"
 )
 
 // Round 837: -mode mall over synthetic files (the archive's layouts, made-up

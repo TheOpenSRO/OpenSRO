@@ -8,7 +8,7 @@ import (
 	"reflect"
 	"slices"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
+	"github.com/TrueSRO/TrueSRO/server/internal/settings"
 )
 
 func settingsNow() settings.Settings { return settings.Get() }

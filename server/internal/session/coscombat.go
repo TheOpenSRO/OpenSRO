@@ -1,8 +1,8 @@
 package session
 
 import (
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/cos"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/cos"
 )
 
 // Snapshot combat stats under cosWorld.mu, then release it before any

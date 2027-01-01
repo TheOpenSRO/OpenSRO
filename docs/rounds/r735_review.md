@@ -105,7 +105,7 @@ This belongs in its own fix round, not in round 735.
   - The client's `0x3038` and `0x3039` handlers branch on the same two values (`FUN_009daf80` and
     `FUN_009daf90`, the avatar path).
 - **Fix:** Relabel as READ: "equipment, and an equip slot of 8 or less, or an avatar (TypeID3 13)
-  or devil's spirit (TypeID3 14)". Close that OPEN. The code is right for OpenSRO, which has no
+  or devil's spirit (TypeID3 14)". Close that OPEN. The code is right for TrueSRO, which has no
   avatar slots.
 
 ### 4. WRONG-LABEL: `0x3039` has a second, ungated path, and the client uses its slot byte
@@ -122,7 +122,7 @@ This belongs in its own fix round, not in round 735.
   - **The other path:** `0x4e9d03` (`0x3039`) is **not** gated. It is the move-type-7 branch: `[edi]`
     is 7 and the source `[edi+3]` is below `0xd` (`0x4e9ca5..0x4e9cb4`, flag 4). It takes the item
     at `[edi+0x3c]`, so it covers every equip slot 0..12, accessories included. So "both go out only
-    for an item `FUN_00490390` passes" is wrong for that path. OpenSRO has no such move, so this is
+    for an item `FUN_00490390` passes" is wrong for that path. TrueSRO has no such move, so this is
     not a code bug.
   - **Client side:** The `0x3039` handler `FUN_008a9560` does **not** ignore the slot byte. For a
     non-avatar item it calls `FUN_009daf70(param_1 = the slot byte, 0, 0, 0)`, which is
@@ -130,7 +130,7 @@ This belongs in its own fix round, not in round 735.
     overwritten, and resolves the slot by `ResolveVisualSlotForItem`. The text "Both find the
     character by uid and redress it through the visual slot the item's type resolves to" holds for
     `0x3038` only.
-- **Fix:** Relabel. OpenSRO's use of the slot byte for `0x3039` is the retail behaviour, not OURS.
+- **Fix:** Relabel. TrueSRO's use of the slot byte for `0x3039` is the retail behaviour, not OURS.
 
 ### 5. DEPARTURE (was OPEN): retail sends `0x3038` and `0x3039` to the mover too
 
@@ -145,7 +145,7 @@ This belongs in its own fix round, not in round 735.
   - **INFERRED:** That branch would be dead code if the mover were not told, so it was not traced
     through the broadcaster. `FUN_00484d90` is `[esi+0x12c]->vslot 6(region word from vslot 5,
     packet)`, a region-scoped send from the mover's own object.
-  - The departure is harmless in OpenSRO: the client resolves uids only among others and would log
+  - The departure is harmless in TrueSRO: the client resolves uids only among others and would log
     "ignored".
 - **Fix:** Record it as a DEPARTURE (OURS: your own client redresses from `0x0042`), not as OPEN.
   If retail exactness is wanted, send the mover the broadcast too. Its client must then skip its
@@ -155,8 +155,8 @@ This belongs in its own fix round, not in round 735.
 
 - **Evidence (READ):** `0x484d90` sends through `[esi+0x12c]`'s vslot 6 with the region word from
   the mover's position. That is the region machinery, not a zone.
-- OpenSRO spawns other players zone-wide (`world.go:1519`, `:1640`, `EntitiesInZone`), so the zone
-  scope matches OpenSRO's own visibility, and nobody who can see the mover misses a broadcast.
+- TrueSRO spawns other players zone-wide (`world.go:1519`, `:1640`, `EntitiesInZone`), so the zone
+  scope matches TrueSRO's own visibility, and nobody who can see the mover misses a broadcast.
 - Already labelled OURS. No change needed.
 
 ### 7. MINOR: the client treats a `0x3038` with no plus byte as a removal
@@ -165,7 +165,7 @@ This belongs in its own fix round, not in round 735.
 - **Evidence:** `decode_broadcast` gives `plus = -1` when the byte is absent, which the retail
   layout allows for a non-equipment item. `eb.plus if on else -1` passes the -1 through, and the
   handler's `plus >= 0` test then erases the slot.
-- The OpenSRO server always writes the byte for worn items (`isEquipmentItem` defaults to true).
+- The TrueSRO server always writes the byte for worn items (`isEquipmentItem` defaults to true).
   This is latent, but it is wrong to retail's layout.
 - **Fix:** Emit a separate `removed` flag, or treat a `0x3038` with no byte as plus 0.
 
@@ -207,7 +207,7 @@ This belongs in its own fix round, not in round 735.
   `*(char*)(this+0x8c) += value`.
 - Your own `0x3038` (finding 5) also passes the server's effective byte to the same setter.
 
-**Lane A:** use the effective plus for the local player as well. In OpenSRO that is
+**Lane A:** use the effective plus for the local player as well. In TrueSRO that is
 `OptLevel + AdvElixir` from your own item record, summed in a byte as both binaries do.
 
 ## Verified, no finding
@@ -237,7 +237,7 @@ Each item below is READ or MEASURED as marked.
 - **A swap.** `[edi+1] == 3` sends no `0x3039` for the displaced item (`0x4e9ede..0x4e9f5a`), only
   stats. So "a swap is one `0x3038`" is right.
 
-**OpenSRO server:**
+**TrueSRO server:**
 - **Slots:** `BroadcastSlotMax` = `SlotJobSuit` = 8, and slots 0..12 match retail's equip slots.
 - **Only path:** Only `EquipmentHandler` changes worn slots. `SetDurability` and `SetInstance` are
   the only other writers, and only `/item worn` changes a plus.

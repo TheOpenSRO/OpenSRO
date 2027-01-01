@@ -38,10 +38,10 @@ GameServer and, new this round, the ShardManager. The result is `docs/protocol/p
 
 ## Gap
 
-**None of OpenSRO's party messages is retail.** `session/party.go` and `net/party.gd` use OURS
+**None of TrueSRO's party messages is retail.** `session/party.go` and `net/party.gd` use OURS
 opcodes `0x0080`-`0x0089` with name strings and 64-bit ids, have no invitation, no party types, no
 member updates and no party matching. Party chat already reaches only party members; it rides
-OpenSRO's own chat opcodes.
+TrueSRO's own chat opcodes.
 
 ## OPEN items that block implementation
 

@@ -86,7 +86,7 @@ static func decode_object_status(data: PackedByteArray) -> ObjectStatus:
 			return r
 		r.levels[bit] = data[at]
 		at += 1
-	# Optional OpenSRO extension. Two books share levels with different penalties.
+	# Optional TrueSRO extension. Two books share levels with different penalties.
 	if r.owner_kind == SkillNet.OWNER_CHARACTER and r.mask & (1 << 10) and at < data.size():
 		r.myopia_percent = mini(100, data[at])
 	return r

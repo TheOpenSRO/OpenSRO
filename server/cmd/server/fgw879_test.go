@@ -6,11 +6,11 @@ import (
 	"math"
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/navmesh"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/nest"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/session"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/worldmap"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/navmesh"
+	"github.com/TrueSRO/TrueSRO/server/internal/nest"
+	"github.com/TrueSRO/TrueSRO/server/internal/session"
+	"github.com/TrueSRO/TrueSRO/server/internal/worldmap"
 )
 
 func installHatchDeck(t *testing.T) {

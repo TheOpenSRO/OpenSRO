@@ -55,7 +55,7 @@ Two of the passing checks assert behaviour this review finds wrong (findings 2 a
   - change `party_test.gd:240`'s "(INFERRED)" to READ `0x998be0`;
   - re-check every test that builds a fresh `PartyState` and assumes anyone = 0.
 
-### 2. BUG: server refusal codes 2, 3, 4, 5, 0x2c06, 0x2c07, 0x2c11 and 0x2c29 have client messages, but OpenSRO shows nothing
+### 2. BUG: server refusal codes 2, 3, 4, 5, 0x2c06, 0x2c07, 0x2c11 and 0x2c29 have client messages, but TrueSRO shows nothing
 
 - **Where:**
   - `client/scripts/net/party.gd:84-107` (`ERROR_KEYS`);
@@ -119,7 +119,7 @@ Two of the passing checks assert behaviour this review finds wrong (findings 2 a
   - `CIFPartySlot`'s per-frame function `0x6d72f0`: when the row is the player's (`+0x398`, set by `0x6d769d`), it recomputes the HP and MP gauges from the player's `+0x458` (HP) and its max via `0x9c7880`, and from `+0x45c/+0x454` (MP), at `0x6d7302..0x6d73c7`.
   - `CIFParty`'s `0x6d5ca0` does the same for the leader row when the player leads (`0x6d5cdf call 0x987080`, then `0x6d5cff..`).
 
-  In OpenSRO the bars stay where the last party message left them. A player who takes damage or drinks a potion does not see it in the party window until someone joins, leaves or updates.
+  In TrueSRO the bars stay where the last party message left them. A player who takes damage or drinks a potion does not see it in the party window until someone joins, leaves or updates.
 - **Fix:** update the two gauges each frame, or on the player block's HP/MP change, while the pane is visible and the player is in a party. The rest of the refresh does not need to run.
 
 ### 5. BUG: member rows draw a member's guild in (255,225,148); the client draws it white
@@ -144,7 +144,7 @@ Two of the passing checks assert behaviour this review finds wrong (findings 2 a
 
   Both texts start about 18 px in from the box's left edge. Text centred in the inset would overflow both sides equally, so they are not centred. The label is laid at (3, 7) with width `box − 6`, and a Godot `Label` with `clip_text = false` grows to its text from the left.
 
-  The client resizes the static to the art's size and sets the inset (3, 7, 3, 6) (`0x645e01..0x645ed3`, verified), so the box itself is right. The text is wider than the box in OpenSRO's font.
+  The client resizes the static to the art's size and sets the inset (3, 7, 3, 6) (`0x645e01..0x645ed3`, verified), so the box itself is right. The text is wider than the box in TrueSRO's font.
 - **Fix:** centre the text on the box's centre whatever its width, as a CIFStatic with HAlign 1 draws. For example, size the label to the text's width and centre it, or clip it. Then record how the client draws a text wider than its static. That was not read in this round.
 
 ### 7. LAYOUT (INFERRED tile size, measured result): the message box's background tile covers its frame's right border
@@ -173,7 +173,7 @@ Two of the passing checks assert behaviour this review finds wrong (findings 2 a
     | "Item Free-For-All" | 1055..1143 | 1099 | 1086 |
 
   - "EXP Free-For-All" ends at 1009. The left black box's border is at about 1003, and the right box starts at 1009, so the text touches the next box. "Item Free-For-All" ends 9 px past its box's border (about 1134).
-  - Screenshot 05, scaled by 1.97 (the dialog's 300 px measured as 592), puts the label text start about 52 px from the dialog's left edge. OpenSRO's is 62.
+  - Screenshot 05, scaled by 1.97 (the dialog's 300 px measured as 592), puts the label text start about 52 px from the dialog's left edge. TrueSRO's is 62.
 - **Fix:** build the labels with the builder's static text, as CIFRadioButton's statics are (font 0, `place_label` in the 100x12 rect, centred). Then re-measure.
 
 ### 9. MINOR (each small)
@@ -187,7 +187,7 @@ Two of the passing checks assert behaviour this review finds wrong (findings 2 a
 | e | `net/net_client.gd:732-735` | The doc comment "Registers `handler` … for `opcode`" sits above `func _init()`, not above `register_handler` (`:740`). | Move it. |
 | f | `party.gd` `Member.hp_tenths` doc vs `party711.md` | The doc calls the clamp of an update's 11 "INFERRED"; the round's OURS table calls the same clamp OURS. | Pick one: OURS, with the INFERRED note on how retail draws 11. |
 | g | `docs/protocol/party_gui.md:589-627` | The gap list still says the client speaks 0x0080-0x0089, the debug panel exists, and the pane, settings dialog and invitation box are not built (items 1-4, 9). | Mark those items done in round 711. |
-| h | `client/scripts/net/useitem.gd:9` | "those are PartyNet.OP_CREATE and its result": `PartyNet.OP_CREATE` is now 0x7060. | "were OpenSRO's party create and its result (retired in round 711)". |
+| h | `client/scripts/net/useitem.gd:9` | "those are PartyNet.OP_CREATE and its result": `PartyNet.OP_CREATE` is now 0x7060. | "were TrueSRO's party create and its result (retired in round 711)". |
 | i | `inventory_pages_test.gd:171-196` | The test drives `pane.state`, which is the autoload `NetClient.party`, and leaves its settings block changed for later suites in the same process. | Give the panels their own `party_state` (`HudPanels.party_state`) in the test. |
 | j | `/var/tmp/c1/run_party.sh` (box) | Run 1, the source of `live1/*`, ran at 04:29 UTC with the `;`-separated `--second-client` from before the 04:38 change to `|`. With the final `qa_shot.sh`, that command passes the whole string as one variable. Run 2 uses `|`. | Re-record the run-1 command in `party711.md` with `|`. |
 | k | CIFParty `+0x3b0` | When a refresh runs with the settings dialog open, the client recolours the dialog's `+0x90`: 0xffffff94 in a party (`0x6d6693`), 0xffa79b7a out of one (`0x6d6d12`). What `+0x90` is was not read. It matters only if the dialog is open when a party forms. | Read it, or note it as not built. |
@@ -217,7 +217,7 @@ Every caption sits on its subframe's blue header bar, and none collides with any
 No code in `client/` still references:
 - the debug party panel (`ActionTabs/Party`, `party_list`, `_chat_in_party`, `_party_names`, `set_party_marks`);
 - the old `PartyNet` API (`create_party`, `join_party`, `party_info`, `MemberJoined`, `Result`);
-- the old `OPENSRO_QA_PARTY=create|join:` syntax.
+- the old `TRUESRO_QA_PARTY=create|join:` syntax.
 
 `0x0080`-`0x0089` survive only as history:
 - `party.gd:8`;
@@ -232,7 +232,7 @@ No code in `client/` still references:
 - **The chat drop:** `_on_chat_update` drops a type-4 line whose sender is the player. READ `c:0x877810` case 4: `FUN_004e9530(player+0x110, sender)` equal goes to `LAB_00877f7e`, which skips the line. The player's own line still appears from the `0xB025` OK (`HudChat.on_result` adds it). Verified.
 - **The `#` gate:** `_hud_chat.group_check` reads `NetClient.party.in_party`. Correct.
 - **The removed request:** the entry-time `party_info` request and the `"party"` populate request are gone. The retail window sends no request. Correct.
-- **The QA hook:** it runs only when `OPENSRO_QA_PARTY` is set. No per-frame world code changed, so skipping the perf gate is justified.
+- **The QA hook:** it runs only when `TRUESRO_QA_PARTY` is set. No per-frame world code changed, so skipping the perf gate is justified.
 
 ## Verified correct
 

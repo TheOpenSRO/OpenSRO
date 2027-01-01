@@ -76,7 +76,7 @@ The record (Combat_ApplyActionEffects s:0x593800) is {attacker = the actor's own
 res+0x18, hate = res+0x1c, pct}; `dtnt` (+0x3d0) subtracts `dtnt[0]` from the hate and `dtnt[1]`
 from the percent, and +0x3d4/+0x3d8 subtract weapon terms (OPEN); a link skill's share is taken
 off by FUN_005a03a0 (OPEN). It is posted to the monster's AI (OnAttacked) only when damage, hate
-or percent is non-zero. A DoT tick posts none. OpenSRO: `session.skillHate` / `blowRecordFor`
+or percent is non-zero. A DoT tick posts none. TrueSRO: `session.skillHate` / `blowRecordFor`
 (skillhate.go), drained by the AI tick (monster_ai.md, "The threat table").
 
 ## The imbue (READ 0x58f28d..0x58f491)
@@ -137,7 +137,7 @@ phase 0), and the action ends (`FinishFront`). Death (vslot 306/307 -> `FUN_004a
 a new action does: `Push` queues the new action behind the chain. The retail client sends no move
 while an action runs.
 
-OpenSRO (round 1011, `session/castqueue.go`) accepts one follow-up skill or plain attack
+TrueSRO (round 1011, `session/castqueue.go`) accepts one follow-up skill or plain attack
 while a direct attack runs. The new command waits for the last link to finish its own
 recovery and replaces the hand-off to automatic swings. See the
 [queue rules](auto_command.md#how-an-action-arrives-the-0x7074-handler-0x4acc40).
@@ -203,10 +203,10 @@ finishes the attack on screen, then walks to the last point clicked.
 | Up held from the middle of a skill | refused | lands, then one plain swing | 1.69 s |
 | skill with a second one waiting | not sent | both play | after the second |
 
-**OpenSRO.** The server follows the two READ rules above (`castqueue.go` `cancelByPlayer`,
+**TrueSRO.** The server follows the two READ rules above (`castqueue.go` `cancelByPlayer`,
 `attackHoldsMove`). OURS:
 
-- The original reports every action's end with 0xB074 result 2. OpenSRO reports it only to a
+- The original reports every action's end with 0xB074 result 2. TrueSRO reports it only to a
   client whose cancel it refused, with depth 1 when another command or the plain attack
   follows. The client then cancels the plain attack too.
 - An accepted move still ends the plain attack. The original's queue would walk the player
@@ -218,11 +218,11 @@ finishes the attack on screen, then walks to the last point clicked.
 
 A refused cancel does not end the fight in the original when the target lives on. MEASURED: the
 walk goes 1.30 s after the first plain swing, the queued attack then walks the player back and it
-keeps swinging. OpenSRO keeps the walk (the second rule above).
+keeps swinging. TrueSRO keeps the walk (the second rule above).
 
 **A combo on screen (round 1023).** MEASURED: links at 0, 0.08 and 0.67 s play as one motion of
 about 2.1 s, with one wind-up and a slash per link. The shared clip carries the whole
-combo's hit events, one per link or one per blow where a link strikes twice (READ, clip data). OpenSRO's client used to start the clip
+combo's hit events, one per link or one per blow where a link strikes twice (READ, clip data). TrueSRO's client used to start the clip
 again for each link. Now a cast that is the running skill's Basic_ChainCode, with the same
 animation record and target, goes on in the same clip and its hits take the next hit events
 (`World3D.gd` `_join_combo`). A link whose event has passed lands at once. OURS.
@@ -234,7 +234,7 @@ The item in equipment slot 7 must match `cnsm` value[0] (TypeID3) and, when non-
 the count drops by `cnsm[2] x mc[1]`, sent as 0x3201 `u16 count`; at 0 the item goes. 386 player
 rows (China bows (4,1,1), Europe crossbows (4,2,1) and (4,2,3)).
 
-## OpenSRO (round 785)
+## TrueSRO (round 785)
 
 | mechanic | state |
 |---|---|
@@ -249,4 +249,4 @@ rows (China bows (4,1,1), Europe crossbows (4,2,1) and (4,2,3)).
 | `lfst` HP drain | implemented (`lfstDamage`; weapon scaling added in round 985) |
 | hitFlags | 1 / 2 (critical), `|4` in HWAN; 0x10 on a debuff's effect-only hit |
 | void hits | kind 8 after the target fell in the cast |
-| ammunition | OPEN: OpenSRO keeps no count on the worn slot-7 item (docs/TODO.md) |
+| ammunition | OPEN: TrueSRO keeps no count on the worn slot-7 item (docs/TODO.md) |

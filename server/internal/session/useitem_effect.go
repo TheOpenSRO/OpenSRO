@@ -5,9 +5,9 @@ import (
 	"encoding/binary"
 	"errors"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // Retail's item-use broadcast (round 859): every item a player uses
@@ -26,7 +26,7 @@ import (
 // Nothing gates it by item kind: any use that answers 1 sends it. A pet's
 // potion used from the player's bag goes through the same handler, so its
 // 0x305C names the PLAYER, not the pet. GObjPC::COS__UseItem (s:0x4d57b0) sends
-// one with the COS's own id after a COS's own 0xB0C5 use, which OpenSRO does
+// one with the COS's own id after a COS's own 0xB0C5 use, which TrueSRO does
 // not have.
 //
 // READ, sro_client.exe: 0x305C's handler NetProcessInInner::FUN_008735d0
@@ -34,8 +34,8 @@ import (
 // on it -- the effect table is the client's, by the item's type (the client's
 // ItemUseEffect has the whole reading).
 //
-// OpenSRO: the uid is the low 32 bits of the character id, as every retail
-// message OpenSRO sends names a player (round 710); the receivers are the
+// TrueSRO: the uid is the low 32 bits of the character id, as every retail
+// message TrueSRO sends names a player (round 710); the receivers are the
 // equipment broadcasts' (equipObservers: the 3 x 3 view, the user included),
 // and another player is sent it only while its client holds the user's body
 // (sendAboutOwner).

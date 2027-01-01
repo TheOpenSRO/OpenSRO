@@ -4,7 +4,7 @@ extends Node
 # their own legally-owned pk2 files (not needed yet for the login/character
 # select flow, only once real asset rendering exists). See Pk2Config for
 # how those files are found: a real "pk2" folder next to the executable,
-# or the OPENSRO_*_PK2_PATH environment variables for development.
+# or the TRUESRO_*_PK2_PATH environment variables for development.
 #
 # Real auto-update check (2026-08-26, see docs/WORLD_ISSUES.md and
 # AutoUpdater's own top comment for the honest scope: the check/download/
@@ -18,11 +18,11 @@ var _updater: AutoUpdater
 var _login: PackedScene = null
 
 func _ready() -> void:
-	# Round 858: the window hole census in a real run (OPENSRO_QA_HOLES; HoleCensus).
+	# Round 858: the window hole census in a real run (TRUESRO_QA_HOLES; HoleCensus).
 	HoleCensus.qa_hook(self)
-	print("OpenSRO boot: no bundled game data -- put your own *.pk2 files in the 'pk2' folder next to this executable.")
-	print("OpenSRO log file: %s" % ProjectSettings.globalize_path("user://logs/opensro.log"))
-	print("OpenSRO version: %s" % UpdateChecker.CLIENT_VERSION)
+	print("TrueSRO boot: no bundled game data -- put your own *.pk2 files in the 'pk2' folder next to this executable.")
+	print("TrueSRO log file: %s" % ProjectSettings.globalize_path("user://logs/truesro.log"))
+	print("TrueSRO version: %s" % UpdateChecker.CLIENT_VERSION)
 	# The renderer running, and the one recorded for the next start: an
 	# exported game brings override.cfg in line with setting/config.yaml's
 	# display.renderer, or records the Compatibility launcher's choice
@@ -81,10 +81,13 @@ func _ready() -> void:
 	# whenever the window changes size from now on.
 	UiScaleChoices.apply_saved(get_window())
 	VideoOptions.apply_brightness(get_tree().root, video.current().brightness)
-	print("OpenSRO video: graphic %d, quality %d, brightness %d, fullscreen %s, resolution %s" % [
+	print("TrueSRO video: graphic %d, quality %d, brightness %d, fullscreen %s, resolution %s" % [
 		video.active + 1, video.current().quality, video.current().brightness, str(video.fullscreen),
 		VideoOptions.format_resolution(video.resolution) if video.resolution.x > 0 else "(as started)"])
 
+	# Round 1320: the Mac build with the old program name has the old title too.
+	if OS.has_feature("oldname"):
+		get_window().title = "TrueSRO"
 	_updater = AutoUpdater.new()
 	add_child(_updater)
 	_updater.update_available.connect(_on_update_available)
@@ -95,7 +98,7 @@ func _ready() -> void:
 	# Round 1183: what comes next loads while the check is out. Login first and
 	# here, so that the world's scripts, on their loader thread, are not loaded
 	# by two threads at once.
-	if OS.get_environment("OPENSRO_QA_QUIT_AT_LOGIN") != "1":
+	if OS.get_environment("TRUESRO_QA_QUIT_AT_LOGIN") != "1":
 		_login = load(LOGIN_SCENE) as PackedScene
 		FrontEndBackdrop.preload_world()
 
@@ -103,18 +106,18 @@ func _on_update_check_failed(reason: String) -> void:
 	# A real update check failing (no network, GitHub unreachable, etc.)
 	# should never block a player from actually playing -- log it and
 	# continue exactly as if no update were available.
-	print("OpenSRO: update check failed (%s) -- continuing without one" % reason)
+	print("TrueSRO: update check failed (%s) -- continuing without one" % reason)
 	_proceed_to_login()
 
 func _on_update_failed(reason: String) -> void:
-	printerr("OpenSRO: update failed (%s) -- continuing with the current version" % reason)
+	printerr("TrueSRO: update failed (%s) -- continuing with the current version" % reason)
 	_proceed_to_login()
 
 func _on_update_available(tag: String, download_url: String) -> void:
 	# QA hook (round 668): accept without the dialog, for an unattended update
-	# test against OPENSRO_QA_UPDATE_URL. OURS.
-	if OS.get_environment("OPENSRO_QA_UPDATE_ACCEPT") == "1":
-		print("OpenSRO: downloading update %s (accepted by OPENSRO_QA_UPDATE_ACCEPT)..." % tag)
+	# test against TRUESRO_QA_UPDATE_URL. OURS.
+	if OS.get_environment("TRUESRO_QA_UPDATE_ACCEPT") == "1":
+		print("TrueSRO: downloading update %s (accepted by TRUESRO_QA_UPDATE_ACCEPT)..." % tag)
 		_updater.begin_download(download_url)
 		return
 	# Round 848: the question in the client's own message box (FrontMessageBox,
@@ -131,13 +134,13 @@ func _on_update_available(tag: String, download_url: String) -> void:
 	box.build(media, FrontMessageBox.load_text_table(media),
 		Locale.t(UPDATE_LINE_1) % tag, Locale.t(UPDATE_LINE_2))
 	UiSounds.play("snd_window_open", "update prompt")
-	print("OpenSRO: update %s offered (FrontMessageBox)" % tag)
+	print("TrueSRO: update %s offered (FrontMessageBox)" % tag)
 	box.accepted.connect(func():
-		print("OpenSRO: downloading update %s..." % tag)
+		print("TrueSRO: downloading update %s..." % tag)
 		layer.queue_free()
 		_updater.begin_download(download_url))
 	box.declined.connect(func():
-		print("OpenSRO: update %s declined" % tag)
+		print("TrueSRO: update %s declined" % tag)
 		layer.queue_free()
 		_proceed_to_login())
 
@@ -149,8 +152,8 @@ func _proceed_to_login() -> void:
 	# QA hook (round 668): stop here instead of opening Login, so an
 	# unattended update test's relaunched client exits by itself and its log
 	# is complete. OURS.
-	if OS.get_environment("OPENSRO_QA_QUIT_AT_LOGIN") == "1":
-		print("OpenSRO: quitting before Login (OPENSRO_QA_QUIT_AT_LOGIN)")
+	if OS.get_environment("TRUESRO_QA_QUIT_AT_LOGIN") == "1":
+		print("TrueSRO: quitting before Login (TRUESRO_QA_QUIT_AT_LOGIN)")
 		get_tree().quit.call_deferred()
 		return
 	# Deferred: calling change_scene_to_file directly from _ready() fights

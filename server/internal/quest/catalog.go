@@ -273,7 +273,7 @@ type Quest struct {
 	scriptReward *Reward
 }
 
-// Playable reports whether OpenSRO can run the quest end to end: a scripted
+// Playable reports whether TrueSRO can run the quest end to end: a scripted
 // quest with a start NPC, every mission of a modelled type.
 func (q *Quest) Playable() bool {
 	talk := q.Rule != nil && (q.Rule.Kind == RuleTalk || q.Rule.Kind == RuleDrinks)
@@ -411,7 +411,7 @@ func (c *Catalog) Len() int {
 	return len(c.ByID)
 }
 
-// Coverage counts the catalogue by what OpenSRO can do with each quest.
+// Coverage counts the catalogue by what TrueSRO can do with each quest.
 // Reachable counts the playable quests whose prerequisites are all
 // reachable too (a playable quest behind a compiled one cannot be taken).
 type Coverage struct {
@@ -486,7 +486,7 @@ func hasString(list []string, s string) bool {
 
 // QuestMonsterPrefix starts the code of a monster a quest's own handlers
 // spawn (e.g. QNO_TQ_STONEBOARD_4::OnAfterActivated for
-// MOB_QT_TQ_TOMBGENERAL4, READ): none has a nest, and OpenSRO models no such
+// MOB_QT_TQ_TOMBGENERAL4, READ): none has a nest, and TrueSRO models no such
 // handler.
 const QuestMonsterPrefix = "MOB_QT_"
 

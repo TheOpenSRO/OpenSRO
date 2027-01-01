@@ -15,11 +15,11 @@ import (
 	"context"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/academy"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/party"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/academy"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/party"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // acJoin is a join request waiting for its guardian's answer.
@@ -71,7 +71,7 @@ func (rt *academyRuntime) guardianCamp(ctx context.Context, e world.Entity) (*ac
 }
 
 // handleMatchEntry is s:0x519b80: s:0x4e4950's order -- dead 0x6808, a job
-// suit change under way 0x6823 (pc[0x30]+0x13, OpenSRO's jobChangePending),
+// suit change under way 0x6823 (pc[0x30]+0x13, TrueSRO's jobChangePending),
 // no camp 0x6824, not the guardian 0x6816, the invite penalty 0x681f --
 // then the board (already listed 0x6825); 0xB47A {01, entry, graduates}
 // (MEASURED). The type byte is kept as sent (1 apprentices, 2 assistants).

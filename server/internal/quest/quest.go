@@ -1,4 +1,4 @@
-// Package quest is OpenSRO's quest system (round 785): the real quest
+// Package quest is TrueSRO's quest system (round 785): the real quest
 // catalogue, built from the operator's own data (catalog.go, build.go,
 // script.go), the rules a quest follows (engine.go), and each character's
 // quest log, persisted (memstore.go, sqlstore.go).
@@ -31,7 +31,7 @@ import (
 
 // State is one character's state on one quest: the _CharQuest row's shape
 // (READ, quest_scripting.md: _CHARQUEST with Status, AchievementCount,
-// QuestData1/2), with the per-mission counts OpenSRO keeps.
+// QuestData1/2), with the per-mission counts TrueSRO keeps.
 type State struct {
 	QuestID int64
 	// Status is a QUEST_STATUS_* value: StatusAchieving while missions are

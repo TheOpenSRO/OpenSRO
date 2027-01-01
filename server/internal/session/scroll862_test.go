@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/cos"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/npctalk"
+	"github.com/TrueSRO/TrueSRO/server/internal/cos"
+	"github.com/TrueSRO/TrueSRO/server/internal/npctalk"
 )
 
 // Round 862: the rest of retail's filter during a return scroll's cast
@@ -90,7 +90,7 @@ func TestRound862ScrollHoldRefusesTheRest(t *testing.T) {
 	rig.send(0x706C, []byte{0})
 	rig.quiet("the party match")
 
-	// OpenSRO's own twins: the bag move and the equip get their error (shown
+	// TrueSRO's own twins: the bag move and the equip get their error (shown
 	// nowhere), the pick-up 0x4004.
 	before, _ := rig.slot(fixtureReturnScroll)
 	rig.send(OpInventoryMove, (&InventoryMoveRequest{CharacterName: "Aria", From: int32(before), To: 30}).Encode())
@@ -119,7 +119,7 @@ func TestRound862ScrollHoldRefusesTheRest(t *testing.T) {
 		}
 	}
 
-	// Let through: the client's settings 0x7158, chat, OpenSRO's own others.
+	// Let through: the client's settings 0x7158, chat, TrueSRO's own others.
 	rig.send(OpAutoPotionSave, []byte{2, 0, 0, 0, 0, 0, 0, 0})
 	rig.send(0x7025, []byte{1, 0, 0})
 	rig.send(OpChatSend, nil)

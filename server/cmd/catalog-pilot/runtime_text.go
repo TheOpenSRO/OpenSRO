@@ -7,8 +7,8 @@ import (
 	"strings"
 	"unicode/utf16"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/assetfs"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/quest"
+	"github.com/TrueSRO/TrueSRO/server/internal/assetfs"
+	"github.com/TrueSRO/TrueSRO/server/internal/quest"
 )
 
 func addText(w *assetfs.PackWriter, name, text string) error {

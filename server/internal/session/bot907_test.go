@@ -19,13 +19,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/bot"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gm"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/metrics"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/bot"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/gm"
+	"github.com/TrueSRO/TrueSRO/server/internal/metrics"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/settings"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // sess907 is a test session with an address of its own (documentation
@@ -265,11 +265,11 @@ func wait907(t *testing.T, what string, ok func() bool) {
 	}
 }
 
-// hellos907 is opensro_bot_hellos_total{verdict} as the scrape reads it.
+// hellos907 is truesro_bot_hellos_total{verdict} as the scrape reads it.
 func hellos907(verdict string) float64 {
 	mfs, _ := metrics.Registry.Gather()
 	for _, mf := range mfs {
-		if mf.GetName() != "opensro_bot_hellos_total" {
+		if mf.GetName() != "truesro_bot_hellos_total" {
 			continue
 		}
 		for _, m := range mf.GetMetric() {
@@ -473,7 +473,7 @@ func TestBot907GatewayWire(t *testing.T) {
 	// The counter, by verdict.
 	for v, want := range map[string]float64{"accepted": 7, "refused": 2, "builtin_only": 1, "address_limit": 1, "unreadable": 7} {
 		if got := hellos907(v) - before[v]; got != want {
-			t.Errorf("opensro_bot_hellos_total{verdict=%q} moved by %v, want %v", v, got, want)
+			t.Errorf("truesro_bot_hellos_total{verdict=%q} moved by %v, want %v", v, got, want)
 		}
 	}
 }
@@ -553,7 +553,7 @@ func TestBot907OlderServer(t *testing.T) {
 	}
 }
 
-// opensro_bots_online: the scrape's gauge of sessions with the state on, by
+// truesro_bots_online: the scrape's gauge of sessions with the state on, by
 // kind, every kind present.
 func TestBot907Gauge(t *testing.T) {
 	bots := NewBotSessions()
@@ -573,7 +573,7 @@ func TestBot907Gauge(t *testing.T) {
 	}
 	got := map[string]float64{}
 	for _, mf := range mfs {
-		if mf.GetName() != "opensro_bots_online" {
+		if mf.GetName() != "truesro_bots_online" {
 			continue
 		}
 		for _, m := range mf.GetMetric() {
@@ -581,7 +581,7 @@ func TestBot907Gauge(t *testing.T) {
 		}
 	}
 	if len(got) != 3 || got["external"] != 2 || got["builtin"] != 1 || got["beside-client"] != 0 {
-		t.Fatalf("opensro_bots_online %v", got)
+		t.Fatalf("truesro_bots_online %v", got)
 	}
 	if without := MetricsSource(nil, nil, nil, nil, nil, nil)(); without.Bots != nil {
 		t.Fatalf("no table: %v", without.Bots)

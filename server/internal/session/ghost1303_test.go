@@ -3,7 +3,7 @@ package session
 import (
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
 )
 
 // A killing blow is told to who saw the monster before it and to who sees it

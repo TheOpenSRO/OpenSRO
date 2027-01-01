@@ -13,7 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
+	"github.com/TrueSRO/TrueSRO/server/internal/settings"
 )
 
 // catalog913 has one skill group (two levels) and one item, synthetic.

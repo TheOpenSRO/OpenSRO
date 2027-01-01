@@ -3,7 +3,7 @@ package refdata
 import (
 	"context"
 	"fmt"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
+	"github.com/TrueSRO/TrueSRO/server/internal/settings"
 	"sort"
 	"sync"
 )

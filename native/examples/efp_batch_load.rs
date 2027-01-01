@@ -10,10 +10,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
-use opensro_native::core::efp_batch::{self, SimBox};
-use opensro_native::core::efp_sim::{Cmd, Quality, Sim, Template, Tpl, K_CONEPOS, LIFE_EXTINCT};
-use opensro_native::core::gdmath::IDENTITY;
-use opensro_native::core::pool::Pool;
+use truesro_native::core::efp_batch::{self, SimBox};
+use truesro_native::core::efp_sim::{Cmd, Quality, Sim, Template, Tpl, K_CONEPOS, LIFE_EXTINCT};
+use truesro_native::core::gdmath::IDENTITY;
+use truesro_native::core::pool::Pool;
 
 fn template(per: f64, frames: i64) -> Arc<Template> {
     let cone = Cmd { kind: K_CONEPOS, space: 0, v: [1.0, 3.0, 0.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], f: 0.0, color: 0 };

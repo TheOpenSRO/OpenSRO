@@ -27,7 +27,7 @@ package session
 //     (u16 region, 3 x i32); the motion state itself is not broadcast and the
 //     stand-up is silent (the client times it, KO_RecoverTime + 500 ms).
 //
-// OpenSRO's monster blow is OpMonsterAttacked, not retail's hit block, so the
+// TrueSRO's monster blow is OpMonsterAttacked, not retail's hit block, so the
 // kind and point ride it as a strict suffix (PlayerKnock, OURS layout).
 
 import (
@@ -39,8 +39,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // PlayerKnock is OpMonsterAttacked's knock suffix (round 894): the blow
@@ -126,7 +126,7 @@ type playerDown struct {
 }
 
 // playerDowns is the per-character knock record (OURS: the engine keeps it
-// as the PC's motion state; OpenSRO's motion tracker, motion.go, has the
+// as the PC's motion state; TrueSRO's motion tracker, motion.go, has the
 // sit states only, and a knock is kept beside it rather than in it).
 var playerDowns = struct {
 	sync.Mutex
@@ -185,10 +185,10 @@ func downedTargetWaits(characterID int64, skill combat.MonsterSkill, now time.Ti
 }
 
 // qaKnockPercent, when 0..100, replaces both rolls' chance: the env
-// OPENSRO_QA_KNOCK_PERCENT, QA ONLY (OURS) -- a real-client run that must see
+// TRUESRO_QA_KNOCK_PERCENT, QA ONLY (OURS) -- a real-client run that must see
 // a knock in a few swings. -1 (unset) is the real chance.
 var qaKnockPercent = func() int {
-	v, err := strconv.Atoi(os.Getenv("OPENSRO_QA_KNOCK_PERCENT"))
+	v, err := strconv.Atoi(os.Getenv("TRUESRO_QA_KNOCK_PERCENT"))
 	if err != nil || v < 0 || v > 100 {
 		return -1
 	}

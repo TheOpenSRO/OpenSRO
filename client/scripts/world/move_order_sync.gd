@@ -32,7 +32,7 @@ class_name MoveOrderSync
 ## THE ECHO (F3). READ: retail's 0x7021 handler refuses silently -- every
 ## refusal in GObjPC::FUN_004b0ea0 is a bare return, no reply on any path
 ## (re-read in round 749's review) -- and retail's client walks only on its
-## echo, so a refused click leaves it standing. OpenSRO's client walks at once,
+## echo, so a refused click leaves it standing. TrueSRO's client walks at once,
 ## so it keeps the last order unconfirmed until its own 0xB021 names it, and
 ## takes no echo within ECHO_TIMEOUT_MS as the refusal (OURS): the walk stops
 ## where it is and the stop goes out, which the server takes within its bound

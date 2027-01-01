@@ -87,7 +87,7 @@ static func opposed(a: int, b: int) -> bool:
 ## opposition first (c:0x9d02c0 on the spawned states); then, while either
 ## side has no PvP cape (FUN_009db210), two players who both wear a job suit
 ## in slot 8 (FUN_009daf50(8) on each, FUN_00666e60 -- INFERRED: the suit
-## test) are no enemies whatever is held; otherwise Alt makes one. OpenSRO
+## test) are no enemies whatever is held; otherwise Alt makes one. TrueSRO
 ## has no fortress war, so that branch never applies.
 ##
 ## Round 844 (lane V): after Alt, a player whose guild is in the hostile list

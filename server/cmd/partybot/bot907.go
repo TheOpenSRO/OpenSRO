@@ -21,9 +21,9 @@ import (
 	"fmt"
 	"strings"
 
-	botdecl "github.com/TheOpenSRO/OpenSRO/server/internal/bot"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/session"
+	botdecl "github.com/TrueSRO/TrueSRO/server/internal/bot"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/session"
 )
 
 // botKind is -bot-kind.

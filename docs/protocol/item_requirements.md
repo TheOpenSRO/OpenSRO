@@ -84,13 +84,13 @@ The 24 rows carrying type `10` would trip the engine's own
 "This Mastery Type is not exist!" assert — but they are all
 `ITEM_ETC_GUILD_*_SOLDIER*_SCROLL`, TypeID `3/3/12/1`: ETC items that are
 *used*, never equipped. The item use runs the same check (`s:0x510e96`, round
-1235), so by the code above the original refuses them with 2. OpenSRO takes the
+1235), so by the code above the original refuses them with 2. TrueSRO takes the
 type without effect (OPEN).
 
 The eight `0x301` rows are the second-job scrolls, pairing a tier of 1..4 with
 character levels 95/100/105/110.
 
-## What OpenSRO does
+## What TrueSRO does
 
 `equipment.CheckRequirements` implements the rule above.
 `equipment.RequirementsOf` reads all four slots off `refdata.Item`, which

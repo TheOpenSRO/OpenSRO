@@ -88,7 +88,7 @@ static func plate_text(name: String) -> String:
 ## c:0xec3b70, made from c:0xe17460 by c:0xd75cc0), so the name stays empty
 ## and the spawn skips the name setter (c:0x9d19d6: no "< >" line). The 13
 ## Celestial Fellow pets' COS_P_* keys have no text in the archive (MEASURED),
-## so a job-suited owner's unnamed one has no name line; OpenSRO showed the
+## so a job-suited owner's unnamed one has no name line; TrueSRO showed the
 ## key itself ("< SN_COS_P_KLOX >": UiTextTable.get_text answers a missing key
 ## with the key). ref_text is the looked-up text, "" when the key has none.
 static func display_name(rec: Record, no_name_text: String, ref_text: String) -> String:
@@ -135,7 +135,7 @@ static func read_record(r: NpcSpawnNet.Reader, kind: int) -> Record:
 	rec.run = r.f32()
 	r.f32() # param 140
 	if r.u8() != 0 and r.error == "":
-		# A buff entry's width hangs on the skill's row (0x9d1300); OpenSRO's
+		# A buff entry's width hangs on the skill's row (0x9d1300); TrueSRO's
 		# server sends a COS's buffs as their own messages.
 		r.error = "buffs in a COS record"
 		return null

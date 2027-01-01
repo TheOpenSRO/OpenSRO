@@ -21,7 +21,7 @@ every player gets `{u16 0x0C11}`. The layers live on, with everyone in them.
 
 Client: 0x0C10 shows `UIIT_TQ_F4_TELEPORT_OPEN` and 0x0C11
 `UIIT_TQ_F4_TELEPORT_CLOSE`, each as the banner and as a type-0 system line.
-On OpenSRO's wire both ride `OpUniqueNotice` (0x0110), as every 0x300C word.
+On TrueSRO's wire both ride `OpUniqueNotice` (0x0110), as every 0x300C word.
 
 ## 2. The scripts' engine
 
@@ -85,10 +85,10 @@ within its select range. A gate inside a layer moves the player there without
 an entry; a gate to B6 is an entry (`CanEnter`, the `_CharInstanceWorldData`
 row) that keeps the return point taken at the snake.
 
-## 6. OpenSRO
+## 6. TrueSRO
 
 - `session/qinshi_event.go` runs the schedule. `-qinshi-event-times`
-  (`OPENSRO_QINSHI_EVENT_TIMES`) sets the openings, `off` runs none. It needs
+  (`TRUESRO_QINSHI_EVENT_TIMES`) sets the openings, `off` runs none. It needs
   `-gameworld-dir` and does not run on a cluster.
 - OURS: outside the event the snake keeps its link to the open world's B5
   (teleport_network.md). A server started inside the ten minutes opens the

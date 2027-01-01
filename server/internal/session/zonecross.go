@@ -4,7 +4,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // What a walk sets off besides a stop (round 1288). READ s:0x9b4cd0,

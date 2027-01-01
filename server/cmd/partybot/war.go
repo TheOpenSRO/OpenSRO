@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/guild"
+	"github.com/TrueSRO/TrueSRO/server/internal/guild"
 )
 
 // Round 844 (QA aids, guild war): a bot master answers a proclamation of war

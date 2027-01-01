@@ -336,7 +336,7 @@ No code was changed in this review.
 
 - `go test -race -count=1 ./internal/party/` passed (1.0 s).
 - `go test -race -count=1 -run 'TestMatch|TestParty' ./internal/session/` passed (194.9 s), with
-  the local `opensro_test`.
+  the local `truesro_test`.
 - `go test -count=1 -p 1 ./...` (`server/`): 64 packages passed. `internal/systems` failed once,
   only because my uncommitted probe directory `cmd/r713probe` was not in `server/README.md`.
   After removing it, `internal/systems` passes. All 65 pass.

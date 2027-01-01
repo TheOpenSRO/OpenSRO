@@ -8,15 +8,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/account"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gm"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/account"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/gm"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // The GMCommandResult wire shape round-trips through its own encode/decode.
@@ -57,7 +57,7 @@ func TestGMCommandRequestRoundTrip(t *testing.T) {
 func TestGMGateOverTheWire(t *testing.T) {
 	ctx := context.Background()
 	accounts := account.NewMemStore()
-	if _, err := accounts.Add("opensro", "pw"); err != nil {
+	if _, err := accounts.Add("truesro", "pw"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := accounts.Add("stranger", "pw"); err != nil {
@@ -68,7 +68,7 @@ func TestGMGateOverTheWire(t *testing.T) {
 	_ = items.ImportItems(ctx, []refdata.Item{{ID: 3, MaxStack: 50}})
 	inv := inventory.NewMemStore(items)
 	hub := world.NewHub()
-	gate := gm.ParseAccounts("opensro,opensrogm")
+	gate := gm.ParseAccounts("truesro,truesrogm")
 	deps := &gm.Deps{Chars: chars, Inv: inv, Items: items, Monsters: combat.NewHub(),
 		Species: []gm.Species{{Species: combat.Species{Name: "Mangyang", CodeName: "MOB_CH_MANGYANG"}, Zone: "jangan"}},
 		Zones:   []string{"jangan"}}
@@ -114,12 +114,12 @@ func TestGMGateOverTheWire(t *testing.T) {
 	}
 
 	// A GM needs a character to act on.
-	gmAcct, _ := accounts.Authenticate(ctx, "opensro", "pw")
+	gmAcct, _ := accounts.Authenticate(ctx, "truesro", "pw")
 	if _, err := chars.Create(ctx, gmAcct.ID, "Aria"); err != nil {
 		t.Fatal(err)
 	}
 
-	gmSend := login("opensro")
+	gmSend := login("truesro")
 	if out := gmSend("", 0); !out.IsGM || out.Refused || out.Text != gm.Help {
 		t.Fatalf("GM probe: %+v", out)
 	}

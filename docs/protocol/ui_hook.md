@@ -2,7 +2,7 @@
 
 A tool drives a menu, windows and HUD lines on the players' clients through the control API
 (`docs/CONTROL_API.md`, "The UI hook"). This page is the wire between the server and the client.
-Everything here is OpenSRO's own design: the original game has nothing of the kind.
+Everything here is TrueSRO's own design: the original game has nothing of the kind.
 
 **Nothing without a tool.** The client says once that it can show the hook. The server sends it
 something only when a tool has put up a menu, a window or a HUD line. With no tool, no UI packet
@@ -10,7 +10,7 @@ goes to any client, and the client shows no button.
 
 ## On the wire
 
-Six messages in OpenSRO's own framing, in the low range beside the device and bot hellos. All
+Six messages in TrueSRO's own framing, in the low range beside the device and bot hellos. All
 integers are little-endian. `str` is a `u16` byte length and that many bytes of UTF-8.
 
 | Opcode | Direction | Body |
@@ -33,7 +33,7 @@ menu.
 
 ### When
 
-- **The hello**: once per connection, right after the client's login is accepted (OpenSRO's own
+- **The hello**: once per connection, right after the client's login is accepted (TrueSRO's own
   login answer, or the gateway's login answer). The server takes it only from a logged-in
   session. A hello before the login, or one whose version is 0 or missing, is ignored. A version
   above the server's is taken as the server's own.
@@ -44,7 +44,7 @@ menu.
   select), the server closes what an earlier character had up and forgets it.
 - A teleport or a zone load sends nothing again: the client keeps what it has and draws it again.
 - **Reports** are taken only from a client that said hello, whose character is in the world. The
-  server drops (and counts in `opensro_ui_reports_dropped_total{reason}`) a report it cannot read,
+  server drops (and counts in `truesro_ui_reports_dropped_total{reason}`) a report it cannot read,
   one naming a menu entry, window, button, input or pick the player was not sent (or a row past
   its rows), and any beyond 5 in one second. A close always takes the window off the server's
   list. A report the server takes becomes one event (`ui_menu`, `ui_action`, `ui_closed`).

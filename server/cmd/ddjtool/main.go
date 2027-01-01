@@ -21,7 +21,7 @@ import (
 	"image/png"
 	"os"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/ddj"
+	"github.com/TrueSRO/TrueSRO/server/internal/ddj"
 )
 
 func main() {

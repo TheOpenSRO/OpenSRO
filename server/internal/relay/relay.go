@@ -6,7 +6,7 @@
 // front opens a stream to the new host and closes the old one. The client's
 // protocol is unchanged -- it never learns there is more than one process.
 //
-// The stream is OpenSRO's own framing (proto.Read / proto.Write, no
+// The stream is TrueSRO's own framing (proto.Read / proto.Write, no
 // security, as every production session runs) with a few control frames in
 // an internal opcode range the front never forwards either way:
 //
@@ -33,8 +33,8 @@ import (
 	"net"
 	"sync/atomic"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
 )
 
 // The control opcodes (OURS): 0xFE00..0xFE0F, never on a client's wire.

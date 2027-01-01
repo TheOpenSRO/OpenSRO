@@ -6,11 +6,11 @@ import (
 	"sort"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/npcspawn"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/npcspawn"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // Round 910 (OURS; docs/protocol/view_again.md): the view sent again.
@@ -24,7 +24,7 @@ import (
 // requesting session, and nobody else, the spawns of what its client holds
 // now. Nothing in the world changes and no other session hears of it.
 //
-// It is OpenSRO's own design: the original game has nothing of the kind.
+// It is TrueSRO's own design: the original game has nothing of the kind.
 
 // OpViewAgain asks for the view's spawns again: client -> server, in the
 // world. Payload: u8 version (1). Every request that can be read is

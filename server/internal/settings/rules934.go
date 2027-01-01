@@ -30,7 +30,7 @@ package settings
 // stands is the one that answers (its id goes in the event).
 //
 // No scope exists for a fortress war, a battle arena or capture the flag:
-// OpenSRO runs none of them (internal/siege and internal/arena are the
+// TrueSRO runs none of them (internal/siege and internal/arena are the
 // recovered rules only; round 931). A rule that names one is refused with
 // that reason.
 //
@@ -94,15 +94,15 @@ func RuleActionNames() []string { return append([]string(nil), ruleActions...) }
 func RuleWhatNames() []string  { return []string{"actions", "items", "skills"} }
 func RuleWhereNames() []string { return []string{"job_mode", "regions", "town", "worlds", "zones"} }
 
-// absentScopes are the scopes a tool may ask for that OpenSRO does not have,
+// absentScopes are the scopes a tool may ask for that TrueSRO does not have,
 // with the reason a rule naming one is refused.
 var absentScopes = map[string]string{
-	"fortress_war":     "OpenSRO has no fortress war",
-	"fortress":         "OpenSRO has no fortress war",
-	"arena":            "OpenSRO has no battle arena",
-	"battle_arena":     "OpenSRO has no battle arena",
-	"ctf":              "OpenSRO has no capture the flag",
-	"capture_the_flag": "OpenSRO has no capture the flag",
+	"fortress_war":     "TrueSRO has no fortress war",
+	"fortress":         "TrueSRO has no fortress war",
+	"arena":            "TrueSRO has no battle arena",
+	"battle_arena":     "TrueSRO has no battle arena",
+	"ctf":              "TrueSRO has no capture the flag",
+	"capture_the_flag": "TrueSRO has no capture the flag",
 }
 
 // Rule is one scoped rule (see the file's comment).
@@ -255,7 +255,7 @@ func refEntriesOf(items []json.RawMessage) ([]string, error) {
 	return out, nil
 }
 
-// checkKeys refuses an object key outside known, naming a scope OpenSRO
+// checkKeys refuses an object key outside known, naming a scope TrueSRO
 // does not have by its reason.
 func checkKeys(raw json.RawMessage, where string, known ...string) error {
 	if len(bytes.TrimSpace(raw)) == 0 || bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
@@ -291,7 +291,7 @@ func checkKeys(raw json.RawMessage, where string, known ...string) error {
 
 // ParseRules reads a JSON array of rules (the API's value, the -rules-file's
 // content) into the canonical list. It refuses a value of the wrong shape:
-// an unknown key, a wrong type, a scope OpenSRO does not have. Whether the
+// an unknown key, a wrong type, a scope TrueSRO does not have. Whether the
 // skills and items exist, the ids are unique and the actions known is
 // Validate's.
 func ParseRules(raw []byte) (Rules, error) {

@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/guild"
+	"github.com/TrueSRO/TrueSRO/server/internal/guild"
 )
 
 // Round 844 lane G (part 2): the master-release vote, the GP history, the

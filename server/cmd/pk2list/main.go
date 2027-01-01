@@ -27,7 +27,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/assetfs"
+	"github.com/TrueSRO/TrueSRO/server/internal/assetfs"
 )
 
 func main() {

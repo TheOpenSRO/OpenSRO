@@ -16,9 +16,9 @@ import (
 	"math"
 	"strings"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/durability"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/magicopt"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/durability"
+	"github.com/TrueSRO/TrueSRO/server/internal/magicopt"
 )
 
 // Rand is the engine's rand(): Intn(n) uniform in [0, n).
@@ -532,7 +532,7 @@ var whitePct = [6]int{0, 23, 43, 63, 83, 100}
 
 // whiteValue is FUN_00501ea0 (READ): k is the minimum of maxCount and four
 // draws of rand()%6, the table's entry scaled to 31. (The binary draws five
-// for an equip whose ref+0x89 is 2 -- INFERRED Rarity, a Seal item; OpenSRO
+// for an equip whose ref+0x89 is 2 -- INFERRED Rarity, a Seal item; TrueSRO
 // does not export that byte, so every item takes four: OURS.)
 func whiteValue(maxCount int, r Rand) int {
 	k := maxCount

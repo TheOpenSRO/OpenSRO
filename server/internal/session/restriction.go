@@ -1,7 +1,7 @@
 package session
 
 // Round 840, lane B: the GM's chat and trade bans, the quest block, and the
-// hooks for the stall refusals OpenSRO has no state for. READ from
+// hooks for the stall refusals TrueSRO has no state for. READ from
 // SR_GameServer.exe (s:) and sro_client.exe (c:) unless marked;
 // docs/protocol/stall.md and docs/protocol/opcodes/login.md ("Punishments")
 // have the reading.
@@ -12,7 +12,7 @@ package session
 // and cleared only by a server-to-server message from the account side
 // (s:0x416bd0: {u32 user, u8 1 set | 2 clear, u8 slot, [SYSTEMTIME end]};
 // setter s:0x40b7f0, clearer s:0x40b840) -- the operator console's
-// punishments ("block p2p trade" 3, "block chat" 4), which OpenSRO keeps as
+// punishments ("block p2p trade" 3, "block chat" 4), which TrueSRO keeps as
 // account.PunishTrade / PunishChat in account_punishments (round 788).
 // FUN_004f0a00(kind) (s:0x4f0a00) is the one test: kind 0 reads slot 4, kind
 // 1 slot 3; a held slot answers 0x3405 {u8 kind, u32 packed end}
@@ -30,7 +30,7 @@ package session
 //	  (s:0x516edf), the messenger's letters (s:0x51815f, 0x518379) and the
 //	  training camp's notice (s:0x51993f).
 //
-// OpenSRO checks the ones it has: chat, the global chatting item, the
+// TrueSRO checks the ones it has: chat, the global chatting item, the
 // exchange request, the stall open, enter and name. It has no consignment,
 // no player item drop, no letters and no guild or academy notice.
 //
@@ -59,12 +59,12 @@ import (
 	"sync"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/account"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/events"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/pvp"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/account"
+	"github.com/TrueSRO/TrueSRO/server/internal/events"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/pvp"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // OpRestriction is 0x3405 {u8 kind, u32 packed end} (s:0x4f0a6c; client
@@ -310,7 +310,7 @@ func questBlockReset(characterID int64) {
 	delete(questBlocks.mask, characterID)
 }
 
-// --- the refusals OpenSRO has no state for -------------------------------------
+// --- the refusals TrueSRO has no state for -------------------------------------
 
 // stallMurderer is 0x70B1's murderer test (s:0x515fe5: chardata+0xc, the PvP
 // state, == 2 -> 0x3c39); the state is round 897's (pk.go).

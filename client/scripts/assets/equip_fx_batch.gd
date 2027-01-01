@@ -35,18 +35,18 @@ class_name EquipFxBatch
 ## composing each host's frame from CrowdGpu's textures in every vertex.
 ## Dressed bodies keep EquipFx's holders.
 
-## OPENSRO_QA_EQUIPFX_BATCH=0: ghosts' particles through holders, as before.
-static var enabled := OS.get_environment("OPENSRO_QA_EQUIPFX_BATCH") != "0"
-## OPENSRO_QA_EQUIPFX_NATIVE=0: the fallback even with the library.
-static var native_wanted := OS.get_environment("OPENSRO_QA_EQUIPFX_NATIVE") != "0"
+## TRUESRO_QA_EQUIPFX_BATCH=0: ghosts' particles through holders, as before.
+static var enabled := OS.get_environment("TRUESRO_QA_EQUIPFX_BATCH") != "0"
+## TRUESRO_QA_EQUIPFX_NATIVE=0: the fallback even with the library.
+static var native_wanted := OS.get_environment("TRUESRO_QA_EQUIPFX_NATIVE") != "0"
 ## The most hosts drawn, the nearest the camera in any direction. 0 (the
 ## default): every host within 720 units, as retail draws them (READ
 ## FUN_00c43780/FUN_009c4aa0: no count limit; USER DECISION 2026-10-09 "match
-## the original"). OPENSRO_QA_EQUIPFX_HOSTS=<n> sets a budget for QA (OURS).
+## the original"). TRUESRO_QA_EQUIPFX_HOSTS=<n> sets a budget for QA (OURS).
 const HOST_BUDGET := 0
-static var host_budget := int(OS.get_environment("OPENSRO_QA_EQUIPFX_HOSTS")) if OS.get_environment("OPENSRO_QA_EQUIPFX_HOSTS").is_valid_int() else HOST_BUDGET
-## QA: OPENSRO_QA_EQUIPFX_RANGE=<units> draws within that distance only.
-static var qa_range := float(OS.get_environment("OPENSRO_QA_EQUIPFX_RANGE")) if OS.get_environment("OPENSRO_QA_EQUIPFX_RANGE").is_valid_float() else 0.0
+static var host_budget := int(OS.get_environment("TRUESRO_QA_EQUIPFX_HOSTS")) if OS.get_environment("TRUESRO_QA_EQUIPFX_HOSTS").is_valid_int() else HOST_BUDGET
+## QA: TRUESRO_QA_EQUIPFX_RANGE=<units> draws within that distance only.
+static var qa_range := float(OS.get_environment("TRUESRO_QA_EQUIPFX_RANGE")) if OS.get_environment("TRUESRO_QA_EQUIPFX_RANGE").is_valid_float() else 0.0
 
 const HOST_TEXELS := 7
 const HOSTS_PER_ROW := 256
@@ -71,7 +71,7 @@ const MAX_PARTS_WIDTH := 16384
 const MAX_NATIVE_LAYOUTS := 16
 
 ## Meta on a batch's draw node.
-const DRAW_META := &"opensro_equipfx_batch"
+const DRAW_META := &"truesro_equipfx_batch"
 ## A frame's margin around the view, units (OURS, EquipFx.ALWAYS_NEAR).
 const NEAR := 30.0
 

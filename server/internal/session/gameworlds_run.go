@@ -20,21 +20,21 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/berserk"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gameworld"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/npcspawn"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/party"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/registry"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/timedjob"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/trigger"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/worldmap"
+	"github.com/TrueSRO/TrueSRO/server/internal/berserk"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/equipment"
+	"github.com/TrueSRO/TrueSRO/server/internal/gameworld"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/npcspawn"
+	"github.com/TrueSRO/TrueSRO/server/internal/party"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/registry"
+	"github.com/TrueSRO/TrueSRO/server/internal/settings"
+	"github.com/TrueSRO/TrueSRO/server/internal/timedjob"
+	"github.com/TrueSRO/TrueSRO/server/internal/trigger"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/worldmap"
 )
 
 // TimedJobWorldGroup is the group re-entry limit's timed-job type: category
@@ -175,7 +175,7 @@ func instanceRegion(worldID, region int) bool {
 
 // warpTarget is the hub a warp from `from` to (zone, pos) lands in: within
 // an instance a place of one of its regions stays inside, any other place is
-// the open world's (OURS rule: every table point OpenSRO warps to -- a
+// the open world's (OURS rule: every table point TrueSRO warps to -- a
 // return point, a scroll's town, a gate's destination -- is the open
 // world's). The region is read in the frame of the warp's own bucket (round
 // 871): a layer keeps its own frame under -single-frame (placeRegion), where
@@ -270,7 +270,7 @@ func worldSpawned(w *gameworld.World, ids []int64) {
 	}
 }
 
-// noticePacket is a 0x300C payload on OpenSRO's notice opcode (round 657's
+// noticePacket is a 0x300C payload on TrueSRO's notice opcode (round 657's
 // OpUniqueNotice, which the client's notice_word path reads).
 func noticePacket(payload []byte) *proto.Packet {
 	return &proto.Packet{Opcode: OpUniqueNotice, Data: payload}
@@ -771,7 +771,7 @@ func teleportUseReply(ok bool, code uint16) []byte {
 
 // InstanceTeleportHandler answers 0x705A kind 3, a portal into an instance
 // (game_worlds.md 5; forgotten_world.md 5). Other kinds are not this
-// handler's (OpenSRO's own teleport is 0x00F3).
+// handler's (TrueSRO's own teleport is 0x00F3).
 func InstanceTeleportHandler(gate func(username string) bool) gateway.Handler {
 	return func(ctx context.Context, sess *gateway.Session, p *proto.Packet) error {
 		if p.Opcode != proto.OpTeleportUse {
@@ -800,7 +800,7 @@ func InstanceTeleportHandler(gate func(username string) bool) gateway.Handler {
 
 // portalEntry is the warp handler's portal path (READ s:0x4f37dc ->
 // s:0x4f3347), in order: the player set (OPEN: what fills it), flag 0x40000
-// (OPEN: never set by OpenSRO), a trade transport 0x1c10, the portal's access
+// (OPEN: never set by TrueSRO), a trade transport 0x1c10, the portal's access
 // 0x1c2f, the destination 2, CanEnter (its 2 and 6 as 3), then the warp,
 // whose failure is 3. 0 is entered: {1} has gone out before the zone change.
 func portalEntry(ctx context.Context, sess *gateway.Session, uid uint32, index int, gate func(string) bool) uint16 {

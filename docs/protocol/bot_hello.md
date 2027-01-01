@@ -2,19 +2,19 @@
 
 A client that runs a bot can say so to the server, and the server answers under a policy its
 operator sets: bots allowed, only the client's built-in bot, or none; with an optional limit on
-declared bots per address. Everything here is OpenSRO's own design: the original game has
+declared bots per address. Everything here is TrueSRO's own design: the original game has
 nothing of the kind, so there is nothing to compare it with.
 
 **It is whatever the client says.** A bot that declares itself is known to the server and falls
 under the operator's policy. A bot that does not say so is **not detected by this, and nothing
 here tries to detect it**. A client that is refused and plays on with its bot anyway is such an
-undeclared bot. The policy governs honest bots -- OpenSRO's own (the client's built-in bot, the
+undeclared bot. The policy governs honest bots -- TrueSRO's own (the client's built-in bot, the
 official bot programs) and any other that chooses to follow it. It is not an anti-cheat, and is
 described to operators that way.
 
 ## On the wire
 
-Two messages in OpenSRO's own framing, beside the device hello (`0x000B`, `device_id.md`).
+Two messages in TrueSRO's own framing, beside the device hello (`0x000B`, `device_id.md`).
 
 | | |
 |---|---|
@@ -101,8 +101,8 @@ Both settings default to today's behaviour: nothing is refused.
 
 | Flag | Env | Default | What |
 |---|---|---|---|
-| `-bot-policy` | `OPENSRO_BOT_POLICY` | `allowed` | `allowed`: any declared bot is accepted. `builtin`: only kind 3. `refused`: none. A value outside these stops the server at startup, as the other login settings do. |
-| `-max-bots-per-ip` | `OPENSRO_MAX_BOTS_PER_IP` | 0 (off) | sessions from one address whose bot state is on at once; the next hello with state 1 from it is refused with verdict 4. 0..65535. |
+| `-bot-policy` | `TRUESRO_BOT_POLICY` | `allowed` | `allowed`: any declared bot is accepted. `builtin`: only kind 3. `refused`: none. A value outside these stops the server at startup, as the other login settings do. |
+| `-max-bots-per-ip` | `TRUESRO_MAX_BOTS_PER_IP` | 0 (off) | sessions from one address whose bot state is on at once; the next hello with state 1 from it is refused with verdict 4. 0..65535. |
 
 - **The address** is identified the way the per-IP account limit identifies it (`ipOf`: the
   connection's address without the port). Behind a proxy every player has the proxy's address
@@ -134,9 +134,9 @@ Both settings default to today's behaviour: nothing is refused.
   `address_limit`. Nothing is logged that the hello did not carry, beside the account and the
   address the session already has.
 - **Metrics** (`server/internal/metrics`):
-  - `opensro_bots_online{kind="external"|"beside-client"|"builtin"}`: a gauge of the sessions
+  - `truesro_bots_online{kind="external"|"beside-client"|"builtin"}`: a gauge of the sessions
     whose state is on now;
-  - `opensro_bot_hellos_total{verdict=...}`: a counter of the hellos by verdict, plus
+  - `truesro_bot_hellos_total{verdict=...}`: a counter of the hellos by verdict, plus
     `unreadable` for the ones ignored.
 - **The GM console**: `/bots` lists the characters in the world whose bot state is on, with the
   kind (`docs/DEBUG_TOOLS.md`).

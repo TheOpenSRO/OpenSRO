@@ -5,7 +5,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/worldmap"
+	"github.com/TrueSRO/TrueSRO/server/internal/worldmap"
 )
 
 // Round 857: the ways a mover got inside an object and could not get out.

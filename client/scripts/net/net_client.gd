@@ -172,7 +172,7 @@ signal monster_left(ids: Array)
 ## one frame arrives as several, and monster_list_result fires once, on the
 ## last, with all of them.
 var _monster_list_pages: Array = []
-## OpenSRO's own monster movement (CombatNet.OP_MONSTER_MOVED /
+## TrueSRO's own monster movement (CombatNet.OP_MONSTER_MOVED /
 ## OP_MONSTER_MOTION_LIST): one monster's new leg, and the legs of the listed
 ## monsters sent right after a monster list. The server sends both only with
 ## its -monster-ai flag on (off by default).
@@ -180,7 +180,7 @@ signal monster_moved(moved: CombatNet.MonsterMoved)
 ## Round 1031: a monster stands in another of its shapes.
 signal monster_shape(shape: CombatNet.MonsterShape)
 signal monster_motion_list(entries: Array)
-## OpenSRO's own monster pushes (CombatNet.OP_MONSTER_ATTACKED /
+## TrueSRO's own monster pushes (CombatNet.OP_MONSTER_ATTACKED /
 ## OP_MONSTER_SPAWNED): one monster's blow on a player, sent to the whole zone
 ## with the attacker included, and a monster that has just appeared. No server
 ## sends either yet (round 540 built this half first).
@@ -551,12 +551,12 @@ signal unstuck_result(ok: bool, wait_seconds: int)
 ## which clears its own -- can take them back (round 737's review: a spawn's
 ## states follow it).
 var character_states := {}
-## OPENSRO_QA_SPAWN_LOG=1 prints one line per player spawned or despawned
+## TRUESRO_QA_SPAWN_LOG=1 prints one line per player spawned or despawned
 ## (live checks); off, only one line per group.
-var _spawn_log := OS.get_environment("OPENSRO_QA_SPAWN_LOG") != ""
-## OPENSRO_QA_BAG_LIST_DELAY_MS holds each bag list back that long (round
+var _spawn_log := OS.get_environment("TRUESRO_QA_SPAWN_LOG") != ""
+## TRUESRO_QA_BAG_LIST_DELAY_MS holds each bag list back that long (round
 ## 830): the order a real network gives an equip's two replies.
-var _qa_bag_list_delay_ms := int(OS.get_environment("OPENSRO_QA_BAG_LIST_DELAY_MS"))
+var _qa_bag_list_delay_ms := int(OS.get_environment("TRUESRO_QA_BAG_LIST_DELAY_MS"))
 var _spawn_types: UserSpawnNet.Types = null
 var _pending_spawns: Array = []
 ## Round 762 (QA, counted only while FrameSplit is on): every packet's bytes
@@ -943,9 +943,9 @@ var _resolve_port := 0
 ## 0x4b0586, 0x4b2640, 0x4c0731, 0x4c077e, 0x4c0801, 0x4c352d, are all
 ## SOL_SOCKET 0xffff), but retail sends one request for the whole action --
 ## 0x7074, the server walks the player into reach -- so nothing waits behind
-## an unanswered packet there. OPENSRO_NAGLE=1 turns it back on (an A/B aid).
+## an unanswered packet there. TRUESRO_NAGLE=1 turns it back on (an A/B aid).
 static func no_delay_wanted() -> bool:
-	return OS.get_environment("OPENSRO_NAGLE") != "1"
+	return OS.get_environment("TRUESRO_NAGLE") != "1"
 
 ## Round 1047: the connection's own check, from the login on.
 var _heartbeat := Heartbeat.new()
@@ -1800,7 +1800,7 @@ var _zone_spot_retry := ""
 
 ## Asks to be revived (WorldNet.OP_REVIVE) with retail's option: 1 at the
 ## return point, 2 where the character lies (round 665). Sent by the dead
-## window's buttons or the OPENSRO_QA_REVIVE_AFTER hook. The reply is
+## window's buttons or the TRUESRO_QA_REVIVE_AFTER hook. The reply is
 ## revive_result -- after the zone change to the return point for option 1.
 func revive(option: int) -> void:
 	_send(WorldNet.OP_REVIVE, WorldNet.encode_revive(option))
@@ -2170,8 +2170,8 @@ func use_skill(char_name: String, skill_id: int, target_monster_id: int,
 ## click). Uses the logged-in character's name, as the other senders are
 ## handed it.
 ## Round 795, the COS requests (CosNet; docs/protocol/pets.md).
-## The COS requests' log lines (QA only: OPENSRO_QA_COS_LOG=1).
-var _cos_trace: bool = OS.get_environment("OPENSRO_QA_COS_LOG") != ""
+## The COS requests' log lines (QA only: TRUESRO_QA_COS_LOG=1).
+var _cos_trace: bool = OS.get_environment("TRUESRO_QA_COS_LOG") != ""
 
 func send_cos_command_move(uid: int, movement: PackedByteArray) -> void:
 	_send(CosNet.OP_COMMAND, CosNet.encode_command_move(uid, movement))
@@ -2531,7 +2531,7 @@ func academy_answer(accept: bool) -> void:
 		academy_send(AcademyNet.OP_REQUEST, payload)
 
 ## Round 865 (QA): a message through the real decode path, as if the server
-## had sent it (OPENSRO_QA_INPUT `acapkt:`; the suites).
+## had sent it (TRUESRO_QA_INPUT `acapkt:`; the suites).
 func qa_receive(op: int, data: PackedByteArray) -> void:
 	_dispatch(Packet.new(op, data))
 

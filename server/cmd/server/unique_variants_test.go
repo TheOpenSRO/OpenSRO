@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
 )
 
 // The untagged fixture intentionally still places just its normal rotation.

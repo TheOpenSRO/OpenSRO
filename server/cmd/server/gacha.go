@@ -4,7 +4,7 @@ import (
 	"log/slog"
 	"os"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gacha"
+	"github.com/TrueSRO/TrueSRO/server/internal/gacha"
 )
 
 // loadGacha reads -gacha-csv (round 838): the Magic POP tables from the
@@ -12,7 +12,7 @@ import (
 // a machine (no interaction 0x11) and every draw is refused.
 func loadGacha(logger *slog.Logger, path string) *gacha.Table {
 	if path == "" {
-		logger.Info("no Magic POP tables (-gacha-csv / OPENSRO_GACHA_CSV): no NPC offers the game")
+		logger.Info("no Magic POP tables (-gacha-csv / TRUESRO_GACHA_CSV): no NPC offers the game")
 		return nil
 	}
 	f, err := os.Open(path)

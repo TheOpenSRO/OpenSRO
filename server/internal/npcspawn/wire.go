@@ -17,7 +17,7 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/wiretext"
+	"github.com/TrueSRO/TrueSRO/server/internal/wiretext"
 )
 
 // The retail opcodes (READ: the client's handler table, docs/protocol/
@@ -40,12 +40,12 @@ const (
 	GroupDespawn byte = 2
 )
 
-// OpNpcFacingUnknown is OpenSRO's own extension (OURS, docs/protocol/
+// OpNpcFacingUnknown is TrueSRO's own extension (OURS, docs/protocol/
 // PROTOCOL_DECISION.md's superset): u16 n, then n u32 unique ids, the NPCs
 // about to be spawned whose angle is NOT their nest's -- an npcpos row with
 // no nest row in the server's database, or a server with no database at all.
 // Retail has no such case (every retail NPC hatches from a nest), so the
-// record's angle field carries 0 for them and this message tells OpenSRO's
+// record's angle field carries 0 for them and this message tells TrueSRO's
 // client to face them by its own stand-in (NpcFacing) instead. A retail
 // client never sees it unless it is sent, and it ignores unknown opcodes the
 // way any client would not -- so the server sends it only ahead of a group
@@ -149,7 +149,7 @@ func appendF32(out []byte, v float32) []byte {
 
 // SingleSpawn is the 0x3015 payload: one record, then the byte the client's
 // vslot 0x68 (FUN_009c2180) reads to +0xf4 -- the type FUN_00533f70 is handed
-// by the block (CMsgBlock slot 2's fourth argument). OpenSRO's NPCs are all in
+// by the block (CMsgBlock slot 2's fourth argument). TrueSRO's NPCs are all in
 // the world before any player, so a player always meets them in a group spawn
 // and the server never sends this for them; it is here, with its decoder, so
 // both sides hold the layout.
@@ -169,7 +169,7 @@ func SingleDespawn(uid uint32) []byte {
 // 0x3019 FUN_008ac170, 0x3018 FUN_008ac3d0) puts the type, the count and the
 // bodies back into one buffer and reads it as FUN_008a6d20 does. Retail
 // sizes a data frame to what is left of its message buffer less 0x20
-// (FUN_00430a20); chunk is OpenSRO's (OURS).
+// (FUN_00430a20); chunk is TrueSRO's (OURS).
 type GroupFrame struct {
 	Opcode uint16
 	Data   []byte

@@ -4,7 +4,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/testdb"
+	"github.com/TrueSRO/TrueSRO/server/internal/testdb"
 )
 
 // TestMain pins the damage roll to its maximum for every test in this package.

@@ -10,16 +10,16 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/cos"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/jobs"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/party"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/pcspawn"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/cos"
+	"github.com/TrueSRO/TrueSRO/server/internal/equipment"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/jobs"
+	"github.com/TrueSRO/TrueSRO/server/internal/party"
+	"github.com/TrueSRO/TrueSRO/server/internal/pcspawn"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // The job guild (round 799; docs/protocol/jobs.md, "The job guild"). Every
@@ -35,12 +35,12 @@ import (
 //	0x70E6 old job    s:0x513190
 //
 // The engine answers a join, an alias and the old-job query after an async
-// DB call (AQ_Trijob); OpenSRO's stores answer at once, so the completion's
+// DB call (AQ_Trijob); TrueSRO's stores answer at once, so the completion's
 // work follows the handler's checks directly. Not modelled (OURS,
 // disclosed): the trader's safe-trade record a join creates (AQ type 6,
 // _InsertCharTrijobSafeTradeData; the shard's TRADE_SAFETY_OPTION is 0), the
 // withdrawal's association-quest refusal 0x482e (CGObjPC::FUN_00572340 asks
-// each active quest's slot 5; OpenSRO's quests carry no job type), and the
+// each active quest's slot 5; TrueSRO's quests carry no job type), and the
 // exp multiplier at player +0x2280 (1.0 here).
 
 type jobDeps struct {

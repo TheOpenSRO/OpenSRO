@@ -11,7 +11,7 @@ class_name UpdateInstaller
 ## run on Windows here). So for each file: move the current one aside to
 ## "<name>.old-update", move the new one into its place, and delete the old
 ## one when nothing holds it any more -- at once on Linux, on the next launch
-## on Windows (cleanup(), which finds them by name). opensro_native.dll is loaded by this very process,
+## on Windows (cleanup(), which finds them by name). truesro_native.dll is loaded by this very process,
 ## so it is exactly that case. On Linux a rename gives the new file a new
 ## inode and the running process keeps the old one mapped.
 ##
@@ -31,14 +31,18 @@ const ASIDE_SUFFIX := ".old-update"
 ## Round 668's first cut listed the moved-aside files here; cleanup() now finds
 ## them by name instead (the review's L2: a run killed mid-install never wrote
 ## the list). An old list is still read and removed.
-const CLEANUP_LIST := "opensro_update_cleanup.txt"
+const CLEANUP_LIST := "truesro_update_cleanup.txt"
 ## What the last update did, next to the executable: written by the old
 ## process, printed into the new process's log by take_summary() and removed,
 ## so a tester's log of the first run after an update says what happened.
-const SUMMARY_FILE := "opensro_update.log"
-const NATIVE_LIBRARIES := ["opensro_native.dll", "libopensro_native.so", "libopensro_native.dylib"]
+const SUMMARY_FILE := "truesro_update.log"
+## The same file as a client from before the rename (round 1320) writes it.
+const OLD_SUMMARY_FILE := "opensro_update.log"
+## Libraries under their names from before the rename; no build has them any more.
+const OLD_LIBRARIES := ["opensro_native.dll", "libopensro_native.so", "Contents/Frameworks/libopensro_native.dylib"]
+const NATIVE_LIBRARIES := ["truesro_native.dll", "libtruesro_native.so", "libtruesro_native.dylib"]
 ## Names the updater itself makes; never installed, never overwritten.
-const OWN_FILES := ["opensro_update.zip", "opensro_update_relaunch.bat", CLEANUP_LIST, SUMMARY_FILE]
+const OWN_FILES := ["truesro_update.zip", "truesro_update_relaunch.bat", CLEANUP_LIST, SUMMARY_FILE, OLD_SUMMARY_FILE]
 const RETRIES := 5
 const RETRY_MS := 200
 
@@ -196,6 +200,9 @@ func cleanup(install_dir: String) -> PackedStringArray:
 	var list := install_dir.path_join(CLEANUP_LIST)
 	if fs.exists(list):
 		fs.remove(list)
+	for rel in OLD_LIBRARIES:
+		if fs.exists(install_dir.path_join(rel)) and fs.remove(install_dir.path_join(rel)):
+			out.append("removed %s: this version's library has another name" % rel.get_file())
 	var asides: Array[String] = []
 	for rel in fs.list_files(install_dir):
 		if not (rel == "pk2" or rel.begins_with("pk2/")) and rel.get_file().contains(ASIDE_SUFFIX):
@@ -223,9 +230,10 @@ func write_summary(install_dir: String, summary: PackedStringArray) -> void:
 
 ## The last update's summary, once: read and removed.
 func take_summary(install_dir: String) -> PackedStringArray:
-	var path := install_dir.path_join(SUMMARY_FILE)
-	if not fs.exists(path):
-		return PackedStringArray()
-	var text := fs.read_text(path)
-	fs.remove(path)
-	return text.split("\n", false)
+	for name in [SUMMARY_FILE, OLD_SUMMARY_FILE]:
+		var path := install_dir.path_join(name)
+		if fs.exists(path):
+			var text := fs.read_text(path)
+			fs.remove(path)
+			return text.split("\n", false)
+	return PackedStringArray()

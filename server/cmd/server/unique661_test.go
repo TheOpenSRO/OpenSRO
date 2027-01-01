@@ -9,11 +9,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/nest"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/session"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/spawn"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/species"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/nest"
+	"github.com/TrueSRO/TrueSRO/server/internal/session"
+	"github.com/TrueSRO/TrueSRO/server/internal/spawn"
+	"github.com/TrueSRO/TrueSRO/server/internal/species"
 )
 
 // Round 661: the uniques on the full map, on SYNTHETIC rows only.

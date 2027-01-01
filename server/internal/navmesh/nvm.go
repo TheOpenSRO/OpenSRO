@@ -4,7 +4,7 @@
 // (client/scripts/nav/nav_graph.gd, whose rules are READ from sro_client.exe
 // and the server's twins in SR_GameServer.exe; docs/protocol/
 // NAVMESH_MOVEMENT.md). Round 812: the original server steps every mover on
-// its own navigation mesh (docs/protocol/opcodes/movement.md); OpenSRO had no
+// its own navigation mesh (docs/protocol/opcodes/movement.md); TrueSRO had no
 // geometry on the server at all.
 //
 // The data is the user's own: cmd/export-navmesh copies it out of their

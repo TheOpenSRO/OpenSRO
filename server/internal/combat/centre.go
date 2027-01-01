@@ -49,7 +49,7 @@ const (
 )
 
 // MonsterRate is a monster's attack rate and parry rate, which for the species
-// OpenSRO spawns are the same number: characterdata col 77 (`'hra'`) and col
+// TrueSRO spawns are the same number: characterdata col 77 (`'hra'`) and col
 // 75 (`'era'`) both hold 2*level + 25.
 //
 // VERIFIED ON THE ROSTER, NOT ON THE TABLE, and the distinction is the point.
@@ -58,7 +58,7 @@ const (
 // 75 and 77 agreeing row for row. Across the whole table the rule holds for
 // only about 37 % of monster rows -- MOB_EU_KERBEROS is level 110 with 73 where
 // the formula wants 245 -- so this is a regularity of the low-level China
-// monsters OpenSRO ships, NOT a law of the data. An earlier note in
+// monsters TrueSRO ships, NOT a law of the data. An earlier note in
 // docs/RE_COMPLETION.md stated it as the latter; that is corrected there.
 //
 // **Adding a species means checking it.** A monster outside that 37 % gets a

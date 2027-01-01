@@ -9,15 +9,15 @@ import (
 	"sync"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/metrics"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/pvp"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/equipment"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/metrics"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/pvp"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // Round 864: the resurrection scroll as a premium's free fill (the 100 %
@@ -55,7 +55,7 @@ import (
 //
 // OURS / not modelled: the halving under (pc+0x30)+0xc == 2 (the byte was not
 // identified; INFERRED a world kind); the revive's protection and berserk end
-// are GObjPC::Revive's (ReviveHandler's in place); the answer is OpenSRO's
+// are GObjPC::Revive's (ReviveHandler's in place); the answer is TrueSRO's
 // OpReviveResult and stats push, as every revive's.
 
 // lastDeathLoss is pc+0x1ce0 (round 864): the EXP the character's last death

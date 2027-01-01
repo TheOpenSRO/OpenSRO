@@ -6,13 +6,13 @@ import (
 	"os"
 	"strings"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/customnpc"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/npcspawn"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/session"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/shop"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/testnpc"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/worldmap"
+	"github.com/TrueSRO/TrueSRO/server/internal/customnpc"
+	"github.com/TrueSRO/TrueSRO/server/internal/npcspawn"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/session"
+	"github.com/TrueSRO/TrueSRO/server/internal/shop"
+	"github.com/TrueSRO/TrueSRO/server/internal/testnpc"
+	"github.com/TrueSRO/TrueSRO/server/internal/worldmap"
 )
 
 // customNPC is one of the owner's NPCs, checked and worked out.

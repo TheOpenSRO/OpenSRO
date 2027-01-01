@@ -4,10 +4,10 @@ import (
 	"context"
 	"log/slog"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // The auto potion settings (round 786; docs/protocol/auto_potion.md).
@@ -23,7 +23,7 @@ import (
 // and sends no reply. The client reads them back from its character data at
 // entry (0x8ab0e0 -> 0x8a7bd0: three u16 and a u8).
 //
-// OpenSRO takes 0x7158 type 2 as retail sends it and stores the seven bytes
+// TrueSRO takes 0x7158 type 2 as retail sends it and stores the seven bytes
 // (character.AutoPotionStore). Type 1, a quick slot, is QuickSlotHandler's
 // (round 1151); type 0, one byte whose use is not read, is not stored. The
 // character data is not retail's here, so the client

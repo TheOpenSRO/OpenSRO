@@ -3,7 +3,7 @@ class_name OBotLibrary
 
 ## Round 912 (OURS): oBot's library, the client's built-in bot
 ## (docs/protocol/bot_bridge.md, "The built-in bot"). The library is build
-## output of another repository (TheOpenSRO/oBot, crate obot-godot, MIT) and
+## output of another repository (TrueSRO/oBot, crate obot-godot, MIT) and
 ## is never committed here. Round 915: the release zips carry it beside the
 ## executable, built at the commit native/obot.pin names (native/README.md,
 ## "The built-in bot's library"); a client run from the project has it after
@@ -21,7 +21,7 @@ class_name OBotLibrary
 ##   "GDExtension dynamic library not found", "Error loading extension").
 ##   So the library's description is not named `*.gdextension`: it is
 ##   CONFIG below, which the engine's scan does not list (the list held
-##   only opensro_native.gdextension with CONFIG in the project).
+##   only truesro_native.gdextension with CONFIG in the project).
 ## - GDExtensionManager.load_extension(CONFIG) at run time takes that file
 ##   whatever its name: with the library there it answered LOAD_STATUS_OK
 ##   in 3.1 ms and the class existed at once; it is called only when the
@@ -34,7 +34,7 @@ class_name OBotLibrary
 ## - the export presets' include filter (`scripts/bot/*.cfg`) puts CONFIG in
 ##   the .pck; the export does not copy the library, with it in native_bin/
 ##   or not (it copies only the libraries of the *.gdextension files the
-##   engine lists: opensro_native's), so the release workflow puts it beside
+##   engine lists: truesro_native's), so the release workflow puts it beside
 ##   the executable itself;
 ## - file() finds it there, and load_extension(CONFIG) loads it from there
 ##   although CONFIG names res://native_bin/: the engine looks beside the

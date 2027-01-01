@@ -13,8 +13,8 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/guild"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/guildstorage"
+	"github.com/TrueSRO/TrueSRO/server/internal/guild"
+	"github.com/TrueSRO/TrueSRO/server/internal/guildstorage"
 )
 
 // GuildRow is one guild a search lists.
@@ -94,7 +94,7 @@ func (s *Server) findGuild(c *call) (*guild.Guild, error) {
 type MemberJSON struct {
 	ID   int64  `json:"id"`
 	Name string `json:"name"`
-	// Role is "master" or "member" (OpenSRO has no vice master).
+	// Role is "master" or "member" (TrueSRO has no vice master).
 	Role string `json:"role"`
 	// Permissions is the member's permission mask (guild.Permission: 1
 	// invite, 2 expel, 8 storage, 16 notice; the master holds every bit);

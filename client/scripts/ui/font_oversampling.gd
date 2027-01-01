@@ -46,9 +46,9 @@ static var _bolds: Array = []
 static func per_viewport() -> bool:
 	return int(Engine.get_version_info().hex) >= 0x040500
 
-## QA only: OPENSRO_QA_FONT_OVERSAMPLING=0 leaves 4.7.2's own text (the
+## QA only: TRUESRO_QA_FONT_OVERSAMPLING=0 leaves 4.7.2's own text (the
 ## before of round 760's A/B).
-static var _qa_off := OS.get_environment("OPENSRO_QA_FONT_OVERSAMPLING") == "0"
+static var _qa_off := OS.get_environment("TRUESRO_QA_FONT_OVERSAMPLING") == "0"
 
 ## The factor this engine needs to match 4.2.2 (1.0 before 4.5).
 static func factor() -> float:

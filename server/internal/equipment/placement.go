@@ -3,7 +3,7 @@ package equipment
 import (
 	"context"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
 )
 
 // Where an item moved between the body and the bag lands (round 652).

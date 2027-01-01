@@ -1,8 +1,8 @@
 package session
 
 import (
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gameworld"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/gameworld"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // Round 870: a layer's trigger doors on the wire. Each OBJECT event zone the

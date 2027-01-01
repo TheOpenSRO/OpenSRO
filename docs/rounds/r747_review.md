@@ -43,8 +43,8 @@ about 12 ms an upload. The rest are small and cheap.
   ```
 
 - **Crowd, 1000 bodies** (`crowd_run.sh`, r736's lineup, 1920 x 1080, Middle; steps
-  `base,base,move,run,net,base`, `OPENSRO_QA_CROWD_DELAY=10`; A5 off is the same build with
-  `OPENSRO_QA_CROWD_GPU=0`; MEASURED, `overlap: 0` both):
+  `base,base,move,run,net,base`, `TRUESRO_QA_CROWD_DELAY=10`; A5 off is the same build with
+  `TRUESRO_QA_CROWD_GPU=0`; MEASURED, `overlap: 0` both):
 
   | step | A5 off p50 / p95 | A5 on p50 / p95 | draws off / on |
   |---|---|---|---|
@@ -323,7 +323,7 @@ Nothing in the round or its tests ran on Intel. The Compatibility check was rade
 
 At 1000 that is tens of millions of fetches a frame (INFERRED). It needs a measurement on the
 device. A shipped way to turn A5 off for a GPU class is also needed: today only the QA variable
-`OPENSRO_QA_CROWD_GPU=0` does it.
+`TRUESRO_QA_CROWD_GPU=0` does it.
 
 ## Checked and fine
 

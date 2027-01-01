@@ -31,22 +31,22 @@ package session
 // OURS, disclosed:
 //
 //   - The server's walker (CGCharAutoNavigator, 0x4b0490) posts 0x7021 moves
-//     into the player's own queue; OpenSRO's server does not move players
+//     into the player's own queue; TrueSRO's server does not move players
 //     (keepup.go), so the client runs the same walker (client
 //     world/trace_follow.gd) and sends the moves. Those moves do not end the
 //     trace: moveCancelsActions is cancelActions without it. The retail
 //     client ends it with a cancel (byte 2) before a click walk, as this
 //     client does.
-//   - Only the trace is served on 0x7074: OpenSRO's attacks, skills and
+//   - Only the trace is served on 0x7074: TrueSRO's attacks, skills and
 //     pick-ups have their own requests. Another kind is refused 0x4004, as a
 //     duplicate is. Those requests drop a running trace silently, as Push
 //     does (dropTraceFor).
-//   - OpenSRO's monster ids overlap its character ids, so the client sends 0
+//   - TrueSRO's monster ids overlap its character ids, so the client sends 0
 //     for a selection that is not a player; it resolves to no one, and the
 //     trace starts and ends at once -- what retail's IsPC test does.
 //   - The walker refuses to start under a `stns` stun (pc+0xc44); the client
 //     walks, and this server does not end the trace for it.
-//   - A dead tracer's request is dropped, as every OpenSRO handler drops a
+//   - A dead tracer's request is dropped, as every TrueSRO handler drops a
 //     dead character's (the engine's 0x7074 handler tests no life state).
 
 import (
@@ -55,9 +55,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 const (
@@ -197,7 +197,7 @@ func (b *traceBook) start(hub *world.Hub, sess *gateway.Session, characterID, ta
 	go b.tick(hub, characterID, r)
 }
 
-// traceTargetValid is PrepareAction's case 3 (READ, 0x4ad030) on OpenSRO's
+// traceTargetValid is PrepareAction's case 3 (READ, 0x4ad030) on TrueSRO's
 // state: the target is a character in the world, not dead, and within the
 // tracer's 3 x 3 regions (FUN_00430ce0).
 func traceTargetValid(hub *world.Hub, tracer world.Entity, target int64) bool {

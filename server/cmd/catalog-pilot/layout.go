@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/assetfs"
+	"github.com/TrueSRO/TrueSRO/server/internal/assetfs"
 )
 
 // The rehearsal keeps the enabled shops, package prices, progression,

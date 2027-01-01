@@ -5,7 +5,7 @@ One file for each language. `en.json` is the reference; a text another file lack
 - `language.name`: the language in its own words, as the login screen lists it.
 - `language.game_text_column`: the column of the game's text tables that holds this language. Leave it out for a
   language the game does not have: the game's texts are then English, except those in `game_texts`.
-- `texts`: OpenSRO's own texts, by name. `{words}` in braces are filled in by the client: keep them as they are, in any
+- `texts`: TrueSRO's own texts, by name. `{words}` in braces are filled in by the client: keep them as they are, in any
   order.
 - `game_texts`: replaces a text of the game, by its key in the game's tables, for example
   `"UIIT_STT_LEVEL_LV": "Level"`. Keep its `%d` and `%s` in their order.

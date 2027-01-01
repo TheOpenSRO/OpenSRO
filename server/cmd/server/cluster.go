@@ -22,18 +22,18 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/bus"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/cluster"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gameworld"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/metrics"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proxyproto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/registry"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/relay"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/session"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/worldclock"
+	"github.com/TrueSRO/TrueSRO/server/internal/bus"
+	"github.com/TrueSRO/TrueSRO/server/internal/cluster"
+	"github.com/TrueSRO/TrueSRO/server/internal/gameworld"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/metrics"
+	"github.com/TrueSRO/TrueSRO/server/internal/proxyproto"
+	"github.com/TrueSRO/TrueSRO/server/internal/registry"
+	"github.com/TrueSRO/TrueSRO/server/internal/relay"
+	"github.com/TrueSRO/TrueSRO/server/internal/session"
+	"github.com/TrueSRO/TrueSRO/server/internal/txn"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/worldclock"
 )
 
 type clusterFlags struct {
@@ -51,20 +51,20 @@ type clusterFlags struct {
 
 func registerClusterFlags() clusterFlags {
 	return clusterFlags{
-		role: flag.String("role", envOr("OPENSRO_ROLE", "all"),
+		role: flag.String("role", envOr("TRUESRO_ROLE", "all"),
 			"the process's part (round 869, OURS, docs/protocol/game_worlds.md 12): all (one process, the default), "+
 				"front (client connections relayed to the world hosts), world (the game: -world-layers says which)"),
-		hostID: flag.String("host-id", os.Getenv("OPENSRO_HOST_ID"),
+		hostID: flag.String("host-id", os.Getenv("TRUESRO_HOST_ID"),
 			"-role world/front: this process's id in the registry (default: the host name and the relay port)"),
-		relayListen: flag.String("relay-listen", envOr("OPENSRO_RELAY_LISTEN", "127.0.0.1:15790"),
+		relayListen: flag.String("relay-listen", envOr("TRUESRO_RELAY_LISTEN", "127.0.0.1:15790"),
 			"-role world: the internal listener the fronts open streams to"),
-		relayAdvert: flag.String("relay-advertise", os.Getenv("OPENSRO_RELAY_ADVERTISE"),
+		relayAdvert: flag.String("relay-advertise", os.Getenv("TRUESRO_RELAY_ADVERTISE"),
 			"-role world: the address the fronts dial for -relay-listen (default -relay-listen)"),
-		secret: flag.String("relay-secret", os.Getenv("OPENSRO_RELAY_SECRET"),
+		secret: flag.String("relay-secret", os.Getenv("TRUESRO_RELAY_SECRET"),
 			"-role world/front: the shared secret every stream opens with (required)"),
-		layers: flag.String("world-layers", envOr("OPENSRO_WORLD_LAYERS", "both"),
+		layers: flag.String("world-layers", envOr("TRUESRO_WORLD_LAYERS", "both"),
 			"-role world: open (the open world, logins and the social services), instances (instance layers only) or both"),
-		clusterDSN: flag.String("cluster-dsn", os.Getenv("OPENSRO_CLUSTER_DSN"),
+		clusterDSN: flag.String("cluster-dsn", os.Getenv("TRUESRO_CLUSTER_DSN"),
 			"-role world/front: the registry's and the bus's PostgreSQL (default -postgres-dsn); it must reach "+
 				"PostgreSQL directly (LISTEN does not pass a transaction-pooling PgBouncer)"),
 		drainDeadline: flag.Duration("drain-deadline", 2*time.Minute,
@@ -95,7 +95,7 @@ func (c clusterFlags) check(inMemory bool) error {
 		return fmt.Errorf("-role %q: want all, front or world", *c.role)
 	}
 	if *c.secret == "" {
-		return errors.New("-role front/world needs -relay-secret (OPENSRO_RELAY_SECRET)")
+		return errors.New("-role front/world needs -relay-secret (TRUESRO_RELAY_SECRET)")
 	}
 	if *c.role == "world" {
 		if inMemory {

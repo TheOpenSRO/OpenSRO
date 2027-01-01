@@ -103,7 +103,7 @@ class_name CharacterAppearance
 ## gave. Godot writes every registered skin on each pose, so a body wrote 14
 ## and writes 1. Volume is a variant of that skin per scale (volume_skin),
 ## shared by every body of the same skeleton and Volume, instead of a copy of
-## every skin per body. `canonical` false (QA: OPENSRO_QA_CROWD_SKINS=own)
+## every skin per body. `canonical` false (QA: TRUESRO_QA_CROWD_SKINS=own)
 ## builds the old way, a skin per piece copied per body. An item with its own
 ## skeleton (a weapon, a shoulder piece) keeps its own skins, shared between
 ## bodies: that skeleton is never posed.
@@ -162,11 +162,11 @@ const SLOT_SHIELD := 7
 ## (visual_slot), so a rider's weapon and shield can be hidden
 ## (HeldItems.set_shown, READ CharacterVisualChange::CObjItem::vslot_003;
 ## round 850: also for the emotes and the stall).
-const VISUAL_SLOT_META := &"opensro_visual_slot"
+const VISUAL_SLOT_META := &"truesro_visual_slot"
 ## Round 850: meta on each worn item's node naming its model's attachable kind
 ## (BsrReader.Attachable.kind), the word the original hides a weapon and
 ## shield by (HeldItems, READ CCompChar slot 22 0xc29bd0).
-const ATTACH_KIND_META := &"opensro_attach_kind"
+const ATTACH_KIND_META := &"truesro_attach_kind"
 const SLOT_SUIT := 8
 const SLOT_EARRING := 9
 const SLOT_NECKLACE := 10
@@ -180,11 +180,11 @@ const SLOT_AVATAR := 100
 const AVATAR_KEY_BASE := CharacterLook.AVATAR_KEY_BASE
 const AVATAR_KEYS := CharacterLook.AVATAR_KEYS
 
-## QA only (round 789): OPENSRO_QA_AVATAR_ARBITRATION=0 builds every
+## QA only (round 789): TRUESRO_QA_AVATAR_ARBITRATION=0 builds every
 ## appearance without the arbitration (the "before" of a render: every worn
 ## visual drawn, the default wear decided by the armour alone).
 static func _qa_arbitration_off() -> bool:
-	return OS.get_environment("OPENSRO_QA_AVATAR_ARBITRATION") == "0"
+	return OS.get_environment("TRUESRO_QA_AVATAR_ARBITRATION") == "0"
 
 ## Whether a key of the world's equipped maps is an avatar's (AVATAR_KEY_BASE).
 static func is_avatar_key(key: int) -> bool:
@@ -265,8 +265,8 @@ var particles: Pk2Reader = null
 var glow_enabled := true
 var _particles_tried := false
 ## Round 738 (A2): one shared skin per body skeleton (see the header). QA:
-## OPENSRO_QA_CROWD_SKINS=own turns it off for an A/B.
-var canonical := OS.get_environment("OPENSRO_QA_CROWD_SKINS") != "own"
+## TRUESRO_QA_CROWD_SKINS=own turns it off for an A/B.
+var canonical := OS.get_environment("TRUESRO_QA_CROWD_SKINS") != "own"
 ## Timings, microseconds: the last build, and the running totals.
 var last_build_usec: int = 0
 var stats := {"builds": 0, "body_assemblies": 0, "item_assemblies": 0, "build_usec": 0, "item_table_usec": 0, "item_table_rows": 0}
@@ -474,8 +474,8 @@ static func apply_volume(skeleton: Skeleton3D, scales: Dictionary) -> void:
 ## variant: the shared skin it was made from. Only the variant holds its base:
 ## the base's references to its variants are weak, so the two make no cycle
 ## and go when no mesh wears them (round 738's review, F3).
-const VOLUME_VARIANTS_META := "opensro_volume_variants"
-const VOLUME_BASE_META := "opensro_volume_base"
+const VOLUME_VARIANTS_META := "truesro_volume_variants"
+const VOLUME_BASE_META := "truesro_volume_base"
 
 ## The shared skin `skin` is, or was made from; null for a per-piece skin.
 static func canonical_base(skin: Skin) -> Skin:
@@ -1403,7 +1403,7 @@ func free_templates() -> void:
 ## duplicates. A caller that builds without asking still gets the synchronous
 ## path. Only the shared-skin bodies (`canonical`, the default) take it: an
 ## item template's key holds the skeleton's bone count, which a per-piece
-## body (QA: OPENSRO_QA_CROWD_SKINS=own) may grow while it is dressed.
+## body (QA: TRUESRO_QA_CROWD_SKINS=own) may grow while it is dressed.
 ##
 ## The task reads `_data` and, for a body already assembled, a scratch copy of
 ## its template's skeleton made here on the main thread (the template itself
@@ -1430,9 +1430,9 @@ var _prep_queue: Array = []
 ## task time against 14.1 (the two contend), and the main thread's worst
 ## frame while they ran was 126 ms against 220.
 const PREP_MAX_RUNNING := 1
-## Round 756 (QA only): OPENSRO_QA_PREP_RUNNING=<n> runs n at once instead, to
+## Round 756 (QA only): TRUESRO_QA_PREP_RUNNING=<n> runs n at once instead, to
 ## measure what the cap costs a cold crowd's arrival (r756.md).
-var prep_max_running := int(OS.get_environment("OPENSRO_QA_PREP_RUNNING")) if OS.get_environment("OPENSRO_QA_PREP_RUNNING").is_valid_int() else PREP_MAX_RUNNING
+var prep_max_running := int(OS.get_environment("TRUESRO_QA_PREP_RUNNING")) if OS.get_environment("TRUESRO_QA_PREP_RUNNING").is_valid_int() else PREP_MAX_RUNNING
 var _prep_running := 0
 ## Tests only: stand-ins for the task's two assemblies, so the async path runs
 ## on synthetic templates without an archive. body_assembler(path) ->
@@ -2200,7 +2200,7 @@ func _apply_glow(wear: Dictionary) -> void:
 ## On the body's skeleton (meta): the weapon and shield it wears, {slot, code,
 ## plus, nodes}, so reglow can redraw their glow once the skeleton has left
 ## its Body (World3D keeps only the skeleton).
-const GLOW_WEARS_META := "opensro_glow_wears"
+const GLOW_WEARS_META := "truesro_glow_wears"
 
 func _note_glow_wears(body: Body) -> void:
 	var list: Array = []

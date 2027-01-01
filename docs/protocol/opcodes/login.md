@@ -168,7 +168,7 @@ relay chain (`dispatch.md`), not client-facing opcodes in the ordinary sense: `0
 
 Recovered in round 788 from GatewayServer.exe (`/var/tmp/retailgw681/gw.asm`), GlobalManager.exe
 (`/var/tmp/acct788/gm.asm`), AgentServer.exe and sro_client.exe on the RE box. Addresses are the
-gateway's unless named. OpenSRO's server implements it in `server/internal/session/loginservice.go`
+gateway's unless named. TrueSRO's server implements it in `server/internal/session/loginservice.go`
 (`LoginService`) for every front door; the bytes are `loginack.go`'s, held to the client's by
 `client/scripts/net/testdata/login_golden.json`.
 
@@ -265,10 +265,10 @@ package: `IBUVStringSize 1`, `IBUVCharacterSet "1"` (MEASURED). 0x2322 `u8 flag,
 reads backwards in English). At `IBUVFailureTolerance` (default 3): disconnect and a punishment.
 `IBUVFailureIPTolerance` (0 = off) refuses 0x6102 with `[2,6]` past it (0x405ade).
 
-### What OpenSRO does (round 788)
+### What TrueSRO does (round 788)
 
 `session.LoginService` decides every login -- the old OpLogin 0x0001 (whose reply stays a reason
-string, `LegacyReason`), the 0x6102 on OpenSRO's own connection, and the retail listener. In
+string, `LegacyReason`), the 0x6102 on TrueSRO's own connection, and the retail listener. In
 retail's order:
 
 | Step | Reply | Close | Label |
@@ -283,7 +283,7 @@ retail's order:
 | `-max-users-per-ip` accounts already in from the address (0 = off) | `[2,8]` | **yes** | READ (off by default: OURS) |
 | round 905: `-max-accounts-per-device` accounts already in with the device id (0 = off; no id is never counted) | `[2,8]` | **yes** | OURS use of the READ per-IP answer |
 | `-inspection`, not a GM account | `[2,2,2]` | **yes** | READ (GM exemption OURS; retail exempts privileged IPs) |
-| in | `[1, 0, "", 0]` on OpenSRO's connection | no | OURS (no agent hand-off) |
+| in | `[1, 0, "", 0]` on TrueSRO's connection | no | OURS (no agent hand-off) |
 
 **Round 905, the device id** (OURS, `../device_id.md`): a current client sends `0x000B` (u8 1, 32
 bytes) just before its login. Two more steps come right after "a login on a connection already
@@ -314,13 +314,13 @@ per-IP and inspection decisions, the connection closed as above -- and the accou
 the logged-in table only on the agent connection, by `LoginService.AdmitSession` after the 0x6103
 token checks out; the agent's disconnect releases it. Retail's GlobalManager holds the account from
 its admission at the gateway step, so two logins of one account cannot both reach the agent; on
-OpenSRO a second login can pass the gateway in the seconds before the first one's 0x6103, and its
+TrueSRO a second login can pass the gateway in the seconds before the first one's 0x6103, and its
 0x6103 is then refused with 0xA103 `[2,2]` and the connection closed. AgentServer has no code for
 this case (INFERRED nearest: 2 is its own "user registration failed"; the client shows the same
 "(C10)" for 2 and 3, READ 0x4cf7a0).
 
 OURS choices, each in the code: a successful login clears the name's count (retail: the image
-code's success; OpenSRO has none); a name's count is forgotten an hour after its last failure
+code's success; TrueSRO has none); a name's count is forgotten an hour after its last failure
 (`LoginFailureExpiry`; retail's expiry OPEN); the password is checked before the block (whether
 `_CertifyTB_User` does the same is OPEN, the procedure is in the account database we do not
 have); an account is released for a new login only after the gateway's OnDisconnect has saved its
@@ -348,14 +348,14 @@ character (the last disconnect hook); the reason on the wire is cut at 511 bytes
   second one's year (`add WORD PTR [esp+0x10],0x64`, 0x10006635), and puts the first into the
   Punish Begin Time pickers (controls 0x406/0x407) and the second into Punish End Time
   (0x408/0x409) with `DTM_SETSYSTEMTIME` (0x1002, helper 0x10017ef0). So an "infinite" block ends
-  100 years after it was set, in the operator's local time. OpenSRO stores no end (NULL) and sends
+  100 years after it was set, in the operator's local time. TrueSRO stores no end (NULL) and sends
   the begin + 100 years on the wire.
 - GlobalManager's procedures: `_RegisterPunishment` (13 arguments), `_UpdatePunishment`,
   `_QueryActivePunishmet` (sic), `_GetUserJID`, `_RegisterAutomatedPunishment`; `select * from
   _Punishment where UserJID = %d`.
 - How the gateway treats type 2 is inside `_CertifyTB_User`, which this package's databases do
   not include (only SRO_VT_SHARD is on the box): the gateway itself knows only certify result 0,
-  3 (blocked) and other (0x415f25-0x415f41). OPEN; OpenSRO treats type 2 as a login block.
+  3 (blocked) and other (0x415f25-0x415f41). OPEN; TrueSRO treats type 2 as a login block.
 - The SMC's "Online User Ban" (GlobalManager 0x4463a2): not online -> 0xB201 `{2,1}`; online ->
   0x620D `{u32 JID}` to that user's AgentServer, which disconnects the session (0x403d80, "ban
   user from division manager : %s").
@@ -364,7 +364,7 @@ character (the last disconnect hook); the reason on the wire is cut at 511 bytes
   type and answers a chat or trade attempt with 0x3405 `{u8 0 chat / 1 trade, u32 packed time}`.
   Not implemented (round 788 stores them only).
 
-OpenSRO (round 788): `account.Punishment` / `account_punishments` (type, executor, guide,
+TrueSRO (round 788): `account.Punishment` / `account_punishments` (type, executor, guide,
 description, raised/begin/end, serial; end NULL = infinite); the old `accounts.blocked` flag is
 migrated once into an infinite type-1 block with its reason. The GM console's `/ban` is retail's
 kick; `/block`, `/unblock` and `/blockinfo` are OURS, standing in for the SMC

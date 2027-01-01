@@ -9,11 +9,11 @@ extends SceneTree
 ##   packs    the same set with --packs=<dir> over it (a pack overriding a
 ##            few files: the overlay index, the layered lookup).
 ## The paths: the first --count files of Data's tree (breadth first), each
-## found and read once a round. Data comes from OPENSRO_PK2_PATH (Pk2Config).
+## found and read once a round. Data comes from TRUESRO_PK2_PATH (Pk2Config).
 ##
-##   OPENSRO_PK2_PATH=/opt/sro-files/client/Data.pk2 godot --headless --path client \
+##   TRUESRO_PK2_PATH=/opt/sro-files/client/Data.pk2 godot --headless --path client \
 ##     --script res://tools/pack_bench.gd -- --packs=/var/tmp/k789/packs --count=20000 --rounds=5
-## OPENSRO_NATIVE=0 measures the GDScript readers. Prints a BENCH line per
+## TRUESRO_NATIVE=0 measures the GDScript readers. Prints a BENCH line per
 ## scenario and round and a MEDIAN line per scenario: open (the set and the
 ## handle), view (the view, with its override census), find, read (ms).
 
@@ -65,7 +65,7 @@ func _run(kind: String, data_path: String, packs: String, empty_dir: String, pat
 func _init() -> void:
 	var data_path := Pk2Config.data_path()
 	if data_path == "":
-		printerr("pack_bench: no Data archive (OPENSRO_PK2_PATH)")
+		printerr("pack_bench: no Data archive (TRUESRO_PK2_PATH)")
 		quit(2)
 		return
 	var packs := _arg("--packs", "")

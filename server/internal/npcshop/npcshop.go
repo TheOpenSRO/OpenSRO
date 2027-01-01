@@ -15,7 +15,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/testnpc"
+	"github.com/TrueSRO/TrueSRO/server/internal/testnpc"
 )
 
 // Columns is the CSV's header. Line and Tab are text keys, resolved by the

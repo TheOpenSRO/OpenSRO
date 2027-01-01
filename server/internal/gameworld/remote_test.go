@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/registry"
+	"github.com/TrueSRO/TrueSRO/server/internal/registry"
 )
 
 // directPlacer attaches straight to the other hosts' managers (the bus's

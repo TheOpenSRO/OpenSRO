@@ -3,7 +3,7 @@ class_name BotBridgeProto
 
 ## Round 910 (OURS): the bot bridge's own messages and its token
 ## (docs/protocol/bot_bridge.md, the page a bot program is written against).
-## Everything here is OpenSRO's own design; the original game has nothing of
+## Everything here is TrueSRO's own design; the original game has nothing of
 ## the kind. The Go twin is server/cmd/bridgebot.
 ##
 ## The bridge speaks the game's framing (Packet) on a loopback TCP port. Its

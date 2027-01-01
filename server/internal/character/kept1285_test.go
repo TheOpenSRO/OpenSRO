@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/account"
+	"github.com/TrueSRO/TrueSRO/server/internal/account"
 )
 
 type keptStore1285 interface {

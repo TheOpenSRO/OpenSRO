@@ -44,10 +44,10 @@ class_name CrowdGpu
 
 ## Off: every body is drawn as before. The player's config (VideoOptions
 ## `gpu_crowd`, OURS: retail has no such option; World3D applies it) unless
-## QA sets it (OPENSRO_QA_CROWD_GPU=0/1, and QaCrowdProbe's `anim=` steps, "5").
-static var enabled := OS.get_environment("OPENSRO_QA_CROWD_GPU") != "0"
+## QA sets it (TRUESRO_QA_CROWD_GPU=0/1, and QaCrowdProbe's `anim=` steps, "5").
+static var enabled := OS.get_environment("TRUESRO_QA_CROWD_GPU") != "0"
 ## How many bodies nearest the camera stay on the full path (OURS;
-## OPENSRO_QA_CROWD_NEAR=<n> for the QA A/B). The far path draws the same
+## TRUESRO_QA_CROWD_NEAR=<n> for the QA A/B). The far path draws the same
 ## pixels as the near one (round 747's parity probe and `ab` step), a far
 ## weapon's particles are placed from its body's GPU frame (item_frame), and
 ## Detail's casters, a fading, berserk or effect-carrying body stay near
@@ -55,7 +55,7 @@ static var enabled := OS.get_environment("OPENSRO_QA_CROWD_GPU") != "0"
 ## hearing plays its clip sounds from the CPU (World3D._crowd_sound_step). So
 ## the number decides only who is posed on the CPU. 16 (MEASURED in r747.md
 ## against 64: about 5 ms a frame at 1000).
-static var near_count := int(OS.get_environment("OPENSRO_QA_CROWD_NEAR")) if OS.get_environment("OPENSRO_QA_CROWD_NEAR").is_valid_int() else 16
+static var near_count := int(OS.get_environment("TRUESRO_QA_CROWD_NEAR")) if OS.get_environment("TRUESRO_QA_CROWD_NEAR").is_valid_int() else 16
 ## A near body goes far only once it is no longer among this factor times
 ## near_count nearest the camera, in view or not (OURS: by rank, not distance, so the near set
 ## stays at most 1.25 x near_count in a dense crowd), so a body on the line
@@ -110,7 +110,7 @@ const IDENTITY_ROWS := [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0
 const VERTEX_INCLUDE := "res://scripts/world/crowd_gpu_vertex.gdshaderinc"
 const HEAD_INCLUDE := "res://scripts/world/crowd_gpu.gdshaderinc"
 ## Meta on a far body's skeleton: the CrowdGpu drawing it.
-const META_FAR := &"opensro_crowd_far"
+const META_FAR := &"truesro_crowd_far"
 
 class Layout:
 	var key: String
@@ -2506,7 +2506,7 @@ func _twin(src: ShaderMaterial, l: Layout, key_in: String = "") -> ShaderMateria
 		FrameSplit.add("tw_params", twt - twp)
 		FrameSplit.add("tw_texani", Time.get_ticks_usec() - twt)
 	l.twins[t] = true
-	t.set_meta(&"opensro_twin_key", key)
+	t.set_meta(&"truesro_twin_key", key)
 	_twins[key] = t
 	_twin_sources[key] = weakref(src)
 	return t
@@ -2883,7 +2883,7 @@ func _drop_twin_user(t: ShaderMaterial) -> void:
 
 ## The keys `t` is filed under in _twins (one; read back by its key meta).
 func _twin_keys_of(t: ShaderMaterial) -> Array:
-	var key := String(t.get_meta(&"opensro_twin_key", ""))
+	var key := String(t.get_meta(&"truesro_twin_key", ""))
 	return [key] if key != "" and _twins.get(key) == t else []
 
 ## Round 759 (QA): what the far groups are made of -- the groups drawing at

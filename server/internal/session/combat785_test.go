@@ -5,7 +5,7 @@ import (
 	"encoding/binary"
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
 )
 
 // Round 785: a monster's blow names the skill it swung, as retail's 0xB070

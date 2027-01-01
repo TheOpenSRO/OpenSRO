@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/siege"
+	"github.com/TrueSRO/TrueSRO/server/internal/siege"
 )
 
 // Round 1161: whoever stands on the ground gets the structures at once, then

@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/events"
+	"github.com/TrueSRO/TrueSRO/server/internal/events"
 )
 
 // Round 1181: the route's defaults, what it refuses, its answer, its group.

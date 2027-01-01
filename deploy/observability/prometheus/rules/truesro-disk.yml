@@ -4,7 +4,7 @@
 # stack live on: the Mac's / and /System/Volumes/Data, the container's /. The
 # Mac's other drives (/Volumes/...) are the owner's and not watched here.
 groups:
-  - name: opensro-disk
+  - name: truesro-disk
     rules:
       - alert: DiskSpaceLow
         expr: |

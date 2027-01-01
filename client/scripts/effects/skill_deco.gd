@@ -49,7 +49,7 @@ class_name SkillDeco
 ## vslot; the order the body shows them in was not read), and a deco with a
 ## WAIT entry and no shot() before `shot_due_ms` forces SHOT then (OURS: the
 ## retail server sends 0xB071 PreparingTime + CastingTime after 0xB070 --
-## skill_buffs.md -- and OpenSRO's server answers a cast at once; the caller
+## skill_buffs.md -- and TrueSRO's server answers a cast at once; the caller
 ## sets the due time from the row's timing).
 ##
 ## THE ACTIONS tick() returns, in order:

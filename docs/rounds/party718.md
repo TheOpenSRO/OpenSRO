@@ -1,6 +1,6 @@
 # Round 718: the user's party-matching report -- the stale listing, the ticked borders, the low digits, the Purpose value
 
-The user's report (2026-10-04), with a screenshot of OpenSRO's Party Matching window
+The user's report (2026-10-04), with a screenshot of TrueSRO's Party Matching window
 (`/root/opensro-handoff/party_refs/bug2_tcT9woa.png`) against their screenshots of the original
 (`02_BQfjkpc.png`, `06_ZQRvaFg.png`, `07_YbXSuv5.png`):
 
@@ -20,7 +20,7 @@ reopening does **not** clear it. Labels: READ, MEASURED, INFERRED, OURS.
 
 ## 1. The stale listing: the client never let go of its own registration
 
-**Cause (READ).** OpenSRO's `PartyMatchState` keeps the player's own registration pinned to the
+**Cause (READ).** TrueSRO's `PartyMatchState` keeps the player's own registration pinned to the
 top of the list (`0x97b950`) and cleared it only on a `0xb06b` for its own number or an empty
 page. Nothing cleared it when the party went away. A leader whose party dissolved -- which the
 server answers by dropping the entry, as the user saw -- kept the old row pinned; a page whose

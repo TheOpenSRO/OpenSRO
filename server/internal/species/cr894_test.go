@@ -3,8 +3,8 @@ package species
 import (
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/skillparam"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/skillparam"
 )
 
 // Round 894: a monster skill's 'cr' (value[0] added, value[1] a percent of

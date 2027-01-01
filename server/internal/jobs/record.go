@@ -19,7 +19,7 @@ import (
 //   - PenaltyUntil is the timed job (category 2, id 2) a withdrawal sets for
 //     604800 s (JobGuild_HandleWithdraw s:0x5124b8, 0x93a80), which
 //     HasTimedJob(2,2) tests at a join (0x4824). Retail keeps it in _TimedJob;
-//     OpenSRO's timed jobs live in memory, so the penalty is kept here and
+//     TrueSRO's timed jobs live in memory, so the penalty is kept here and
 //     survives a restart as retail's does.
 type Record struct {
 	CharID       int64

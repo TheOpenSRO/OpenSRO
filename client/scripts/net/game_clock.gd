@@ -48,7 +48,7 @@ var _base := 0
 var _start_ms := 0
 ## The last 0x3020's uid (logged; OpSelfID already names the player).
 var uid := 0
-## OPENSRO_QA_CLOCK's pins by shot name, "" -> the whole run's (see qa_pins).
+## TRUESRO_QA_CLOCK's pins by shot name, "" -> the whole run's (see qa_pins).
 var qa_pins := {}
 
 class Reading:
@@ -186,14 +186,14 @@ func handle(opcode: int, data: PackedByteArray, now_ms: int) -> bool:
 			return false
 	if not qa_pins.is_empty():
 		# A QA pin holds the clock against the server's (OURS, QA only).
-		print("GameClock: 0x%04x day %d %02d:%02d from the server -- held by OPENSRO_QA_CLOCK" % [opcode, fields[0], fields[1], fields[2]])
+		print("GameClock: 0x%04x day %d %02d:%02d from the server -- held by TRUESRO_QA_CLOCK" % [opcode, fields[0], fields[1], fields[2]])
 		return true
 	init_timer(fields[0], fields[1], fields[2], now_ms)
 	print("GameClock: 0x%04x day %d %02d:%02d -> sky phase %.4f%s" % [opcode, fields[0], fields[1], fields[2],
 		phase(now_ms), (" (uid %d)" % uid) if opcode == OP_POSITION else ""])
 	return true
 
-## OPENSRO_QA_CLOCK (OURS, QA only): "HH:MM" pins the clock there for the
+## TRUESRO_QA_CLOCK (OURS, QA only): "HH:MM" pins the clock there for the
 ## run; "name=HH:MM,name=HH:MM" pins it per QA shot (World3D applies the pin
 ## named like the shot when the shot begins). A pinned clock does not run.
 static func parse_qa(spec: String) -> Dictionary:
@@ -211,7 +211,7 @@ static func parse_qa(spec: String) -> Dictionary:
 	return out
 
 ## Pins the clock at hour:minute (QA): synced, not running -- or, with
-## qa_speed > 0 (OPENSRO_QA_CLOCK_RUN, OURS), running from there that many
+## qa_speed > 0 (TRUESRO_QA_CLOCK_RUN, OURS), running from there that many
 ## times faster than the game's own rate (the perf gate's moving day).
 func pin(hour: int, minute: int) -> void:
 	_base = (hour * 60 + minute) * 60
@@ -219,7 +219,7 @@ func pin(hour: int, minute: int) -> void:
 	running = qa_run
 	_start_ms = Time.get_ticks_msec()
 
-## QA (OURS): a pinned clock runs (OPENSRO_QA_CLOCK_RUN=<speed>), at this
+## QA (OURS): a pinned clock runs (TRUESRO_QA_CLOCK_RUN=<speed>), at this
 ## multiple of the game's rate.
 var qa_run := false
 var qa_speed := 1.0

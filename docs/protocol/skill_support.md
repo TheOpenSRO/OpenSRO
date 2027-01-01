@@ -26,7 +26,7 @@ counts are player rows of the ENC export (6,115).
 The amounts: `hp = v0 + trunc(MaxHP x v1/100)`, `mp = v2 + trunc(MaxMP x v3/100)`, x `(1 +
 p170/100)` / `(1 + p171/100)` (`rhru`).
 
-OpenSRO: `applySupport` heals the instant rows' characters (`supportTargets`: kinds 5, 6, 1, 2 over
+TrueSRO: `applySupport` heals the instant rows' characters (`supportTargets`: kinds 5, 6, 1, 2 over
 characters, the party from `party.Hub`); the precomputed columns only serve older rows without a heal run.
 Untargeted Division chains with `eshp` select the living party member in range
 with the lowest fraction of HP remaining, including the caster. Compare fractions
@@ -37,7 +37,7 @@ before rounding. A named primary still starts its own chain (0x58c170, 0x58c0e0)
 EU HEALA_CYCLE: `dura 16000 puls 2000 heal [287 0 0 0] mwhh 105 getv HLRU`. SkillAction_Buff
 builds a per-target record when the row has `heal` and no `eshp`; `FUN_005a09f0` computes the
 amounts once; each `puls` ms `ApplyHPMPDelta(owner, hp, mp, 0x40)` (sab.c ~845). The first heal
-one interval after the engage (INFERRED). OpenSRO: `startPeriodic` / `hotTick`.
+one interval after the engage (INFERRED). TrueSRO: `startPeriodic` / `hotTick`.
 
 Group auras with `eshp` (RECOVERYA_GROUP) pick the living party member with the
 lowest HP percentage inside the selector-2 radius at each pulse. OURS uses the
@@ -60,7 +60,7 @@ target of the vector, or the caster when it is empty and TargetGroup_Self is set
 - the mask is rebuilt and, changed, broadcast (INFERRED: 0x4a5c60 is the state broadcast).
 
 Rows: CH Water CURE A..F, CUREAREA A..C; EU Bard RECOVERA_ABNORMAL A/B; Cleric SAINTA_INNOCENT
-A/B. OpenSRO: `statuseffect.Holder.Cure`, `statusFX.cureCharacter`.
+A/B. TrueSRO: `statuseffect.Holder.Cure`, `statusFX.cureCharacter`.
 
 ## Resurrection (`resu` 52, `rmut` 7)
 
@@ -80,7 +80,7 @@ dropped silently. The answer (handler 0x80 -> 0x5157f0 -> 0x46f2d0) is matched b
 uid. The "yes" re-tests that the PC is dead. Only the answer and the timeout remove a request; a
 revive or a logout does not.
 
-OpenSRO keeps one offer per dead player for 30 seconds. Another cast cannot
+TrueSRO keeps one offer per dead player for 30 seconds. Another cast cannot
 replace it. The client answers the visible party invitation first if present.
 On acceptance the server checks life state, revives in place and returns a
 fraction of the recorded EXP loss. Revival and logout clear stale offers.
@@ -95,7 +95,7 @@ can refill a depleted pool (0x582f97–0x583059). Still open is the 0.5 factor (
 ## Debuffs on monsters (action kind 3, Target_Required 1, hostile groups)
 
 SkillAction_Buff registers the record on each target; `ApplySkillParamsToChar` writes its stats
-into the target's ParamKeeper -- a monster has one (GObjMob +0x1ec). OpenSRO keeps monster books
+into the target's ParamKeeper -- a monster has one (GObjMob +0x1ec). TrueSRO keeps monster books
 apart (`monsterBooks`, keyed `^id` so that no monster key equals a character id, its casters'
 and links' key space; round 785 review), sends `OpBuffStart` / `OpBuffEnd` with
 ownerKind 1 to the monster's watchers, ends a timed record at its `dura`, and reads the books in
@@ -114,7 +114,7 @@ monster rows that strike, and 0 without a block.
 **Linked blows** (the Warlock DOTs, 142 rows: `nbuf bbuf lnks [9 0 2 0] lks2 dura 12000 puls
 2000 att [8 37 ..] mc [2 1]` + a state): each `puls` the caster's link resolves a full blow of the
 row's `att`/`mc` on the linked monster, its states rolled again (sab.c ~1095..1165). The link ends
-when `lnks[1]` is set and the caster is farther, or the object is gone. OpenSRO: `linkedBlowTick`,
+when `lnks[1]` is set and the caster is farther, or the object is gone. TrueSRO: `linkedBlowTick`,
 announced as an `OpSkillCast` act with the block to the monster's watchers (the caster included).
 A broken link ends **its own record** (by token), not every caster's record of the skill. A
 pulse's kill sends the caster OpLevelUp and then its 0x3056, as a cast's kill does (round 785
@@ -124,7 +124,7 @@ review).
 
 READ (`FUN_005a0b80`, per hit): `dmgr` reflects a share of a hit to an attacker in range; `lkdr`
 redirects part of a hit to the linked caster; `lkdd` (Damage Divide) spreads a share over the
-party; `lkag` moves aggro; `abnb` applies the link skill's states to the attacker. OpenSRO handles
+party; `lkag` moves aggro; `abnb` applies the link skill's states to the attacker. TrueSRO handles
 these links in `session/defense.go` for monster and PvP attacks. Guard
 selects the physical or magical share per hit. The melee/ranged and
 physical/magical masks each default to both when absent. A full redirect

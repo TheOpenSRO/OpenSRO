@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/rowcache"
+	"github.com/TrueSRO/TrueSRO/server/internal/rowcache"
 )
 
 // kept is who is in which guild and which guilds are allied, between reads

@@ -15,7 +15,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/metrics"
+	"github.com/TrueSRO/TrueSRO/server/internal/metrics"
 	"github.com/jackc/pgx/v5/stdlib" // also the driver's registration ("pgx")
 )
 
@@ -266,7 +266,7 @@ func (s *Serials) reserve(ctx context.Context) ([]int64, error) {
 }
 
 // MaxConnsEnv names the process's Postgres connection budget.
-const MaxConnsEnv = "OPENSRO_PG_MAX_CONNS"
+const MaxConnsEnv = "TRUESRO_PG_MAX_CONNS"
 
 // DefaultMaxConns is the budget without the variable: under half of a
 // default Postgres's max_connections (100), so two processes (a rolling
@@ -299,7 +299,7 @@ func OpenPool(dsn string, maxConns int) (*sql.DB, error) {
 }
 
 // OpenNamedPool is OpenPool with the pool's name for the metrics (round 858):
-// every statement on it is counted and timed (opensro_db_*{pool=name}) by
+// every statement on it is counted and timed (truesro_db_*{pool=name}) by
 // the metrics package's driver wrapper, and its pool stats are exported
 // (go_sql_*{db_name=name}).
 func OpenNamedPool(dsn string, maxConns int, name string) (*sql.DB, error) {

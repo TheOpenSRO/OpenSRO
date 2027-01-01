@@ -4,8 +4,8 @@ import (
 	"math"
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // Round 956: a sprint at a field monster, whose Y is its nest's 0, from high

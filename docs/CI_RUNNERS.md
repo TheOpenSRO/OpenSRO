@@ -5,11 +5,11 @@ a 20-minute test run never holds up a release or the website:
 
 | Label | Runs | Runners |
 |---|---|---|
-| `opensro-test` | `.github/workflows/ci.yml` (every push to main/dev; not pull requests) | `gh-test-1`, `gh-test-2` |
-| `opensro-release` | `.github/workflows/release.yml` (tags and manual dev builds) | `pve-runner-1`, `pve-runner-2` |
-| `opensro-web` | TheOpenSRO/website `deploy.yml` (opensro.org) | `gh-web-1` |
-| `obot` | TheOpenSRO/oBot (its own workflows) | `gh-obot-1` |
-| `openfilter` | TheOpenSRO/OpenFilter (its own workflows) | `gh-openfilter-1` |
+| `truesro-test` | `.github/workflows/ci.yml` (every push to main/dev; not pull requests) | `gh-test-1`, `gh-test-2` |
+| `truesro-release` | `.github/workflows/release.yml` (tags and manual dev builds) | `pve-runner-1`, `pve-runner-2` |
+| `truesro-web` | TrueSRO/website `deploy.yml` (opensro.org) | `gh-web-1` |
+| `obot` | TrueSRO/oBot (its own workflows) | `gh-obot-1` |
+| `openfilter` | TrueSRO/OpenFilter (its own workflows) | `gh-openfilter-1` |
 
 | Runner | Where | Size |
 |---|---|---|
@@ -29,8 +29,8 @@ a 20-minute test run never holds up a release or the website:
   a run whose changes under `.github/` have not been read.
 - **oBot and OpenFilter (2026-12-14, at the user's request).** One runner each, Linux x86-64 only: a workflow targets it with `runs-on: [self-hosted, obot]` or `[self-hosted, openfilter]`. Windows, macOS and arm64 jobs need GitHub-hosted runners. Both are in the Default group, so each repo must be added to that group's repository access (Settings > Actions > Runner groups > Default) before its jobs can use them.
 - **Labels.** `pve-runner-1`/`-2` were relabelled through the API
-  (`gh api -X PUT orgs/TheOpenSRO/actions/runners/<id>/labels -f 'labels[]=opensro-release'`);
-  they no longer carry `opensro-pve` or `srrevamp-pve`. Re-registering one with `config.sh`
+  (`gh api -X PUT orgs/TrueSRO/actions/runners/<id>/labels -f 'labels[]=truesro-release'`);
+  they no longer carry `truesro-pve` or `srrevamp-pve`. Re-registering one with `config.sh`
   resets its labels, so pass the right `--labels` then.
 - **The test runners are clones of CT 106.** Before their first boot, runner 1's registration
   (`.runner`, `.credentials*`, `.service`) and systemd unit were moved out of the copies. After
@@ -48,9 +48,9 @@ a 20-minute test run never holds up a release or the website:
     has passwordless sudo, because `native/ci_toolchain.sh` installs mingw-w64 with
     `sudo -n apt-get`.
   - The runner runs as a systemd service (`svc.sh install runner`).
-  - **Where they are registered (2026-10-13, the move to TheOpenSRO):** both are organization
-    runners of `TheOpenSRO` (Default group), so they serve `TheOpenSRO/OpenSRO`. The old repo
-    `OpenSRO/OpenSRO` has no runner, and its release workflow is disabled; v0.1.541 was mirrored
+  - **Where they are registered (2026-10-13, the move to TrueSRO):** both are organization
+    runners of `TrueSRO` (Default group), so they serve `TrueSRO/TrueSRO`. The old repo
+    `TrueSRO/TrueSRO` has no runner, and its release workflow is disabled; v0.1.541 was mirrored
     there by hand so clients that check the old repo update across to the new one.
 - **Why.** The old runner, the `kakariko-runner` ARC scale set in the kakariko cluster, ran
   one ephemeral pod at a time. Every job re-downloaded Godot, Rust, zig and mingw. On
@@ -77,9 +77,9 @@ a 20-minute test run never holds up a release or the website:
   the pin; `client/tools/run_gd_tests.sh` prints the binary and version it runs.
 - **Re-registering one** (e.g. after rebuilding the container): on a machine logged into `gh`
   with a token that has the organization's "Self-hosted runners: read and write", run
-  `tok=$(gh api -X POST orgs/TheOpenSRO/actions/runners/registration-token --jq .token)`.
+  `tok=$(gh api -X POST orgs/TrueSRO/actions/runners/registration-token --jq .token)`.
   Then, as `runner` in `~/actions-runner`, run
-  `./config.sh --url https://github.com/TheOpenSRO --token "$tok" --name <name> --labels <its label from the table above> --work /home/runner/_work --unattended --replace`,
+  `./config.sh --url https://github.com/TrueSRO --token "$tok" --name <name> --labels <its label from the table above> --work /home/runner/_work --unattended --replace`,
   and as root `./svc.sh install runner && ./svc.sh start`. The token expires after an hour;
   don't commit or log it.
 - **Moving one off a repo:** `./config.sh remove` fails with a 404 when the repo was renamed
@@ -87,4 +87,4 @@ a 20-minute test run never holds up a release or the website:
   instead (`gh api -X DELETE repos/<owner>/<repo>/actions/runners/<id>`), stop and uninstall the
   service, move `.runner`, `.credentials`, `.credentials_rsaparams`, `.service` and
   `.runner_migrated` out of `~/actions-runner`, then register as above.
-- **Checking them:** `gh api orgs/TheOpenSRO/actions/runners --jq '.runners[] | "\(.name) \(.status) busy=\(.busy) \([.labels[].name] | join(","))"'`.
+- **Checking them:** `gh api orgs/TrueSRO/actions/runners --jq '.runners[] | "\(.name) \(.status) busy=\(.busy) \([.labels[].name] | join(","))"'`.

@@ -228,7 +228,7 @@ than a resemblance: not "140 rows looks like leveldata" but "the character's
 own level-set indexes this exact vector by level".
 
 By `refdata_tables.md`'s enumeration the per-level table is `_REFLEVEL`
-(`leveldata.txt`), which OpenSRO already loads as `leveldata.csv`. The link
+(`leveldata.txt`), which TrueSRO already loads as `leveldata.csv`. The link
 from this vector to that loader is **not** traced -- the rows are placed from
 further out than `0x0082afc0`, and no function references both the global and a
 `"_REF…"` literal -- so the identification rests on the use site and the
@@ -404,7 +404,7 @@ byte; a rider's walk/run are its COS's.
 
 The summon item's record (`SOItem::FUN_008be4f0`): after the RefItemID, u8 state; past 1 u32 the COS
 ref, [pets: string name], [ability: u32 rent seconds], u8 0 timed jobs. Expendables carry u16 count
-(+ u8 for the alchemy stones 3/3/11/1-2). OpenSRO's bag lists now carry these records too
+(+ u8 for the alchemy stones 3/3/11/1-2). TrueSRO's bag lists now carry these records too
 (`session.retailItemTail`, `ItemInstance._read_tail`).
 
 ### Riding (READ)
@@ -477,10 +477,10 @@ transform (ICharactor::FUN_009d05d0), plays the rider's "cart" group (0 `cart_st
 - Not modelled, so not refused: the battle state, the quest block, the teleport state, PvP capes and
   murderers, job suits -- so a transport, which needs a trader's or thief's suit, is always refused
   0x1849 (retail's own rule).
-- OpenSRO's own use-item message carries a pet consumable's target as option 0xC5 and a u32 (the COS
+- TrueSRO's own use-item message carries a pet consumable's target as option 0xC5 and a u32 (the COS
   uid, or the pet item's bag index for the revival and the clock); retail's 0x704C carries it after
   the type word.
-- 0x3057's COS HP rides OpenSRO's head: owner kind 2, the uid, flag 1, u32 HP.
+- 0x3057's COS HP rides TrueSRO's head: owner kind 2, the uid, flag 1, u32 HP.
 - The COS ids are 0x7e000000 + n.
 
 ### Round 796: what the client draws for a rider, a mount and a pet (READ, sro_client.exe)
@@ -538,7 +538,7 @@ transform (ICharactor::FUN_009d05d0), plays the rider's "cart" group (0 `cart_st
   -1 when a cross product of the pet->owner vector and the pet's own direction is under 0.0078125
   (0xade894); the side vector is then snapped to the nearest of 36 table directions (`FUN_0053dad0`:
   acos against (1, 0, 0) x 57.29578 / 10.0, rounded; the table at 0xce2030 is filled by 0x54ab10 at 5,
-  15, ... 355 degrees). OpenSRO keeps the pet on the side it is on (INFERRED) and does not snap (OPEN).
+  15, ... 355 degrees). TrueSRO keeps the pet on the side it is on (INFERRED) and does not snap (OPEN).
 - No branch of FOLLOW teleports a pet; the further test against 100.0 (0xb45af0) only chooses which
   point to run to.
 - An owner's arrival (a teleport, a zone change) spawns its pets again with the summon's 20.0 hatch
@@ -609,7 +609,7 @@ both IDLEs check timer 7 (30 ms, armed in Init 0x53f6fb). Both run only while th
     most 50 times; then snapped to whole units; a point outside the 3 x 3 regions -> IDLE;
   - the length L is the 2-D distance to the point, plus the owner's distance to its own destination
     when the owner walks to one (+0x154 == 1, +0x156..) and that is smaller than L.
-- Every slot table is in the region frame: in OpenSRO's world (x, z) a direction (cos a, sin a).
+- Every slot table is in the region frame: in TrueSRO's world (x, z) a direction (cos a, sin a).
 
 **The leg, both FOLLOWs.** With dir the unit way to the point and f the COS's own facing (+0x24), the
 angle between them (0x545450 x 57.29578): straight at the point when (a pet only) L <= 30.0 (0xb45e58),
@@ -647,7 +647,7 @@ most 1.5, 0xd819ec) when its animation allows; the COS moves only by the server'
 - **Speed at work:** in states 3 (BATTLE) and 13 (PICKITEM) the pets' speed handler `0x548a30` puts a run
   speed under the row's back to the row's (0x548a57, 0x548b6b), whatever its owner's is.
 
-**OpenSRO (round 1056):** `cosstall.go`. OURS: a blocked attack pet gives its target up at the same count
+**TrueSRO (round 1056):** `cosstall.go`. OURS: a blocked attack pet gives its target up at the same count
 (0xB0C5 {2, 2, code} to its owner's client, which else holds it as the pet's target); a pick a wall ends does
 not clear the count; a pet at work whose owner is outside its 3 x 3 regions drops the work and is put on it.
 
@@ -675,7 +675,7 @@ transport (their gait is the rider's Walk/Run, round 798), a soldier, a player, 
 - Re-evaluated every frame, so a 0x30D0 (its owner's Walk/Run, the x1.25 catch-up) or a new leg's
   catch-up factor changes the gait and the rate on the next frame.
 
-**OpenSRO (round 852):** `PetGait` (`client/scripts/world/pet_gait.gd`) holds the rule;
+**TrueSRO (round 852):** `PetGait` (`client/scripts/world/pet_gait.gd`) holds the rule;
 `World3D._cos_pet_tick` applies it every frame a pet moves and once as it stops, through the clip-speed
 book abnormal states use (`_set_skeleton_clip_speed`, `_step_clip_speeds`). A COS's leg is now an
 `OtherWalk` leg with round 846's 50-unit resync and catch-up factor (READ: the 0xB021 handler is every
@@ -683,7 +683,7 @@ object's), so s is run x that factor as the original's is. OURS: the slowness ov
 read; frostbite is read from the COS's abnormal mask when the server sends one (it sends none for a COS
 today).
 
-**OpenSRO (round 851).** `server/internal/session/cosfollow.go` builds both, every leg through
+**TrueSRO (round 851).** `server/internal/session/cosfollow.go` builds both, every leg through
 `cosLeg` (the navigation mesh's no-slide walk). OURS: the 100 ms tick (retail's IDLE checks every
 30 ms); a leg a wall stops within 0.5 is not sent -- the COS stands, turned (a 0xB023) -- where retail
 posts it and its mover refuses the step; the formation point's closing snap to whole units is not

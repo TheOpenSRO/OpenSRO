@@ -15,7 +15,7 @@ extends RefCounted
 ## character out of the world until it (CGame::EnterWorld 0x417240 inserts it
 ## into its block on that message).
 ##
-## OpenSRO's load ends in World3D._drain_initial_load (the zone's cells built,
+## TrueSRO's load ends in World3D._drain_initial_load (the zone's cells built,
 ## the screen lifted); the report is armed by each arrival (an enter-world
 ## result, a zone change's result) and sent there, once, when nothing is left
 ## to build and no screen is up (ReadyReport below).

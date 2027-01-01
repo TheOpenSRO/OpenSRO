@@ -166,7 +166,7 @@ func line(i: int) -> String:
 func place_on(view: Vector2) -> void:
 	position = Vector2(floorf(view.x / 2.0) - 0x9a, floorf(view.y / 2.0) - 0x4a)
 
-## The OK (true) or CANCEL button, for OPENSRO_QA_INPUT's `boxyes:` / `boxno:`
+## The OK (true) or CANCEL button, for TRUESRO_QA_INPUT's `boxyes:` / `boxno:`
 ## (round 869: `boxyes:MagicHoleConfirm`).
 func _find_button(ok: bool) -> BaseButton:
 	return button("GDR_MBIN_BTN_OK" if ok else "GDR_MBIN_BTN_CANCEL")

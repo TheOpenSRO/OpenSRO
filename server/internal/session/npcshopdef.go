@@ -4,16 +4,16 @@ import (
 	"strings"
 	"sync/atomic"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/testnpc"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/testnpc"
 )
 
 // The shop definitions of NPCs the client's archives do not describe (round
 // 783, OURS; internal/testnpc): uid -> OpNpcShopDef's payload. The retail
 // client reads every NPC's store lines and tabs from its own Media.pk2
 // (refshopgroup .. refshopgoods, the client's ShopReader); an NPC of
-// OpenSRO's own has none there, so the server sends its lines, tabs and
+// TrueSRO's own has none there, so the server sends its lines, tabs and
 // goods just before the select reply (handleNPCSelect).
 var npcShopDefs atomic.Pointer[map[uint32]NPCShopDef]
 

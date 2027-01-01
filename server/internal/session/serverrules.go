@@ -12,7 +12,7 @@ package session
 //     matching's 0x2c1e UIIT_MSG_PARTYMATCH_JOIN_ERROR_LEVEL, and the global
 //     chatting item's level refusal, the item use's 0x186c
 //     UIIT_MSG_STRGERR_HIGHER_LEVEL_REQUIRED_TO_USE_THISITEM (a global is an
-//     item use; on OpenSRO's global opcode it is OpChatResult's
+//     item use; on TrueSRO's global opcode it is OpChatResult's
 //     ChatErrLevelTooLow, which the client shows with that text);
 //   - otherwise (the exchange and stall levels, every delay) OURS: the
 //     request's reply carries a code outside every client table, which the
@@ -23,10 +23,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/events"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/events"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/settings"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // The OURS refusal codes (outside every code the client's tables name, so

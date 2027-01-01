@@ -6,7 +6,7 @@
 // CICUser (FUN_008a6bd0, then CICUser slot 25 GlobalDataManager::FUN_009de2f0
 // and its readers, vtable 0xde2e7c). Every field, width and condition is READ
 // from both binaries; docs/protocol/pc_spawn.md has the table with the
-// addresses. What OpenSRO puts IN a field it does not model is labelled
+// addresses. What TrueSRO puts IN a field it does not model is labelled
 // where it is filled (session/pcrecord.go).
 package pcspawn
 
@@ -15,7 +15,7 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/wiretext"
+	"github.com/TrueSRO/TrueSRO/server/internal/wiretext"
 )
 
 // JobStateNone is the job state of a character wearing no job suit in equip
@@ -115,7 +115,7 @@ type Record struct {
 	// the union's crest revision; then FUN_005cffe0's byte and the fortress
 	// role. Round 842: UnionID and UnionCrestRev are the union's (0: none;
 	// the client hands them to its crest cache 0x9a4780 with the guild's).
-	// The byte and the role are written 0: OpenSRO has no fortress roles
+	// The byte and the role are written 0: TrueSRO has no fortress roles
 	// (OPEN).
 	GuildID       uint32
 	Nickname      string
@@ -179,7 +179,7 @@ func Append(out []byte, r Record) ([]byte, error) {
 	out = append(out, 0)
 	// CGObjMobile::vslot_293 0x48b630: the unique id, the position, the
 	// mover with no destination (0x48be00), then CGObjChar 0x4a9b70's stance
-	// bytes, speeds and buffs (none: OpenSRO's buffs follow as their own
+	// bytes, speeds and buffs (none: TrueSRO's buffs follow as their own
 	// messages).
 	out = binary.LittleEndian.AppendUint32(out, r.UID)
 	out = binary.LittleEndian.AppendUint16(out, r.Region)
@@ -266,7 +266,7 @@ func (r *reader) avatarBlock() (uint8, []Item) {
 	n := int(r.u8())
 	var items []Item
 	for i := 0; i < n && r.err == nil; i++ {
-		// OpenSRO writes only 3/1/13 and 3/1/14 here, each read with its
+		// TrueSRO writes only 3/1/13 and 3/1/14 here, each read with its
 		// plus as the client reads them (round 789).
 		items = append(items, Item{RefItemID: r.u32(), Plus: r.u8(), HasPlus: true})
 	}
@@ -333,7 +333,7 @@ type Types interface {
 }
 
 // Decode reads one record from b as the client does, returning it and the
-// bytes after it. The forms OpenSRO never writes -- a mask, buffs, a ride, a
+// bytes after it. The forms TrueSRO never writes -- a mask, buffs, a ride, a
 // stall -- are refused.
 func Decode(b []byte, types Types) (Record, []byte, error) {
 	r := &reader{b: b}
@@ -351,7 +351,7 @@ func Decode(b []byte, types Types) (Record, []byte, error) {
 	}
 	d.AvatarSize, d.Avatars = r.avatarBlock()
 	if r.u8() != 0 && r.err == nil {
-		return d, nil, fmt.Errorf("pcspawn: a mask is not OpenSRO's")
+		return d, nil, fmt.Errorf("pcspawn: a mask is not TrueSRO's")
 	}
 	d.UID = r.u32()
 	d.Region = r.u16()
@@ -378,7 +378,7 @@ func Decode(b []byte, types Types) (Record, []byte, error) {
 	d.Life, d.Stance1, d.Motion, d.BodyMode = r.u8(), r.u8(), r.u8(), r.u8()
 	d.Walk, d.Run, d.Param140 = r.f32(), r.f32(), r.f32()
 	if r.u8() != 0 && r.err == nil {
-		return d, nil, fmt.Errorf("pcspawn: buffs are not OpenSRO's")
+		return d, nil, fmt.Errorf("pcspawn: buffs are not TrueSRO's")
 	}
 	d.Name = r.str()
 	d.JobType, d.JobLevel, d.PVPState, d.RideState, d.BattleState = r.u8(), r.u8(), r.u8(), r.u8(), r.u8()

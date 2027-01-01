@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/skillparam"
+	"github.com/TrueSRO/TrueSRO/server/internal/skillparam"
 )
 
 func TestPointIdentityAndWidth(t *testing.T) {

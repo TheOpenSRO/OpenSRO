@@ -11,14 +11,14 @@ import (
 
 // Round 749's review, F7: how long the mover pass holds the hub's write lock,
 // every player walking at 50, 40 passes of 250 ms on a simulated clock (the
-// review's own setup). OPENSRO_PASS_BENCH=1 runs the table; without it a
+// review's own setup). TRUESRO_PASS_BENCH=1 runs the table; without it a
 // 1,000-player pass runs once as a smoke check.
 func TestMoverPassLockHold(t *testing.T) {
 	cases := []struct {
 		n      int
 		blocks int
 	}{{1000, 10}}
-	if os.Getenv("OPENSRO_PASS_BENCH") != "" {
+	if os.Getenv("TRUESRO_PASS_BENCH") != "" {
 		cases = []struct {
 			n      int
 			blocks int

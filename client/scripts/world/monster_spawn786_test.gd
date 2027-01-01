@@ -9,7 +9,7 @@ extends SceneTree
 ##   the render thread: 12-25 ms for the first body of a frame, MEASURED).
 ## - LatencyProbe's records: a monster's wait and why, an attack's
 ##   click->send->result.
-## - NetClient turns Nagle's algorithm off unless OPENSRO_NAGLE=1.
+## - NetClient turns Nagle's algorithm off unless TRUESRO_NAGLE=1.
 ## - RenderSync waits for the render thread once a frame and the reading's
 ##   budget does not count the wait.
 ##
@@ -59,7 +59,7 @@ func _template() -> Skeleton3D:
 		s.add_child(mi)
 		mi.skin = skin
 		mi.skeleton = mi.get_path_to(s)
-		mi.set_meta("opensro_body_mesh", k)
+		mi.set_meta("truesro_body_mesh", k)
 	var twin := MeshInstance3D.new()
 	twin.name = "part0_front"
 	twin.mesh = mesh

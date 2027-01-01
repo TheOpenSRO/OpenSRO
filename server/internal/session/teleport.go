@@ -33,7 +33,7 @@ package session
 //     which copies the record's region word (+0x20) and its x/y/z words
 //     (+0x26/+0x28/+0x2a) as floats, with no scatter over the radius (the
 //     battle arena's FUN_00662380 is the one place that scatters, by
-//     rand() over +/- radius). OpenSRO lands on (region, x, z); the height
+//     rand() over +/- radius). TrueSRO lands on (region, x, z); the height
 //     is spawnPos's 0, and the client stands the player on its walkable graph
 //     there (World3D._land_teleport_arrival) -- measured in round 642 to be
 //     within a unit of the table's y at 33 of the 42 open-world points
@@ -43,7 +43,7 @@ package session
 //     teleport.Reach: GObjPC::IsWithinInteractionRange, 0x4a8e10; NPC 300,
 //     structure 800, the requester's region or a neighbour). OURS within it:
 //     the height term is dropped, and an NPC the server has no npcpos row for
-//     is not measured. An OpenSRO teleport completes inside one request, so
+//     is not measured. An TrueSRO teleport completes inside one request, so
 //     its own "already teleporting" state is never seen; a return scroll's
 //     cast is (round 779): HandleTeleportUse asks GetTeleportState (vslot
 //     0x120) right after the gate resolves and refuses 0x1c14,
@@ -51,10 +51,10 @@ package session
 //     category 0xd's table entry 13 -> 0x7ba0d7), before the range.
 //   - A point with no associated object is refused with code 2 as well; the
 //     engine answers nothing when its gate lookup (FUN_00485d90) fails -- a
-//     bare `return` -- and OpenSRO does not leave a client waiting.
+//     bare `return` -- and TrueSRO does not leave a client waiting.
 //   - The GM and -teleport-free waivers (teleport.QuoteFee), the refusal
 //     reasons' wording, and the refusals that carry code 0 (not in the
-//     world, dead, no network loaded, a destination OpenSRO cannot place).
+//     world, dead, no network loaded, a destination TrueSRO cannot place).
 
 import (
 	"context"
@@ -63,21 +63,21 @@ import (
 	"fmt"
 	"log/slog"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/berserk"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gameworld"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gm"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/siege"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/teleport"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/worldmap"
+	"github.com/TrueSRO/TrueSRO/server/internal/berserk"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/equipment"
+	"github.com/TrueSRO/TrueSRO/server/internal/gameworld"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/gm"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/settings"
+	"github.com/TrueSRO/TrueSRO/server/internal/siege"
+	"github.com/TrueSRO/TrueSRO/server/internal/teleport"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/worldmap"
 )
 
-// The teleport pair, OpenSRO's own placeholders. 0x00F3/0x00F4 were free on
+// The teleport pair, TrueSRO's own placeholders. 0x00F3/0x00F4 were free on
 // 2026-09-26: the highest op in server/internal/session and
 // client/scripts/net was 0x00F2 (OpGMCommandResult), and no file under
 // server/, client/scripts or docs/ named either. The client half pins them
@@ -127,7 +127,7 @@ func DecodeTeleportUseRequest(data []byte) (*TeleportUseRequest, error) {
 // (SN_ZONE_22002 for Donwhang's gate), which the client resolves through its
 // own textdata_object; the OpChangeZoneResult that moves the player follows
 // it. On a refusal OK is 0, Code is the engine's refusal code (2, 0x1c07,
-// 0x1c10, 0x1c15, 0x1c19, 0x1c23, 0x1c24) or 0 for a refusal of OpenSRO's
+// 0x1c10, 0x1c15, 0x1c19, 0x1c23, 0x1c24) or 0 for a refusal of TrueSRO's
 // own, Reason is the server's own wording (the client's fallback), and
 // nothing moved or was charged.
 type TeleportResult struct {
@@ -256,7 +256,7 @@ func (t *teleporter) use(ctx context.Context, sess *gateway.Session, p *proto.Pa
 	// A gate in another game world is refused (OURS, round 642's review)
 	// but to a player in that world (round 1030: the way out of a tomb).
 	if in := instanceOf(hub); !inOpenWorld(gatePoint) && fortressOfPoint(gatePoint) == 0 && (in == nil || int(in.ID.World) != gatePoint.WorldID) {
-		return refuse(0, "that gate is in an instanced area OpenSRO does not have yet", "gate", gateCode, "world", gatePoint.WorldID)
+		return refuse(0, "that gate is in an instanced area TrueSRO does not have yet", "gate", gateCode, "world", gatePoint.WorldID)
 	}
 	// The interaction range, READ (round 642's review): HandleTeleportUse
 	// calls GObjPC::IsWithinInteractionRange (0x4a8e10) here, before the
@@ -273,13 +273,13 @@ func (t *teleporter) use(ctx context.Context, sess *gateway.Session, p *proto.Pa
 	dest, _ := t.network.PointByID(link.To)
 	zone, bucket, pos, frame, ok := teleportArrival(dest)
 	if !ok {
-		return refuse(0, "that destination is not a place OpenSRO can put a player yet", "gate", gateCode, "dest", dest.Code)
+		return refuse(0, "that destination is not a place TrueSRO can put a player yet", "gate", gateCode, "dest", dest.Code)
 	}
 	c, err := t.chars.GetByID(ctx, current.CharacterID)
 	if err != nil || c == nil {
 		return refuse(0, "lookup failed")
 	}
-	// The PvP state is a DISCLOSED STAND-IN: OpenSRO models none (no PK
+	// The PvP state is a DISCLOSED STAND-IN: TrueSRO models none (no PK
 	// system; internal/duel's own-design duel sets none), so every character
 	// is PvPSTATE_NEUTRAL here. It decides only rule type 3, which no retail
 	// link carries (0 of 1,460 slots, round 575) -- no current outcome turns
@@ -290,11 +290,11 @@ func (t *teleporter) use(ctx context.Context, sess *gateway.Session, p *proto.Pa
 		return refuse(code, teleportRefusalReason(code), "gate", gateCode, "dest", dest.Code, "level", c.Level)
 	}
 	// A destination in another game world -- a fortress, tomb, arena or
-	// survival instance (teleport.Point.WorldID) -- is refused: OpenSRO has
+	// survival instance (teleport.Point.WorldID) -- is refused: TrueSRO has
 	// the open world only. OURS: the engine looks the world up
 	// (GameWorldMgr_FindByID, 0x5137ac) and enters it, or refuses with code 2
 	// when there is none (0x513802). It does so after the restrictions and
-	// the gold compare, as here -- except that OpenSRO refuses the world
+	// the gold compare, as here -- except that TrueSRO refuses the world
 	// before a short purse, since its charge is the compare.
 	shared := sharedWorldAt(dest)
 	party := partyWorldAt(dest)
@@ -316,7 +316,7 @@ func (t *teleporter) use(ctx context.Context, sess *gateway.Session, p *proto.Pa
 		}
 	}
 	if !inOpenWorld(dest) && !toFortress && shared == nil && party == nil {
-		return refuse(0, "that destination is an instanced area OpenSRO does not have yet", "gate", gateCode, "dest", dest.Code, "world", dest.WorldID)
+		return refuse(0, "that destination is an instanced area TrueSRO does not have yet", "gate", gateCode, "dest", dest.Code, "world", dest.WorldID)
 	}
 	// Round 936 (scopedrules936.go, OURS): a scoped rule refusing this
 	// teleport -- from where the character stands, to the destination, at
@@ -459,7 +459,7 @@ func gateObject(network *teleport.Table, p teleport.Point) (string, bool) {
 	return p.Code, true
 }
 
-// inOpenWorld reports whether point p is in the open world, the one OpenSRO
+// inOpenWorld reports whether point p is in the open world, the one TrueSRO
 // has: WorldID 1, or 0 for a teleportdata.csv exported before round 642,
 // which does not say (cmd/server warns at boot).
 func inOpenWorld(p teleport.Point) bool {

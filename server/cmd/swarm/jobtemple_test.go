@@ -3,7 +3,7 @@ package main
 import (
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/quest"
+	"github.com/TrueSRO/TrueSRO/server/internal/quest"
 )
 
 // The temple's bots read the server's quest messages as the server writes them.

@@ -3,8 +3,8 @@ package session
 import (
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // READ 0x58dff4..0x58e005 and 0x5843df..0x584402: a dance checks

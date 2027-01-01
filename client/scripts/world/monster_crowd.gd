@@ -184,8 +184,8 @@ static func recheck_due(tick: int, slot: int) -> bool:
 ## clip tick and so takes this indexed path too (the same values, its globals
 ## left to the end-of-frame update). The local player carries it as well but
 ## is posed by its own tick through apply_ban_pose_at, never through here.
-const META_LAYOUT := "opensro_crowd_layout"
-const META_BONE_MAPS := "opensro_crowd_bone_maps"
+const META_LAYOUT := "truesro_crowd_layout"
+const META_BONE_MAPS := "truesro_crowd_bone_maps"
 
 static func pose_at(skeleton: Skeleton3D, anim: BanReader.ParsedAnimation, seconds: float, loop: bool) -> void:
 	if not skeleton.has_meta(META_LAYOUT):
@@ -252,7 +252,7 @@ static func bone_map(skeleton: Skeleton3D, anim: BanReader.ParsedAnimation) -> P
 	anim.set_meta(META_BONE_MAPS, maps)
 	return out
 
-## The frame split (OPENSRO_QA_MOBSPLIT=<frames>): every <frames> rendered
+## The frame split (TRUESRO_QA_MOBSPLIT=<frames>): every <frames> rendered
 ## frames, one line of where the time went -- the physics steps a rendered
 ## frame ran, the monster work inside them, and the renderer's own CPU and
 ## GPU times and counts. QA only.

@@ -2,7 +2,7 @@ extends SceneTree
 
 ## Seasonal event decorations hidden by default (round 583): the
 ## classifier (SeasonalObjects) over the real path shapes of Map.pk2's
-## object.ifo, the OPENSRO_SEASONAL list, and World3D's objects prepare
+## object.ifo, the TRUESRO_SEASONAL list, and World3D's objects prepare
 ## leaving the hidden pieces out before the model loop -- against a
 ## synthetic archive (never real game data). Run headless:
 ##   godot4 --headless --path client --script res://scripts/world/seasonal_objects_test.gd
@@ -12,11 +12,11 @@ extends SceneTree
 ##   and nothing else: `arabia_fouad` (id 3297, between two Halloween ids),
 ##   `alex_burner` (Alexandria, in none of the five folders), the Jangan gate
 ##   and wall, and the season door are ordinary objects;
-## - OPENSRO_SEASONAL's comma list shows again exactly the sets it names;
+## - TRUESRO_SEASONAL's comma list shows again exactly the sets it names;
 ## - World3D._objects_prepare drops a hidden piece after the de-duplication
 ##   and before the model loop (its model is never read), keeps
 ##   arabia_fouad, and logs `hid N seasonal placement(s) (...)`; with
-##   OPENSRO_SEASONAL=christmas only the Christmas piece comes back.
+##   TRUESRO_SEASONAL=christmas only the Christmas piece comes back.
 ## - an active server selection wins while a cell is prepared, after
 ##   commit, and when a neighbour loads and takes over a shared object.
 ##
@@ -106,13 +106,13 @@ func _test_prepare_hides() -> void:
 	_check(S != null and S.can_instantiate(), "World3D.gd loads and can instantiate headless")
 	if S == null or not S.can_instantiate():
 		return
-	var map_path := "user://opensro_r583_seasonal_map.pk2"
-	var data_path := "user://opensro_r583_seasonal_data.pk2"
+	var map_path := "user://truesro_r583_seasonal_map.pk2"
+	var data_path := "user://truesro_r583_seasonal_data.pk2"
 	_write_pk2(map_path, {"97\\168.o2": _build_mapo2(), "98\\168.o2": _build_mapo2(true)})
 	_write_pk2(data_path, {"prim\\none.txt": "x".to_ascii_buffer()})
 
-	var saved := OS.get_environment("OPENSRO_SEASONAL")
-	OS.set_environment("OPENSRO_SEASONAL", "")
+	var saved := OS.get_environment("TRUESRO_SEASONAL")
+	OS.set_environment("TRUESRO_SEASONAL", "")
 	var job := _prepare(S, map_path, data_path)
 	var placements: Array = job.get("placements", [])
 	var ids: Array = []
@@ -131,17 +131,17 @@ func _test_prepare_hides() -> void:
 	_check(text.contains("4 object(s) from 5 record(s) of lists 1 and 2 (1 listed again by another sector"),
 		"the second listing of one key was merged before the filter (got %s)" % text)
 
-	OS.set_environment("OPENSRO_SEASONAL", "christmas")
+	OS.set_environment("TRUESRO_SEASONAL", "christmas")
 	job = _prepare(S, map_path, data_path)
 	ids = []
 	for p in job.get("placements", []):
 		ids.append(p["type_id"])
-	_check(ids == [1, 2, 4], "OPENSRO_SEASONAL=christmas brings back only the Christmas piece (got %s)" % str(ids))
+	_check(ids == [1, 2, 4], "TRUESRO_SEASONAL=christmas brings back only the Christmas piece (got %s)" % str(ids))
 	_check(job.get("seasonal_hid", {}) == {"halloween": 1}, "and still hides the Halloween one (got %s)" % str(job.get("seasonal_hid")))
 
 	_test_server_selection(S, map_path, data_path)
 
-	OS.set_environment("OPENSRO_SEASONAL", "christmas,halloween,obt,summer,newyear")
+	OS.set_environment("TRUESRO_SEASONAL", "christmas,halloween,obt,summer,newyear")
 	job = _prepare(S, map_path, data_path)
 	ids = []
 	for p in job.get("placements", []):
@@ -149,7 +149,7 @@ func _test_prepare_hides() -> void:
 	_check(ids == [1, 2, 3, 4] and not _log_text(job).contains("seasonal"),
 		"all five enabled: everything is placed and nothing is logged (got %s)" % str(ids))
 	_test_supplement(S, map_path, data_path)
-	OS.set_environment("OPENSRO_SEASONAL", saved)
+	OS.set_environment("TRUESRO_SEASONAL", saved)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(map_path))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(data_path))
 

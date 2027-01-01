@@ -8,12 +8,12 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/timedjob"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/equipment"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/timedjob"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // The premium "Gold Time" (round 838): a 3/3/13/4 row such as
@@ -26,7 +26,7 @@ import (
 //     FUN_00656570 match the type only; 0x49c642..0x49c6c2, and the
 //     composite's pre-check 0x49f44a..0x49f47d). Nothing is extended. The
 //     direct use also refuses 0x1894 when the character's fatigue factor is
-//     not 1.0 (PC+0x2280, the Vietnam play-time rule) -- OpenSRO has no
+//     not 1.0 (PC+0x2280, the Vietnam play-time rule) -- TrueSRO has no
 //     fatigue, so the factor is always 1.0.
 //
 //   - The row's Params: P1 the period, days = P1 / 86400 (0x652761, 28 for
@@ -98,7 +98,7 @@ import (
 // V4 = its old roll count) loads as into 0, which catches up to the same
 // day; its V4 is ignored. A crash loses the gold time drained since the
 // last save (every 60 s, OURS; when retail writes its instance words back is
-// not read). OpenSRO has no death
+// not read). TrueSRO has no death
 // EXP loss for a player, so P2 is carried and read by nothing (disclosed).
 // The growth pet's share of the owner's EXP % (FUN_004fcb00's param_4,
 // flag-gated) is not modelled.

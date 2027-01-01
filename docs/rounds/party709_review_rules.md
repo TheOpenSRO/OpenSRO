@@ -24,7 +24,7 @@ contradiction (10 s against 15 s for the join request) and one gate (the per-wor
 The doc says:
 
 > nothing in `server/internal/session` calls it (MEASURED: `grep ArmParty server/internal/session` finds
-> no caller). OpenSRO has no party share to produce the count, so no nest is ever armed.
+> no caller). TrueSRO has no party share to produce the count, so no nest is ever armed.
 
 **Evidence.** The grep searched only `internal/session`. The call goes through an observer that
 `cmd/server` installs:
@@ -39,14 +39,14 @@ kill has happened, not because arming is unwired.
 
 **Correction.** Rewrite gap #12 and the "Why ... `party=0`" paragraph. Arming exists, but it differs
 from the original in five ways, all READ in this review:
-- **Party type.** OpenSRO arms for any party of two or more (`inPartyWithOthers`). The original arms
+- **Party type.** TrueSRO arms for any party of two or more (`inPartyWithOthers`). The original arms
   only from the exp-share path; free-for-all kills never arm (finding 13).
-- **Reference point.** OpenSRO measures from the dead monster, on the ground plane, in the same zone.
+- **Reference point.** TrueSRO measures from the dead monster, on the ground plane, in the same zone.
   The original measures from the kill credit, in the same world, horizontally with 1920-unit region
   steps, inclusive at 1000.
-- **Whose count.** OpenSRO counts the killer's party. The original takes the count written by the
+- **Whose count.** TrueSRO counts the killer's party. The original takes the count written by the
   exp-share groups that damaged the monster; the last one iterated wins (finding 5).
-- **World gate.** OpenSRO has no `PARTYMONSTER_SPAWN` gate (finding 4).
+- **World gate.** TrueSRO has no `PARTYMONSTER_SPAWN` gate (finding 4).
 - **The INFERRED comments are wrong.** `docs/protocol/monster_ai.md:3751` and the `nestkill.go`
   comment both record "measured from the dead monster" as INFERRED. That is wrong (READ:
   `0x5bcacb`-`0x5bcb29`, ECX = the kill credit). Add both to the doc's "Corrections" table.
@@ -176,7 +176,7 @@ meant "a job suit is worn", nobody could ever register a trade or thief listing.
 **Correction.**
 - The rate is an **additive** bonus, `EXP×(r−1)` and `SP×(r−1)`, on top of the shared amounts. It
   applies to **skill EXP too**, and only when `r ≥ 1.01`; a rate below 1.01 changes nothing.
-- OpenSRO's `rates.ExpFor` multiplies EXP alone by any `m ≠ 1` (`session/combat.go`), so it diverges
+- TrueSRO's `rates.ExpFor` multiplies EXP alone by any `m ≠ 1` (`session/combat.go`), so it diverges
   in both respects. Add this to the gap list.
 - The doc already says the rates themselves are config and this package's config is modded.
 

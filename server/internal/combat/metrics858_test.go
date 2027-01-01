@@ -3,7 +3,7 @@ package combat
 import (
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/metrics"
+	"github.com/TrueSRO/TrueSRO/server/internal/metrics"
 )
 
 // Round 858: a spawn, a blow, a kill and a removal move the monster families.

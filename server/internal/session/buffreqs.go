@@ -17,7 +17,7 @@ package session
 //
 //   - 0, a passive: its params are taken off while the list fails
 //     (ParamKeeper_RemoveContributionsOf, record +0x10 = 0) and put back
-//     (ApplySkillParamsToChar) when it holds again. OpenSRO keeps no passive
+//     (ApplySkillParamsToChar) when it holds again. TrueSRO keeps no passive
 //     records: its passives are a set computed over what is worn (round 882,
 //     passives.go, gearreqs.go).
 //   - non-zero, an active buff: a failing list ends it (FUN_0059eff0(0), its
@@ -55,11 +55,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/avatar"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/buff"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/avatar"
+	"github.com/TrueSRO/TrueSRO/server/internal/buff"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // spiritReqSlot is the avatar storage index kind 14 reads (s:0x59f284 `push

@@ -223,7 +223,7 @@ Every address below was re-read in the disassembly, not only the decompile.
 |---|---|---|
 | Not in `sro_client.exe` | CONFIRMED | No `UIIT_STT_BOX`, `VPLUS` or `Chest` (ASCII or UTF-16) in `sro_client.exe`, `sro_client_NODLL.exe`, `sro_client.bak`, `silkroad.exe` or `replacer.exe`. The only "CHEST" is a pet error key. |
 | The DLL is packed, with no readable strings | CONFIRMED+ | `vsroplus_lib.dll`'s code and data sections are empty on disk. One 13 MB `.vsroplu` section holds everything. It has `.detourc`/`.detourd` sections, i.e. Microsoft Detours: **it hooks client functions** rather than adding a layout file, which fits the absence of any layout (INFERRED). |
-| "Its art and texts are vPlus's" | CONFIRMED, with a caveat | The vPlus chest art and 23 `VPLUS_*` chest and storage-box keys are present. **The archive also carries a second add-on, MaxiGuard** (93 files, among them `maxiguard\icon\chest\icon_*.png`), plus `interface\ifcommon\gopro\chest_guide_*.ddj`. "Not retail" is solid. "vPlus specifically" rests on the text keys alone. vPlus's columns are Name / Quantity / Type / Date, and the screenshot has "From", so the screenshot server's chest may be a third implementation (INFERRED). Either way, OpenSRO's chest is OURS. |
+| "Its art and texts are vPlus's" | CONFIRMED, with a caveat | The vPlus chest art and 23 `VPLUS_*` chest and storage-box keys are present. **The archive also carries a second add-on, MaxiGuard** (93 files, among them `maxiguard\icon\chest\icon_*.png`), plus `interface\ifcommon\gopro\chest_guide_*.ddj`. "Not retail" is solid. "vPlus specifically" rests on the text keys alone. vPlus's columns are Name / Quantity / Type / Date, and the screenshot has "From", so the screenshot server's chest may be a third implementation (INFERRED). Either way, TrueSRO's chest is OURS. |
 
 ## Where item_mall.md and item_mall_wire.md disagree
 
@@ -248,7 +248,7 @@ Every address below was re-read in the disassembly, not only the decompile.
    the same line "Cannot equip the selected item", as do gender and race.
 3. **The camera in full**: eye (0, 13, −35), at (0, 13, 0), up +Y, D3D left-handed, **vertical**
    FOV 60°, near 1, far 500, aspect = control w/h (215/332). The camera never turns; the models
-   do. In OpenSRO's coordinates this needs the same z flip and BodyMirror care as the other
+   do. In TrueSRO's coordinates this needs the same z flip and BodyMirror care as the other
    `D3DSpace` screens (AGENTS.md). That is an implementation note, not a retail fact.
 4. **Mouse edge rules**: a left press during a right drag (or a right press during a left drag)
    releases the capture and ends the drag. Left release always recomputes and stores the angle

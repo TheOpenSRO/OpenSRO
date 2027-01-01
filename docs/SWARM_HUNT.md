@@ -164,7 +164,7 @@ to 3.18 at 2,000 and 2.57 at 3,000. The server still answers a click in 0.15 ms 
 **Twenty SQL statements a bot a second.** At 1,000 bots 19,800 statements a second: 7,600 reads of
 `equipment_slots` and 6,600 of `characters` (each blow and each stats push reads the character and
 what it wears). The stores pool (32 connections) had 308,000 waits for a connection by the end of
-that step. `OPENSRO_PG_MAX_CONNS` raises the pool; a cache of the worn gear would remove most of
+that step. `TRUESRO_PG_MAX_CONNS` raises the pool; a cache of the worn gear would remove most of
 the reads. Not changed. With the items' window: 38,400 statements a second at 2,000 bots and
 53,400 at 3,000, still 0.35 ms each, but handlers spent 818 s of the 120 s at 2,000 waiting for one
 of the 32 connections (3,128 s at 3,000).

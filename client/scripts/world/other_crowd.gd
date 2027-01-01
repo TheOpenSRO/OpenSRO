@@ -56,10 +56,10 @@ class FrameBudget:
 	static var last_own := 0
 	static var last_spent := 0
 	## Round 764: the main thread's wait before this frame (FrameMark), and
-	## whether the budget counts the work alone (OPENSRO_QA_BUDGET_WORK=0: the
+	## whether the budget counts the work alone (TRUESRO_QA_BUDGET_WORK=0: the
 	## whole frame, as round 762 did).
 	static var last_wait := 0
-	static var use_work := OS.get_environment("OPENSRO_QA_BUDGET_WORK") != "0"
+	static var use_work := OS.get_environment("TRUESRO_QA_BUDGET_WORK") != "0"
 
 	## Round 764: a frame's budget from the aim, the last frame's own time
 	## (wall less what was charged) and the main thread's wait in it. While
@@ -243,7 +243,7 @@ static func distance_before_last(distance: float, speed: float, step_delta: floa
 ## rule may let run over, keeps an arriving frame under the gate's 100 ms
 ## hitch line while the rest of the frame takes up to about 60 ms; 1000
 ## arrivals are then dressed in about 400 frames instead of one 10 s frame.
-## OPENSRO_QA_OTHER_BUILD_BUDGET_MS overrides it (QA only, for measuring).
+## TRUESRO_QA_OTHER_BUILD_BUDGET_MS overrides it (QA only, for measuring).
 const BUILD_BUDGET_USEC := 25000
 ## Bodies dressed in a frame whatever the budget says, so a queue always drains.
 const MIN_BUILDS_PER_FRAME := 1
@@ -355,16 +355,16 @@ class BuildQueue:
 	const DIST_KEY_MAX := 2.5e12
 
 	## The frame the dressing aims to stay under (HITCH_TARGET_USEC);
-	## OPENSRO_QA_OTHER_BUILD_HITCH_MS overrides it (round 757, QA only: a
+	## TRUESRO_QA_OTHER_BUILD_HITCH_MS overrides it (round 757, QA only: a
 	## 7,000-body lineup otherwise takes about 8 minutes to dress, MEASURED).
 	var hitch_usec := HITCH_TARGET_USEC
 	var hitch_qa := false
 
 	func _init() -> void:
-		var qa := OS.get_environment("OPENSRO_QA_OTHER_BUILD_BUDGET_MS")
+		var qa := OS.get_environment("TRUESRO_QA_OTHER_BUILD_BUDGET_MS")
 		if qa.is_valid_float():
 			budget_usec = int(float(qa) * 1000.0)
-		var qh := OS.get_environment("OPENSRO_QA_OTHER_BUILD_HITCH_MS")
+		var qh := OS.get_environment("TRUESRO_QA_OTHER_BUILD_HITCH_MS")
 		if qh.is_valid_float():
 			hitch_usec = int(float(qh) * 1000.0)
 			hitch_qa = true

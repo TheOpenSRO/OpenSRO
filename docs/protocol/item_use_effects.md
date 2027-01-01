@@ -19,7 +19,7 @@ in the box's Media.pk2. Labels: READ, MEASURED, INFERRED, OURS, OPEN. Code:
   client's 0x704C carries the COS's uid, round 805), so its 0x305C names **the player**: the
   original draws a pet potion's effect on the player, not on the pet.
 - READ. `GObjPC::COS__UseItem` (`s:0x4d57b0`) sends a 0x305C with the COS's own id after a COS's
-  own use (0x70C5 / 0xB0C5). OpenSRO has no such use (OPEN).
+  own use (0x70C5 / 0xB0C5). TrueSRO has no such use (OPEN).
 - OURS. The server's use-item handler watches its own reply through `gateway.Session.Tap`
   (a new, minimal send observer): an `OpUseItemResult` with no error is retail's 0xB04C of 1,
   and the 0x305C follows it to the equipment broadcasts' receivers (`equipObservers`, the 3 x 3
@@ -105,7 +105,7 @@ is in the box's Particles.pk2 (the run's own log shows each one built).
 
 - The Scale column (`MOB_BASE` on PARAM_CURE_ALL) is parsed by SkillEffects and not applied to
   any effect (lane B's general effect pipeline).
-- `GObjPC::COS__UseItem`'s 0x305C (a COS's own use): OpenSRO has no 0xB0C5 use.
+- `GObjPC::COS__UseItem`'s 0x305C (a COS's own use): TrueSRO has no 0xB0C5 use.
 
 ## The fireworks (round 860, lane E)
 

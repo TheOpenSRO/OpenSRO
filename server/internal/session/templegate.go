@@ -4,17 +4,17 @@ import (
 	"context"
 	"encoding/binary"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gameworld"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/gameworld"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // Round 1173: who is inside the Job Temple, on its gates' talk windows
 // (docs/protocol/job_temple.md, "The gates' windows").
 
 // The two desert gates' counts. The original puts them on its select reply
-// (s:0x52b510); OpenSRO's client places those gates itself and never selects
+// (s:0x52b510); TrueSRO's client places those gates itself and never selects
 // them, so it asks (OURS).
 const (
 	OpTempleSides       uint16 = 0x00CC // client -> server, empty

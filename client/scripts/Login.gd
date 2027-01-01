@@ -109,7 +109,7 @@ var _config: ClientConfig = null
 ## The chosen server when the config lists servers, else null (the typed
 ## host:port field).
 var _selected: ClientConfig.ServerEntry = null
-## OPENSRO_QA_SERVER's address, which a QA run connects to whatever the
+## TRUESRO_QA_SERVER's address, which a QA run connects to whatever the
 ## config lists.
 var _address_override := ""
 var _list_button: BaseButton = null
@@ -156,9 +156,9 @@ var _pack_sync: PackSync = null
 const KEY_SHARD_NAME := "shard_name"
 
 func _ready() -> void:
-	# Round 858: the window hole census in a real run (OPENSRO_QA_HOLES; HoleCensus).
+	# Round 858: the window hole census in a real run (TRUESRO_QA_HOLES; HoleCensus).
 	HoleCensus.qa_hook(self)
-	# Round 862: a player's keys and clicks on this screen (OPENSRO_QA_FRONT_INPUT).
+	# Round 862: a player's keys and clicks on this screen (TRUESRO_QA_FRONT_INPUT).
 	QaFrontInput.qa_hook(self)
 	_started_ms = Time.get_ticks_msec()
 	NetClient.connected.connect(_on_connected)
@@ -172,9 +172,9 @@ func _ready() -> void:
 	# (round 678's review), so its round trip overlaps the archive work
 	# below; the screen is built when it answers or gives up.
 	# The theme comes from the server this screen will connect to: the one
-	# remembered from last time (or a QA run's OPENSRO_QA_SERVER).
+	# remembered from last time (or a QA run's TRUESRO_QA_SERVER).
 	_load_config()
-	var qa_server := OS.get_environment("OPENSRO_QA_SERVER")
+	var qa_server := OS.get_environment("TRUESRO_QA_SERVER")
 	_theme_address = (qa_server if qa_server != "" else _target_address()).strip_edges()
 	var address := _parse_server_address(_theme_address)
 	_query = ThemeQuery.new()
@@ -236,38 +236,38 @@ func _finish_ready() -> void:
 	if remembered_username != "":
 		username_edit.text = remembered_username
 	_wire_fields()
-	# OPENSRO_QA_RECONNECT_VIA_LOGIN (round 558): a scripted reconnect that
+	# TRUESRO_QA_RECONNECT_VIA_LOGIN (round 558): a scripted reconnect that
 	# takes the tester's route lands here from World3D._on_disconnected.
 	# Sign back in with the QA account through the same Connect path a click
 	# takes, so this screen's own work (Media.pk2, the net flow, the
 	# remembered settings) runs as it does for a player; CharacterSelect
 	# then starts the QA character.
-	if OS.get_environment("OPENSRO_QA_RECONNECT_VIA_LOGIN") != "":
+	if OS.get_environment("TRUESRO_QA_RECONNECT_VIA_LOGIN") != "":
 		if _title != null:
-			_title.skip("OPENSRO_QA_RECONNECT_VIA_LOGIN")
-		# OPENSRO_QA_LOGIN_HOLD=<seconds> (round 1192, QA only): the sign-in
+			_title.skip("TRUESRO_QA_RECONNECT_VIA_LOGIN")
+		# TRUESRO_QA_LOGIN_HOLD=<seconds> (round 1192, QA only): the sign-in
 		# waits that long, as for a player typing.
-		var hold := OS.get_environment("OPENSRO_QA_LOGIN_HOLD").to_float()
+		var hold := OS.get_environment("TRUESRO_QA_LOGIN_HOLD").to_float()
 		if hold > 0.0:
 			get_tree().create_timer(hold).timeout.connect(_qa_sign_in)
 		else:
 			_qa_sign_in()
-	# OPENSRO_QA_LEGACY_LOGIN=id:password (round 788, OURS, QA only): Connect
+	# TRUESRO_QA_LEGACY_LOGIN=id:password (round 788, OURS, QA only): Connect
 	# to the server setting/config.yaml chose -- a legacy one -- with these;
-	# OPENSRO_QA_CAPTCHA answers its image code.
-	var qa_legacy := OS.get_environment("OPENSRO_QA_LEGACY_LOGIN")
+	# TRUESRO_QA_CAPTCHA answers its image code.
+	var qa_legacy := OS.get_environment("TRUESRO_QA_LEGACY_LOGIN")
 	if qa_legacy != "" and _is_legacy():
 		if _title != null:
-			_title.skip("OPENSRO_QA_LEGACY_LOGIN")
+			_title.skip("TRUESRO_QA_LEGACY_LOGIN")
 		username_edit.text = qa_legacy.get_slice(":", 0)
 		password_edit.text = qa_legacy.substr(qa_legacy.find(":") + 1)
 		print("QA LEGACY: Connect to '%s' as %s" % [_selected.name, username_edit.text])
 		_on_login_pressed()
-	# OPENSRO_QA_SHOW_CAPTCHA=<s> (round 848 lane R, OURS, QA only): the
+	# TRUESRO_QA_SHOW_CAPTCHA=<s> (round 848 lane R, OURS, QA only): the
 	# image-code window shown that many seconds in, with a striped 200 x 64
 	# picture, as a legacy gateway's 0x2322 would -- for a frame of it
 	# without a legacy server.
-	var qa_captcha := OS.get_environment("OPENSRO_QA_SHOW_CAPTCHA")
+	var qa_captcha := OS.get_environment("TRUESRO_QA_SHOW_CAPTCHA")
 	if qa_captcha != "":
 		get_tree().create_timer(qa_captcha.to_float()).timeout.connect(func() -> void:
 			if not is_inside_tree():
@@ -423,14 +423,14 @@ func _set_login_visible(on: bool) -> void:
 			(n as CanvasItem).visible = true
 	_hidden_for_list.clear()
 
-## OPENSRO_QA_RECONNECT_VIA_LOGIN: fill the fields from the QA environment
-## (OPENSRO_QA_SERVER; the account QaSignIn reads) and press Connect. Says
+## TRUESRO_QA_RECONNECT_VIA_LOGIN: fill the fields from the QA environment
+## (TRUESRO_QA_SERVER; the account QaSignIn reads) and press Connect. Says
 ## why when it cannot, so a run that stalls on this screen says so in its
 ## log rather than in a status label no log carries.
 func _qa_sign_in() -> void:
-	var target := OS.get_environment("OPENSRO_QA_SERVER")
+	var target := OS.get_environment("TRUESRO_QA_SERVER")
 	if target == "":
-		printerr("QA RECONNECT: Login has no OPENSRO_QA_SERVER to sign in to -- staying on the login screen")
+		printerr("QA RECONNECT: Login has no TRUESRO_QA_SERVER to sign in to -- staying on the login screen")
 		return
 	var credentials := QaSignIn.account_credentials()
 	_address_override = target
@@ -441,10 +441,10 @@ func _qa_sign_in() -> void:
 	print("QA RECONNECT: Login signing in to %s as %s at frame %d" % [target, credentials[0], Engine.get_frames_drawn()])
 	_on_login_pressed()
 
-## Under OPENSRO_QA_RECONNECT_VIA_LOGIN the status label's text also goes
+## Under TRUESRO_QA_RECONNECT_VIA_LOGIN the status label's text also goes
 ## to the log, which is all a scripted run can read.
 func _qa_report(text: String) -> void:
-	if OS.get_environment("OPENSRO_QA_RECONNECT_VIA_LOGIN") != "":
+	if OS.get_environment("TRUESRO_QA_RECONNECT_VIA_LOGIN") != "":
 		print("QA RECONNECT: Login: %s" % text)
 
 # --- The 3D title (round 678) ---------------------------------------------
@@ -851,10 +851,10 @@ func _on_title_login_shown() -> void:
 	# 1.4 s on a handheld (MEASURED).
 	CharTables.preload_async(_media)
 	ItemTableReader.preload_async(_media)
-	# OPENSRO_QA_SERVER_LIST=<seconds> (round 848, QA only, OURS): that long
+	# TRUESRO_QA_SERVER_LIST=<seconds> (round 848, QA only, OURS): that long
 	# after the login window is up, LIST is pressed (the server list's
 	# buttons in a render); needs setting/config.yaml's servers.
-	var qa_list := OS.get_environment("OPENSRO_QA_SERVER_LIST")
+	var qa_list := OS.get_environment("TRUESRO_QA_SERVER_LIST")
 	if qa_list != "" and is_inside_tree():
 		get_tree().create_timer(qa_list.to_float()).timeout.connect(func() -> void:
 			print("QA SERVER LIST: LIST pressed at frame %d" % Engine.get_frames_drawn())
@@ -1095,7 +1095,7 @@ func _load_ddj(media: Pk2Reader, ddj_path: String) -> Texture2D:
 # answer's text goes to the same line (LoginMessages); a connection the
 # server closes is the NETOFF box (NetOffBox), whose Confirm quits.
 #
-# OpenSRO's own server gets 0x6102 on this project's framing (NetClient.
+# TrueSRO's own server gets 0x6102 on this project's framing (NetClient.
 # gateway_login) and answers 0xA102 on it; a `type: legacy` server is
 # logged in to the original way (RetailLogin), image code included, and the
 # select screen then talks to its agent (NetClient.attach_retail).
@@ -1345,7 +1345,7 @@ func _on_connected() -> void:
 	_remember_server()
 	_send_pending_action()
 
-## The content id this client sends OpenSRO's server in 0x6102: the
+## The content id this client sends TrueSRO's server in 0x6102: the
 ## archive's (RetailClientInfo) when it can be read, else 0; the shard id 0
 ## (OURS: one process, one shard; the server checks neither).
 func _own_content_id() -> int:
@@ -1376,7 +1376,7 @@ func _on_connection_failed() -> void:
 		_note(LoginMessages.connect_failed(_text, -1))
 		UiSounds.error_box("login screen: no connection")
 
-## 0xA102 on OpenSRO's own connection.
+## 0xA102 on TrueSRO's own connection.
 func _on_gateway_login_result(ack: LoginAckNet.Ack) -> void:
 	# READ (0x86c08c): any 0xA102 gives the title its input back first.
 	_set_busy(false)
@@ -1385,7 +1385,7 @@ func _on_gateway_login_result(ack: LoginAckNet.Ack) -> void:
 		print("LOGIN: 0xA102 malformed: %s" % ack.error)
 		return
 	if ack.ok:
-		_enter_select("0xA102 ok (OpenSRO)")
+		_enter_select("0xA102 ok (TrueSRO)")
 		return
 	print("LOGIN: 0xA102 refused: code %d kind %d max %d used %d" % [ack.code, ack.block_kind, ack.max_attempts, ack.used_attempts])
 	_say(LoginMessages.ack_text(ack, _text))
@@ -1440,7 +1440,7 @@ func _show_captcha(blob: PackedByteArray) -> void:
 	_captcha.position = ((s - CaptchaWindow.SIZE) * 0.5).floor() # OURS: centred
 	var err := _captcha.show_image(blob)
 	print("LOGIN: image code asked%s" % ("" if err == "" else " (%s)" % err))
-	var qa_code := OS.get_environment("OPENSRO_QA_CAPTCHA")
+	var qa_code := OS.get_environment("TRUESRO_QA_CAPTCHA")
 	if qa_code != "" and is_inside_tree():
 		# QA only (OURS): typed and accepted 2 s later, so a frame shows it.
 		get_tree().create_timer(2.0).timeout.connect(func() -> void:

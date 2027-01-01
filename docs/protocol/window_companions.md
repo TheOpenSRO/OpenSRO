@@ -37,9 +37,9 @@ choice), **OPEN**.
 
 ## 1. The census
 
-"Before" is OpenSRO at dev ff0ec68e (v0.1.604); "now" is this round.
+"Before" is TrueSRO at dev ff0ec68e (v0.1.604); "now" is this round.
 
-| # | Trigger | Window | The original (READ) | OpenSRO before | OpenSRO now |
+| # | Trigger | Window | The original (READ) | TrueSRO before | TrueSRO now |
 |---|---|---|---|---|---|
 | 1 | The store opened, lock 1 (0xB046 {1, 1}: every NPC store, the stable's with 0xb) | inventory | `0x79dbd0(0, 1)`: the popup **hidden first** (`0x7992c0`, c:0x79dc1c, silent), then `0x676390(1)`: ShowWindow(1), `0x6a1f70(0x46)` (c:0x79dc89), raised; the store shown, titled by the NPC, moved to its own position (`0xb8f460` -> `+0x9c`), raised last; the helper on the store (snd_window_open) | opened beside the store (side by side, OURS) | unchanged |
 | 2 | The store opened, lock 0xc (0xB046 {1, 0xc}: the specialty traders' stores, NPC_TD_THIEF_BUY) | **the transport's COS window**, not the inventory | `0x79dbd0(0, 1)`: the popup hidden (`0x7992c0`) and **not shown again**; `0x676390(0xc)` -> `0x811130(1)` on GDR_COS_MANAGER (0x27): the current COS when it is a transport (`+0x14` == 1), else, with two or more out, the first transport in summon order made current (`0x810fd0`); then `0x811310(0, 0xff)` -> `0x7a0980(0)`: the COS window **toggled** -- opened on its Inventory page (`0x79bcd0(1, cos, 1)`: the saved position, else centred), or closed (position saved) when it was open. No transport: nothing opens. Then the store as in row 1 | opened the inventory (wrong) | built: the bag hidden, the transport made current, its window toggled (`HudCos.specialty_store_opened`) |
@@ -80,7 +80,7 @@ choice), **OPEN**.
 - **The tab and page.** ShowWindow(1) re-selects the popup's current tab, then the inventory tab is
   selected (a skill tab, say, gives way to it). The bag's own page is not touched.
 - **No pet.** Only a transport (kind 1) is considered (`0x811130(1)`). A pick pet's bag is never
-  opened by an operation. With no transport out nothing opens; OpenSRO's server refuses the
+  opened by an operation. With no transport out nothing opens; TrueSRO's server refuses the
   specialty store without one anyway (MEASURED, round 801: "NPC open refused, code 0x4").
 - **Keyboard focus.** None of these paths touches the focus. A text line keeps the keyboard
   (MEASURED in `window_companions_test.gd`).
@@ -88,9 +88,9 @@ choice), **OPEN**.
   storage, the NPC window, **GDR_STALL** (its vslot_043, the X: the owner's 0x70B2, a visitor's
   0x70B5), GDR_EXCHANGE, GDR_COMMUNITY, the alchemy window, **the main popup**, **the COS window**
   (`0x799140(0x78)` -> `0x79bcd0(0, 0, 0)`), then the rest.
-  - Before this round OpenSRO's Escape only hid a stall window, which left the stall open on the
+  - Before this round TrueSRO's Escape only hid a stall window, which left the stall open on the
     server.
-  - The COS window was not in OpenSRO's Escape list.
+  - The COS window was not in TrueSRO's Escape list.
   - Both are fixed: the stall's X sits between the NPC window and the exchange, and the COS window
     closes once none of HudPanels' windows is left (OURS: after this client's own topmost rule).
 
@@ -100,7 +100,7 @@ choice), **OPEN**.
   in round 844.)
 - The COS window's own open and close sounds (`0x79bcd0` ends in the helper 0x79a7e0): this client's
   COS window is silent (round 795), for the status icon too.
-- The stall window shown while the alchemy window exists cannot happen through OpenSRO's own paths:
+- The stall window shown while the alchemy window exists cannot happen through TrueSRO's own paths:
   the Stall action and a click on a booth both refuse while it is open ("Cannot enter a shop while
   conducting alchemy."). The close in row 8 is built and unit-tested, not seen live.
 - A side finding, not in this round's scope: the talk box's link takes no click whose press comes

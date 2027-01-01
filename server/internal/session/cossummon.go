@@ -6,20 +6,20 @@ import (
 	"math/rand"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/cos"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/jobs"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/npcspawn"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/pvp"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/species"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/cos"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/jobs"
+	"github.com/TrueSRO/TrueSRO/server/internal/npcspawn"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/pvp"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/species"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // Calling a COS out and putting it away (round 795; docs/protocol/pets.md,
-// "Round 795": the checks in order, the messages in order). OpenSRO's client
+// "Round 795": the checks in order, the messages in order). TrueSRO's client
 // asks with its own use-item message (OpUseItem), so the reply is
 // OpUseItemResult where retail's is 0xB04C; everything after it is retail's.
 //
@@ -40,7 +40,7 @@ func cosRefusal(sess *gateway.Session, code uint16, text string) error {
 	return sess.Send(&proto.Packet{Opcode: OpUseItemResult, Data: (&UseItemResult{Error: text, Code: code}).Encode()})
 }
 
-// cosRefusalText is the line OpenSRO's server logs and an older client shows
+// cosRefusalText is the line TrueSRO's server logs and an older client shows
 // beside the code (the client draws the code's own text).
 func cosRefusalText(code int) string {
 	switch code {

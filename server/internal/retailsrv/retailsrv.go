@@ -1,10 +1,10 @@
-// Package retailsrv is OpenSRO's retail front door (round 788): a gateway
+// Package retailsrv is TrueSRO's retail front door (round 788): a gateway
 // listener and an agent listener that speak the original wire
 // (retailgw.ServerCodec), so the ORIGINAL client (sro_client.exe, vSRO
 // 1.188) logs in to this server and reaches its character list. The login
 // itself is session.LoginService's and the lobby session.LobbyHandler's, run
 // unchanged on the retail framing. The world is not offered: Start is
-// refused. docs/protocol/opcodes/gateway.md, "OpenSRO's retail listeners
+// refused. docs/protocol/opcodes/gateway.md, "TrueSRO's retail listeners
 // (round 788)".
 package retailsrv
 
@@ -14,9 +14,9 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/retailgw"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/session"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/retailgw"
+	"github.com/TrueSRO/TrueSRO/server/internal/session"
 )
 
 // IdleTimeout is how long a retail listener's session may send nothing before

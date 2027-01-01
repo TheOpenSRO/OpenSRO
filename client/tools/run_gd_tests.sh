@@ -1,7 +1,7 @@
 #!/bin/bash
 # Runs every GDScript suite (client/scripts/**/*_test.gd) with the Godot on PATH,
 # from client/. CI's two client jobs share it (ci.yml): "Validate client" with no
-# native library present, "Native readers" with libopensro_native.so built and loaded.
+# native library present, "Native readers" with libtruesro_native.so built and loaded.
 # Discovered, not listed: a hand-kept list once drifted to 55 entries against 56 test files,
 # so a test could be added and silently never run.
 set -o pipefail

@@ -4,16 +4,16 @@ import (
 	"context"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/equipment"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
 )
 
 // The fireworks (round 860): ITEM_ETC_FIREWORK_* , TypeID 3/3/6/1 -- ten rows
 // in the archive's itemdata (MEASURED: BOOMB_R/G/B/V, SPIN, SPRAY, CHAINBOMB,
-// STAR_SHOWER, CROSS_STAR, TADPOLE). Before this round OpenSRO refused them
+// STAR_SHOWER, CROSS_STAR, TADPOLE). Before this round TrueSRO refused them
 // ("that cannot be used"), so no client ever saw one.
 //
 // READ, SR_GameServer.exe. Item_HandleUseItem (s:0x510980) calls the item's

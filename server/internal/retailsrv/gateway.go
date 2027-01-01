@@ -2,7 +2,7 @@ package retailsrv
 
 // The retail gateway (round 788): what GatewayServer.exe answers the
 // original client, from its own code (addresses are GatewayServer's unless
-// named; RESEARCH section 1 and docs/protocol/opcodes/gateway.md, "OpenSRO's
+// named; RESEARCH section 1 and docs/protocol/opcodes/gateway.md, "TrueSRO's
 // retail listeners").
 
 import (
@@ -10,10 +10,10 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/retailgw"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/session"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/retailgw"
+	"github.com/TrueSRO/TrueSRO/server/internal/session"
 )
 
 // patchedKey marks a gateway session whose 0x6100 was accepted.

@@ -4,12 +4,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/avatar"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/buff"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/avatar"
+	"github.com/TrueSRO/TrueSRO/server/internal/buff"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/equipment"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
 )
 
 // Round 839 lane P: FUN_0059f0e0's re-check for the spirits' skills.
@@ -66,7 +66,7 @@ func TestBuffReqFails839(t *testing.T) {
 	if buffReqFails(other, row, without) {
 		t.Error("another's cast ended")
 	}
-	// A passive (Basic_Activity 0) is not ended (its params toggle; OpenSRO
+	// A passive (Basic_Activity 0) is not ended (its params toggle; TrueSRO
 	// keeps no passive records).
 	passive := self
 	passive.Activity = 0

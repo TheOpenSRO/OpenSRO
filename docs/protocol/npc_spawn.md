@@ -5,10 +5,10 @@ READ from `SR_GameServer.exe` (`/var/tmp/decomp_server`, `/var/tmp/srv.asm` on t
 images' data. Labels: READ, MEASURED, INFERRED, OURS, OPEN, EXTERNAL (the user's shard database,
 never committed).
 
-In the original an NPC exists on a client only because the server spawned it. OpenSRO does the same
+In the original an NPC exists on a client only because the server spawned it. TrueSRO does the same
 since round 708: `server/internal/npcspawn` builds the records, `server/internal/session/npcworld.go`
 sends them, `client/scripts/net/npc_spawn.gd` reads them, and `World3D._place_npc_record` draws them.
-The client no longer places NPCs from `npcpos.txt` (except under `OPENSRO_QA_LOCAL_NPCS`, QA only).
+The client no longer places NPCs from `npcpos.txt` (except under `TRUESRO_QA_LOCAL_NPCS`, QA only).
 
 ## The angle, end to end (READ)
 
@@ -24,7 +24,7 @@ The client no longer places NPCs from `npcpos.txt` (except under `OPENSRO_QA_LOC
 | Facing | `FUN_009ec850` (round 637) | `h` faces `(sin h, 0, -cos h)` region-local (x east, z north). With `h = a + pi/2` that is `(cos a, 0, sin a)` -- the server's own heading vector. The pi/2 exists to reconcile the server's frame with the client's. |
 
 So: `wInitialDir` 0 faces east, 16384 north, 32768 west, 49152 south (`TestCardinalAngles`,
-`npc_spawn_test.gd`). OpenSRO's holder: `rotation.y = -h` for a body whose front is its own -Z under
+`npc_spawn_test.gd`). TrueSRO's holder: `rotation.y = -h` for a body whose front is its own -Z under
 the region's terrain group (`NpcSpawnNet.holder_yaw`; `Basis(UP, a)` sends -Z to `(-sin a, 0,
 -cos a)`).
 
@@ -72,7 +72,7 @@ and the `STRUCTURE_GATE_PULLEY_*` rows (x = 1) alike.
 - 0x3017: u8 type (1 spawn, 2 despawn; 0 asserts "byListSub"), u16 count. The client resets its
   buffer and keeps these three bytes.
 - 0x3019 x n: the records (type 1) or u32 unique ids (type 2), cut into frames; the client appends
-  each frame's bytes. Retail fills what its message buffer has left less 0x20; OpenSRO cuts at 4,064
+  each frame's bytes. Retail fills what its message buffer has left less 0x20; TrueSRO cuts at 4,064
   (OURS).
 - 0x3018: empty; the client reads the buffer: count records with no trailing byte, or count ids
   each despawned through 0x3016's handler.
@@ -81,12 +81,12 @@ and the `STRUCTURE_GATE_PULLEY_*` rows (x = 1) alike.
 and each of its 8 neighbours, `FUN_00533e70(1)` -- that block's objects as a group spawn, to the
 object if it is a player -- and `FUN_00533f70` (0x3015) of the object to the block's players. Slot 3
 0x5344b0 (taken out) sends `FUN_00533e70(2)` -- the block's objects as a group despawn -- and 0x3016.
-One group per block. Around a world entry OpenSRO forgets the session's window twice -- before
+One group per block. Around a world entry TrueSRO forgets the session's window twice -- before
 `hub.Enter` and again after `OpEnterWorldResult` is sent -- so a tick that lands between the two
 (and spawns the window before the result, which clears the client's roster) is followed by the whole
-window again after it; the client keeps an identical record in place (round 708's review). OpenSRO sends one group per gained / lost block from the player's 3 x 3 window
+window again after it; the client keeps an identical record in place (round 708's review). TrueSRO sends one group per gained / lost block from the player's 3 x 3 window
 (round 664's blocks), on the area-of-interest tick; its NPCs are all in the world before any player,
-so it never needs a 0x3015 for them. Monsters still ride OpenSRO's own messages. Since round 737 the players ride these (docs/protocol/pc_spawn.md), in groups of their own; so the groups
+so it never needs a 0x3015 for them. Monsters still ride TrueSRO's own messages. Since round 737 the players ride these (docs/protocol/pc_spawn.md), in groups of their own; so the groups
 of a block are an NPC group and a player group, where retail's one group carries every object of the block (a departure, OURS).
 
 ## The interaction list (READ, three parts INFERRED)
@@ -102,17 +102,17 @@ is added when a reference map (`FUN_004ccb70`) names the NPC -- taken to be refs
 RefNPCCodeName (`-npcs-csv`'s Shop column) -- and only while a world-config byte (+0x42404) is 0,
 taken as 0.
 
-## OpenSRO's additions (OURS)
+## TrueSRO's additions (OURS)
 
 - **OpNpcFacingUnknown 0x00B6**: u16 n, n x u32 unique id -- sent just before a group that holds NPCs
   with no nest angle (an npcpos row with no nest of its own in the database even after the second
   pass, or a server with no database). Their record's angle is 0; the client faces them by `NpcFacing` (open space on the
   navigation graph, the pre-708 stand-in). Retail has no such NPC.
 - **Unique ids** `0x7f000000 + i` in placement order (region, x, z, id): a range of their own,
-  since OpenSRO's monsters and characters number from their own counters.
+  since TrueSRO's monsters and characters number from their own counters.
 - **No `-npcs-csv`**: the server still spawns every npcpos row the monster table does not name
   (MEASURED: 257 of 12,367 rows, exactly the TypeID (1,2,2,x) rows) with flags 0.
-- **QA**: `OPENSRO_QA_LOCAL_NPCS=1` (qa_shot.sh without a server-side npcpos, perf_gate.sh) feeds
+- **QA**: `TRUESRO_QA_LOCAL_NPCS=1` (qa_shot.sh without a server-side npcpos, perf_gate.sh) feeds
   records built from the archive's npcpos.txt to the same handler, no angle.
 
 ## OPEN
@@ -130,7 +130,7 @@ taken as 0.
   original's NPCs ARE its nests (npcpos is the client's table). On this shard that places exactly the
   two above (KISAENG1 at 58, ARENA_MANAGER at 178); no other row has an own-species nest in its
   region at any distance. Without the 27 rows above 230 are placed from a nest.
-- **Where the NPC list comes from (OURS):** OpenSRO's server spawns the npcpos NPC rows, where the
+- **Where the NPC list comes from (OURS):** TrueSRO's server spawns the npcpos NPC rows, where the
   original spawns its nests. The difference shows on this shard: six custom world-1 nests in
   Donwhang (`NPC_TITLES`, `AVATARS`, `GOLDMINER`, `QUESTS`, `EGY`, a second `NPC_CH_SPECIAL`) have
   no npcpos row and are not spawned.
@@ -138,4 +138,4 @@ taken as 0.
   world does. On this shard those are the Job Temple's `NPC_SD_GUILD_AGENT` and `_AGENT2`.
 - **Retail has no "no angle" form** (read in the review): instance NPCs from `_RefGameWorldNPC`
   hatch with angle 0 (`FUN_00609970`), and the teleportdata row for `GATE_NPC_CH_SOLDIER_EM1` holds
-  only an arrival point, no facing. OpNpcFacingUnknown and its stand-in are OpenSRO's alone.
+  only an arrival point, no facing. OpNpcFacingUnknown and its stand-in are TrueSRO's alone.

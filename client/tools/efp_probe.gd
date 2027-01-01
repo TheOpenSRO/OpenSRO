@@ -89,7 +89,7 @@ var _t := {"files": 0, "trail_files": 0, "far_max": 0.0, "orphan_frames": 0, "po
 const FAR_TRAIL := 100.0
 
 func _init() -> void:
-	var dir := OS.get_environment("OPENSRO_PK2_DIR")
+	var dir := OS.get_environment("TRUESRO_PK2_DIR")
 	var skills := PackedStringArray()
 	var files := PackedStringArray()
 	for a in OS.get_cmdline_user_args():

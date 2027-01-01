@@ -14,11 +14,11 @@ import (
 	"errors"
 	"slices"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/alchemy"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/avatar"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/durability"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/magicopt"
+	"github.com/TrueSRO/TrueSRO/server/internal/alchemy"
+	"github.com/TrueSRO/TrueSRO/server/internal/avatar"
+	"github.com/TrueSRO/TrueSRO/server/internal/durability"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/magicopt"
 )
 
 // TestShopPlus is the plus the Test Items NPC's equipment carries.

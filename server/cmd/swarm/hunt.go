@@ -39,10 +39,10 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/skill"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/worldmap"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/skill"
+	"github.com/TrueSRO/TrueSRO/server/internal/worldmap"
 )
 
 // huntConfig is the hunting mode's flags.
@@ -363,7 +363,7 @@ func (p *huntPlan) where() string {
 // Files of the profiles directory.
 const (
 	whereFile  = "WHERE.txt"
-	markerFile = ".opensro-swarm-hunt"
+	markerFile = ".truesro-swarm-hunt"
 )
 
 // writeProfiles writes the bots' profiles under dir, split over procs
@@ -607,7 +607,7 @@ type huntState struct {
 
 // defaultProfiles is where a prefix's profiles go.
 func defaultProfiles(prefix string) string {
-	return filepath.Join(os.TempDir(), "opensro-swarm-"+prefix+"-hunt")
+	return filepath.Join(os.TempDir(), "truesro-swarm-"+prefix+"-hunt")
 }
 
 // huntUp is `swarm up -hunt`.
@@ -633,7 +633,7 @@ func huntUp(cfg config) error {
 		log.Printf("server status before the swarm: %d in the world, max %d", status.Current, status.Max)
 		room := status.Max - status.Current - cfg.headroom
 		if room < 1 {
-			return fmt.Errorf("no room: %d of %d in the world (-headroom %d); raise the server's -max-players / OPENSRO_MAX_PLAYERS", status.Current, status.Max, cfg.headroom)
+			return fmt.Errorf("no room: %d of %d in the world (-headroom %d); raise the server's -max-players / TRUESRO_MAX_PLAYERS", status.Current, status.Max, cfg.headroom)
 		}
 		if room < cfg.n {
 			log.Printf("WARNING: the server takes %d players (%d in the world now, -headroom %d): running %d bots, not %d", status.Max, status.Current, cfg.headroom, room, cfg.n)

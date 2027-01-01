@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/party"
+	"github.com/TrueSRO/TrueSRO/server/internal/party"
 )
 
 // TestMatchListPagesOverTheWire (round 752; the user, with thousands of swarm

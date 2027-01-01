@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
+	"github.com/TrueSRO/TrueSRO/server/internal/settings"
 )
 
 func fakeRegions936() *Regions {
@@ -172,7 +172,7 @@ func TestControl936ServerName(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "control-state.json")
 	f := newFixture(t, path)
 	code, m := f.do("GET", "/v1/settings", "")
-	if all, _ := m["settings"].(map[string]any); code != 200 || all["server_name"] != "OpenSRO" {
+	if all, _ := m["settings"].(map[string]any); code != 200 || all["server_name"] != "TrueSRO" {
 		t.Fatalf("default %d %v", code, all["server_name"])
 	}
 	if code, m := f.do("PATCH", "/v1/settings", `{"server_name":"Test Shard"}`); code != 200 ||

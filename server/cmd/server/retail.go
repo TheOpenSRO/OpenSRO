@@ -14,11 +14,11 @@ import (
 	"os"
 	"strconv"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proxyproto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/retailsrv"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/session"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/proxyproto"
+	"github.com/TrueSRO/TrueSRO/server/internal/retailsrv"
+	"github.com/TrueSRO/TrueSRO/server/internal/session"
+	"github.com/TrueSRO/TrueSRO/server/internal/settings"
 )
 
 // retailFlags are the retail listeners' settings.
@@ -59,22 +59,22 @@ func registerRetailFlags() *retailFlags {
 		return def
 	}
 	return &retailFlags{
-		gatewayAddr: flag.String("retail-gateway-addr", os.Getenv("OPENSRO_RETAIL_GATEWAY_ADDR"),
+		gatewayAddr: flag.String("retail-gateway-addr", os.Getenv("TRUESRO_RETAIL_GATEWAY_ADDR"),
 			"listen address of the retail GATEWAY, the original client's first connection, e.g. :15780 "+
-				"(env OPENSRO_RETAIL_GATEWAY_ADDR). Empty (the default): no retail listeners. See deploy/README.md, \"The original client\"."),
-		agentAddr: flag.String("retail-agent-addr", envStr("OPENSRO_RETAIL_AGENT_ADDR", defaultRetailAgentAddr),
-			"listen address of the retail AGENT, where the gateway sends a logged-in original client (env OPENSRO_RETAIL_AGENT_ADDR)"),
-		agentHost: flag.String("retail-agent-public-host", os.Getenv("OPENSRO_RETAIL_AGENT_PUBLIC_HOST"),
+				"(env TRUESRO_RETAIL_GATEWAY_ADDR). Empty (the default): no retail listeners. See deploy/README.md, \"The original client\"."),
+		agentAddr: flag.String("retail-agent-addr", envStr("TRUESRO_RETAIL_AGENT_ADDR", defaultRetailAgentAddr),
+			"listen address of the retail AGENT, where the gateway sends a logged-in original client (env TRUESRO_RETAIL_AGENT_ADDR)"),
+		agentHost: flag.String("retail-agent-public-host", os.Getenv("TRUESRO_RETAIL_AGENT_PUBLIC_HOST"),
 			"the host the gateway names for the agent in its login reply: an address the CLIENT can reach "+
-				"(env OPENSRO_RETAIL_AGENT_PUBLIC_HOST). Empty: the agent address's own host, else 127.0.0.1"),
-		shardID: flag.Int("retail-shard-id", envInt("OPENSRO_RETAIL_SHARD_ID", defaultRetailShardID),
-			"the shard id the retail gateway lists for this server (1-65535; env OPENSRO_RETAIL_SHARD_ID)"),
-		shardName: flag.String("retail-shard-name", envStr("OPENSRO_RETAIL_SHARD_NAME", "OpenSRO"),
-			"the server name the retail gateway lists for this server: the boot value of the live setting server_name (round 936; 1-64 bytes; env OPENSRO_RETAIL_SHARD_NAME)"),
-		contentID: flag.Int("retail-content-id", envInt("OPENSRO_RETAIL_CONTENT_ID", defaultRetailContentID),
-			"the content id the original client must send (the first byte of its DIVISIONINFO.TXT; vSRO 1.188: 22; env OPENSRO_RETAIL_CONTENT_ID)"),
-		version: flag.Int("retail-version", envInt("OPENSRO_RETAIL_VERSION", defaultRetailVersion),
-			"the client version the retail gateway accepts (the number in the client's SV.T; vSRO 1.188: 1000; env OPENSRO_RETAIL_VERSION)"),
+				"(env TRUESRO_RETAIL_AGENT_PUBLIC_HOST). Empty: the agent address's own host, else 127.0.0.1"),
+		shardID: flag.Int("retail-shard-id", envInt("TRUESRO_RETAIL_SHARD_ID", defaultRetailShardID),
+			"the shard id the retail gateway lists for this server (1-65535; env TRUESRO_RETAIL_SHARD_ID)"),
+		shardName: flag.String("retail-shard-name", envStr("TRUESRO_RETAIL_SHARD_NAME", "TrueSRO"),
+			"the server name the retail gateway lists for this server: the boot value of the live setting server_name (round 936; 1-64 bytes; env TRUESRO_RETAIL_SHARD_NAME)"),
+		contentID: flag.Int("retail-content-id", envInt("TRUESRO_RETAIL_CONTENT_ID", defaultRetailContentID),
+			"the content id the original client must send (the first byte of its DIVISIONINFO.TXT; vSRO 1.188: 22; env TRUESRO_RETAIL_CONTENT_ID)"),
+		version: flag.Int("retail-version", envInt("TRUESRO_RETAIL_VERSION", defaultRetailVersion),
+			"the client version the retail gateway accepts (the number in the client's SV.T; vSRO 1.188: 1000; env TRUESRO_RETAIL_VERSION)"),
 	}
 }
 

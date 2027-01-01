@@ -64,7 +64,7 @@ changed; the coordinator applies the fixes.
 ### 4. REGRESSION: pickup rights ignore the item-share bit, now that parties without it exist
 - **Where:** `server/internal/session/grounditem.go:389-409` (`samePartyFunc`).
 - **Evidence:**
-  - The comment says "OpenSRO's parties share unconditionally ... so being in the same party is
+  - The comment says "TrueSRO's parties share unconditionally ... so being in the same party is
     enough". That stopped being true with this round: `0x7060` now forms parties with flags
     `0x00`/`0x01`.
   - The engine's rule is `GetPartyFlags() & 2` (`ground_items.md`; `gs:0x4ea200`).
@@ -80,7 +80,7 @@ changed; the coordinator applies the fixes.
     bonus);
   - `server/internal/session/nestkill.go:63-64` (`partyMembersNear`: nest arming).
 - **Evidence:**
-  - Both gate on "a party of two or more". The comments justify that with "every OpenSRO party
+  - Both gate on "a party of two or more". The comments justify that with "every TrueSRO party
     shares experience".
   - Since this round, a party can be exp free-for-all (bit 0 clear).
   - `party_rules.md` (READ): the gap bonus needs bit 0 (`0x410018`); "an exp free-for-all kill
@@ -139,7 +139,7 @@ changed; the coordinator applies the fixes.
 - **Where:** `server/internal/session/party.go:539-546` (`partyPosition`).
 - **Evidence:** when `entityFrame` fails, the record carries region 0 (bit 15 clear) and
   `int32(e.Pos.X)` etc., written as u16. Negative world coordinates wrap.
-- **Fix:** no OpenSRO zone hits this today. Either label the fallback OURS, or omit the position
+- **Fix:** no TrueSRO zone hits this today. Either label the fallback OURS, or omit the position
   bit (`MaskPosition`) for such a member.
 
 ### 10. MINOR: the sampler costs three store reads per member per second
@@ -252,7 +252,7 @@ port 25779: `-in-memory`, `-chargen-csv`, `-leveldata-csv`, the bots in `-gm-acc
 
 ## Test runs
 
-- `go test -count=1 -p 1 -timeout 60m ./...` in `server/` against local `opensro_test`: **EXIT 0**,
+- `go test -count=1 -p 1 -timeout 60m ./...` in `server/` against local `truesro_test`: **EXIT 0**,
   65 packages `ok`, no failures.
 - `go test -race -count=1 ./internal/party/`: `ok`, no race.
 - `go test -race -count=1 -p 1 -timeout 30m -run 'Party|Chat|Unique|Nest660|Friendly|Round666'

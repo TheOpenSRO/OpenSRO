@@ -90,7 +90,7 @@ pages". The original draws the bag inside the Magic POP window, with a tab per p
     text **UIIT_CTL_BELOINGING ("Page 1") for the first and UIIT_STT_INVENTORY_EXTENSION_TEB ("Page
     2") for every other** (`c:0x748918..0x748941` name those two keys only, so a third page reads
     "Page 2" too; the bag window's own third tab reads TEB2, "Page 3"). **OURS (round 845, the
-    user's request):** OpenSRO's tabs read the bag window's keys, Page 1 / Page 2 / Page 3, and
+    user's request):** TrueSRO's tabs read the bag window's keys, Page 1 / Page 2 / Page 3, and
     "Page N" past them (`GachaWindow.tab_text`); the pane's page cap is the bag window's
     (`HudPanels.BAG_MAX_PAGES`, set as `max_pages`), and more tabs than the original's 3 x 62 px fit
     share a 190 px strip evenly (`tab_rect`). The first is selected
@@ -182,12 +182,12 @@ pages". The original draws the bag inside the Magic POP window, with a tab per p
   snd_window_close, hidden, destroyed. The select window's close (`c:0x749d60`) destroys itself and
   runs the Ghacha window's close.
 
-## 4. OpenSRO (OURS where it differs)
+## 4. TrueSRO (OURS where it differs)
 
 - No 0x3040 is sent: the client re-lists its bag after 0xB118 and right after sending 0x7119 (the
   server handles a session's messages in order, so that list carries the exchange), and writes the
   UIIT_MSG_GACHA_EXCHANGE line for each coupon slot that now holds something else. No opcode of
-  OpenSRO's own is used.
+  TrueSRO's own is used.
 - The coupon's {prize, count} live in the bag instance's MagParams (the same per-item u64 list).
 - An exchanged prize gets a fresh instance; the [BIIV] free params of the flag rows are not applied
   (OPEN). Rental expiry (0x183d) is not modelled. A stack of more than one card is refused 5.
@@ -201,7 +201,7 @@ pages". The original draws the bag inside the Magic POP window, with a tab per p
   the DECO's prepare and win sheets, the five sounds, the close refused while busy. Gone from round
   838's OURS: the left click that registered a card, the 32-slot pane, the yellow tint on the chosen
   prize, the ga_effect_sucess_01/_02 alternation, the counts on the prizes, the silent window.
-- Still OURS: OpenSRO's server sends no 0x3040 for the card, so the cell's (and the bag's) flash is
+- Still OURS: TrueSRO's server sends no 0x3040 for the card, so the cell's (and the bag's) flash is
   played when the bag list that follows the result shows the card's slot turned coupon; PLAY stays
   disabled from the result until the status line is redrawn (what the original's button shows in
   between is OPEN); a card held from the pane is let go when the window closes (the original destroys

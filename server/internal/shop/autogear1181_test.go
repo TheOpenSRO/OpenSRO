@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
 )
 
 // Round 1181: a piece auto-equip gave sells for 1 gold, taxed or not, and is

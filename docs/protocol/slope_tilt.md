@@ -1,7 +1,7 @@
 # Slope tilt: who leans with the ground, and how (round 813)
 
 The original leans monsters and COS (pets, horses, transports) with the ground they stand on and keeps
-players, NPCs and guards upright; a rider sits on its mount's saddle, so it leans with the mount. OpenSRO:
+players, NPCs and guards upright; a rider sits on its mount's saddle, so it leans with the mount. TrueSRO:
 `client/scripts/world/slope_tilt.gd` (SlopeTilt), `NavGraph.ground_normal_at`,
 `NvmCollision.terrain_normal`, `NpcTableReader.parse_slope_tilt`, World3D's "slope tilt" section.
 
@@ -64,7 +64,7 @@ MEASURED (Media.pk2 characterdata, service rows, last definition of an id):
   object's matrix. **Never flipped.** MEASURED: 646 of the export's 78,483 object cells (28 meshes; 12
   of them wound downward on every cell, e.g. types 3176, 3188, 3227, 3228, 3241, 3242, 3247, 3248, all
   placed in field regions) give a downward normal, which turns a character standing on one over about
-  its front. OpenSRO does the same (OPEN: never seen in the original; whether anything stands there).
+  its front. TrueSRO does the same (OPEN: never seen in the original; whether anything stands there).
 
 ## The matrix (READ, `FUN_009c9400`)
 
@@ -82,7 +82,7 @@ quite orthogonal, and the original writes them as they are.
 - The die model keeps the lean: the dead state (0xa59cc0) saves the matrix, swaps the model
   (`FUN_009c4ec0`), and restores it.
 
-## OpenSRO
+## TrueSRO
 
 - `NpcTableReader.parse_slope_tilt` keeps column 80 by code for 1/2/1 and 1/2/3 rows, non-zero only.
 - A monster's or COS's body registers with its value at its build (`_slope_tilt_register`) and carries

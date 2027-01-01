@@ -21,10 +21,10 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/navmesh"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/objidx"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/pk2"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/worldmap"
+	"github.com/TrueSRO/TrueSRO/server/internal/navmesh"
+	"github.com/TrueSRO/TrueSRO/server/internal/objidx"
+	"github.com/TrueSRO/TrueSRO/server/internal/pk2"
+	"github.com/TrueSRO/TrueSRO/server/internal/worldmap"
 )
 
 type kind struct {

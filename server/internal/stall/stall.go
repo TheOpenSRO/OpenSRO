@@ -22,8 +22,8 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
 )
 
 // The stall's sizes, READ.
@@ -300,7 +300,7 @@ func (h *Hub) Close(owner int64) (Stall, bool) {
 func (h *Hub) NextSeq() uint64 { return h.seq.Add(1) }
 
 // Count is how many stalls stand now, open or being set up (round 858's
-// opensro_world_entities{kind="stall"}).
+// truesro_world_entities{kind="stall"}).
 func (h *Hub) Count() int {
 	if h == nil {
 		return 0

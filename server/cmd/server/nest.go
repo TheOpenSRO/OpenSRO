@@ -9,13 +9,13 @@ import (
 	"sort"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/metrics"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/nest"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/session"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/spawn"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/species"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/worldmap"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/metrics"
+	"github.com/TrueSRO/TrueSRO/server/internal/nest"
+	"github.com/TrueSRO/TrueSRO/server/internal/session"
+	"github.com/TrueSRO/TrueSRO/server/internal/spawn"
+	"github.com/TrueSRO/TrueSRO/server/internal/species"
+	"github.com/TrueSRO/TrueSRO/server/internal/worldmap"
 )
 
 // The monster world's nests (round 660). Every placement the server keeps --
@@ -40,7 +40,7 @@ import (
 // within a quarter second of its time. Round 656's loop checked once a second.
 const nestPassPeriod = 250 * time.Millisecond
 
-// loopNest is the nest pass's opensro_loop_* children (round 858).
+// loopNest is the nest pass's truesro_loop_* children (round 858).
 var loopNest = metrics.NewLoop("nest", nestPassPeriod)
 
 // nestSummaryPeriod is how often a large scheduler logs its counts. OURS.
@@ -602,7 +602,7 @@ func logFullMap(logger *slog.Logger, rep fullMapReport, withDB bool) {
 		}
 		logger.Info("full map: swapped spots place the npcpos species; the DB nest's species is not used", "swapped_to_top", top)
 	} else {
-		logger.Info("full map: no nest DB (-nest-db-dir / OPENSRO_NEST_DB_DIR) -- every npcpos row is a stand-in nest " +
+		logger.Info("full map: no nest DB (-nest-db-dir / TRUESRO_NEST_DB_DIR) -- every npcpos row is a stand-in nest " +
 			"of one monster, respawning 10 s after its death, with the stand-in behaviour (all aggressive, sight 100, " +
 			"give-up 400, roam 200; OURS), and no champions")
 	}

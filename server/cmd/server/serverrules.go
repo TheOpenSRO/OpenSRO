@@ -2,7 +2,7 @@ package main
 
 // Round 904: the server's rules -- rates, level minimums, per-action delays,
 // the logout countdown, the highest plus and the level cap -- as flags with
-// OPENSRO_* variables, filled into internal/settings once at startup. The
+// TRUESRO_* variables, filled into internal/settings once at startup. The
 // registry is what every rule reads while the server runs, so a later control
 // API changes them there without a restart. deploy/README.md, "Server rules",
 // lists them; every default is the behaviour before round 904 (the logout
@@ -15,8 +15,8 @@ import (
 	"os"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/rates"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
+	"github.com/TrueSRO/TrueSRO/server/internal/rates"
+	"github.com/TrueSRO/TrueSRO/server/internal/settings"
 )
 
 // ruleFlags are the flags defineRuleFlags registers.
@@ -33,20 +33,20 @@ type ruleFlags struct {
 
 // The rules' variables (beside rates.Env*).
 const (
-	envGlobalChatMinLevel  = "OPENSRO_GLOBAL_CHAT_MIN_LEVEL"
-	envExchangeMinLevel    = "OPENSRO_EXCHANGE_MIN_LEVEL"
-	envStallMinLevel       = "OPENSRO_STALL_MIN_LEVEL"
-	envPartyMatchMinLevel  = "OPENSRO_PARTY_MATCH_MIN_LEVEL"
-	envPartyCreateMinLevel = "OPENSRO_PARTY_CREATE_MIN_LEVEL"
-	envGlobalChatDelay     = "OPENSRO_GLOBAL_CHAT_DELAY_SECONDS"
-	envExchangeDelay       = "OPENSRO_EXCHANGE_DELAY_SECONDS"
-	envStallDelay          = "OPENSRO_STALL_DELAY_SECONDS"
-	envLogoutSeconds       = "OPENSRO_LOGOUT_SECONDS"
-	envLogoutTradeSeconds  = "OPENSRO_LOGOUT_TRADE_SECONDS"
-	envMaxPlus             = "OPENSRO_MAX_PLUS"
-	envLevelCap            = "OPENSRO_LEVEL_CAP"
-	envWelcomeText         = "OPENSRO_WELCOME_TEXT"
-	envWelcomeAs           = "OPENSRO_WELCOME_AS"
+	envGlobalChatMinLevel  = "TRUESRO_GLOBAL_CHAT_MIN_LEVEL"
+	envExchangeMinLevel    = "TRUESRO_EXCHANGE_MIN_LEVEL"
+	envStallMinLevel       = "TRUESRO_STALL_MIN_LEVEL"
+	envPartyMatchMinLevel  = "TRUESRO_PARTY_MATCH_MIN_LEVEL"
+	envPartyCreateMinLevel = "TRUESRO_PARTY_CREATE_MIN_LEVEL"
+	envGlobalChatDelay     = "TRUESRO_GLOBAL_CHAT_DELAY_SECONDS"
+	envExchangeDelay       = "TRUESRO_EXCHANGE_DELAY_SECONDS"
+	envStallDelay          = "TRUESRO_STALL_DELAY_SECONDS"
+	envLogoutSeconds       = "TRUESRO_LOGOUT_SECONDS"
+	envLogoutTradeSeconds  = "TRUESRO_LOGOUT_TRADE_SECONDS"
+	envMaxPlus             = "TRUESRO_MAX_PLUS"
+	envLevelCap            = "TRUESRO_LEVEL_CAP"
+	envWelcomeText         = "TRUESRO_WELCOME_TEXT"
+	envWelcomeAs           = "TRUESRO_WELCOME_AS"
 )
 
 // defineRuleFlags registers the rules' flags, each defaulting to its

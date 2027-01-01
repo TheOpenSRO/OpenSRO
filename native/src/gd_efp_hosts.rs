@@ -274,7 +274,7 @@ impl SrEfpHosts {
                 BatchIn { ghosts: b.ghosts.as_slice(), direct: b.direct.as_slice() }
             })
             .collect();
-        // The effects' thread setting (EfpSimNative.threads: OPENSRO_EFP_THREADS, Godot's pool, 4
+        // The effects' thread setting (EfpSimNative.threads: TRUESRO_EFP_THREADS, Godot's pool, 4
         // at most), never past the machine's (the re-review's R4).
         let threads = (threads.max(1) as usize).min(machine_threads());
         let (outs, t) = efp_hosts::step(&ins, bodies.as_slice(), &layouts, clock_ms, &rv, &cam, budget.max(0) as usize, threads);

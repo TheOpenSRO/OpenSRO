@@ -374,7 +374,7 @@ func _view_rect() -> Rect2:
 ## when its right edge would come within 4 px of the screen's; and a low one
 ## ends 7 px above the bottom. `box` is the whole box, frame included.
 ## (The style word +0x204 == 1 instead puts the window at the anchor's
-## top-left less 40 in y; no OpenSRO control sets it.)
+## top-left less 40 in y; no TrueSRO control sets it.)
 static func place(anchor: Rect2, box: Vector2, view: Rect2) -> Vector2:
 	var x := anchor.end.x
 	var y := minf(anchor.position.y, view.end.y - box.y - 7.0)

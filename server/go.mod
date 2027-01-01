@@ -1,4 +1,4 @@
-module github.com/TheOpenSRO/OpenSRO/server
+module github.com/TrueSRO/TrueSRO/server
 
 go 1.25.0
 

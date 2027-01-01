@@ -426,11 +426,11 @@ static func _inside(r: Rect2, p: Vector2) -> bool:
 func _has_point(point: Vector2) -> bool:
 	return _inside(Rect2(Vector2.ZERO, size), point)
 
-## OPENSRO_QA_FRAME_LOG set: each frame change is logged with the window's
+## TRUESRO_QA_FRAME_LOG set: each frame change is logged with the window's
 ## rect (the round-641 e2e's measurement). Off by default: hovering would
 ## otherwise write a line on every pass over a window.
 static func frame_log() -> bool:
-	return OS.get_environment("OPENSRO_QA_FRAME_LOG") != ""
+	return OS.get_environment("TRUESRO_QA_FRAME_LOG") != ""
 
 ## 0x7a9bd0(show).
 func set_frame_shown(show: bool) -> void:
@@ -953,7 +953,7 @@ func add_chat(type: int, name: String, message: String, sent: bool = false, colo
 ## all five lists (0x7aab40 for the four tab lists). Its line breaks start
 ## new rows (wrap).
 ##
-## OURS (the user, round 863): the words are OpenSRO's own, not the archive's
+## OURS (the user, round 863): the words are TrueSRO's own, not the archive's
 ## row -- a player's archive may carry anything there (a private server's
 ## website, as the test archive does), and the original's wording is not
 ## ours to ship. The shape, colour and placement are the original's: six
@@ -961,9 +961,9 @@ func add_chat(type: int, name: String, message: String, sent: bool = false, colo
 ## by a space.
 const STARTING_MSG_COLOR := 0xffdbc99b
 ## The last row names the server played on (the user's request):
-## NetClient.server_name, else "OpenSRO".
+## NetClient.server_name, else "TrueSRO".
 const STARTING_MSG := "chat.welcome"
-const STARTING_MSG_DEFAULT_SERVER := "OpenSRO"
+const STARTING_MSG_DEFAULT_SERVER := "TrueSRO"
 
 static func starting_message(server_name: String) -> String:
 	var shown := server_name.strip_edges()
@@ -1071,7 +1071,7 @@ func scroll_bar() -> ChatScroll:
 ## A channel mark with nothing after it is TYPE_INCOMPLETE (the length-1
 ## test at 0x7ad7dc). The mark is not sent as part of the text (INFERRED:
 ## 0x7ad904 copies the raw line when the split left the message empty;
-## whether retail's server strips it was not read -- OpenSRO's client does).
+## whether retail's server strips it was not read -- TrueSRO's client does).
 static func parse_line(text: String, gm: bool = false) -> Dictionary:
 	var out := {"type": TYPE_INCOMPLETE, "target": "", "message": ""}
 	if text == "":
@@ -1294,7 +1294,7 @@ func group_refusal(type: int) -> String:
 	return ""
 
 ## The refusal line for a result code (0x877340's switch; the guild and
-## academy ones are 0x7ad400's own client-side refusals, which OpenSRO's
+## academy ones are 0x7ad400's own client-side refusals, which TrueSRO's
 ## server answers -- see server/internal/session/chat.go).
 func refusal_text(code: int, target: String) -> String:
 	match code:

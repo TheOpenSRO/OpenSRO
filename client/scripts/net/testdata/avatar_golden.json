@@ -11,7 +11,7 @@
   "avatar_list": 69
  },
  "opcode_notes": {
-  "avatar_list_request": "OURS: OpenSRO has no 0x3013; the client asks for its avatar inventory as it asks for the bag and the worn list.",
+  "avatar_list_request": "OURS: TrueSRO has no 0x3013; the client asks for its avatar inventory as it asks for the bag and the worn list.",
   "avatar_list": "OURS carrier; its payload is exactly 0x3013's avatar section (READ c:0x9d9c39, s:0x4ba720 mode 1)."
  },
  "move_requests": [

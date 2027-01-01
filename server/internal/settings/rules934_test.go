@@ -110,16 +110,16 @@ func TestRules934Canonical(t *testing.T) {
 	}
 }
 
-// The shape is refused before the values: an unknown key, a scope OpenSRO
+// The shape is refused before the values: an unknown key, a scope TrueSRO
 // does not have (with its reason), a wrong type, null.
 func TestRules934ParseRefuses(t *testing.T) {
 	for raw, want := range map[string]string{
 		`{"id":"x"}`: "want an array of rules",
 		`null`:       "want an array of rules",
 		`[1]`:        "rule 0: want an object",
-		`[{"id":"x","what":{"actions":["pk"]},"where":{"fortress_war":true}}]`: `"fortress_war": OpenSRO has no fortress war`,
-		`[{"id":"x","what":{"actions":["pk"]},"where":{"arena":true}}]`:        `"arena": OpenSRO has no battle arena`,
-		`[{"id":"x","what":{"actions":["pk"]},"where":{"CTF":true}}]`:          `"CTF": OpenSRO has no capture the flag`,
+		`[{"id":"x","what":{"actions":["pk"]},"where":{"fortress_war":true}}]`: `"fortress_war": TrueSRO has no fortress war`,
+		`[{"id":"x","what":{"actions":["pk"]},"where":{"arena":true}}]`:        `"arena": TrueSRO has no battle arena`,
+		`[{"id":"x","what":{"actions":["pk"]},"where":{"CTF":true}}]`:          `"CTF": TrueSRO has no capture the flag`,
 		`[{"id":"x","what":{"actions":["pk"]},"where":{"region":[1]}}]`:        `rule 0 where: unknown key "region"`,
 		`[{"id":"x","what":{"actions":["pk"],"jobs":["thief"]}}]`:              `rule 0 what: unknown key "jobs"`,
 		`[{"id":"x","how":"refuse","what":{"actions":["pk"]}}]`:                `rule 0: unknown key "how"`,

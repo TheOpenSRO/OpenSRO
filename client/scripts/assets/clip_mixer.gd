@@ -43,7 +43,7 @@ class_name ClipMixer
 ## - The clock steps whole milliseconds (`round(speed x dt + carry)`); this
 ##   class keeps the fraction instead -- the same time, without the rounding.
 ##
-## OURS: a held one-shot (`hold`, the die clip: OpenSRO holds its last frame
+## OURS: a held one-shot (`hold`, the die clip: TrueSRO holds its last frame
 ## where the client fades it into the death loop) and a repeating one-shot
 ## (`repeat`, a decoration's WAIT hold) are this client's own states, played
 ## here as one-shots that never fade.

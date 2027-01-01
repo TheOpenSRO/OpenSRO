@@ -18,26 +18,26 @@ Then rerun `python3 gen_fixtures.py`, which also rewrites the table below.
 ## Ids (OURS, round 710)
 
 - **JID.** A member's id in every party message is its JID: vtable slot 2 `GetJID` in
-  retail. **OpenSRO's JID is the low 32 bits of the character id**,
+  retail. **TrueSRO's JID is the low 32 bits of the character id**,
   `party.JIDOf(characterID) = uint32(characterID)`.
-- **The world id a client selects a player by** is the same u32. OpenSRO already puts
+- **The world id a client selects a player by** is the same u32. TrueSRO already puts
   it on the wire for players: the retail `0x30BF` state change carries
   `uint32(CharacterID)` as the object id (`server/internal/session/motion.go`).
 - **Party targets.** The `0x7060`/`0x7062` target and the `0x3080` inviter are that
   same u32.
-- **Mapping a party JID to a spawned player.** OpenSRO still spawns players with its
+- **Mapping a party JID to a spawned player.** TrueSRO still spawns players with its
   own `OpEntityEntered` (0x0023), which carries a 64-bit `CharacterID`. A client finds
   the player for a party JID (or an inviter id) as the spawned player whose
   `CharacterID & 0xffffffff == JID`. That is the same as `CharacterID == JID` for every
   character id the database hands out (positive, below 2^31).
-- **Not unique across kinds.** OpenSRO's monster ids (`combat.Hub`, counting from 1)
+- **Not unique across kinds.** TrueSRO's monster ids (`combat.Hub`, counting from 1)
   and ground-item ids overlap the character ids. The server therefore resolves a
   `0x7060`/`0x7062` target **among players only**. The client must send a player's id:
   the selected character itself, or the owner of a selected pet, as retail's sender
   substitutes. NPC uids start at `0x7f000000` (`npcspawn.UIDBase`), above every
   character id.
 - **World id in the member record** (bit `0x20`'s last u32; retail vtable slot 5
-  `GetWorldID`). OpenSRO sends **1** for the one field world (OURS).
+  `GetWorldID`). TrueSRO sends **1** for the one field world (OURS).
   `_RefGame_World`'s first row, `INS_DEFAULT`, is id 1 in the user's shard export
   (EXTERNAL).
 

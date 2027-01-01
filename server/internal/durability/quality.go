@@ -12,7 +12,7 @@ import "math"
 //
 // plus is the item's effective plus, FUN_008ba570 + FUN_008ba4d0: the byte
 // at +0x8c (the record's OptLevel, the advanced elixir already added on by
-// c:0x8bb070) and the byte at +0x70 (whose writer is OPEN; OpenSRO sends 0).
+// c:0x8bb070) and the byte at +0x70 (whose writer is OPEN; TrueSRO sends 0).
 // The stat builder adds the +0x70 byte only when ref +0x1d4 is non-zero
 // (0x8bd99b); the line builder always adds it.
 

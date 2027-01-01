@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/bus"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/registry"
+	"github.com/TrueSRO/TrueSRO/server/internal/bus"
+	"github.com/TrueSRO/TrueSRO/server/internal/registry"
 )
 
 func waitFor(t *testing.T, what string, ok func() bool) {

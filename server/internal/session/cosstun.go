@@ -3,9 +3,9 @@ package session
 import (
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/cos"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/statuseffect"
+	"github.com/TrueSRO/TrueSRO/server/internal/cos"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/statuseffect"
 )
 
 // READ Combat_ApplyStatusEffects (0x5906c0) rejects vehicles (slot 0x34).

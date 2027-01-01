@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/session"
+	"github.com/TrueSRO/TrueSRO/server/internal/session"
 )
 
 // Round 897 (QA aids, open-world PvP; docs/protocol/pvp.md 10): a bot puts

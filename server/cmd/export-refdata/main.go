@@ -48,17 +48,17 @@ import (
 	"strings"
 	"unicode/utf16"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/assetfs"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/npcshop"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/npcspawn"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/safezone"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/skillparam"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/spawn"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/specialty"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/species"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/statuseffect"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/teleport"
+	"github.com/TrueSRO/TrueSRO/server/internal/assetfs"
+	"github.com/TrueSRO/TrueSRO/server/internal/npcshop"
+	"github.com/TrueSRO/TrueSRO/server/internal/npcspawn"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/safezone"
+	"github.com/TrueSRO/TrueSRO/server/internal/skillparam"
+	"github.com/TrueSRO/TrueSRO/server/internal/spawn"
+	"github.com/TrueSRO/TrueSRO/server/internal/specialty"
+	"github.com/TrueSRO/TrueSRO/server/internal/species"
+	"github.com/TrueSRO/TrueSRO/server/internal/statuseffect"
+	"github.com/TrueSRO/TrueSRO/server/internal/teleport"
 )
 
 // Field indices into a tab-split itemdata row (0-indexed; field 0 is the
@@ -240,7 +240,7 @@ const (
 	// 105/107/109/111 across all 1,568 weapon rows. Four constants, four
 	// column floors.
 	//
-	// OpenSRO models no per-instance variance and no plus level, so it takes
+	// TrueSRO models no per-instance variance and no plus level, so it takes
 	// the low end, which is also the end the innate defaults correspond to.
 	fReinforcePhysMin = 105 // and 107 for max
 	fReinforcePhysMax = 107
@@ -1031,7 +1031,7 @@ func itemRecord(cols []string) ([]string, bool) {
 		cooltimeGroup, cooltimeMs,
 		// 66-67: body armour's parry pair, itemdata columns 68/69. The engine
 		// reads it as ParamKeeper param 9 ('era'), the defender's half of the
-		// damage centre. OpenSRO models neither per-instance variance nor plus
+		// damage centre. TrueSRO models neither per-instance variance nor plus
 		// level, so the lo end is the value that applies -- the same rule the
 		// attack and reinforce pairs follow.
 		num(fParryRatio),     // 66 ParryRatioMin (body armour only)
@@ -1850,7 +1850,7 @@ func sitGate(cols []string) string {
 // SelfHealHP/SelfHealMP columns: skillparam.SelfHealAmounts over the row's
 // action kind (skActionKind), Target_Required (skTargetRequired) and Param
 // block. Anything it cannot read answers ("0", "0"), which is also what an
-// export predating the columns loads -- no heal, the behaviour OpenSRO had.
+// export predating the columns loads -- no heal, the behaviour TrueSRO had.
 func selfHeal(cols []string) (hp, mp string) {
 	words, ok := paramWords(cols)
 	if !ok {
@@ -2208,7 +2208,7 @@ func floorBlow(cols []string) string {
 // This is WIDER than noCombatParam and contains it: 2,482 real rows carry
 // neither, of which 1,813 also carry none of the 33 and return earlier still.
 // Both columns are exported because the distinction is real -- no blow at all
-// versus a blow of zero -- even though OpenSRO models both as no damage today.
+// versus a blow of zero -- even though TrueSRO models both as no damage today.
 //
 // Positive sense is safe here for the same reason the other column's negative
 // sense is: an export predating this one loads false, which means "this skill's
@@ -2429,7 +2429,7 @@ func exportNpcPos(out string) {
 // the client's Client_LoadAllRefData, 0x844cd0) and its service handling is
 // not read, so its column 0 is not filtered. Every column was checked against
 // the retail rows on the render box (round 575,
-// docs/protocol/teleport_network.md "The columns OpenSRO reads").
+// docs/protocol/teleport_network.md "The columns TrueSRO reads").
 const (
 	// teleportdata.txt, 14 fields: GlobalDataManager::RefParse_teleportdata
 	// (client 0x976840) reads id, codename, associated object, zone name,

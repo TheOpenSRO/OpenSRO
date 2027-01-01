@@ -100,7 +100,7 @@ Data.pk2 (`Prim\Snd\Player\`).
   colours are the D3DLIGHT9's own (`CObjRendererVS::vslot_025`: `+4`
   diffuse, `+0x24` ambient).
 - c14 is the point light of a dungeon's actors (dungeon.md, "Block lights");
-  its ambient, c13, is not touched by the pulse (READ). OpenSRO multiplies
+  its ambient, c13, is not touched by the pulse (READ). TrueSRO multiplies
   both by the pulse colour since round 1044, the ambient by choice (OURS).
 - The end (`CIDecoSkill::FUN_00a53dd0`): vtable `+0x4c`,
   `CObjRendererVS::FUN_00c258b0`, clears `+0x1ec`; the next draw is the
@@ -158,7 +158,7 @@ starts from the manager's current colour (`FUN_00a42280` copies it as the
 base). Every finished fade with a non-zero alpha goes back to alpha 0, so the
 alpha starts at 0; the starting RGB is whatever the last fade left, and the
 constructor's first colour (`_DAT_00de523c`) was not read, so it is OPEN.
-OpenSRO draws white throughout.
+TrueSRO draws white throughout.
 
 ## The mechanics (READ, server)
 
@@ -168,14 +168,14 @@ OpenSRO draws white throughout.
 - Duration: 60 s plus param 195 (`berserk.Duration`).
 - **Death does not end it (READ, round 651's review):** `GObjPC_OnDeath`
   (`0x4e6980`) and `SetLifeState` (`0x4a9c80`) call no SetBodyMode; the end
-  comes with the revive (`GObjPC::Revive`, body mode 2), as OpenSRO does.
+  comes with the revive (`GObjPC::Revive`, body mode 2), as TrueSRO does.
 - **A teleport ends it (INFERRED):** no SetBodyMode caller sits in
   `GObjPC::HandleTeleportUse` (`0x513590`); the world-entry setter
   `CGObjPC::vslot_391` (`0x4df9e0`, body mode 2 or 4) is the one that
   replaces mode 1, and a teleport reaching it is the re-entry chain
   character-data save -> `CMainProcess::CharDataSavingCompleted` -> 0x34b5 ->
   the client's 0x34b6 (`FUN_0086e100`) -> the entry handed off and rebuilt,
-  whose link from the teleport handler is still not traced. OpenSRO ends a
+  whose link from the teleport handler is still not traced. TrueSRO ends a
   running berserk on a zone change (`endBerserk`) and the mover's client drops
   its own look silently on that arrival -- no DEACT burst or sound, since the
   original meets it with a rebuilt object (`BerserkLook.end(host, true)`).
@@ -194,7 +194,7 @@ OpenSRO draws white throughout.
   SPDU 200. Level 0 has no absorption. Levels 1 through 6 absorb 10, 15,
   20, 25, 30 and 35 percent respectively. Levels 7 through 255 use 15
   percent in this server's extended title table. These last rows are
-  specific to this dataset. OpenSRO sends the resulting foot speeds on
+  specific to this dataset. TrueSRO sends the resulting foot speeds on
   0x30D0 and in newly visible players' records. A mount keeps its own gait.
 
 ### Combined Berserk
@@ -214,16 +214,16 @@ The linked effect uses the archive's start burst and seven persistent
 effects with a rose-to-white pulse. Leaving the link restores blue
 without restarting the five-orb display.
 
-OURS. OpenSRO rechecks active players every 200 ms. A newly visible
+OURS. TrueSRO rechecks active players every 200 ms. A newly visible
 linked player gets a mode update after spawn because the spawn has
 no separate link byte.
 
-## OpenSRO (round 651)
+## TrueSRO (round 651)
 
 - Server: `sendBodyModesInView` (session/combat.go) sends an arrival -- world
   entry (`handleEnterWorld`) and zone change (`warpTo`) -- a 0x30BF kind 4
   value 1 for each character in its zone that is berserk, under that
-  character's berserk turn. OURS: the carrier (OpenSRO's spawn is not
+  character's berserk turn. OURS: the carrier (TrueSRO's spawn is not
   retail's state block).
 - Client: `effects/berserk_look.gd` (BerserkLook) draws all of the above on
   any body whose body mode is 1; `World3D._berserk_apply`; NetClient keeps

@@ -13,13 +13,13 @@ func _check(cond: bool, msg: String) -> void:
 		_failures += 1
 
 func _init() -> void:
-	_check(GameFolder.for_executable("/home/p/opensro-linux/OpenSRO.x86_64", "Linux") == "/home/p/opensro-linux", "Linux: the executable's folder")
-	_check(GameFolder.for_executable("C:/Games/OpenSRO/OpenSRO.exe", "Windows") == "C:/Games/OpenSRO", "Windows: the executable's folder")
-	_check(GameFolder.for_executable("/Users/p/Games/opensro-macos/OpenSRO.app/Contents/MacOS/OpenSRO", "macOS") == "/Users/p/Games/opensro-macos", "macOS: the folder that holds the .app")
-	_check(GameFolder.for_executable("/Applications/OpenSRO.app/Contents/MacOS/OpenSRO", "macOS") == "/Applications", "macOS: an app in /Applications")
-	_check(GameFolder.for_executable("/Users/p/bin/OpenSRO", "macOS") == "/Users/p/bin", "macOS: a bare binary is taken as on the other systems")
-	_check(GameFolder.for_executable("/Users/p/x/Contents/MacOS/OpenSRO", "macOS") == "/Users/p/x/Contents/MacOS", "macOS: Contents/MacOS outside a .app is not a bundle")
-	_check(GameFolder.for_executable("/home/p/OpenSRO.app/Contents/MacOS/OpenSRO", "Linux") == "/home/p/OpenSRO.app/Contents/MacOS", "the bundle rule is macOS's alone")
+	_check(GameFolder.for_executable("/home/p/truesro-linux/TrueSRO.x86_64", "Linux") == "/home/p/truesro-linux", "Linux: the executable's folder")
+	_check(GameFolder.for_executable("C:/Games/TrueSRO/TrueSRO.exe", "Windows") == "C:/Games/TrueSRO", "Windows: the executable's folder")
+	_check(GameFolder.for_executable("/Users/p/Games/truesro-macos/TrueSRO.app/Contents/MacOS/TrueSRO", "macOS") == "/Users/p/Games/truesro-macos", "macOS: the folder that holds the .app")
+	_check(GameFolder.for_executable("/Applications/TrueSRO.app/Contents/MacOS/TrueSRO", "macOS") == "/Applications", "macOS: an app in /Applications")
+	_check(GameFolder.for_executable("/Users/p/bin/TrueSRO", "macOS") == "/Users/p/bin", "macOS: a bare binary is taken as on the other systems")
+	_check(GameFolder.for_executable("/Users/p/x/Contents/MacOS/TrueSRO", "macOS") == "/Users/p/x/Contents/MacOS", "macOS: Contents/MacOS outside a .app is not a bundle")
+	_check(GameFolder.for_executable("/home/p/TrueSRO.app/Contents/MacOS/TrueSRO", "Linux") == "/home/p/TrueSRO.app/Contents/MacOS", "the bundle rule is macOS's alone")
 	_check(GameFolder.dir() == GameFolder.for_executable(OS.get_executable_path(), OS.get_name()), "dir() is the rule applied to this run")
 	if _failures == 0:
 		print("ALL PASS")

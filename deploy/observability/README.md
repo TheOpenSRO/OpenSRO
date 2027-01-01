@@ -10,7 +10,7 @@ Grafana. OURS throughout: the original game has nothing of the kind.
 | Proxmox `192.168.10.100`, **CT 111 `monitoring`**, `192.168.10.86` | this directory's Docker Compose stack, in `/opt/opensro-observability` | |
 | | Prometheus v3.5.0: metrics, 90 days; remote-write receiver on (`/api/v1/write`); alert rules from `prometheus/rules/*.yml` | `9090` |
 | | Loki 3.5.3: logs, 30 days (`loki/config.yaml`) | `3100` |
-| | Grafana 12.1.1: datasources `Prometheus` (uid `prometheus`) and `Loki` (uid `loki`), dashboards from `grafana/dashboards/*.json` in the folder **OpenSRO**; admin password in `.env` (not committed) | `3000` |
+| | Grafana 12.1.1: datasources `Prometheus` (uid `prometheus`) and `Loki` (uid `loki`), dashboards from `grafana/dashboards/*.json` in the folder **TrueSRO**; admin password in `.env` (not committed) | `3000` |
 | prod Mac mini `192.168.10.146` | the game server: Prometheus `/metrics` on **`127.0.0.1:9469`** (`-metrics-addr`), its log in `~/opensro/logs/` | `9469` (loopback) |
 | | Grafana Alloy (Homebrew): tails the server's log into Loki and scrapes `127.0.0.1:9469/metrics` every 15 s, remote-writing to Prometheus | |
 
@@ -24,10 +24,10 @@ Grafana).
 
 Alloy must label both streams the way the dashboards and rules select them:
 
-- metrics: `job="opensro-server"`, `instance="prod"` (every rule and panel filters on
-  `job="opensro-server"`; the server dashboard's *Instance* variable lists the `instance` values);
-- logs: the same `job="opensro-server"`, `instance="prod"` stream labels (the logs dashboard's
-  *Stream* box defaults to `{job="opensro-server"}`). The lines are slog's text format, logfmt
+- metrics: `job="truesro-server"`, `instance="prod"` (every rule and panel filters on
+  `job="truesro-server"`; the server dashboard's *Instance* variable lists the `instance` values);
+- logs: the same `job="truesro-server"`, `instance="prod"` stream labels (the logs dashboard's
+  *Stream* box defaults to `{job="truesro-server"}`). The lines are slog's text format, logfmt
   (`time=... level=INFO msg="..." key=value ...`); the dashboards parse them at query time
   (`| logfmt`), so Alloy needs no parsing stage. Keep `level` out of the stream labels or add
   it as one; both work.
@@ -35,19 +35,19 @@ Alloy must label both streams the way the dashboards and rules select them:
 The shape (a sketch; the file on the Mac is the source of truth):
 
 ```alloy
-prometheus.scrape "opensro" {
-  targets         = [{"__address__" = "127.0.0.1:9469", "job" = "opensro-server", "instance" = "prod"}]
+prometheus.scrape "truesro" {
+  targets         = [{"__address__" = "127.0.0.1:9469", "job" = "truesro-server", "instance" = "prod"}]
   scrape_interval = "15s"
   forward_to      = [prometheus.remote_write.monitoring.receiver]
 }
 prometheus.remote_write "monitoring" {
   endpoint { url = "http://192.168.10.86:9090/api/v1/write" }
 }
-local.file_match "opensro" {
-  path_targets = [{"__path__" = "/Users/gaigelama/opensro/logs/opensro.log", "job" = "opensro-server", "instance" = "prod"}]
+local.file_match "truesro" {
+  path_targets = [{"__path__" = "/Users/gaigelama/opensro/logs/truesro.log", "job" = "truesro-server", "instance" = "prod"}]
 }
-loki.source.file "opensro" {
-  targets    = local.file_match.opensro.targets
+loki.source.file "truesro" {
+  targets    = local.file_match.truesro.targets
   forward_to = [loki.write.monitoring.receiver]
 }
 loki.write "monitoring" {
@@ -62,11 +62,11 @@ the renamed file is read to its end and the new one from its start.
 
 ### Metrics (`-metrics-addr`, on by default)
 
-`-metrics-addr ADDR` (env `OPENSRO_METRICS_ADDR`, default `127.0.0.1:9469`; empty turns it off)
+`-metrics-addr ADDR` (env `TRUESRO_METRICS_ADDR`, default `127.0.0.1:9469`; empty turns it off)
 serves `/metrics` (`internal/metrics`). A listen error on an address the operator named stops the boot; the default address already taken (a second server on the host) only logs a warning and runs without metrics. Bind it to loopback: the
 game port is the only one meant for the internet (the server warns otherwise).
 
-The families, all prefixed `opensro_` unless named otherwise. No label carries a player, a
+The families, all prefixed `truesro_` unless named otherwise. No label carries a player, a
 character or an account; every label takes its values from a fixed set.
 
 | Family | Type | Labels | Where it is counted |
@@ -131,9 +131,9 @@ The format stays slog's text (logfmt). Keys are consistent: `character` is a cha
 `exchange: ...`. No password, PIN or DSN is logged.
 
 Every packet's `packet received` line is DEBUG since round 858 (it was INFO and is most of the
-847 MB prod log); `-log-level debug` (env `OPENSRO_LOG_LEVEL`) brings it back.
+847 MB prod log); `-log-level debug` (env `TRUESRO_LOG_LEVEL`) brings it back.
 
-**Rotation: the server rotates its own file.** `-log-file PATH` (env `OPENSRO_LOG_FILE`) writes the
+**Rotation: the server rotates its own file.** `-log-file PATH` (env `TRUESRO_LOG_FILE`) writes the
 log there instead of stdout; past `-log-max-size-mb` (default 100) it is renamed `PATH.1`, older
 ones shift up to `-log-max-files` (default 10) and are gzipped (`-log-compress`, default on), and
 a new file is opened. A file already past the limit at boot is rotated at once. Why this and not
@@ -148,8 +148,8 @@ launchd and now carry only what bypasses the logger: a crash's Go stack.
 In `~/opensro/run.sh`, with the other exports:
 
 ```
-export OPENSRO_LOG_FILE=$HOME/opensro/logs/opensro.log   # the server's own rotating log (Alloy tails this)
-# OPENSRO_METRICS_ADDR is 127.0.0.1:9469 by default; nothing to set
+export TRUESRO_LOG_FILE=$HOME/opensro/logs/truesro.log   # the server's own rotating log (Alloy tails this)
+# TRUESRO_METRICS_ADDR is 127.0.0.1:9469 by default; nothing to set
 ```
 
 The launch agent's `StandardOutPath`/`StandardErrorPath` (`server.log`) keep only crash stacks
@@ -159,19 +159,19 @@ from then on. Archive the old 847 MB file during the deploy's restart:
 launchctl kill TERM gui/$(id -u)/com.opensro.server      # or bootout; launchd restarts it with KeepAlive
 mv ~/opensro/logs/server.log ~/opensro/logs/server.log.pre858 && gzip ~/opensro/logs/server.log.pre858
 launchctl kickstart -k gui/$(id -u)/com.opensro.server
-curl -s 127.0.0.1:9469/metrics | grep opensro_build_info
-tail -f ~/opensro/logs/opensro.log
+curl -s 127.0.0.1:9469/metrics | grep truesro_build_info
+tail -f ~/opensro/logs/truesro.log
 ```
 
 Stamp the version when building: `go build -ldflags "-X main.version=v0.1.623" ./cmd/server`.
 
 ## Dashboards and alert rules
 
-- **OpenSRO server** (`grafana/dashboards/opensro-server.json`, uid `opensro-server`): health
+- **TrueSRO server** (`grafana/dashboards/truesro-server.json`, uid `truesro-server`): health
   tiles (up, version, uptime, players, errors, panics, DB errors, worst loop p99, overruns,
   stalest loop, scheduler latency, mover lock hold), players and sessions, gateway, game loops,
   world, combat, economy, database, Go runtime. Restarts are annotated.
-- **OpenSRO logs** (`grafana/dashboards/opensro-logs.json`, uid `opensro-logs`): lines by level,
+- **TrueSRO logs** (`grafana/dashboards/truesro-logs.json`, uid `opensro-logs`): lines by level,
   ERROR/WARN by message, the live log filtered by character, account, zone, level and a search,
   and logins, warps, GM commands and the economy's lines.
 
@@ -179,7 +179,7 @@ The JSON is generated: edit `grafana/gen_dashboards.py` and run it, then redeplo
 the directory on its own (provisioning, `allowUiUpdates`: a change made in the UI is lost on the
 next reload unless it is copied back into the generator).
 
-`prometheus/rules/opensro.yml` (rules only; no Alertmanager yet -- firing alerts show in
+`prometheus/rules/truesro.yml` (rules only; no Alertmanager yet -- firing alerts show in
 Prometheus's `/alerts` and in Grafana under Alerting > Alert rules): server down, restarted, tick
 overrun, a loop that stopped ticking, slow ticks, ERROR log rate, handler errors, recovered
 panics, DB errors, slow DB, a saturated pool, send stalls, scheduler latency. Check them with

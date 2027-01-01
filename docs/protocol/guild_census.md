@@ -1,6 +1,6 @@
 # Guild census (round 844)
 
-Every guild opcode, guild window and guild-manager NPC line the original has, and what OpenSRO
+Every guild opcode, guild window and guild-manager NPC line the original has, and what TrueSRO
 has of each. It is the round's checklist: the coordinator reads it to see that nothing was missed.
 
 **Sources.** `sro_client.exe` (c:) and `SR_GameServer.exe` (s:) on the render box. The
@@ -8,7 +8,7 @@ decompiled dumps are `/var/tmp/decomp_client` and `/var/tmp/decomp_server`. The 
 Media.pk2's `res_ui\guild*.2dt` and `resinfo\ifguild*.txt` / `ginterface.txt`.
 
 **Labels.** READ means taken from the binary or the archive. INFERRED means reasoned from what was
-read. OURS means OpenSRO's own choice. OPEN means not settled.
+read. OURS means TrueSRO's own choice. OPEN means not settled.
 
 **Status.**
 - built: as the original.
@@ -185,7 +185,7 @@ The community view 177 (friends, blocking, letters) is built (595, 834). Letters
 | | READ | status |
 |---|---|---|
 | earned | a member's skill points 1:1, in batches of 10 (round 272) | built (525) |
-| donated | SP -> GP, 0x7258. The rate is OPEN; OpenSRO uses 1:1, INFERRED | **built** (G) |
+| donated | SP -> GP, 0x7258. The rate is OPEN; TrueSRO uses 1:1, INFERRED | **built** (G) |
 | level-up | 5400 / 50400 / 135000 / 378000 GP plus 3M / 9M / 15M / 21M gold | built (528), the NPC window (G) |
 | guild store goods | PaymentDevice 8 prices, the master only | **built** (G, part 2); logged as GP history kind 6 |
 | soldier abilities | 10,000 GP reset / 50,000 GP buy, plus 500,000 gold | out of scope (fortress war) |
@@ -206,8 +206,8 @@ There is no fortress tab in the guild window: its three tabs are info, relations
 
 - **Who is on the master-release vote's list.** The procedure keeps offline members
   whose last logout was 7 days ago or less, but the client's `UIIT_MSG_MRELEASEERR_NOTVOTING`
-  says three days. OpenSRO follows the procedure; which value retail ran is OPEN.
-- **The SP:GP donation rate** is the ShardManager's. OpenSRO uses 1:1 (INFERRED).
+  says three days. TrueSRO follows the procedure; which value retail ran is OPEN.
+- **The SP:GP donation rate** is the ShardManager's. TrueSRO uses 1:1 (INFERRED).
 - **The notice filter's configured word list** (s:0x7312f0 beyond the two quotes): not read.
 - **The recall's 30 s gauge**: the server moves the member after 0.1 s. The gauge is INFERRED to
   be cosmetic.

@@ -7,9 +7,9 @@ import (
 	"log/slog"
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/account"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
+	"github.com/TrueSRO/TrueSRO/server/internal/account"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/settings"
 )
 
 func TestNewPlayerFlags(t *testing.T) {
@@ -57,7 +57,7 @@ func TestNewPlayerFlags(t *testing.T) {
 	if s := start("-new-account-silk=-4"); s.NewPlayerGifts || s.NewAccountSilk != 0 {
 		t.Errorf("a bad amount: %+v", s)
 	}
-	t.Setenv("OPENSRO_NEW_ACCOUNT_SILK", "30")
+	t.Setenv("TRUESRO_NEW_ACCOUNT_SILK", "30")
 	if s := start(); !s.NewPlayerGifts || silkNow() != 30 {
 		t.Errorf("by the environment: %+v", s)
 	}

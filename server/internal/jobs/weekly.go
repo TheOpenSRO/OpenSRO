@@ -11,7 +11,7 @@ const RankingSize = 50
 
 // Weekly is _UpdateTriangleJobWeekly (READ, the shard's procedure; who runs it
 // in retail is not the GameServer -- no reference in it -- so INFERRED a SQL
-// Agent job; OpenSRO runs it on its own clock, cmd/server's -job-week).
+// Agent job; TrueSRO runs it on its own clock, cmd/server's -job-week).
 // In order:
 //
 //  1. Each reward pool (2 robbers, 3 hunters) is shared out by contribution:

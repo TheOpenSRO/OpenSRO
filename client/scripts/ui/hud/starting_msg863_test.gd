@@ -4,7 +4,7 @@ extends SceneTree
 ## its text to the chat window as a type-0xff line in 0xffdbc99b (0x78cf1d ->
 ## 0x777c60 -> 0x7aca30): every list, that colour; its line breaks start new
 ## rows at the left edge, and only a row too long for the list wraps with the
-## hanging indent. The words are OpenSRO's own (OURS): the archive's row is
+## hanging indent. The words are TrueSRO's own (OURS): the archive's row is
 ## not used, whatever it says. No archive is read: the layout is a fixture.
 
 const CHAT_PATH := "res://scripts/ui/hud/hud_chat.gd"
@@ -78,7 +78,7 @@ func _run() -> void:
 		print("rows: %s" % [texts])
 		_check(texts.has(" across the wide open Silk Road."), "a break starts a new row, its own leading space kept, no hanging indent")
 		_check(texts.has("Grow into a true adventurer"), "a row after a break starts at the left edge")
-		_check(texts.has(" Have a great time in OpenSRO."), "the last row: no server name -> OpenSRO")
+		_check(texts.has(" Have a great time in TrueSRO."), "the last row: no server name -> TrueSRO")
 		chat.call("add_starting_message", "Jangan Test")
 		var rows2: Array = chat.call("list_lines", 0)
 		var last2 := String(rows2[rows2.size() - 1]["text"]) if rows2[rows2.size() - 1] is Dictionary else String(rows2[rows2.size() - 1])

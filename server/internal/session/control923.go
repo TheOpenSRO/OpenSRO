@@ -9,8 +9,8 @@ package session
 import (
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/control"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/control"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // ControlLive is control.Reads.Live over this process's worlds (the default

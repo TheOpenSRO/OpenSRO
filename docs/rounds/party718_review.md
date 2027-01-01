@@ -30,7 +30,7 @@ Both are in the window the user reported. Everything else is labels, or latent a
   - The registration's `+0x10` is its Name column (party_gui.md, the `CPartyRegData` table:
     "Name | +0x10 wstring").
   - So the original **copies the new leader's name into the registration and redraws its row**.
-    OpenSRO keeps the old leader's name on the pinned row until a later page replaces it. The
+    TrueSRO keeps the old leader's name on the pinned row until a later page replaces it. The
     server already moves the entry to the new leader (`server/internal/party/match.go:11`).
 - **Fix:**
   1. Add an `EVENT_LEADER` branch: if `registration != null`, set `registration.leader_name` to

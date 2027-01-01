@@ -15,16 +15,16 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/account"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/cos"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/guild"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/jobs"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/magicopt"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/worldmap"
+	"github.com/TrueSRO/TrueSRO/server/internal/account"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/cos"
+	"github.com/TrueSRO/TrueSRO/server/internal/equipment"
+	"github.com/TrueSRO/TrueSRO/server/internal/guild"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/jobs"
+	"github.com/TrueSRO/TrueSRO/server/internal/magicopt"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/worldmap"
 )
 
 // Paging limits (OURS).
@@ -335,7 +335,7 @@ func (v *itemView) worn(e equipment.Equipped) SlotJSON {
 }
 
 // isCOSSummoner reports a pet's summon item (cos.IsPetItem): its
-// instance's Data word -- OpenSRO's Durability -- is the COS record's id
+// instance's Data word -- TrueSRO's Durability -- is the COS record's id
 // once summoned.
 func isCOSSummoner(it *refdata.Item) bool {
 	return it != nil && cos.IsPetItem(it.TypeID1, it.TypeID2, it.TypeID3, it.TypeID4)

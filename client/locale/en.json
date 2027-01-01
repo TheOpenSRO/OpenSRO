@@ -8,7 +8,7 @@
 		"advice.black_1": "The 3D view is drawing black on this graphics card and driver.",
 		"advice.black_2": "The Compatibility renderer (OpenGL) usually draws it correctly.",
 		"advice.black_notice": "The 3D view looks black: this graphics driver does not draw the Forward+ renderer here. Fix: {route}.",
-		"advice.failed": "Renderer: could not record Compatibility for the next start ({file}, error {error}) -- the game's folder may be read-only. Start the game with the Compatibility launcher (opensro-compatibility) instead.",
+		"advice.failed": "Renderer: could not record Compatibility for the next start ({file}, error {error}) -- the game's folder may be read-only. Start the game with the Compatibility launcher (truesro-compatibility) instead.",
 		"advice.from_source": "Renderer: a game run from source does not read the renderer choice; start it with --rendering-driver opengl3.",
 		"advice.lost_1": "Last time the graphics driver stopped the game (device removed).",
 		"advice.lost_2": "The Compatibility renderer (OpenGL) usually avoids that.",

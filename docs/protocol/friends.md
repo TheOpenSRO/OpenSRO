@@ -29,7 +29,7 @@ clears it).
 
 ## Round 895: letters and the block list built; corrections (READ, MEASURED)
 
-OpenSRO now serves letters and the whisper block list (`session/letter.go`, tables `letters` and
+TrueSRO now serves letters and the whisper block list (`session/letter.go`, tables `letters` and
 `blocked_whisperers`; the client's `CommunityLetters` / `CommunityBlock`). The client was read
 further on the way; where it differs from the sections below, this wins:
 
@@ -46,7 +46,7 @@ further on the way; where it differs from the sections below, this wins:
 - MEASURED: a letter to a name no character has (`0x640d`) closes the frame and shows nothing; an
   apostrophe in a letter arrives as a space.
 - The block list in `0x3013` is `u8 n, n x {u16 len, bytes}` (`c:0x8aaaf0`, called from the
-  `0x3013` tail reader `c:0x8ab0e0`); OpenSRO sends the same section as `0x00E0` at world entry.
+  `0x3013` tail reader `c:0x8ab0e0`); TrueSRO sends the same section as `0x00E0` at world entry.
 
 ## Summary
 
@@ -68,7 +68,7 @@ further on the way; where it differs from the sections below, this wins:
   no control for them (section 9).
 - **Two processes decide.** The ShardManager owns the friend lists, online state, the request
   transaction and letter delivery. The GameServer validates requests, holds each player's copy and
-  owns letter read/delete and the block list. OpenSRO is one process, so it does both (section 1).
+  owns letter read/delete and the block list. TrueSRO is one process, so it does both (section 1).
 
 ## 1. Who decides what (READ)
 
@@ -86,7 +86,7 @@ further on the way; where it differs from the sections below, this wins:
 | The whisper block list (`_BlockedWhisperer_Add/_Remove`) and whisper filtering | GameServer | `gs:FUN_00518db0` (handler `0x30d`), `gs:GObjPC::0x4356f0` / `0x435ae0`, whisper check `gs:0x415212` |
 
 The GameServer and ShardManager talk to each other through four messages. They never reach a
-client, so OpenSRO needs none of them; they are in section 5 for reference.
+client, so TrueSRO needs none of them; they are in section 5 for reference.
 
 ## 2. Ids, strings and limits
 
@@ -409,7 +409,7 @@ messages (`0xB302`, `0xB304`) use category `0x13`; letters (`0xB308` to `0xB30C`
 The old note in `friend.go` that "`0x640f` appears nowhere in the server's .text" was true of the
 GameServer only. The ShardManager returns it (`sm:0x447770`).
 
-## 5. GameServer ↔ ShardManager (READ; reference only — OpenSRO does not need these)
+## 5. GameServer ↔ ShardManager (READ; reference only — TrueSRO does not need these)
 
 | Message | Direction | Layout | Use |
 |---|---|---|---|
@@ -680,7 +680,7 @@ These are INFERRED absent: the evidence is a census, not a single grep.
 - `UIIT_MSG_FRIEND_REFUSAL`, `UIIT_MSG_LETTERERR_UNKNOWNUSER`, `_OBJECT_FULLLETTERBOX`,
   `_NONEXISTS`, `_SENDERR2`, `_GUILD_FULLLETTERBOX`: keys with no reference in the exe.
 
-## 10. OpenSRO today (round 834)
+## 10. TrueSRO today (round 834)
 
 - **Server.**
   - `server/internal/friend` is an OURS store: memory and SQL, `MaxFriends = 20` (correct),
@@ -708,9 +708,9 @@ These are INFERRED absent: the evidence is a census, not a single grep.
 - **OURS behaviours with no retail counterpart:** persistent offline requests, the pending list,
   the explicit list request, and the 64-bit ids.
 
-## 11. Build order for OpenSRO
+## 11. Build order for TrueSRO
 
-Use the retail opcodes, as party does; OpenSRO's server is one process, so it plays both the
+Use the retail opcodes, as party does; TrueSRO's server is one process, so it plays both the
 GameServer and the ShardManager.
 
 1. **Server: the messenger model.**
@@ -722,7 +722,7 @@ GameServer and the ShardManager.
 2. **Server: friends on the retail wire.**
    - `0x7302` with the GameServer checks, then the target checks (3.2), and a request table with a
      30 s timeout.
-   - The incoming `0x7302 {jobID, askerJID, name}`. OpenSRO may use any u32 pair here, as long as
+   - The incoming `0x7302 {jobID, askerJID, name}`. TrueSRO may use any u32 pair here, as long as
      it is echoed in the answer.
    - The `0x3303` answer.
    - `0xB302` errors, and kind 5 (reason 0/2) to both players.

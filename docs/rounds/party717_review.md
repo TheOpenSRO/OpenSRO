@@ -43,7 +43,7 @@ mislabelled (truncation, not rounding). The rest are labels and 1 px details.
   - Measured on `mm_window.ddj`: the opaque ring starts between **43.5 px** (due south) and
     **53.75 px** from the aperture centre, and at 45.5 / 49-50 px on most of the east and north
     sides. An 8x8 dot reaches 4 px past its offset, so any dot from about 40 px out is partly
-    covered in OpenSRO. In the original it is drawn whole over the ring.
+    covered in TrueSRO. In the original it is drawn whole over the ring.
 - **Fix:** draw the marks over the frame in vslot_013's order. Use one unclipped root above
   `MinimapFrame`, at `APERTURE_RECT.position`, holding the party dots, then the party arrows, then
   the player's arrow (which must stay over the dots). Keep the layout's buttons above it. The
@@ -64,7 +64,7 @@ mislabelled (truncation, not rounding). The rest are labels and 1 px details.
     (`0x99a668`, `0x9999e0`). That map is the one the world map reads, as `ebp+0x28` with
     `ebp = 0x986f50() = 0xeeebd8+0x20`.
   - So in a job party the hover reads `*Name`.
-- OpenSRO already models this flag: `PartyState.job_party` (`party_state.gd:212`), and the party
+- TrueSRO already models this flag: `PartyState.job_party` (`party_state.gd:212`), and the party
   pane draws `"*%s"` (`hud_party_pane.gd:300`, `:329`).
 - **Fix:** pass the job-party prefix through. To keep the frame allocation-free, prefix only when
   the hover label's text changes, for example `update_party(..., job_party)`, with the label set to
@@ -151,7 +151,7 @@ mislabelled (truncation, not rounding). The rest are labels and 1 px details.
   against the player's `+0x20e4`).
 - **Evidence:**
   - `0x9d4d90` is `mov eax,[ecx+0x20e4]` (READ): the player object's own world id.
-  - The code compares against the player's **own party record**'s world id, a stand-in (OpenSRO's
+  - The code compares against the player's **own party record**'s world id, a stand-in (TrueSRO's
     client keeps no other copy of it). It is right while the server keeps the record current.
 - **Fix:** say so, as OURS.
 
@@ -166,7 +166,7 @@ mislabelled (truncation, not rounding). The rest are labels and 1 px details.
   - After the party loop, vslot_013 draws the quest marks: `+0x3c0` `mm_sign_questarrow` and
     `+0x3c4` `mm_sign_questnpc` (`0x664ae6..`, Create's `push 0xda0cf4`/`0xda0d20`).
   - Only then does it draw the player's arrow.
-- OpenSRO draws no quest marks, so nothing renders wrong.
+- TrueSRO draws no quest marks, so nothing renders wrong.
 - **Fix:** add them to the order so a later quest-mark round places them between the party and the
   player's arrow.
 

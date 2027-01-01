@@ -172,7 +172,7 @@ The budget is `aim - (own - wait)`, with no margin and up to 12 ms. So:
 It cannot starve: the floor of 1.5 ms is unchanged. A slower CPU spikes by at most one body's cost
 past the budget, as before.
 
-**Evidence.** The round's A/B (`OPENSRO_QA_BUDGET_WORK=0`) reports reveal seconds only. Its "over
+**Evidence.** The round's A/B (`TRUESRO_QA_BUDGET_WORK=0`) reports reveal seconds only. Its "over
 p95" share in `cross` rose from 2.9 % to 3.5-4.2 % against v0.1.516, which the round puts down to a
 lower p95.
 
@@ -419,7 +419,7 @@ frame.**
 
 - No GDScript test covers `Host.direct`. `fxab` builds holders only for ghost hosts
   (`qa_crowd_probe.gd:1477-1485`).
-- I exercised the path (MEASURED, `crowd_run.sh` with 300 bodies, `OPENSRO_QA_GHOSTS=0`, steps
+- I exercised the path (MEASURED, `crowd_run.sh` with 300 bodies, `TRUESRO_QA_GHOSTS=0`, steps
   `base,away,base`):
 
   | step | dressed hosts | chosen | drawn |
@@ -507,7 +507,7 @@ overshoot.
 
 - No library (`native_bin` removed): `crowd_ghost_test` and `other_crowd_test` **ALL PASS**, 0
   `SCRIPT ERROR`.
-- An older library: the first pass's `libopensro_native.so` from `/opt/opensro-client-r764a`
+- An older library: the first pass's `libtruesro_native.so` from `/opt/opensro-client-r764a`
   (`strings | grep -c SrEfpHosts` = 0). `crowd_ghost_test` and `efp_native_test` **ALL PASS**, 0
   `SCRIPT ERROR`. `draw_rows_bytes` falls back to `draw_rows` / `draw_buffer` (READ,
   `equip_fx_batch.gd:758-778`).

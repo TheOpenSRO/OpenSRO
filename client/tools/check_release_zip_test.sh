@@ -2,9 +2,9 @@
 # The negatives of check_release_zip.sh for the built-in bot's library (round 915, OURS): a
 # check that cannot fail proves nothing, so each thing it asks for is taken out of a copy of
 # a real zip, one at a time, and the check must then FAIL, and say why.
-#   client/tools/check_release_zip_test.sh dist/opensro-linux.zip linux
-#   client/tools/check_release_zip_test.sh dist/opensro-windows.zip windows
-#   client/tools/check_release_zip_test.sh dist/opensro-macos.zip macos
+#   client/tools/check_release_zip_test.sh dist/truesro-linux.zip linux
+#   client/tools/check_release_zip_test.sh dist/truesro-windows.zip windows
+#   client/tools/check_release_zip_test.sh dist/truesro-macos.zip macos
 # The zip given must pass as it is. Nothing is run (no --run): these are the static checks.
 # Exits 1 when the good zip fails, or when a damaged one passes or fails for another reason.
 set -euo pipefail
@@ -12,13 +12,13 @@ zip="${1:?zip path}"
 kind="${2:?windows|linux|macos}"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 case "$kind" in
-  windows) top=opensro-windows; lib=opensro_native.dll; bot=obot_godot.dll ;;
-  linux) top=opensro-linux; lib=libopensro_native.so; bot=libobot_godot.so ;;
-  macos) top=opensro-macos; app=OpenSRO.app/Contents; exe=$app/MacOS/OpenSRO; pck=$app/Resources/OpenSRO.pck
-    lib=$app/Frameworks/libopensro_native.dylib; bot=$app/Frameworks/libobot_godot.dylib ;;
+  windows) top=truesro-windows; lib=truesro_native.dll; bot=obot_godot.dll ;;
+  linux) top=truesro-linux; lib=libtruesro_native.so; bot=libobot_godot.so ;;
+  macos) top=truesro-macos; app=TrueSRO.app/Contents; exe=$app/MacOS/TrueSRO; pck=$app/Resources/TrueSRO.pck
+    lib=$app/Frameworks/libtruesro_native.dylib; bot=$app/Frameworks/libobot_godot.dylib ;;
   *) echo "usage: $0 <zip> windows|linux|macos" >&2; exit 2 ;;
 esac
-pck="${pck:-OpenSRO.pck}"
+pck="${pck:-TrueSRO.pck}"
 tmp=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/var/tmp}}/check_release_zip_test.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 fail=0

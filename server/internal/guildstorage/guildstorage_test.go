@@ -9,19 +9,19 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/account"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/testdb"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
+	"github.com/TrueSRO/TrueSRO/server/internal/account"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/testdb"
+	"github.com/TrueSRO/TrueSRO/server/internal/txn"
 )
 
 func testDSN() string {
-	if v := os.Getenv("OPENSRO_TEST_POSTGRES_DSN"); v != "" {
+	if v := os.Getenv("TRUESRO_TEST_POSTGRES_DSN"); v != "" {
 		return v
 	}
-	return "postgres://postgres:postgres@localhost:5432/opensro_test?sslmode=disable"
+	return "postgres://postgres:postgres@localhost:5432/truesro_test?sslmode=disable"
 }
 
 func TestMain(m *testing.M) {

@@ -36,14 +36,14 @@ const CLIP_TYPES := [0, 1, 7]
 ## READ (0xc8): the cross between two clips of a part, in ms.
 const BLEND_MS := 200.0
 ## On a worn item's template node: its AmbientParticles.ambient_entries.
-const AMBIENT_META := &"opensro_item_ambient"
+const AMBIENT_META := &"truesro_item_ambient"
 ## On a worn item's template node and its own skeleton: action type -> clip.
-const CLIPS_META := &"opensro_item_clips"
+const CLIPS_META := &"truesro_item_clips"
 ## On the EquipFx marker an item's ambient rows are on.
-const MARKER_META := &"opensro_item_ambient_marker"
+const MARKER_META := &"truesro_item_ambient_marker"
 ## On a body skeleton: the clip it plays now (AnimSounds.advance records it).
-const BODY_CLIP_META := &"opensro_body_clip"
-const GROUP := &"opensro_item_clips"
+const BODY_CLIP_META := &"truesro_body_clip"
+const GROUP := &"truesro_item_clips"
 
 ## Keeps what `attached` (SkinnedBsrAssembler.AttachedItem) carries on its
 ## template node, so every copy of it has it.
@@ -150,7 +150,7 @@ var posed := 0
 var _qa_frames := 0
 
 static func driver_for(viewport: Viewport) -> WornItemFx:
-	const META := &"opensro_worn_item_fx"
+	const META := &"truesro_worn_item_fx"
 	if viewport.has_meta(META):
 		var d = viewport.get_meta(META)
 		if is_instance_valid(d):

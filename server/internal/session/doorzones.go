@@ -5,8 +5,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/trigger"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/trigger"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // The trigger zones a walk crosses (round 1039). READ: the conditions

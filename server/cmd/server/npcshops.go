@@ -5,12 +5,12 @@ import (
 	"log/slog"
 	"os"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/npcshop"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/npcspawn"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/session"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/testnpc"
+	"github.com/TrueSRO/TrueSRO/server/internal/npcshop"
+	"github.com/TrueSRO/TrueSRO/server/internal/npcspawn"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/session"
+	"github.com/TrueSRO/TrueSRO/server/internal/testnpc"
 )
 
 // loadNPCShops reads -npc-shops-csv (round 1160, internal/npcshop) and

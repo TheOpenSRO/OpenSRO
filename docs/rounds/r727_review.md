@@ -29,9 +29,9 @@ registrar exists, and it is the herbalist's "Withdrawing Skill".
   - Only after that does it read the count (`0x88b3fb`) and the ids (`0x88b419`).
 - **What this breaks:**
   - The retail herbalist reply, for a player of level 20 or more, is
-    `01 | 23 01 00 7f | 00 | 03 | 01 02 0a | 00`. OpenSRO sends
+    `01 | 23 01 00 7f | 00 | 03 | 01 02 0a | 00`. TrueSRO sends
     `01 | 23 01 00 7f | 02 | 01 02 | 00`.
-  - A retail client would read OpenSRO's count as that flag byte. OpenSRO's two halves agree with
+  - A retail client would read TrueSRO's count as that flag byte. TrueSRO's two halves agree with
     each other, which is why the live run passed.
 - **Fix:**
   - Write a u8 0 after the entity in `EncodeSelectNPC` (READ, `0x4c79f0`).
@@ -50,7 +50,7 @@ registrar exists, and it is the herbalist's "Withdrawing Skill".
   - So every NPC lists "End conversation" alone. The store, storage, guild and job lines are lost,
     along with the teleport NPCs' lines.
 - **Who it hits:** `deploy/README.md:441-450` says opensro-01 runs with `-npcpos-csv`,
-  `-monsters-csv` and `-nest-db-dir`. It calls `-npcs-csv` "optional ... the OpenSRO client builds
+  `-monsters-csv` and `-nest-db-dir`. It calls `-npcs-csv` "optional ... the TrueSRO client builds
   its talk menus from its own archive either way". That stops being true with this round.
 - **Older servers:** a client from this round on a server older than this round sends `0x7045`, gets
   no answer, and no NPC window opens at all.
@@ -90,7 +90,7 @@ virtually; `character_state.md` already names it as the writer of `+0x1c78`.
 - **Verdict:**
   - The herbalist's set is {1, 2, 10} for a player of level 20 or more, and the menu is
     `tcHCl0v.png`'s four lines.
-  - Below level 20 it is {1, 2}, and OpenSRO's three lines are right.
+  - Below level 20 it is {1, 2}, and TrueSRO's three lines are right.
   - The quests being in service is INFERRED, as it is for id 2.
 - **Fix:**
   - `handleNPCSelect` adds 10 to the reply's set for the five `NPC_*_POTION` codenames when the
@@ -124,7 +124,7 @@ virtually; `character_state.md` already names it as the writer of `+0x1c78`.
     `*(param_1[0xc4] + n) = "NPC_..."` store gives the same 86. The three direct pushes add
     `NPC_CH_ISLAM`, `NPC_WC_PRIEST3` and `NPC_WC_SOLDIER_SO`. The pushes at `0x926f94` and
     `0x927104` are `push 2`.
-- **Fix:** label OpenSRO's static id 2 as a stand-in for the per-player result (OURS). Name the
+- **Fix:** label TrueSRO's static id 2 as a stand-in for the per-player result (OURS). Name the
   READ filter (`0x4c9310`) and the `+0x2280` / `+0x219c` state that is not modelled.
 
 ### 5. WRONG-LABEL: what id 2 sends is readable, and has been read here (OPEN 2/3)
@@ -162,8 +162,8 @@ virtually; `character_state.md` already names it as the writer of `+0x1c78`.
   | 0x23 | `0x510428` | return with no mode |
   | the rest | `0x510612` | mode 6 |
 
-  OpenSRO sets mode 6 for 0xc in every case.
-- **Fix:** give 0xc no mode while the NPC's `+0x1cf0` is unmodelled (or OpenSRO's equivalent is
+  TrueSRO sets mode 6 for 0xc in every case.
+- **Fix:** give 0xc no mode while the NPC's `+0x1cf0` is unmodelled (or TrueSRO's equivalent is
   empty), and label it.
 
 ### 7. MINOR: other paths in the handlers that are neither modelled nor labelled
@@ -173,7 +173,7 @@ virtually; `character_state.md` already names it as the writer of `+0x1c78`.
   - clears `+0x1ca0` only when the mode was 5 (`0x51090d..0x510913`), or when the mode is 0 with
     the flag set (`0x5107f0..0x5107f9`);
   - so after a mode-6 end (storage opened straight from a select), a second `0x704B` gets `{1}` in
-    the original, where OpenSRO refuses `0x1C0D`.
+    the original, where TrueSRO refuses `0x1C0D`.
 - **The open:**
   - It refuses `0x1C0B` when the player's slot `0x5a0` is non-zero (`0x5102bc..0x5102e2`), not only
     on INTERACTMODE.
@@ -194,18 +194,18 @@ virtually; `character_state.md` already names it as the writer of `+0x1c78`.
   - Kind 3 is case `0x70242d` of `0x7020c0`'s table (`0x703c6c`; index byte `0x703d2c+3` = 2).
   - The talk window's `+0x5c(0)` (SHOW/HIDE) runs at `0x70242f..0x70243c`, before
     `0x841780(0x7046)` and the send at `0x702466..0x702487`.
-- **Why the wire still matches:** OpenSRO sends the request first and hides after it. Its bytes
+- **Why the wire still matches:** TrueSRO sends the request first and hides after it. Its bytes
   equal the original's only because ShowWindow(0) sends nothing, which the lane also states.
   `0x7040b0` is the one that sends `0x704B`, and it refuses to close while a `0x7046` is in flight
   (`0x7040d4..0x7040e3`).
 - **Fix:**
   - Say "hide first; the hide sends nothing (ShowWindow, not the close slot)".
-  - Note that OpenSRO's window is already hidden when `NpcTalkNet.end()` declines, where the
+  - Note that TrueSRO's window is already hidden when `NpcTalkNet.end()` declines, where the
     original's stays open.
 
 ### 9. MINOR: the tooling and the cleanup
 
-- **QA talk without a server:** `OPENSRO_QA_TALK` without `--server` now shows no store or storage
+- **QA talk without a server:** `TRUESRO_QA_TALK` without `--server` now shows no store or storage
   line (`_client_talk_ids`). Round 725/726's offline render recipes (`docs/rounds/r725.md`) need
   `--server` from now on. Note it there or in `client/tools/README.md`.
 - **The cleanup:** `ForgetNPCInteraction`'s comment (`npctalk.go:64`) says "a disconnect or a zone
@@ -240,7 +240,7 @@ virtually; `character_state.md` already names it as the writer of `+0x1c78`.
   0x16, 0x15, 0x11, 0x12, 0x23, 0xc, 0x1c, 0x27, 0x29.
   - It equals `services_from_ids`. The tokens for items 4, 0x16 and 0x2d-0x2f were checked in
     `0x6fcd60`.
-  - Not modelled, and harmless for the NPCs OpenSRO spawns:
+  - Not modelled, and harmless for the NPCs TrueSRO spawns:
     - the body-text paragraphs for 0xc (`UIIT_MSG_SAFETRADE_PROGRESS_NUMBER`, `0x700770..0x7008b8`)
       and 0x13 (`UIIT_MSG_XMAS_EVENT_SO-OK`, `0x7008cb..0x700911`);
     - id 8's desert-gate `%d%%` text (`STORE_DESERT_*`, `0x700d36..0x700f78`), which is the tax side.

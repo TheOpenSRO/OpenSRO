@@ -50,11 +50,11 @@ F1 "3"), delay `0x8a` (on, 1.0 s); then an HP word whose low byte is 0 is replac
 `0x82cf60` decodes them: `slot = ((hi + 0xff) & 0xff) x 10 + lo`, capped at 40, and 0 when both
 nibbles are 0; the delay is `(b & 0x7f) x 100` ms.
 
-**OpenSRO** keeps the seven bytes per character (`characters.auto_potion`, BYTEA; OURS) and takes
+**TrueSRO** keeps the seven bytes per character (`characters.auto_potion`, BYTEA; OURS) and takes
 0x7158 type 2 as retail sends it. Its character data is not retail's, so the client asks with
 `0x0117` (OURS, empty) once it is in the world and the server answers `0x0116` (OURS) with the
 seven bytes, zeros when none were saved (the client then applies the defaults above, as retail's
-does). Types 0 and 1 are ignored: OpenSRO's quick-slot bar is kept on the client (round 639).
+does). Types 0 and 1 are ignored: TrueSRO's quick-slot bar is kept on the client (round 639).
 
 ## The window
 
@@ -119,7 +119,7 @@ restamps it): periodic, so while a pool stays low the row drinks once per period
 potion in the HP row is drunk for HP). There is no client-side cooldown test; the server refuses a
 use inside an item's reuse lock (0x185b).
 
-## OpenSRO
+## TrueSRO
 
 - **READ, implemented:** everything above. The pools come from every message that sets this
   player's bars (the bars' `pool_set`), the mask from its OpObjectStatus, the timers from
@@ -131,7 +131,7 @@ use inside an item's reuse lock (0x185b).
   picture).
 - **OPEN:** CIFPML's own alignment and scrolling; whether `+0x504` (`0x60b850`'s last test) is ever
   set for a player; the zombie's HP potion on the server (`0x49b912` hurts a zombie by the HP
-  amount; OpenSRO's potion path does not read the bit yet).
+  amount; TrueSRO's potion path does not read the bit yet).
 
 ## The vigor row (round 876, OURS)
 
@@ -145,7 +145,7 @@ already drunk for that row, by that row's pool alone. The archive's text table h
 (`VPLUS_UI_AUTO_POTION_HP_VIGOR_CHECK_BOX_TEXT` "HP Vigors", `..._MP_VIGOR_...` "MP Vigors",
 MEASURED in the text table) that the client does not use.
 
-OpenSRO adds a fourth row, all OURS:
+TrueSRO adds a fourth row, all OURS:
 
 - **The window.** A third `CIFAutoPotionSlot` named `GDR_AUTO_POTION_SLOT_VIGOR`, built from
   `ifautopotionslot.txt` like the HP and MP rows (check box, the 1..100 slider and its statics,

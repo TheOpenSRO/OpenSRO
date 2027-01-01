@@ -7,7 +7,7 @@ import (
 
 // The item chest's messages (round 837, OURS: retail has no item chest, the
 // mall's purchase goes to the bag or is refused 0x1807 -- item_mall_wire.md
-// §4; the opcodes are in OpenSRO's own low range, next to the GM console's
+// §4; the opcodes are in TrueSRO's own low range, next to the GM console's
 // 0x00F1/0x00F2):
 //
 //	C->S 0x00D0 {}                     list the chest
@@ -111,7 +111,7 @@ func EncodeChestReceived(itemID int64, quantity int) []byte {
 // sends 0x7121 {u16 shop group word} only when its stock table
 // (shopitemstockquantity.txt) has rows for the mall's group, and opens the
 // mall on 0xB121 result 1. The reply's pairs set stock counts (c:0x8a1360:
-// u16 key, u8 n, n x {u32, u16}; INFERRED counts). OpenSRO keeps no stock
+// u16 key, u8 n, n x {u32, u16}; INFERRED counts). TrueSRO keeps no stock
 // (the tables are empty in every source, MEASURED), so its answer carries
 // none.
 const (

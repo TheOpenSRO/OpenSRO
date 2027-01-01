@@ -4,12 +4,12 @@ import (
 	"context"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/cos"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/cos"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
 )
 
 // The items that act on a pet (round 795; CGItemExpendable::
@@ -21,7 +21,7 @@ import (
 //	3/3/1/6          the revival              + u8 the dead pet's item slot
 //	3/3/13/12        the rental clock         + u8 the ability pet's item slot
 //
-// Retail's 0x704C carries the extra after the slot and type word. OpenSRO's
+// Retail's 0x704C carries the extra after the slot and type word. TrueSRO's
 // use request carries it as Option UseOptionCOSTarget and the u32 Target
 // (OURS: the uid, or the item's bag index for the two slot forms).
 

@@ -7,7 +7,7 @@
 //
 // Round 788 added the server side for real use: ServerHandshake (the
 // handshake both the fake and the real listeners run), ServerCodec (the
-// retail framing as a gateway.Codec, so OpenSRO's own server speaks it --
+// retail framing as a gateway.Codec, so TrueSRO's own server speaks it --
 // internal/retailsrv) and ClientConn (a client connection past the handshake,
 // to drive a server through login in tests).
 //

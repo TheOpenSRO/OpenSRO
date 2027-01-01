@@ -23,19 +23,19 @@ class_name AssetArchives
 ## (OURS: a pack never stands in for a missing base archive).
 ##
 ## The source mode (rule 5; Pk2Config.source_mode: setting/config.yaml's
-## `assets.source`, OPENSRO_ASSET_SOURCE) picks the archive types read, base
+## `assets.source`, TRUESRO_ASSET_SOURCE) picks the archive types read, base
 ## and pack: `pk2` only .pk2 (the retail archives as before, plus any extra
 ## .pk2 pack), `pk3` only .pk3/.zip, `mixed` (the default) every type.
 ##
 ## Packs (rules 1-2, discover_packs): every `*.pk3`, `*.zip` and `*.pk2` the
-## mode reads in the pack folder (Pk2Config.pack_dir: OPENSRO_PACK_DIR, else
+## mode reads in the pack folder (Pk2Config.pack_dir: TRUESRO_PACK_DIR, else
 ## the folder Data resolved to; no subfolders) whose name is not one of the
 ## five base names. They cascade by name, case ignored: a later name wins
 ## (`z_assets` over `assets`); of one name `.pk2` < `.zip` < `.pk3`; a tie
 ## after that by the exact file name. The base archives are always the
 ## bottom layer whatever the packs are called.
 ##
-## custom/ (FrontEndTheme.custom_dir: OPENSRO_CUSTOM_DIR, else beside the
+## custom/ (FrontEndTheme.custom_dir: TRUESRO_CUSTOM_DIR, else beside the
 ## executable, round 678's folder beside pk2/) is a path overlay above the
 ## packs, read in every mode: custom/prim/mtrl/x.ddj answers
 ## prim\mtrl\x.ddj. Its symbolic links are refused. Round 678's branding
@@ -57,7 +57,7 @@ const EXT_RANK := {"pk2": 0, "zip": 1, "pk3": 2}
 ## Bounds on the custom/ scan (OURS): a development folder, not a game copy.
 const MAX_CUSTOM_FILES := 20000
 const MAX_CUSTOM_DEPTH := 16
-## Overridden paths named in the load log per view; OPENSRO_PACK_LOG=all
+## Overridden paths named in the load log per view; TRUESRO_PACK_LOG=all
 ## names every one.
 const LOG_LISTED := 10
 ## Overlay paths a view's override census checks (OURS: a bound on the
@@ -260,7 +260,7 @@ func _volume_locked(name: String) -> Array:
 		list = PackedStringArray(paths)
 	var out: Array = []
 	if list.is_empty():
-		_say("AssetArchives: no %s archive (mode %s) -- not found beside the game or by its OPENSRO_*_PK2_PATH" % [name, mode])
+		_say("AssetArchives: no %s archive (mode %s) -- not found beside the game or by its TRUESRO_*_PK2_PATH" % [name, mode])
 	for path in list:
 		var r := Pk2Reader.open(path)
 		if r == null:
@@ -299,7 +299,7 @@ func view(name: String) -> Pk2Reader:
 ## override (docs/TODO.md's "log every override at load").
 func _census(name: String, b: LayeredArchive) -> void:
 	var t0 := Time.get_ticks_usec()
-	var all := OS.get_environment("OPENSRO_PACK_LOG") == "all"
+	var all := OS.get_environment("TRUESRO_PACK_LOG") == "all"
 	var n := 0
 	var checked := 0
 	var named := PackedStringArray()
@@ -311,7 +311,7 @@ func _census(name: String, b: LayeredArchive) -> void:
 			n += 1
 			if all or named.size() < LOG_LISTED:
 				named.append("%s <- %s" % [key, layer_label(int(overlay.index[key]))])
-	var more := "" if all or n <= named.size() else ", ... (OPENSRO_PACK_LOG=all names all)"
+	var more := "" if all or n <= named.size() else ", ... (TRUESRO_PACK_LOG=all names all)"
 	var partial := "" if checked >= overlay.index.size() else " (the first %d of %d overlay paths checked)" % [checked, overlay.index.size()]
 	if n == 0:
 		_say("AssetArchives: %s: no path of %s is overridden%s (%d ms)" % [name, b.source_path.get_file(), partial, (Time.get_ticks_usec() - t0) / 1000])
@@ -445,8 +445,8 @@ static func current_generation() -> int:
 
 static func _signature() -> String:
 	var parts := PackedStringArray()
-	for v in ["OPENSRO_ASSET_SOURCE", "OPENSRO_PK2_PATH", "OPENSRO_MAP_PK2_PATH", "OPENSRO_MEDIA_PK2_PATH",
-			"OPENSRO_MUSIC_PK2_PATH", "OPENSRO_PARTICLES_PK2_PATH", "OPENSRO_PACK_DIR", "OPENSRO_CUSTOM_DIR"]:
+	for v in ["TRUESRO_ASSET_SOURCE", "TRUESRO_PK2_PATH", "TRUESRO_MAP_PK2_PATH", "TRUESRO_MEDIA_PK2_PATH",
+			"TRUESRO_MUSIC_PK2_PATH", "TRUESRO_PARTICLES_PK2_PATH", "TRUESRO_PACK_DIR", "TRUESRO_CUSTOM_DIR"]:
 		parts.append(OS.get_environment(v))
 	return "|".join(parts)
 
@@ -474,11 +474,11 @@ static func _local_opts(gen: int) -> Dictionary:
 		"generation": gen,
 	}
 
-## OPENSRO_QA_WHICH="path;path;..." (QA, OURS): once per set, logs which
+## TRUESRO_QA_WHICH="path;path;..." (QA, OURS): once per set, logs which
 ## layer serves each path -- `QA WHICH <path> -> <layer> (<file>); also in
 ## ...`. client/tools/which_layer.gd asks the same without a game run.
 static func _qa_which(c: AssetArchives) -> void:
-	var spec := OS.get_environment("OPENSRO_QA_WHICH")
+	var spec := OS.get_environment("TRUESRO_QA_WHICH")
 	if spec == "":
 		return
 	for p in spec.split(";", false):

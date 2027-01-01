@@ -26,8 +26,8 @@ import (
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 )
 
-// Namespace prefixes every OpenSRO metric.
-const Namespace = "opensro"
+// Namespace prefixes every TrueSRO metric.
+const Namespace = "truesro"
 
 // Registry holds every metric the server exposes: the Go runtime and process
 // collectors, the build info and the families below. A private registry, not
@@ -97,7 +97,7 @@ func init() {
 	SetBuildInfo("dev")
 }
 
-// SetBuildInfo labels opensro_build_info with version (main.version, "dev"
+// SetBuildInfo labels truesro_build_info with version (main.version, "dev"
 // when not stamped) and the VCS revision the Go toolchain embedded.
 func SetBuildInfo(version string) {
 	commit, modified := "unknown", "unknown"
@@ -149,7 +149,7 @@ func Serve(ctx context.Context, addr string, logger *slog.Logger) (net.Addr, err
 			http.NotFound(w, r)
 			return
 		}
-		_, _ = w.Write([]byte("OpenSRO server metrics: /metrics\n"))
+		_, _ = w.Write([]byte("TrueSRO server metrics: /metrics\n"))
 	})
 	srv := &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second}
 	go func() {

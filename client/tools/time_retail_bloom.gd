@@ -42,7 +42,7 @@ func _initialize() -> void:
 	root.add_child(_bloom)
 	# The world as the bloom meets it (round 707): a camera and WorldFog's
 	# depth read, so Compatibility's anchor and its 3D copy are timed too.
-	if OS.get_environment("OPENSRO_BLOOM_NO3D") != "1":
+	if OS.get_environment("TRUESRO_BLOOM_NO3D") != "1":
 		preload("res://tools/measure_retail_bloom.gd").add_depth_reader(root)
 	# The copy and the composite alone: the screen read once and kept.
 	var sl := CanvasLayer.new()

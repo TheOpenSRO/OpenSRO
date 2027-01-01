@@ -36,7 +36,7 @@ abridged.
 | `docs/TODO.md` "The party race mark always shows China's art" | the server does not send the leader's race | The client sends no race field. It takes the race from the member's model id: the member record's `+0x38` refobj id, then that reference's `+0x9c` byte (`0x93f630`), with the 16-px art from `0x98caa0` (READ, `0x6d67ea..0x6d682c`). So the race comes from the model id the member update carries. |
 | `docs/UI_TODO.md` rule 21 list of dead layouts | does not list them | `ifquickpartywnd.txt` and `ifpartymemberviewer.txt` are not named in the exe (neither encoding; MEASURED). `CIFQuickPartyWnd` builds its slots in code (`0x6da110`). |
 | the user's screenshots 02/06/07 (party matching) | the Race and Purpose columns are icons (shields, a red flag) | In this exe both columns are **text**. Race is "CHN"/"EUR" (`0x740870`). Purpose is "Hunting"/"Quest"/"Trade"/"Thief" (`0x740910`). The icons belong to the user's server's client. **USER DECISION (2026-10-03): build them as text, as this exe draws them.** |
-| the user's screenshots (level box defaults `1 ~ 100`) | max level 100 | This exe's literal default is **110** (`0x6e`, `0x73b030`, `0x73facc`). The 100 is the user's server's cap. OpenSRO uses **110**, following the binary (not a user decision; the user was not asked). |
+| the user's screenshots (level box defaults `1 ~ 100`) | max level 100 | This exe's literal default is **110** (`0x6e`, `0x73b030`, `0x73facc`). The 100 is the user's server's cap. TrueSRO uses **110**, following the binary (not a user decision; the user was not asked). |
 
 ## 1. The party window (`CIFParty`, `resinfo\ifparty.txt`)
 
@@ -69,7 +69,7 @@ The Party match button gets the tooltip `UIIT_STT_TOGGLE_PARTYMATCH` with flag `
   05 and 12 show this as "Party informaiton (Invitation of party member available)", with the
   original's spelling.
 - With the flag clear it is `UIIT_STT_PARTY_INFO` alone.
-- OpenSRO does not draw a CIFSubFrame's Text yet (UI_TODO "Found on the way"), so this needs that
+- TrueSRO does not draw a CIFSubFrame's Text yet (UI_TODO "Found on the way"), so this needs that
   builder fix.
 
 **The type line (READ, `0x6d5ef0`).**
@@ -232,7 +232,7 @@ the check box into the manager's block. It then refreshes the type line and capt
 (`0x6d5ef0`) and destroys the dialog. **No request is sent**: the values wait for the next
 create. **No** only destroys the dialog.
 
-OpenSRO has no `CIFCheckBox` builder yet (UI_TODO "Found on the way").
+TrueSRO has no `CIFCheckBox` builder yet (UI_TODO "Found on the way").
 
 ## 3. The Party Matching window (`CIFPartyMatch`, `resinfo\ifpartymatch.txt`)
 
@@ -256,7 +256,7 @@ are child windows created on demand (ids 100 / 105 / 110, `0x7390b0` / `0x7392c0
   the window's create sets alignment 2 at `0x73b062`..`0x73b073`, forwarded by `0x6321e0` to the
   text static `CIFComboBox::vslot_010` makes at `{5, 0, W-30, H}`, laid by `0x64d9b0` case 2;
   VAlign 1 from the CTextBoard ctor `0x655c28`), **and a value too wide for it is cut on its
-  LEFT** -- the user's description (2026-10-04); CIFStatic's draw clipping was not read. OpenSRO draws the value as a Label right-aligned inside a
+  LEFT** -- the user's description (2026-10-04); CIFStatic's draw clipping was not read. TrueSRO draws the value as a Label right-aligned inside a
   clipping box over the text rect.
 - Search 55, Refresh 56.
 - **The edit boxes and the black frames around them** (round 718): the three edits sit on
@@ -336,7 +336,7 @@ record (`CPartyRegData`) fields it shows:
   (`0x799680`: child `0x82`), which the original builds with the interface. Kind 9 copies the
   new leader's name into the registration and redraws its row (`0x8871d0`..`0x8872a2`). The
   self-leave clear does not drop the number (the `*piVar5 == 0` test). None of these paths
-  calls the Set lock `0x6d5ab0`. OpenSRO had none of this: a leader whose party dissolved kept
+  calls the Set lock `0x6d5ab0`. TrueSRO had none of this: a leader whose party dissolved kept
   the old entry pinned beside a new one, undeletable (`0x2c1c`) and immune to Refresh (the user's
   report, 2026-10-04).
 
@@ -430,7 +430,7 @@ request (`party_protocol.md`, Timers).
 
 **The system message window (READ).**
 - It is `GDR_SYSTEM_MESSAGE_VIEW`, child 0x44, bottom right at x = W − 357 (see
-  `docs/protocol/system_message.md`; OpenSRO's `hud_system_message.gd`).
+  `docs/protocol/system_message.md`; TrueSRO's `hud_system_message.gd`).
 - Every client-side party and party-match refusal above is written there with **type 4**,
   through `0x7781b0(4, text)`: the PARTY filter checkbox.
 - The invite's "[%s]is requesting to party." uses `0x778210(4, …)`.
@@ -516,7 +516,7 @@ hidden. Screenshots 03, 04 and 11 show no race mark on the HUD boxes.
   1920` on X and `((a >> 8) - (b >> 8)) x 1920` on Z (the double at `0xe1b800`, 1920.0), 0 on Y.
   **If either region has bit 15 set (a dungeon) the offset is zero**: a dungeon's positions are
   its own space, so the record's x/z and the player's dungeon position are compared directly.
-  OpenSRO's server sends the dungeon's rid and dungeon-space x, y, z in a dungeon record
+  TrueSRO's server sends the dungeon's rid and dungeon-space x, y, z in a dungeon record
   (`session/party.go` `partyPosition`, round 773).
 - **Only in an exp-sharing party (exp mode = 1)** it maps the distance to a level. In a
   free-for-all party the level is always 0.
@@ -583,7 +583,7 @@ hidden. Screenshots 03, 04 and 11 show no race mark on the HUD boxes.
 - **Ctrl+2..8** select slot N−2's member the same way, and Ctrl+1 selects the player
   (`0x77f230`). For a member not spawned, `0x77f230` still calls `0x78f5f0` with id 0 (it does not
   test `0x9c3640`'s result, `0x77f2fa..0x77f30e`), so retail sends `0x7045` with 0 and the server
-  refuses it; the slot click sends only when found. OpenSRO's selection is local (round 622), so
+  refuses it; the slot click sends only when found. TrueSRO's selection is local (round 622), so
   nothing is sent either way (round 715's review).
 
 **The player's own yellow glow (READ).**
@@ -711,7 +711,7 @@ drawn by the same rule from the academy list; not built, no academy.)
 - **One mark per member**, every frame (vslot_013 is the draw; no throttle), after the other signs
   and the academy marks, then the quest marks (`+0x3c0` `mm_sign_questarrow`, `+0x3c4`
   `mm_sign_questnpc`, `0x664ae6..`), and the player's own arrow (`+0x374`) last. No colour or
-  texture varies by member. OpenSRO draws no quest marks yet; a quest-mark round puts them between
+  texture varies by member. TrueSRO draws no quest marks yet; a quest-mark round puts them between
   the party's arrows and the player's arrow.
 - **Over the frame, under the buttons.** The window's render `0xb8f210` calls slot 13
   (vslot_013), then slot 14 (`0xba0300`, the child list `+0x78`), then slot 15, so the compass and
@@ -773,7 +773,7 @@ drawn by the same rule from the academy list; not built, no academy.)
   `0x99a4c5`; section 3) is set (`0x99a4c9`, `0x541380` with `"*"` at `0xd87b70`). It is then
   inserted into that map (`0x99a5ce..0x99a673`).
 
-**OpenSRO** (OURS, labelled in the code):
+**TrueSRO** (OURS, labelled in the code):
 
 - Round 786: a dungeon record is marked by the rules above. The server has sent dungeon positions
   since round 773 (the rid and the dungeon-space x, y, z, `party.partyPosition`); the client left
@@ -796,10 +796,10 @@ drawn by the same rule from the academy list; not built, no academy.)
   under its buttons (the order above). The NPC, monster and other-player signs still sit in the
   map's clip under the frame; they reach 48.5 px, so the same move would fix them (docs/TODO.md).
 - The minimap's world-id test compares the member's record against the player's **own party
-  record's** world id, which stands in for the player's `+0x20e4`. OpenSRO's client keeps no other
+  record's** world id, which stands in for the player's `+0x20e4`. TrueSRO's client keeps no other
   copy of it; the stand-in is right while the server keeps the record current.
 
-## Gap list: OpenSRO's client today
+## Gap list: TrueSRO's client today
 
 **Round 711 built items 1-4 and 9** (`docs/rounds/party711.md`); the rest stand.
 
@@ -807,10 +807,10 @@ The starting values of the block (READ, round 711's review): the static initiali
 constructs the manager (`0x99c1c0`), which calls `0x99ba00` on `+0x20`: exp 1, item 0 (`+0x04`),
 anyone 1; the party clear `0x998be0` never rewrites them.
 
-1. ~~**Protocol.**~~ (done, round 711) `client/scripts/net/party.gd` speaks OpenSRO's own 0x0080–0x0089
+1. ~~**Protocol.**~~ (done, round 711) `client/scripts/net/party.gd` speaks TrueSRO's own 0x0080–0x0089
    (create/join-by-id/leave/info by name). The retail messages are party709a's.
 2. ~~**The debug party panel**~~ (removed, round 711) (`World3D` ActionTabs/Party: Create, Leave, Join-by-id) is still the
-   only way to form a party, plus `OPENSRO_QA_PARTY`. Retire it once Invite works.
+   only way to form a party, plus `TRUESRO_QA_PARTY`. Retire it once Invite works.
 3. ~~**Party window:**~~ (built, round 711; the members' 3D portraits wait for item 5) the layout is built (`HudPanels`, the popup pane), but only the leader marks
    are wired (`set_party_marks`). Not built:
    - the caption suffix (a CIFSubFrame Text, not drawn at all yet);

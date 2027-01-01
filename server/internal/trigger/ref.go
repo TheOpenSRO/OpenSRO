@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/reftable"
+	"github.com/TrueSRO/TrueSRO/server/internal/reftable"
 )
 
 // The vocabulary (MEASURED, _RefTriggerCommon's CodeName128; TID1 1 event,

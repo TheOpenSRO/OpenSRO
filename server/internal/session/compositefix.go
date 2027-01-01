@@ -3,7 +3,7 @@ package session
 import (
 	"strings"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
 )
 
 // Round 864 (the user): a composite descriptor some archives carry short.

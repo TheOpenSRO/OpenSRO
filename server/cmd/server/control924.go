@@ -11,22 +11,22 @@ import (
 	"log/slog"
 	"os"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/account"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/control"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gm"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/guild"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/guildstorage"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/session"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/trade"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/account"
+	"github.com/TrueSRO/TrueSRO/server/internal/control"
+	"github.com/TrueSRO/TrueSRO/server/internal/gm"
+	"github.com/TrueSRO/TrueSRO/server/internal/guild"
+	"github.com/TrueSRO/TrueSRO/server/internal/guildstorage"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/session"
+	"github.com/TrueSRO/TrueSRO/server/internal/settings"
+	"github.com/TrueSRO/TrueSRO/server/internal/trade"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
-var controlEnabledRoutes = flag.String("control-enabled-routes", os.Getenv("OPENSRO_CONTROL_ENABLED_ROUTES"),
+var controlEnabledRoutes = flag.String("control-enabled-routes", os.Getenv("TRUESRO_CONTROL_ENABLED_ROUTES"),
 	"the control API's off-by-default route groups to turn on, comma-separated names as GET /v1/capabilities lists them "+
 		"(items.take, guilds.manage, unions.manage): taking items and gold, kicking a member, changing a master, disbanding a "+
-		"guild, and the union's. Changeable live as the setting control_enabled_routes (env OPENSRO_CONTROL_ENABLED_ROUTES; "+
+		"guild, and the union's. Changeable live as the setting control_enabled_routes (env TRUESRO_CONTROL_ENABLED_ROUTES; "+
 		"default none). -control-disabled-routes wins. An unknown name stops the server")
 
 // applyControlEnabledRoutes puts -control-enabled-routes in the settings

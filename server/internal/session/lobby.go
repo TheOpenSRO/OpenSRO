@@ -20,7 +20,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/wiretext"
+	"github.com/TrueSRO/TrueSRO/server/internal/wiretext"
 )
 
 // The lobby opcodes (READ: ShardManager registers 0x7001 -> 0x40e2c0 and
@@ -50,7 +50,7 @@ const (
 )
 
 // The lobby's error codes (READ codes, charselect.md section 5's table; what
-// this server raises each for is that table's "OpenSRO" column). The client
+// this server raises each for is that table's "TrueSRO" column). The client
 // shows the text the table names.
 const (
 	LobbyOK                uint16 = 0x401

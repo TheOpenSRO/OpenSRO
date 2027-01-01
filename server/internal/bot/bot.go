@@ -45,7 +45,7 @@ var Kinds = []Kind{KindExternal, KindBesideClient, KindBuiltin}
 func (k Kind) Valid() bool { return k >= KindExternal && k <= KindBuiltin }
 
 // String is the kind's name: what the login line logs after "bot=", the
-// opensro_bots_online label, the GM console's and the control API's word.
+// truesro_bots_online label, the GM console's and the control API's word.
 // "-" is no bot.
 func (k Kind) String() string {
 	switch k {
@@ -79,7 +79,7 @@ const (
 func (v Verdict) Accepted() bool { return v == VerdictAccepted }
 
 // Label is the verdict's name in a log line and in
-// opensro_bot_hellos_total's label.
+// truesro_bot_hellos_total's label.
 func (v Verdict) Label() string {
 	switch v {
 	case VerdictAccepted:

@@ -22,11 +22,11 @@ func TestFortressZones1058(t *testing.T) {
 	}
 }
 
-// With the game's data (OPENSRO_GAMEWORLDS_DIR) it lists what a fortress has.
+// With the game's data (TRUESRO_GAMEWORLDS_DIR) it lists what a fortress has.
 func TestFortressZonesOfTheData1058(t *testing.T) {
-	dir := os.Getenv("OPENSRO_GAMEWORLDS_DIR")
+	dir := os.Getenv("TRUESRO_GAMEWORLDS_DIR")
 	if dir == "" {
-		t.Skip("OPENSRO_GAMEWORLDS_DIR is not set")
+		t.Skip("TRUESRO_GAMEWORLDS_DIR is not set")
 	}
 	r, err := LoadDir(dir)
 	if err != nil {

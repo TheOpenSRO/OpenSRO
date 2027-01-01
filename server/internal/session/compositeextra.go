@@ -8,13 +8,13 @@ import (
 	"sync"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/berserk"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/timedjob"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/berserk"
+	"github.com/TrueSRO/TrueSRO/server/internal/equipment"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/timedjob"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // The composite's BFI1 and UQL1 entries (round 838), both type-5
@@ -54,7 +54,7 @@ import (
 //     drops need the grant, a running unpaused Gold Time in the battle state
 //     and a count left, and each turn-in spends one of the 4 completions.
 //
-// OURS: both are kept in timedjob.Store. OpenSRO has no stalls: the BFI1 grant is told to the client and answers
+// OURS: both are kept in timedjob.Store. TrueSRO has no stalls: the BFI1 grant is told to the client and answers
 // 0x7160 with the override (StallDecorationOverride / ClearStallDecoration
 // for the stall code to read and clear), and the UQL1 grant is kept and
 // counted (UseQuestGrant) for the quest (questold.go, round 1095).

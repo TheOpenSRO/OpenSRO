@@ -14,20 +14,20 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/ai"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/mana"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/party"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/ai"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/equipment"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/mana"
+	"github.com/TrueSRO/TrueSRO/server/internal/party"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // The monster AI tick (round 537): the runtime that drives internal/ai's
 // state machine over the live monsters, behind cmd/server's -monster-ai kill
-// switch (OPENSRO_MONSTER_AI), which is OFF by default. With it off
+// switch (TRUESRO_MONSTER_AI), which is OFF by default. With it off
 // RunMonsterAI is never called, monsterAIRuntime stays nil, noteStruck does
 // nothing and the monster list is answered exactly as before, byte for byte.
 //
@@ -39,7 +39,7 @@ import (
 // found it while a keep-up of any player in its zone is on it (round 539; the
 // first attacker's only in round 537). The rules are internal/ai's,
 // each cited where it is defined; the runtime's own choices are the stand-ins
-// in docs/protocol/monster_ai.md, "OpenSRO's runtime", and each is marked
+// in docs/protocol/monster_ai.md, "TrueSRO's runtime", and each is marked
 // OWN DESIGN at the line that makes it.
 //
 // With -monster-battle on as well (SetMonsterBattle, round 546; OFF by
@@ -79,7 +79,7 @@ const MonsterAITick = 100 * time.Millisecond
 // answers "within" without measuring (`cmp [row+0x84],0; jg` at 0x545fde)
 // unless the owner's slot 242 or 243 answers non-zero. So retail never
 // applies 200 to such a monster. The real per-nest radius is _RefNest column
-// 9 (+0x20), which is server-database only; OpenSRO treats each placement as
+// 9 (+0x20), which is server-database only; TrueSRO treats each placement as
 // a nest with this radius.
 const MonsterRoamRadius = 200.0
 
@@ -107,12 +107,12 @@ const MonsterHoldReleaseTicks = 2
 // MonsterAIConfig is what the operator sets on the runtime.
 type MonsterAIConfig struct {
 	// Trace logs every state change, leg, strike, release and out-of-reach
-	// keep-up end (OPENSRO_AI_TRACE). Off by default: at about 350 monsters
+	// keep-up end (TRUESRO_AI_TRACE). Off by default: at about 350 monsters
 	// in Jangan it is several lines a second.
 	Trace bool
 	// PosTrace (round 853, QA only) logs every pass each moving monster's
 	// position after the step: "aipos <id> <x> <z> <moving>"
-	// (OPENSRO_AI_POS_TRACE). Off by default.
+	// (TRUESRO_AI_POS_TRACE). Off by default.
 	PosTrace bool
 	// Lanes is how many goroutines a pass over many monsters may use (round
 	// 1246, ailanes.go); below 2 it is one, as before.
@@ -140,7 +140,7 @@ type MonsterAIConfig struct {
 	Parties *party.Hub
 	// TickStats logs the tick's cost once a minute -- p50, p99 and the
 	// longest pass, with the monsters alive and the brains run (round 660,
-	// OPENSRO_AI_TICK_STATS). Off by default.
+	// TRUESRO_AI_TICK_STATS). Off by default.
 	TickStats bool
 	// Sleep lets the brains of monsters no player is near sleep (round 656,
 	// cmd/server's -monster-sleep, on by default there): a monster whose
@@ -180,7 +180,7 @@ const spareBrains = 4096
 // farTurn is the pass, of every farEvery, that runs far cell c.
 func farTurn(c combat.Cell) uint64 { return uint64(c.X*3+c.Z) % farEvery }
 
-// monsterBattle is cmd/server's -monster-battle (OPENSRO_MONSTER_BATTLE),
+// monsterBattle is cmd/server's -monster-battle (TRUESRO_MONSTER_BATTLE),
 // OFF by default. An atomic because cmd/server sets it on the boot goroutine
 // while performAttack reads it on session readers and keep-up goroutines and
 // the tick reads it on its own.
@@ -195,7 +195,7 @@ var monsterBattle atomic.Bool
 // counter and the interim hold are what they were.
 func SetMonsterBattle(on bool) { monsterBattle.Store(on) }
 
-// monsterAggro is cmd/server's -monster-aggro (OPENSRO_MONSTER_AGGRO), OFF
+// monsterAggro is cmd/server's -monster-aggro (TRUESRO_MONSTER_AGGRO), OFF
 // by default. An atomic for the same reason monsterBattle is one: set on the
 // boot goroutine, read by the tick on its own.
 var monsterAggro atomic.Bool
@@ -399,7 +399,7 @@ type monsterAI struct {
 	logger      *slog.Logger
 	trace       bool
 	// posTrace (round 853, QA only): every pass, each moving monster's
-	// position after the step (OPENSRO_AI_POS_TRACE).
+	// position after the step (TRUESRO_AI_POS_TRACE).
 	posTrace   bool
 	roamRadius float64
 	last, now  time.Time
@@ -1333,7 +1333,7 @@ func (a *monsterAI) takeBlow(b *brain, rec blowRecord) {
 // faces -- 0 keeps the target; 1 SetTargets the attacker when it is not the
 // target; 2 asks AITactics_ResolveTarget (s:0x545680, ai.ThreatTable.Resolve)
 // and SetTargets its answer when that differs from the target before the
-// blow. ResolveTarget's tests in OpenSRO's terms: the target's validity is
+// blow. ResolveTarget's tests in TrueSRO's terms: the target's validity is
 // AITactics_ValidTargetOrNull's (seatEntity); an untracked attacker that does
 // not resolve (FUN_00485d90) leaves the target as it is; the distances are on
 // the ground plane, as battleTick's. A changed target restarts the chase
@@ -1421,7 +1421,7 @@ func (a *monsterAI) seatEntity(b *brain, id int64) (world.Entity, bool) {
 //     read off the world entity's cache (world.Entity.Level: the row's at
 //     enter-world, moved by the level-up and /level) -- round 555; until then
 //     one chars.GetByID per link event under a.mu, so one slow store read
-//     stalled every monster's tick. OpenSRO's own, disclosed: the candidates
+//     stalled every monster's tick. TrueSRO's own, disclosed: the candidates
 //     are the monsters of the victim's zone (the engine walks the owner's
 //     regions), on the ground plane, and a monster hatched since this pass's
 //     step 2 has no brain yet and is skipped for this blow;
@@ -1429,7 +1429,7 @@ func (a *monsterAI) seatEntity(b *brain, id int64) (world.Entity, bool) {
 //     (0x5476e9..0x5476f6, inclusive; ai.AggroLinkMemberRange), the attacker
 //     counted without measuring; a member counts only when it resolves in
 //     the world and its region is the attacker's or adjacent (0x430ce0) --
-//     OpenSRO: in world.Hub, in the attacker's zone, on the ground plane;
+//     TrueSRO: in world.Hub, in the attacker's zone, on the ground plane;
 //  5. n = CLAMP(n, 0, gathered) (ai.AggroLinkCount);
 //  6. the record's damage is zeroed (0x547797) and each of the n nearest gets
 //     command 0xe -> slot 29 (0x5477fd..0x54780a) when ValidTargetOrNull
@@ -1609,7 +1609,7 @@ func (a *monsterAI) update(b *brain) {
 		// (0x00540dc0, which wraps AITactics_IsValidTarget 0x00540de0's alive
 		// and life-state-1 tests; named in round 545). The life-state test is
 		// the engine's own (`GetLifeState() == 1`, round 549: a player dead
-		// under -player-dead-state is no target); the rest of OpenSRO's
+		// under -player-dead-state is no target); the rest of TrueSRO's
 		// validity test is its own, disclosed: in world.Hub, same zone.
 		// Round 804 (mobcos.go): a COS target from the COS world.
 		e, ok := a.targetEntity(b.target)
@@ -1691,7 +1691,7 @@ func (a *monsterAI) update(b *brain) {
 //     and best-so-far compares and into the pick slot with NO null test
 //     (`mov [eax],esi` 0x546702) -- so a rejected player is not skipped: it
 //     leaves a NULL pick at its own distance, which a later candidate must
-//     be strictly nearer than to replace. OpenSRO drops dead players before
+//     be strictly nearer than to replace. TrueSRO drops dead players before
 //     the scan instead, so a dead player nearer the monster than a living
 //     one never shadows the living one here as it would in the engine.
 //     DISCLOSED, not modelled: a dead body that close is the round-552 live
@@ -1703,11 +1703,11 @@ func (a *monsterAI) update(b *brain) {
 //     with battleTick's nest reading) before ChangeState(3). A pick out of
 //     chase range stays the target and the state stays.
 //
-// OpenSRO's own, disclosed: the flag gate; the candidates are the world hub's
-// entities in the monster's zone (OpenSRO has no regions), taken in
+// TrueSRO's own, disclosed: the flag gate; the candidates are the world hub's
+// entities in the monster's zone (TrueSRO has no regions), taken in
 // character-id order where the engine walks the region's player list; the
 // distance is the ground plane's, as battleTick's (GObj_DistanceBetween
-// 0x53d7a0 sums three axes, and OpenSRO's monsters carry no height); the
+// 0x53d7a0 sums three axes, and TrueSRO's monsters carry no height); the
 // timer is not polled while the flag is off, which nothing can observe. Not
 // modelled: the summoned-object detour and the owner's slot-355 test inside
 // the selector (ai.Nearest), and the +0x168 byte's other writers.
@@ -1792,7 +1792,7 @@ func (a *monsterAI) acquire(b *brain) bool {
 // Target validity: the engine's IsValidTarget (0x540de0) wants life state 1,
 // which a kill leaves -- under -player-dead-state (round 549) the world hub
 // holds that state and a dead player is refused here on it, the engine's own
-// test. The rest is OpenSRO's own, disclosed: in world.Hub, in this zone, and
+// test. The rest is TrueSRO's own, disclosed: in world.Hub, in this zone, and
 // not killed by this monster's last swing -- with the flag off a dead player
 // is back on its feet at once (monsterStrike's RespawnHP), so the strike
 // worker reports the kill (kills) and the next tick takes the same 0x23 exit.
@@ -1827,7 +1827,7 @@ func (a *monsterAI) battleTick(b *brain) {
 	prevX, prevZ, prevOK := b.sampleX, b.sampleZ, b.sampleID == b.target && b.sampleTick+1 == a.tickN
 	b.sampleX, b.sampleZ, b.sampleID, b.sampleTick = e.Pos.X, e.Pos.Z, b.target, a.tickN
 
-	// 2. The reach test. Every OpenSRO placement is a nest -- its DB nest's
+	// 2. The reach test. Every TrueSRO placement is a nest -- its DB nest's
 	// position and radius (round 660), or a stand-in's spawn point and
 	// MonsterRoamRadius -- so this is the nest path: inclusive against the
 	// give-up distance reduced by the excess beyond 1.5 x the radius
@@ -2701,7 +2701,7 @@ func (b *brain) standing() world.Position {
 
 // startLeg starts a leg to (destX, destZ) in clip mode (0 walk, 1 run) and
 // queues its push. The speed follows the mode: the walk speed for 0, the run
-// speed for 1 -- an inference (docs/protocol/monster_ai.md, "OpenSRO's own
+// speed for 1 -- an inference (docs/protocol/monster_ai.md, "TrueSRO's own
 // monster protocol": the mover's use of +0x155/+0x174 is untraced). The
 // heading turns toward the destination, as the move's start does
 // (CGObjMoverByDest 0x0048c330 -> its slot 10, 0x0048c660, SetHeading). what
@@ -2774,7 +2774,7 @@ func (a *monsterAI) startLeg(b *brain, destX, destZ float64, mode uint8, what st
 
 // queueStop queues the stop push for a monster standing at m's position:
 // destination = position, with the leg's own speed and mode
-// (docs/protocol/monster_ai.md, "OpenSRO's own monster protocol", the stop).
+// (docs/protocol/monster_ai.md, "TrueSRO's own monster protocol", the stop).
 func (a *monsterAI) queueStop(m combat.Monster) {
 	a.queue(m, &MonsterMoved{
 		MonsterID: m.ID, X: float32(m.X), Z: float32(m.Z),
@@ -2971,7 +2971,7 @@ func motionListOf(listed []combat.Monster) *MonsterMotionList {
 }
 
 // tracef logs one AI trace line when the operator asked for them
-// (OPENSRO_AI_TRACE).
+// (TRUESRO_AI_TRACE).
 func (a *monsterAI) tracef(format string, args ...any) {
 	if a.trace && a.logger != nil {
 		a.logger.Info(fmt.Sprintf(format, args...))

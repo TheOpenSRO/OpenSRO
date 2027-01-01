@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/rates"
+	"github.com/TrueSRO/TrueSRO/server/internal/rates"
 )
 
 // TestDefaultIsTodaysBehaviour pins every default to what the server did

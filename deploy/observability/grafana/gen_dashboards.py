@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes the OpenSRO Grafana dashboards (round 858) into dashboards/.
+"""Writes the TrueSRO Grafana dashboards (round 858) into dashboards/.
 
     python3 deploy/observability/grafana/gen_dashboards.py
 
@@ -14,7 +14,7 @@ PROM = {"type": "prometheus", "uid": "prometheus"}
 LOKI = {"type": "loki", "uid": "loki"}
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "dashboards")
 
-SEL = 'job="opensro-server", instance=~"$instance"'
+SEL = 'job="truesro-server", instance=~"$instance"'
 
 
 class Board:
@@ -112,7 +112,7 @@ def dashboard(uid, title, board, templating, desc, tags, refresh="30s", time_fro
                                       "name": "Annotations & Alerts", "type": "dashboard"},
                                      {"datasource": PROM, "enable": True, "iconColor": "purple",
                                       "name": "Server restarts", "expr":
-                                      'changes(opensro_start_time_seconds{%s}[2m]) > 0' % SEL,
+                                      'changes(truesro_start_time_seconds{%s}[2m]) > 0' % SEL,
                                       "step": "60s", "titleFormat": "server restarted", "textFormat": ""}]},
             "links": links or [], "panels": board.panels}
 
@@ -121,28 +121,28 @@ def server_dashboard():
     b = Board()
     rate = "$__rate_interval"
     b.row("Health")
-    b.add(stat("Up", 'max(time() - timestamp(opensro_build_info{%s})) < bool 60' % SEL, "none",
+    b.add(stat("Up", 'max(time() - timestamp(truesro_build_info{%s})) < bool 60' % SEL, "none",
                "1 when a sample arrived from the server in the last minute.",
                {"mode": "absolute", "steps": [{"color": "red", "value": None}, {"color": "green", "value": 1}]},
                color_mode="background"), 3, 4)
-    b.add(stat("Version", 'opensro_build_info{%s}' % SEL, "none", "The running build (opensro_build_info).",
+    b.add(stat("Version", 'truesro_build_info{%s}' % SEL, "none", "The running build (truesro_build_info).",
                legend="{{version}} {{commit}}") | {"options": {"reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": False},
                                                                "textMode": "name", "colorMode": "none", "graphMode": "none"}}, 4, 4)
-    b.add(stat("Uptime", 'time() - max(opensro_start_time_seconds{%s})' % SEL, "s"), 3, 4)
-    b.add(stat("Players online", 'sum(opensro_players_online{%s})' % SEL), 3, 4)
-    b.add(stat("Connections", 'sum(opensro_gateway_connections_active{%s})' % SEL), 3, 4)
-    b.add(stat("Errors / min", 'sum(rate(opensro_log_messages_total{%s, level="ERROR"}[5m])) * 60' % SEL, "short",
+    b.add(stat("Uptime", 'time() - max(truesro_start_time_seconds{%s})' % SEL, "s"), 3, 4)
+    b.add(stat("Players online", 'sum(truesro_players_online{%s})' % SEL), 3, 4)
+    b.add(stat("Connections", 'sum(truesro_gateway_connections_active{%s})' % SEL), 3, 4)
+    b.add(stat("Errors / min", 'sum(rate(truesro_log_messages_total{%s, level="ERROR"}[5m])) * 60' % SEL, "short",
                "ERROR log lines a minute.", bad_above(1, "red"), color_mode="background", decimals=1), 2, 4)
-    b.add(stat("Panics (1h)", 'sum(increase(opensro_panics_recovered_total{%s}[1h]))' % SEL, "short",
+    b.add(stat("Panics (1h)", 'sum(increase(truesro_panics_recovered_total{%s}[1h]))' % SEL, "short",
                "Panics recovered in the last hour (a handler, a disconnect hook, the COS tick).", bad_above(1, "red"),
                color_mode="background", decimals=0), 2, 4)
-    b.add(stat("DB errors / min", 'sum(rate(opensro_db_errors_total{%s}[5m])) * 60' % SEL, "short", "",
+    b.add(stat("DB errors / min", 'sum(rate(truesro_db_errors_total{%s}[5m])) * 60' % SEL, "short", "",
                bad_above(1, "red"), color_mode="background", decimals=1), 2, 4)
-    b.add(stat("Worst loop p99", 'max(histogram_quantile(0.99, sum by (loop, le) (rate(opensro_loop_tick_seconds_bucket{%s}[5m]))))' % SEL,
+    b.add(stat("Worst loop p99", 'max(histogram_quantile(0.99, sum by (loop, le) (rate(truesro_loop_tick_seconds_bucket{%s}[5m]))))' % SEL,
                "s", "The slowest loop's p99 tick over 5 minutes.", bad_above(0.1), decimals=3), 3, 4)
-    b.add(stat("Overruns / min", 'sum(rate(opensro_loop_overruns_total{%s}[5m])) * 60' % SEL, "short",
+    b.add(stat("Overruns / min", 'sum(rate(truesro_loop_overruns_total{%s}[5m])) * 60' % SEL, "short",
                "Ticks longer than their loop's period.", bad_above(5), decimals=1), 3, 4)
-    b.add(stat("Stalest loop", 'max(time() - opensro_loop_last_tick_timestamp_seconds{%s, loop!="mover"})' % SEL, "s",
+    b.add(stat("Stalest loop", 'max(time() - truesro_loop_last_tick_timestamp_seconds{%s, loop!="mover"})' % SEL, "s",
                "Seconds since the least recently ticked loop (mover excluded: it sleeps while nobody moves). Above 30 s the server is stuck.",
                bad_above(5, "red"), color_mode="background", decimals=1), 3, 4)
     b.add(stat("Goroutines", 'max(go_goroutines{%s})' % SEL), 3, 4)
@@ -151,114 +151,114 @@ def server_dashboard():
                decimals=2), 3, 4)
     b.add(stat("Sched latency p99", 'histogram_quantile(0.99, sum by (le) (rate(go_sched_latencies_seconds_bucket{%s}[5m])))' % SEL,
                "s", "How long a runnable goroutine waited for a thread: high means CPU-starved.", bad_above(0.02)), 3, 4)
-    b.add(stat("Mover lock hold", 'max(opensro_world_mover_lock_hold_seconds{%s})' % SEL, "s",
+    b.add(stat("Mover lock hold", 'max(truesro_world_mover_lock_hold_seconds{%s})' % SEL, "s",
                "How long the last mover pass held the world hub's write lock.", bad_above(0.01)), 3, 4)
-    b.add(stat("Monsters", 'sum(opensro_world_entities{%s, kind="monster"})' % SEL), 3, 4)
+    b.add(stat("Monsters", 'sum(truesro_world_entities{%s, kind="monster"})' % SEL), 3, 4)
 
     b.row("Players and sessions")
-    b.add(ts("Players online by zone", target('sum by (zone) (opensro_players_online_by_zone{%s})' % SEL, "{{zone}}"),
+    b.add(ts("Players online by zone", target('sum by (zone) (truesro_players_online_by_zone{%s})' % SEL, "{{zone}}"),
              stack=True, desc="The zone is the named town whose area the player stands in (nearest town centre in the one world frame), a dungeon, or other."), 12, 8)
-    b.add(ts("Sessions by state", target('sum by (state) (opensro_sessions{%s})' % SEL, "{{state}}")), 12, 8)
-    b.add(ts("Logins by result", target('sum by (result) (rate(opensro_logins_total{%s}[%s])) * 60' % (SEL, rate), "{{result}}"),
+    b.add(ts("Sessions by state", target('sum by (state) (truesro_sessions{%s})' % SEL, "{{state}}")), 12, 8)
+    b.add(ts("Logins by result", target('sum by (result) (rate(truesro_logins_total{%s}[%s])) * 60' % (SEL, rate), "{{result}}"),
              "short", "Login decisions a minute (both wires)."), 8, 8)
-    b.add(ts("Disconnects by reason", target('sum by (reason) (rate(opensro_gateway_disconnects_total{%s}[%s])) * 60' % (SEL, rate), "{{reason}}"),
+    b.add(ts("Disconnects by reason", target('sum by (reason) (rate(truesro_gateway_disconnects_total{%s}[%s])) * 60' % (SEL, rate), "{{reason}}"),
              "short", "Sessions ended a minute."), 8, 8)
     b.add(ts("World entries, lobby ops", [
-        target('sum(rate(opensro_world_entries_total{%s}[%s])) * 60' % (SEL, rate), "world entries"),
-        target('sum by (op) (rate(opensro_character_ops_total{%s}[%s])) * 60' % (SEL, rate), "character {{op}}")],
+        target('sum(rate(truesro_world_entries_total{%s}[%s])) * 60' % (SEL, rate), "world entries"),
+        target('sum by (op) (rate(truesro_character_ops_total{%s}[%s])) * 60' % (SEL, rate), "character {{op}}")],
         "short", "A minute."), 8, 8)
 
     b.row("Gateway")
-    b.add(ts("Packets / s", target('sum by (dir) (rate(opensro_gateway_packets_total{%s}[%s]))' % (SEL, rate), "{{dir}}"), "pps"), 8, 8)
-    b.add(ts("Bandwidth", target('sum by (dir) (rate(opensro_gateway_bytes_total{%s}[%s]))' % (SEL, rate), "{{dir}}"), "Bps"), 8, 8)
-    b.add(ts("Requests / s by group", target('sum by (group) (rate(opensro_gateway_packets_total{%s, dir="in"}[%s]))' % (SEL, rate), "{{group}}"),
+    b.add(ts("Packets / s", target('sum by (dir) (rate(truesro_gateway_packets_total{%s}[%s]))' % (SEL, rate), "{{dir}}"), "pps"), 8, 8)
+    b.add(ts("Bandwidth", target('sum by (dir) (rate(truesro_gateway_bytes_total{%s}[%s]))' % (SEL, rate), "{{dir}}"), "Bps"), 8, 8)
+    b.add(ts("Requests / s by group", target('sum by (group) (rate(truesro_gateway_packets_total{%s, dir="in"}[%s]))' % (SEL, rate), "{{group}}"),
              "reqps", stack=True), 8, 8)
     b.add(ts("Handler p99 by group", target(
-        'histogram_quantile(0.99, sum by (group, le) (rate(opensro_gateway_handler_seconds_bucket{%s}[%s])))' % (SEL, rate), "{{group}}"),
+        'histogram_quantile(0.99, sum by (group, le) (rate(truesro_gateway_handler_seconds_bucket{%s}[%s])))' % (SEL, rate), "{{group}}"),
         "s", "The handler chain's time over one inbound packet."), 12, 8)
     b.add(ts("Handler errors and panics / min", target(
-        'sum by (group, kind) (rate(opensro_gateway_handler_errors_total{%s}[%s])) * 60' % (SEL, rate), "{{group}} {{kind}}"),
+        'sum by (group, kind) (rate(truesro_gateway_handler_errors_total{%s}[%s])) * 60' % (SEL, rate), "{{group}} {{kind}}"),
         "short", "Each one closed the player's session."), 12, 8)
     b.add(bar_gauge("Top inbound opcodes (rate over the range)",
-                    'topk(15, sum by (opcode, group) (rate(opensro_gateway_packets_total{%s, dir="in"}[$__range])))' % SEL,
+                    'topk(15, sum by (opcode, group) (rate(truesro_gateway_packets_total{%s, dir="in"}[$__range])))' % SEL,
                     "{{opcode}} ({{group}})", "reqps"), 8, 10)
     b.add(bar_gauge("Top outbound opcodes (rate over the range)",
-                    'topk(15, sum by (opcode, group) (rate(opensro_gateway_packets_total{%s, dir="out"}[$__range])))' % SEL,
+                    'topk(15, sum by (opcode, group) (rate(truesro_gateway_packets_total{%s, dir="out"}[$__range])))' % SEL,
                     "{{opcode}} ({{group}})", "pps"), 8, 10)
     b.add(ts("Broadcast fan-out and send stalls", [
-        target('sum(rate(opensro_world_broadcast_deliveries_total{%s}[%s])) / sum(rate(opensro_world_broadcasts_total{%s}[%s]))' % (SEL, rate, SEL, rate), "recipients per broadcast"),
-        target('sum by (reason) (increase(opensro_gateway_send_stalls_total{%s}[%s]))' % (SEL, rate), "stalled: {{reason}}")],
+        target('sum(rate(truesro_world_broadcast_deliveries_total{%s}[%s])) / sum(rate(truesro_world_broadcasts_total{%s}[%s]))' % (SEL, rate, SEL, rate), "recipients per broadcast"),
+        target('sum by (reason) (increase(truesro_gateway_send_stalls_total{%s}[%s]))' % (SEL, rate), "stalled: {{reason}}")],
         "short", "Shared frames' mean recipients; sessions given up for not reading."), 8, 10)
 
     b.row("Game loops")
     b.add(ts("Tick p99 by loop", target(
-        'histogram_quantile(0.99, sum by (loop, le) (rate(opensro_loop_tick_seconds_bucket{%s}[%s])))' % (SEL, rate), "{{loop}}"), "s"), 8, 8)
+        'histogram_quantile(0.99, sum by (loop, le) (rate(truesro_loop_tick_seconds_bucket{%s}[%s])))' % (SEL, rate), "{{loop}}"), "s"), 8, 8)
     b.add(ts("Tick p50 by loop", target(
-        'histogram_quantile(0.5, sum by (loop, le) (rate(opensro_loop_tick_seconds_bucket{%s}[%s])))' % (SEL, rate), "{{loop}}"), "s"), 8, 8)
+        'histogram_quantile(0.5, sum by (loop, le) (rate(truesro_loop_tick_seconds_bucket{%s}[%s])))' % (SEL, rate), "{{loop}}"), "s"), 8, 8)
     b.add(ts("Overruns / min by loop", target(
-        'sum by (loop) (rate(opensro_loop_overruns_total{%s}[%s])) * 60' % (SEL, rate), "{{loop}}"), "short",
+        'sum by (loop) (rate(truesro_loop_overruns_total{%s}[%s])) * 60' % (SEL, rate), "{{loop}}"), "short",
         "Ticks longer than the loop's own period."), 8, 8)
     b.add(ts("Seconds since last tick", target(
-        'time() - opensro_loop_last_tick_timestamp_seconds{%s}' % SEL, "{{loop}}"), "s",
+        'time() - truesro_loop_last_tick_timestamp_seconds{%s}' % SEL, "{{loop}}"), "s",
         "A line that climbs is a loop that stopped (mover sleeps while nobody moves)."), 12, 8)
     b.add(ts("Mover lock hold and scheduler latency", [
-        target('max(opensro_world_mover_lock_hold_seconds{%s})' % SEL, "mover pass lock hold"),
+        target('max(truesro_world_mover_lock_hold_seconds{%s})' % SEL, "mover pass lock hold"),
         target('histogram_quantile(0.99, sum by (le) (rate(go_sched_latencies_seconds_bucket{%s}[%s])))' % (SEL, rate), "scheduler latency p99")],
         "s"), 12, 8)
 
     b.row("World")
-    b.add(ts("Entities by kind", target('sum by (kind) (opensro_world_entities{%s})' % SEL, "{{kind}}"), "short"), 8, 8)
+    b.add(ts("Entities by kind", target('sum by (kind) (truesro_world_entities{%s})' % SEL, "{{kind}}"), "short"), 8, 8)
     b.add(ts("Movement / min", [
-        target('sum by (kind) (rate(opensro_move_legs_total{%s}[%s])) * 60' % (SEL, rate), "leg {{kind}}"),
-        target('sum by (reason) (rate(opensro_move_leg_ends_total{%s}[%s])) * 60' % (SEL, rate), "ended: {{reason}}"),
-        target('sum(rate(opensro_move_corrections_total{%s}[%s])) * 60' % (SEL, rate), "corrections")], "short"), 8, 8)
-    b.add(ts("Position claims / min", target('sum by (result) (rate(opensro_move_claims_total{%s}[%s])) * 60' % (SEL, rate), "{{result}}"),
+        target('sum by (kind) (rate(truesro_move_legs_total{%s}[%s])) * 60' % (SEL, rate), "leg {{kind}}"),
+        target('sum by (reason) (rate(truesro_move_leg_ends_total{%s}[%s])) * 60' % (SEL, rate), "ended: {{reason}}"),
+        target('sum(rate(truesro_move_corrections_total{%s}[%s])) * 60' % (SEL, rate), "corrections")], "short"), 8, 8)
+    b.add(ts("Position claims / min", target('sum by (result) (rate(truesro_move_claims_total{%s}[%s])) * 60' % (SEL, rate), "{{result}}"),
              "short", "refused_wall: a stop past a wall the server's walk found (round 857)."), 8, 8)
-    b.add(ts("Warps / min by kind", target('sum by (kind) (rate(opensro_teleports_total{%s}[%s])) * 60' % (SEL, rate), "{{kind}}"), "short"), 8, 8)
-    b.add(ts("Zone changes refused / min", target('sum by (reason) (rate(opensro_zone_change_refused_total{%s}[%s])) * 60' % (SEL, rate), "{{reason}}"),
+    b.add(ts("Warps / min by kind", target('sum by (kind) (rate(truesro_teleports_total{%s}[%s])) * 60' % (SEL, rate), "{{kind}}"), "short"), 8, 8)
+    b.add(ts("Zone changes refused / min", target('sum by (reason) (rate(truesro_zone_change_refused_total{%s}[%s])) * 60' % (SEL, rate), "{{reason}}"),
              "short", "not_gm: OpChangeZone from a player account (round 854)."), 8, 8)
-    b.add(ts("GM commands / min", target('sum by (verb, result) (rate(opensro_gm_commands_total{%s}[%s])) * 60' % (SEL, rate), "{{verb}} {{result}}"),
+    b.add(ts("GM commands / min", target('sum by (verb, result) (rate(truesro_gm_commands_total{%s}[%s])) * 60' % (SEL, rate), "{{verb}} {{result}}"),
              "short"), 8, 8)
 
     b.row("Combat")
     b.add(ts("Skill casts and blows / s", [
-        target('sum(rate(opensro_skill_casts_total{%s}[%s]))' % (SEL, rate), "skill casts"),
-        target('sum by (target, source) (rate(opensro_combat_damage_events_total{%s}[%s]))' % (SEL, rate), "blows on {{target}} ({{source}})")],
+        target('sum(rate(truesro_skill_casts_total{%s}[%s]))' % (SEL, rate), "skill casts"),
+        target('sum by (target, source) (rate(truesro_combat_damage_events_total{%s}[%s]))' % (SEL, rate), "blows on {{target}} ({{source}})")],
         "short"), 8, 8)
-    b.add(ts("Damage / s", target('sum by (target, source) (rate(opensro_combat_damage_total{%s}[%s]))' % (SEL, rate), "{{target}} ({{source}})"),
+    b.add(ts("Damage / s", target('sum by (target, source) (rate(truesro_combat_damage_total{%s}[%s]))' % (SEL, rate), "{{target}} ({{source}})"),
              "short", "Hit points taken."), 8, 8)
     b.add(ts("Monsters and deaths / min", [
-        target('sum(rate(opensro_monsters_spawned_total{%s}[%s])) * 60' % (SEL, rate), "monsters spawned"),
-        target('sum(rate(opensro_monsters_killed_total{%s}[%s])) * 60' % (SEL, rate), "monsters killed"),
-        target('sum(rate(opensro_monsters_removed_total{%s}[%s])) * 60' % (SEL, rate), "monsters removed"),
-        target('sum(rate(opensro_player_deaths_total{%s}[%s])) * 60' % (SEL, rate), "player deaths"),
-        target('sum(rate(opensro_player_revives_total{%s}[%s])) * 60' % (SEL, rate), "player revives")], "short"), 8, 8)
+        target('sum(rate(truesro_monsters_spawned_total{%s}[%s])) * 60' % (SEL, rate), "monsters spawned"),
+        target('sum(rate(truesro_monsters_killed_total{%s}[%s])) * 60' % (SEL, rate), "monsters killed"),
+        target('sum(rate(truesro_monsters_removed_total{%s}[%s])) * 60' % (SEL, rate), "monsters removed"),
+        target('sum(rate(truesro_player_deaths_total{%s}[%s])) * 60' % (SEL, rate), "player deaths"),
+        target('sum(rate(truesro_player_revives_total{%s}[%s])) * 60' % (SEL, rate), "player revives")], "short"), 8, 8)
 
     b.row("Economy")
-    b.add(ts("Gold flow / min", target('sum by (dir) (rate(opensro_gold_total{%s}[%s])) * 60' % (SEL, rate), "{{dir}}"),
+    b.add(ts("Gold flow / min", target('sum by (dir) (rate(truesro_gold_total{%s}[%s])) * 60' % (SEL, rate), "{{dir}}"),
              "short", "Gold credited to and debited from characters' purses, all characters."), 8, 8)
     b.add(ts("Ground items / min", [
-        target('sum by (kind) (rate(opensro_items_dropped_total{%s}[%s])) * 60' % (SEL, rate), "dropped {{kind}}"),
-        target('sum by (by, kind) (rate(opensro_items_picked_total{%s}[%s])) * 60' % (SEL, rate), "picked {{kind}} by {{by}}"),
-        target('sum(rate(opensro_items_expired_total{%s}[%s])) * 60' % (SEL, rate), "expired")], "short"), 8, 8)
+        target('sum by (kind) (rate(truesro_items_dropped_total{%s}[%s])) * 60' % (SEL, rate), "dropped {{kind}}"),
+        target('sum by (by, kind) (rate(truesro_items_picked_total{%s}[%s])) * 60' % (SEL, rate), "picked {{kind}} by {{by}}"),
+        target('sum(rate(truesro_items_expired_total{%s}[%s])) * 60' % (SEL, rate), "expired")], "short"), 8, 8)
     b.add(ts("Mall, silk, gacha (per hour)", [
-        target('sum by (result) (increase(opensro_mall_purchases_total{%s}[1h]))' % SEL, "mall {{result}}"),
-        target('sum(increase(opensro_silk_spent_total{%s}[1h]))' % SEL, "silk spent"),
-        target('sum(increase(opensro_gacha_draws_total{%s}[1h]))' % SEL, "gacha draws")], "short"), 8, 8)
+        target('sum by (result) (increase(truesro_mall_purchases_total{%s}[1h]))' % SEL, "mall {{result}}"),
+        target('sum(increase(truesro_silk_spent_total{%s}[1h]))' % SEL, "silk spent"),
+        target('sum(increase(truesro_gacha_draws_total{%s}[1h]))' % SEL, "gacha draws")], "short"), 8, 8)
     b.add(ts("Stalls and exchanges (per hour)", [
-        target('sum by (event) (increase(opensro_stall_events_total{%s}[1h]))' % SEL, "stall {{event}}"),
-        target('sum by (result) (increase(opensro_exchanges_total{%s}[1h]))' % SEL, "exchange {{result}}"),
-        target('sum(opensro_world_entities{%s, kind="stall"})' % SEL, "stalls standing")], "short"), 12, 8)
+        target('sum by (event) (increase(truesro_stall_events_total{%s}[1h]))' % SEL, "stall {{event}}"),
+        target('sum by (result) (increase(truesro_exchanges_total{%s}[1h]))' % SEL, "exchange {{result}}"),
+        target('sum(truesro_world_entities{%s, kind="stall"})' % SEL, "stalls standing")], "short"), 12, 8)
     b.add(ts("Guild and social requests / min", target(
-        'sum by (group) (rate(opensro_gateway_packets_total{%s, dir="in", group=~"guild|social|economy"}[%s])) * 60' % (SEL, rate), "{{group}}"),
+        'sum by (group) (rate(truesro_gateway_packets_total{%s, dir="in", group=~"guild|social|economy"}[%s])) * 60' % (SEL, rate), "{{group}}"),
         "short", "Inbound requests of the guild (guild, union, war, storage), social (chat, party, friends) and economy groups."), 12, 8)
 
     b.row("Database")
-    b.add(ts("Statements / s by pool and op", target('sum by (pool, op) (rate(opensro_db_queries_total{%s}[%s]))' % (SEL, rate), "{{pool}} {{op}}"),
+    b.add(ts("Statements / s by pool and op", target('sum by (pool, op) (rate(truesro_db_queries_total{%s}[%s]))' % (SEL, rate), "{{pool}} {{op}}"),
              "short"), 8, 8)
     b.add(ts("Statement p99 by pool", target(
-        'histogram_quantile(0.99, sum by (pool, le) (rate(opensro_db_query_seconds_bucket{%s}[%s])))' % (SEL, rate), "{{pool}} p99"), "s"), 8, 8)
-    b.add(ts("Errors / min by table", target('sum by (pool, op, table) (rate(opensro_db_errors_total{%s}[%s])) * 60' % (SEL, rate), "{{pool}} {{op}} {{table}}"),
+        'histogram_quantile(0.99, sum by (pool, le) (rate(truesro_db_query_seconds_bucket{%s}[%s])))' % (SEL, rate), "{{pool}} p99"), "s"), 8, 8)
+    b.add(ts("Errors / min by table", target('sum by (pool, op, table) (rate(truesro_db_errors_total{%s}[%s])) * 60' % (SEL, rate), "{{pool}} {{op}} {{table}}"),
              "short"), 8, 8)
     b.add(ts("Pool connections", [
         target('sum by (db_name) (go_sql_in_use_connections{%s})' % SEL, "{{db_name}} in use"),
@@ -269,8 +269,8 @@ def server_dashboard():
         target('sum by (db_name) (rate(go_sql_wait_duration_seconds_total{%s}[%s]))' % (SEL, rate), "{{db_name}} wait s/s")],
         "short", "A query waiting for a free connection: the pool is too small or something holds connections."), 8, 8)
     b.add(bar_gauge("Busiest tables (statements / s over the range)",
-                    'topk(12, sum by (table) (rate(opensro_db_queries_total{%s}[$__range])))' % SEL, "{{table}}", "short"), 8, 8)
-    b.add(ts("Transactions / s", target('sum by (pool, result) (rate(opensro_db_transactions_total{%s}[%s]))' % (SEL, rate), "{{pool}} {{result}}"),
+                    'topk(12, sum by (table) (rate(truesro_db_queries_total{%s}[$__range])))' % SEL, "{{table}}", "short"), 8, 8)
+    b.add(ts("Transactions / s", target('sum by (pool, result) (rate(truesro_db_transactions_total{%s}[%s]))' % (SEL, rate), "{{pool}} {{result}}"),
              "short"), 8, 8)
 
     b.row("Go runtime")
@@ -286,17 +286,17 @@ def server_dashboard():
         target('sum(rate(go_gc_duration_seconds_count{%s}[%s]))' % (SEL, rate), "GC cycles / s"),
         target('max(go_gc_duration_seconds{%s, quantile="1"})' % SEL, "longest pause (s)")], "short"), 8, 8)
     b.add(ts("CPU (cores)", target('sum(rate(process_cpu_seconds_total{%s}[%s]))' % (SEL, rate), "cpu"), "short"), 12, 8)
-    b.add(ts("Log lines / min by level", target('sum by (level) (rate(opensro_log_messages_total{%s}[%s])) * 60' % (SEL, rate), "{{level}}"),
+    b.add(ts("Log lines / min by level", target('sum by (level) (rate(truesro_log_messages_total{%s}[%s])) * 60' % (SEL, rate), "{{level}}"),
              "short"), 12, 8)
 
     templating = [{"name": "instance", "label": "Instance", "type": "query", "datasource": PROM,
-                   "query": {"query": 'label_values(opensro_build_info{job="opensro-server"}, instance)', "refId": "inst"},
-                   "definition": 'label_values(opensro_build_info{job="opensro-server"}, instance)',
+                   "query": {"query": 'label_values(truesro_build_info{job="truesro-server"}, instance)', "refId": "inst"},
+                   "definition": 'label_values(truesro_build_info{job="truesro-server"}, instance)',
                    "refresh": 2, "includeAll": True, "allValue": ".*", "multi": False,
                    "current": {"text": "All", "value": "$__all"}}]
-    return dashboard("opensro-server", "OpenSRO server", b, templating,
+    return dashboard("truesro-server", "TrueSRO server", b, templating,
                      "The game server's health, players, gateway, loops, world, combat, economy, database and Go runtime (round 858).",
-                     ["opensro"], links=[{"title": "OpenSRO logs", "type": "link", "url": "/d/opensro-logs/opensro-logs", "targetBlank": False}])
+                     ["truesro"], links=[{"title": "TrueSRO logs", "type": "link", "url": "/d/opensro-logs/opensro-logs", "targetBlank": False}])
 
 
 def logs_dashboard():
@@ -348,7 +348,7 @@ def logs_dashboard():
                 "current": {"text": default, "value": default}, "options": [{"selected": True, "text": default, "value": default}]}
 
     templating = [
-        textbox("selector", "Stream", '{job="opensro-server"}', "The Loki stream selector Alloy's labels match."),
+        textbox("selector", "Stream", '{job="truesro-server"}', "The Loki stream selector Alloy's labels match."),
         textbox("character", "Character", ".*", "A regex on the character= key (the name)."),
         textbox("account", "Account", ".*", "A regex on the account= key."),
         textbox("zone", "Zone", ".*", "A regex on the zone= key."),
@@ -357,15 +357,15 @@ def logs_dashboard():
          "options": []},
         textbox("search", "Search", "", "A case-insensitive regex over the whole line."),
     ]
-    return dashboard("opensro-logs", "OpenSRO logs", b, templating,
+    return dashboard("opensro-logs", "TrueSRO logs", b, templating,
                      "The game server's log in Loki (round 858): error and warning rates by message, the live log filtered by character, account and zone, logins, warps and GM commands.",
-                     ["opensro"], time_from="now-3h",
-                     links=[{"title": "OpenSRO server", "type": "link", "url": "/d/opensro-server/opensro-server", "targetBlank": False}])
+                     ["truesro"], time_from="now-3h",
+                     links=[{"title": "TrueSRO server", "type": "link", "url": "/d/truesro-server/truesro-server", "targetBlank": False}])
 
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    for name, d in (("opensro-server.json", server_dashboard()), ("opensro-logs.json", logs_dashboard())):
+    for name, d in (("truesro-server.json", server_dashboard()), ("truesro-logs.json", logs_dashboard())):
         with open(os.path.join(OUT, name), "w") as f:
             json.dump(d, f, indent=2)
             f.write("\n")

@@ -4,8 +4,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/grounditem"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/grounditem"
 )
 
 // Round 1262: a kill's stacks go out together, each to the players whose

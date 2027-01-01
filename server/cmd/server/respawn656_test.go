@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
 )
 
 // Round 656: one scheduler keeps every placement alive -- since round 660

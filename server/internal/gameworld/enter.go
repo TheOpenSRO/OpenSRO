@@ -4,7 +4,7 @@ import (
 	"math/rand"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/leveldata"
+	"github.com/TrueSRO/TrueSRO/server/internal/leveldata"
 )
 
 // The entry refusals (READ CanEnter s:0x609c30, base s:0x5ec5b0, the warp

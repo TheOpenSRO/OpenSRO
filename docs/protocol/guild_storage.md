@@ -121,7 +121,7 @@ reasons 0x1d (in) and 0x27 (out).
   money button while the guild storage is up -> the deposit box (`FUN_006b2800`, purpose **0x12**;
   `je` on 0x799640). Amounts 0 to the balance, at most 1,000,000,000.
 
-## 5. What OpenSRO does
+## 5. What TrueSRO does
 
 - **Server** (`guildstorage`): the items are an ordinary inventory container keyed by guild id
   (table `guild_storage_slots`, owner `guild_id`; OURS names), sized by the level table; the gold its

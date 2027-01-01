@@ -101,7 +101,7 @@ func _init() -> void:
 
 	# QA pins (OURS).
 	var pins := GameClock.parse_qa("noon=12:00, sunset=19:30,night=23:00")
-	_check(pins.size() == 3 and pins["sunset"] == Vector2i(19, 30), "OPENSRO_QA_CLOCK names a pin per shot (got %s)" % str(pins))
+	_check(pins.size() == 3 and pins["sunset"] == Vector2i(19, 30), "TRUESRO_QA_CLOCK names a pin per shot (got %s)" % str(pins))
 	_check(GameClock.parse_qa("13:45") == {"": Vector2i(13, 45)}, "a bare HH:MM pins the run")
 	var e := GameClock.new()
 	e.pin(19, 30)

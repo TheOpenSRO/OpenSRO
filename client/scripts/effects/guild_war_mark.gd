@@ -12,7 +12,7 @@ class_name GuildWarMark
 ## 43, +0xac -> c:0x9c7a60 returns byte +0x50d: the constructor's 4,
 ## c:0x9d2d97; the slot-8 suit's 1..3, c:0x9db8b0) -- and the player does not
 ## stand in a fortress whose war is on (c:0x939a60, INFERRED; never so here:
-## OpenSRO has no fortress war) -> the mark (bit 4 of +0x7b5) goes on. A
+## TrueSRO has no fortress war) -> the mark (bit 4 of +0x7b5) goes on. A
 ## guild not in the set -> off. A suit or the fortress test leaves it as it
 ## was (the original's quirk, kept). The free-PvP marks come first and the
 ## helper mark after it (not built here).

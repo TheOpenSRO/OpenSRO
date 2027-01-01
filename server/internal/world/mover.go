@@ -6,10 +6,10 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/metrics"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/navmesh"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/metrics"
+	"github.com/TrueSRO/TrueSRO/server/internal/navmesh"
 )
 
 // Moving by destination (round 749, docs/protocol/crowd_scale.md C3).
@@ -20,7 +20,7 @@ import (
 // (CGObjMoverByDest::vslot_003, 0x48c4e0) and refiles it in its message block
 // as it walks. Nothing is sent per step and nothing on arrival.
 //
-// OURS: OpenSRO's server has no navigation mesh for players (round 744), so it
+// OURS: TrueSRO's server has no navigation mesh for players (round 744), so it
 // does not step them. It keeps each mover's leg -- where it started, where it
 // goes, when, how fast -- and computes the position the leg gives at any
 // moment (Mover.At). Every copy the hub hands out carries that position, so a
@@ -586,7 +586,7 @@ func (h *Hub) placeLocked(e *Entity, now time.Time, pos Position, kind MoveKind,
 
 // HeadingRunLimit is how long the server lets a heading run go before it ends
 // it (round 749's review, F10; OURS): retail's run has no end but a wall,
-// which OpenSRO's server cannot see, so a run whose client died or went quiet
+// which TrueSRO's server cannot see, so a run whose client died or went quiet
 // would cross the map. A minute of running is 3,000 units at the base speed;
 // a live client whose run lasts longer is stopped there (0xB023).
 const HeadingRunLimit = 60 * time.Second

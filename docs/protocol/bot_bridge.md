@@ -8,7 +8,7 @@ client does not forward those requests. It reads each one and carries it out thr
 function its own clicks and windows end in, so what is drawn, predicted and remembered by the
 client stays right, and a request it has no entry for never reaches the server.
 
-Everything here is OpenSRO's own design. The original game has nothing of the kind, so nothing
+Everything here is TrueSRO's own design. The original game has nothing of the kind, so nothing
 on this page was read from it or measured against it. Where the page says how a value was
 established it says **built** (this is what the code does, and a test or the end-to-end run
 shows it) or **read** (taken from the client's or the server's code).
@@ -35,9 +35,9 @@ table, `bot_actions.gd` what each request does). A working program in Go that sp
 | Address | `127.0.0.1` only. There is no setting for another address. |
 | Token | `user://bot_bridge.token` |
 
-`user://` is Godot's user folder for the project: `%APPDATA%\Godot\app_userdata\OpenSRO\` on
-Windows, `~/.local/share/godot/app_userdata/OpenSRO/` on Linux,
-`~/Library/Application Support/Godot/app_userdata/OpenSRO/` on macOS.
+`user://` is Godot's user folder for the project: `%APPDATA%\Godot\app_userdata\TrueSRO\` on
+Windows, `~/.local/share/godot/app_userdata/TrueSRO/` on Linux,
+`~/Library/Application Support/Godot/app_userdata/TrueSRO/` on macOS.
 
 The port's default is 15795 and not 15790: the server's own `-relay-listen` defaults to
 `127.0.0.1:15790`, and a player may run both on one PC.
@@ -574,8 +574,8 @@ while nothing listens or the verdict is 3), `-v` (every frame's opcode) and `-he
 too); the steps are in the command's doc comment.
 
 For QA runs on a machine whose user folder is shared, the client has two environment hooks:
-`OPENSRO_QA_BOT_BRIDGE` (`1` for the default port, or a port) turns the listener on without the
-settings file, and `OPENSRO_QA_BOT_TOKEN` names the token file. They are not for players.
+`TRUESRO_QA_BOT_BRIDGE` (`1` for the default port, or a port) turns the listener on without the
+settings file, and `TRUESRO_QA_BOT_TOKEN` names the token file. They are not for players.
 
 ## The built-in bot (round 912, OURS)
 
@@ -619,9 +619,9 @@ unsaved Profile edits and close the settings window before using it.
 ### The library
 
 The library is not part of the client's source: it is oBot's (its own repository,
-`TheOpenSRO/oBot`, MIT), built from there. From round 915 the release zips carry it beside the
-executable -- `obot_godot.dll` in `opensro-windows.zip`, `libobot_godot.so` in
-`opensro-linux.zip` -- built at the commit `native/obot.pin` names (`native/README.md`, "The
+`TrueSRO/oBot`, MIT), built from there. From round 915 the release zips carry it beside the
+executable -- `obot_godot.dll` in `truesro-windows.zip`, `libobot_godot.so` in
+`truesro-linux.zip` -- built at the commit `native/obot.pin` names (`native/README.md`, "The
 built-in bot's library"); a client run from the project has it after `native/build_obot.sh`. It
 stays optional: with the file taken away the game is what it is without a bot, and says nothing.
 The client looks for one file, by platform:
@@ -824,7 +824,7 @@ needs game.media").
 ### For QA
 
 Each of the bot's lines is printed to the client's log as `BOT: ...` (round 948; before it only
-with `OPENSRO_QA_BOT_LOG=1`; `OPENSRO_QA_BOT_LOG=0` turns it off). The
+with `TRUESRO_QA_BOT_LOG=1`; `TRUESRO_QA_BOT_LOG=0` turns it off). The
 QA input step `botstate` reports the bot, the System menu's rows and the window as one JSON
 line; since round 916 with the profile file's text, whether the library has the two profile
 methods, how many checks were made and their cost, and the Profile page (its text, mark, status

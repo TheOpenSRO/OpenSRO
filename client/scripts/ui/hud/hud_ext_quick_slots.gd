@@ -3,7 +3,7 @@ class_name HudExtQuickSlots
 
 ## The Additional Quick Slot bars (round 788): retail's one bar
 ## (HudExtQuickSlot index 0, quick slots 41..50 -- READ, always present) and
-## OpenSRO's extra bars (index 1.., OURS), each with its own options,
+## TrueSRO's extra bars (index 1.., OURS), each with its own options,
 ## position, collapse and orientation; ExtQuickSlotSettings keeps them.
 ##
 ## OURS, all of it beyond bar 0: how many extra bars and pages per bar come
@@ -48,7 +48,7 @@ func setup(builder: UiBuilder, underbar: HudUnderbar) -> bool:
 	for i in range(1, extra_bars + 1):
 		_make_bar(i, pages)
 	print("HudExtQuickSlots: %d bar(s) -- retail's and %d extra of %d page(s)" % [bars.size(), bars.size() - 1, pages])
-	if OS.get_environment("OPENSRO_QA_SLOTS") != "":
+	if OS.get_environment("TRUESRO_QA_SLOTS") != "":
 		add_to_group("qa_slots")
 	return true
 
@@ -137,7 +137,7 @@ func button_at(at: Vector2) -> bool:
 			return true
 	return false
 
-## QA only (OPENSRO_QA_SLOTS, F11): where the bars are.
+## QA only (TRUESRO_QA_SLOTS, F11): where the bars are.
 func qa_print_slots() -> void:
 	for b in bars:
 		(b as HudExtQuickSlot).qa_print()

@@ -22,7 +22,7 @@ class_name AvatarNet
 ##   0x34A9: u8 slot (bag + 13), u16 n, n x ASCII MATTR code (c:0x822a30)
 ##   0x34AA: u8 1, u8 flag, u8 slot, item record -- or u8 2, u16 code (gs:0x507b5c, c:0x899f40)
 ##
-## OURS: OpenSRO has no 0x3013. The client asks for its avatar inventory with
+## OURS: TrueSRO has no 0x3013. The client asks for its avatar inventory with
 ## OP_LIST_REQUEST when it asks for the bag and the worn list, and the server
 ## answers OP_LIST, whose payload is exactly 0x3013's avatar section. The
 ## request carries the character's name as the bag and worn list requests do

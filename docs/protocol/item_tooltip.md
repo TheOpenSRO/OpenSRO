@@ -26,7 +26,7 @@ counted), **INFERRED**, **OPEN**, **OURS**. Text keys are the stock English rows
 | Name icon | the name line is written with the indent flag, which shows the sign statics (`+0x7e0` / `+0x7e8` slot `0x5c`) and pads the line with spaces to the icon's width | READ (`0x776d20`) |
 | Placement on screen | right of the hovered slot, top aligned (one screenshot); text pen 8 px in, every glyph pixel with a black (+1,+1) shadow | MEASURED (round 731) |
 
-**Why ours is blurry at DPI 2.0 (INFERRED, not measured):** every OpenSRO item tooltip is Godot's
+**Why ours is blurry at DPI 2.0 (INFERRED, not measured):** every TrueSRO item tooltip is Godot's
 built-in `Control.tooltip_text` (`hud_panels.gd` `_item_tooltip` / `_shop_tooltip`). Godot shows that
 text in its own popup window, an embedded sub-window with its own viewport and the default theme font.
 Round 672's crisp-text path is the root window's font oversampling, which only applies to the root's
@@ -132,9 +132,9 @@ to a later section through a path not yet read, or the user's client differs fro
 Lane A reads `0x776d20`'s flag semantics first. If the binary really puts the seal near the top, ask
 the user which to follow, as was done for party matching.
 
-## 4. Data each line needs, and what OpenSRO has
+## 4. Data each line needs, and what TrueSRO has
 
-| Need | Source | OpenSRO today |
+| Need | Source | TrueSRO today |
 |---|---|---|
 | ItemClass (degree, seal tier) | itemdata (ref `+0x1d0`) | not read by `ItemTableReader` |
 | Rarity (seal), set id (`+0x1d4`) | itemdata | rarity not read on the client; set table not read |
@@ -143,7 +143,7 @@ the user which to follow, as was done for party matching.
 | Opt level (plus), variance (white stats), magic params (count + list), advanced-elixir count | item **instance**, sent by the server | the client gets only per-slot durability; the server stores `variance` and `durability` (`inventory.Slot`), but no opt level, magic params or advanced-elixir count |
 | The player's level, race, gender and masteries (red requirement lines) | client state | available |
 
-## 5. Gap list (OpenSRO today)
+## 5. Gap list (TrueSRO today)
 
 1. **The window:** Godot's `tooltip_text`. It is blurry at DPI 2.0, uses the wrong font, a grey box, and has no frame or icon. (Fixed in round 731.)
 2. **The text:** hard-coded English ("Phy. atk. pwr.", "China", "Man only") instead of the text table's keys ("Chinese", the gender keys). There is no degree line, no "(+x%)", no armour position, no requirement colours and no "Max. no. of magic options".
@@ -159,7 +159,7 @@ the user which to follow, as was done for party matching.
 4. `0x670dd0`'s per-option formats — the main ones read in round 732 (`MagicOptionTable.FORMATS`); the reinforce-timer, 3rd-job, avatar and Nasrun ones remain.
 5. The non-equipment builders.
 6. ~~`0x66f850`'s line~~: the description, column 6 (round 731's review).
-10. **"Sort of item"'s source** (round 731's review): `FUN_00941240` tries a code-name map (`+0x6b8`, `FUN_009411d0`) then a TypeID & 0xfffe -> string map (`+0x6a8`, `FUN_0093acb0`); their writers are not read. OpenSRO's fmn join is INFERRED, and `XjjJyA5.png` reads "Twohand staff" (`UIIT_CTL_WNETWORK_EU_TSTAFF`) where the join gives "Staff".
+10. **"Sort of item"'s source** (round 731's review): `FUN_00941240` tries a code-name map (`+0x6b8`, `FUN_009411d0`) then a TypeID & 0xfffe -> string map (`+0x6a8`, `FUN_0093acb0`); their writers are not read. TrueSRO's fmn join is INFERRED, and `XjjJyA5.png` reads "Twohand staff" (`UIIT_CTL_WNETWORK_EU_TSTAFF`) where the join gives "Staff".
 11. The job-grade requirement types 2/3/4, and `PARAM_STORE_PURCHASE_PRICE` (the store's offer for a bag item while a shop is open).
 7. What `0x8bd660` tests (the pink seal colour).
 8. ~~Which range end the "(+x%)" uses.~~ Both, averaged (round 732).
@@ -185,7 +185,7 @@ Acceptance:
 **Lane B (server + client): instance data.**
 1. Read the retail item-instance layout (opt level, variance, magic params, advanced elixir) from the client's inventory parser.
 2. Store opt level, magic params and advanced elixir per item on the server (schema plus migration).
-3. Send them, on retail layouts where OpenSRO's inventory messages already follow retail, otherwise as an extension labelled OURS.
+3. Send them, on retail layouts where TrueSRO's inventory messages already follow retail, otherwise as an extension labelled OURS.
 4. Give the client the computed stats and "(+x%)" (`FUN_008ba4b0`'s maths, READ in this lane).
 
 Acceptance: Go tests; a live check of an item with variance showing the "(+x%)" values.
@@ -195,7 +195,7 @@ Lane A first. Lane B can run in parallel; A consumes B's fields when they land.
 ## Round 731 (lane A) additions
 
 - "Sort of item" is taken from `fmntidgroupmapdata.txt` (TypeID1-4 -> group) joined to `fmncategorytreedata.txt`'s key by group (the join MEASURED 1:1; that the client uses it INFERRED, OPEN 10); the set name's key resolves in `textdata_equip&skill.txt` (listed by `textdataname.txt` with `textdata_object.txt`), SN_ITEM_11_SET_A_WEAPON = "Power".
-- The Int requirement line prints the Str requirement's value (READ, `0x67eec0`, PARAM_INT with ref `+0x1c8`); OpenSRO reproduces it.
+- The Int requirement line prints the Str requirement's value (READ, `0x67eec0`, PARAM_INT with ref `+0x1c8`); TrueSRO reproduces it.
 - Font arg 3 is the same face bold (same 9-row cap height, 2-px stems, MEASURED), not FontIndex 3.
 - Implementation and measurements: `docs/rounds/r731.md`.
 - Round 731's review fixes: armour/shield reinforce from columns 82-85 (single-value line when the weapon pair is zero); a store's goods print `"%s : %I64d%s"` (`UIIT_STT_PRICE`, `UIIT_STT_GOLD`, no blank before, `0x678cf2`); all four requirement pairs (level, masteries 0x101-0x114 / 0x201-0x206 as `"%s: %s %s %d"`) in one colour, white if any is met; the mastery names resolve in `textdata_equip&skill.txt`; "Max. no. of magic options" always.
@@ -204,7 +204,7 @@ Lane A first. Lane B can run in parallel; A consumes B's fields when they land.
 
 - The bubble is not the items' alone: `CIFSlotWithHelp::vslot_048` (`0x686db0`) builds a skill's help
   in it too (`UI_SILKMALL 0x67a970`, for a skill window slot and a quick slot holding a skill).
-  OpenSRO's `ItemTooltipBubble` now draws skills as well (`SkillTooltipLines`), with a sign on more
+  TrueSRO's `ItemTooltipBubble` now draws skills as well (`SkillTooltipLines`), with a sign on more
   than one row and an optional wrap width; `HudPanels.set_bubble_tip` gives any control its help
   there instead of `tooltip_text`. See `docs/protocol/skill_tooltip.md`.
 - The requirement lines' mastery names (`UIIT_STT_MASTERY_*`, `0x67eec0`) keep the text manager's
@@ -229,7 +229,7 @@ Lane A first. Lane B can run in parallel; A consumes B's fields when they land.
   left or top. Style word +0x204 == 1 puts it at (x, y - 40) instead.
 - **Hiding.** The leave message, and (CIF) the bubble's own render: `vslot_013` (`0x776bb0`) hides
   it while the cursor is inside its rect.
-- OpenSRO: `HelpTips` (`client/scripts/ui/help_tips.gd`) and `ItemTooltipBubble.place`.
+- TrueSRO: `HelpTips` (`client/scripts/ui/help_tips.gd`) and `ItemTooltipBubble.place`.
 
 ## Decimal stat fields and maximum durability (round 982)
 

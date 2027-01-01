@@ -7,21 +7,21 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/account"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/testdb"
+	"github.com/TrueSRO/TrueSRO/server/internal/account"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/testdb"
 
 	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
 // testDSN points at a local PostgreSQL instance for tests. Override with
-// OPENSRO_TEST_POSTGRES_DSN if your dev setup differs (e.g. CI).
+// TRUESRO_TEST_POSTGRES_DSN if your dev setup differs (e.g. CI).
 func testDSN() string {
-	if v := os.Getenv("OPENSRO_TEST_POSTGRES_DSN"); v != "" {
+	if v := os.Getenv("TRUESRO_TEST_POSTGRES_DSN"); v != "" {
 		return v
 	}
-	return "postgres://postgres:postgres@localhost:5432/opensro_test?sslmode=disable"
+	return "postgres://postgres:postgres@localhost:5432/truesro_test?sslmode=disable"
 }
 
 // TestMain holds the shared test-database lock for the whole package run

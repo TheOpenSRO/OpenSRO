@@ -22,7 +22,7 @@ No code was changed.
   - **TEXANI mode 1 animates the second texture coordinate, not the first.** The client never loads
     the `vertexshader0texani.c` the lane read. It builds its object shaders from `vss0.c` /
     `vss2.c`, where mode 1 (`TEXANI1`) leaves `oT0` alone. Half the mods are mode 1, including
-    Alexandria's library fountain and two waterfall groups, and OpenSRO slides their base texture.
+    Alexandria's library fountain and two waterfall groups, and TrueSRO slides their base texture.
   - **The display blend costs +1.5 ms a frame at 3840x2160 (SLOWER).** That is the cost round 705
     dropped the same screen read for. The lane's perf gate did not measure it: at the Jangan spawn
     the gate effects are off screen.
@@ -72,7 +72,7 @@ No code was changed.
   more than 8 a channel, against 0.0 % on the library's wall and 0.1 % on the paving. The gates
   (Hotan, the Constantinople fountain, `charge_gate`) are mode 0 and are drawn right.
 - **Effect:** for mode-1 objects the original keeps the base texture still. Whatever moves sits on
-  stage 1, and nothing moves at all when the material has no stage-1 texture. OpenSRO slides the
+  stage 1, and nothing moves at all when the material has no stage-1 texture. TrueSRO slides the
   base texture.
 - **Fix:**
   - Carry `mode` into `TexAni`. For mode 1, do not touch `UV`.
@@ -91,12 +91,12 @@ No code was changed.
   - `docs/rounds/r722.md:163-165` ("Jangan's gate glows are on screen at the spawn, so the screen
     copy ... is in this measurement").
 - **Evidence (MEASURED):**
-  - The claim is wrong. With `OPENSRO_QA_AMBIENT=1` at the gate's own Jangan view (97/168,
+  - The claim is wrong. With `TRUESRO_QA_AMBIENT=1` at the gate's own Jangan view (97/168,
     1002,1020, yaw 0), both Jangan effects log `screen off` (`cj_pal_potal_blue.efp[25]` at d469,
     `/var/tmp/r722rev/jg.out`). The lane's 720p table and this review's first 4K gate at the spawn
     (3.69 → 3.70 ms, SAME) both measure a frame with no display-blended draw in it.
-  - The same gate, aimed at Samarkand's arch (`--env "OPENSRO_MAPM_PATH=107\\107.m
-    OPENSRO_QA_AT=1918,30 OPENSRO_QA_YAW=0 OPENSRO_QA_PITCH=-8 OPENSRO_QA_DIST=40"`, the head log
+  - The same gate, aimed at Samarkand's arch (`--env "TRUESRO_MAPM_PATH=107\\107.m
+    TRUESRO_QA_AT=1918,30 TRUESRO_QA_YAW=0 TRUESRO_QA_PITCH=-8 TRUESRO_QA_DIST=40"`, the head log
     showing the plate on screen):
 
 | size | frame ms base → head | entry | freeze | hitches |
@@ -108,7 +108,7 @@ No code was changed.
     fix, exact, dropped for its cost"). This round brings that cost back whenever any gate effect is
     on screen. AGENTS.md: a slowdown is fixed in the round or recorded with the numbers and taken to
     the user. It was neither.
-  - Note for gate users: a `--env OPENSRO_MAPM_PATH` path needs a doubled backslash, because
+  - Note for gate users: a `--env TRUESRO_MAPM_PATH` path needs a doubled backslash, because
     `perf_gate.sh:317` passes `--env` through `xargs`. A single one loaded no terrain
     (`could not find terrain at 107107.m`) and produced a false SAME.
 - **Fix:**
@@ -137,7 +137,7 @@ No code was changed.
   - The user's picture shows something else: the bell clean in front, blue light flanking it, and a
     small sparkle at the bell's base. That is the ordinary branch: depth-tested, full alpha, the
     low glow's upper half showing above the floor.
-  - This review rendered the lane's d1 view with `OPENSRO_QA_VIDEO=light_effect=0`
+  - This review rendered the lane's d1 view with `TRUESRO_QA_VIDEO=light_effect=0`
     (`/var/tmp/r722rev/dwoff/`). The bell is clean, blue light sits between the columns at its
     sides, and a sparkle shows at its base, as in the original.
   - A device without occlusion queries (`+0x1ac` = 0) takes the same branch.
@@ -147,7 +147,7 @@ No code was changed.
 - **Fix:**
   - Do not change the test. It agrees with the original's rule.
   - Ask the user whether Light Effect is ticked in their original client. If it is off, the look
-    they want is our Light Effect off. Then decide whether OpenSRO's default preset (Middle, Light
+    they want is our Light Effect off. Then decide whether TrueSRO's default preset (Middle, Light
     Effect 1, READ) should stay.
   - Replace the OPEN in r722.md with these measurements.
 

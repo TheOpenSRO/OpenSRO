@@ -43,16 +43,16 @@ The API is **off by default**. It listens only when `-control-addr` is set:
 
 | Flag | Environment | Default | Meaning |
 |---|---|---|---|
-| `-control-addr` | `OPENSRO_CONTROL_ADDR` | empty (off) | `host:port` to listen on, e.g. `127.0.0.1:9470`. Must be a loopback address (`127.0.0.0/8`, `::1`, `localhost`) unless `-control-allow-remote` is set. Otherwise the server refuses to start (exit 2). |
-| `-control-allow-remote` | `OPENSRO_CONTROL_ALLOW_REMOTE` | off | Allow a non-loopback `-control-addr` (including `0.0.0.0` and `:port`). The API has **no TLS**: put your own TLS proxy and firewall in front before you set this. The server logs a warning at startup. |
-| `-control-token-file` | `OPENSRO_CONTROL_TOKEN_FILE` | empty | **Required** when the API is on (exit 2 without it, or when the file is missing, empty or malformed). This file holds the bearer tokens; see below. |
-| `-control-state-file` | `OPENSRO_CONTROL_STATE_FILE` | empty (changes are runtime-only) | A JSON file where the API keeps its setting overrides and the notice schedule; see "Persistence". |
-| `-welcome-text` | `OPENSRO_WELCOME_TEXT` | empty (none) | The welcome line each character gets on entering the world. `{name}` becomes the character's name. At most 512 bytes. It is also the registry field `welcome_text`. |
-| `-welcome-as` | `OPENSRO_WELCOME_AS` | `notice` | How the welcome is shown. `notice` is the GM notice's look, but sent to that character only: a "(Notice):" chat line and the banner (0x3026 type 7). `banner` is the OURS big notice 0x00D8 that `OPENSRO_LOGIN_NOTICES` uses. It is also the registry field `welcome_as`. |
-| `-control-events-size` | `OPENSRO_CONTROL_EVENTS_SIZE` | `10000` | How many of the newest events the feed (`GET /v1/events`) keeps in memory, 1 to 1,000,000. See "Sizing the ring". A bad value stops the server (exit 2). |
-| `-events-plus-min` | `OPENSRO_EVENTS_PLUS_MIN` | `5` | Round 921: the lowest plus a successful reinforce reports as a `plus_reached` event, 1 to 250. A bad value stops the server (exit 2). |
-| `-control-disabled-routes` | `OPENSRO_CONTROL_DISABLED_ROUTES` | empty (none) | Optional route groups to turn off, comma-separated (round 923, e.g. `characters.read,storage.read`): their routes answer 403. It is also the registry field `control_disabled_routes`; see "Capabilities". An unknown group stops the server (exit 2). |
-| `-control-enabled-routes` | `OPENSRO_CONTROL_ENABLED_ROUTES` | empty (none) | Round 924: the groups that are **off by default** to turn on, comma-separated: `items.take`, `guilds.manage`, `unions.manage` (taking items and gold; kicking a member, changing a master, disbanding a guild; a union's changes). It is also the registry field `control_enabled_routes`; `control_disabled_routes` wins over it. An unknown group stops the server (exit 2). |
+| `-control-addr` | `TRUESRO_CONTROL_ADDR` | empty (off) | `host:port` to listen on, e.g. `127.0.0.1:9470`. Must be a loopback address (`127.0.0.0/8`, `::1`, `localhost`) unless `-control-allow-remote` is set. Otherwise the server refuses to start (exit 2). |
+| `-control-allow-remote` | `TRUESRO_CONTROL_ALLOW_REMOTE` | off | Allow a non-loopback `-control-addr` (including `0.0.0.0` and `:port`). The API has **no TLS**: put your own TLS proxy and firewall in front before you set this. The server logs a warning at startup. |
+| `-control-token-file` | `TRUESRO_CONTROL_TOKEN_FILE` | empty | **Required** when the API is on (exit 2 without it, or when the file is missing, empty or malformed). This file holds the bearer tokens; see below. |
+| `-control-state-file` | `TRUESRO_CONTROL_STATE_FILE` | empty (changes are runtime-only) | A JSON file where the API keeps its setting overrides and the notice schedule; see "Persistence". |
+| `-welcome-text` | `TRUESRO_WELCOME_TEXT` | empty (none) | The welcome line each character gets on entering the world. `{name}` becomes the character's name. At most 512 bytes. It is also the registry field `welcome_text`. |
+| `-welcome-as` | `TRUESRO_WELCOME_AS` | `notice` | How the welcome is shown. `notice` is the GM notice's look, but sent to that character only: a "(Notice):" chat line and the banner (0x3026 type 7). `banner` is the OURS big notice 0x00D8 that `TRUESRO_LOGIN_NOTICES` uses. It is also the registry field `welcome_as`. |
+| `-control-events-size` | `TRUESRO_CONTROL_EVENTS_SIZE` | `10000` | How many of the newest events the feed (`GET /v1/events`) keeps in memory, 1 to 1,000,000. See "Sizing the ring". A bad value stops the server (exit 2). |
+| `-events-plus-min` | `TRUESRO_EVENTS_PLUS_MIN` | `5` | Round 921: the lowest plus a successful reinforce reports as a `plus_reached` event, 1 to 250. A bad value stops the server (exit 2). |
+| `-control-disabled-routes` | `TRUESRO_CONTROL_DISABLED_ROUTES` | empty (none) | Optional route groups to turn off, comma-separated (round 923, e.g. `characters.read,storage.read`): their routes answer 403. It is also the registry field `control_disabled_routes`; see "Capabilities". An unknown group stops the server (exit 2). |
+| `-control-enabled-routes` | `TRUESRO_CONTROL_ENABLED_ROUTES` | empty (none) | Round 924: the groups that are **off by default** to turn on, comma-separated: `items.take`, `guilds.manage`, `unions.manage` (taking items and gold; kicking a member, changing a master, disbanding a guild; a union's changes). It is also the registry field `control_enabled_routes`; `control_disabled_routes` wins over it. An unknown group stops the server (exit 2). |
 
 The startup log shows `control API listening (round 906; docs/CONTROL_API.md) addr=... tokens=N
 state_file=...`.
@@ -66,14 +66,14 @@ named `default`. Blank lines and lines starting with `#` are skipped.
 - A secret is at least 16 printable characters with no spaces. Make one with `openssl rand -hex 32`.
 
 ```
-# /etc/opensro/control-tokens   (chmod 600)
+# /etc/truesro/control-tokens   (chmod 600)
 panel:3f9c...e1
 openfilter:a71b...0c
 ```
 
 A request carries `Authorization: Bearer <secret>`. When there is no header, the scheme is not
 `Bearer` or the secret is not in the file, the answer is **401** with
-`WWW-Authenticate: Bearer realm="opensro-control"`. The server checks the token before it looks
+`WWW-Authenticate: Bearer realm="truesro-control"`. The server checks the token before it looks
 at the path, so an unknown path without a token is also 401.
 
 Tokens are compared in constant time. The server keeps only each secret's SHA-256 and compares
@@ -165,11 +165,11 @@ text follows the notice's rule (1 to 512 bytes of UTF-8 after trimming). `as` is
 | `as` | What the player sees | Packet |
 |---|---|---|
 | `system` (the default) | A "(Notice):" line in the chat and the notice banner: the GM notice's look, sent to that player alone (as the welcome's `notice`). | 0x3026 type 7 |
-| `whisper` | A whisper "name(FROM):text" in the chat, from `from` (default: the server's name, the live setting `server_name` since round 936, "OpenSRO" by default). `from` is 1 to 32 bytes with no spaces; when the server's name has a space or is longer, a whisper must give `from` (400 otherwise). A player who blocks whispers from that name gets nothing, and the answer is 409. | 0x3026 type 2 |
-| `banner` | OpenSRO's big notice across the screen (as the welcome's `banner`). | 0x00D8 (OURS) |
+| `whisper` | A whisper "name(FROM):text" in the chat, from `from` (default: the server's name, the live setting `server_name` since round 936, "TrueSRO" by default). `from` is 1 to 32 bytes with no spaces; when the server's name has a space or is longer, a whisper must give `from` (400 otherwise). A player who blocks whispers from that name gets nothing, and the answer is 409. | 0x3026 type 2 |
+| `banner` | TrueSRO's big notice across the screen (as the welcome's `banner`). | 0x00D8 (OURS) |
 
 The original's blue warning banner takes a text key from the client's text table, not free
-text, so it cannot carry a tool's line; `banner` is OpenSRO's own. The audit line keeps the
+text, so it cannot carry a tool's line; `banner` is TrueSRO's own. The audit line keeps the
 length (`bytes`), not the text, and the event never holds the text.
 
 **`POST /v1/silk`**: adds `amount` to one balance of an account; a negative amount takes away,
@@ -225,7 +225,7 @@ the boot values (`server/README.md`).
 | `exp_rate`, `party_exp_rate` | number (1 = 1x) | 1-1000 | `-exp-ratio`, `-exp-ratio-party` (a percentage there: 100 = 1x) |
 | `sp_rate`, `party_sp_rate` | number; 0 follows the EXP rate | 0 or 1-1000 | `-sp-ratio`, `-sp-ratio-party` |
 | `drop_item_rate`, `gold_rate` | number | 1-1000 | `-drop-item-ratio`, `-drop-gold-amount-coef` |
-| `hwan_gain_factor` | number | 1-10 | env `OPENSRO_HWAN_GAIN_FACTOR` (a percentage there) |
+| `hwan_gain_factor` | number | 1-10 | env `TRUESRO_HWAN_GAIN_FACTOR` (a percentage there) |
 | `max_players` | integer | 1-65535 | `-max-players` |
 | `inspection` | bool | | `-inspection` |
 | `max_users_per_ip` | integer, 0 = off | 0-65535 | `-max-users-per-ip`, read at **every login** since round 906 |
@@ -245,17 +245,17 @@ the boot values (`server/README.md`).
 | `control_disabled_routes` | array of route group names; `[]` = none | the groups `GET /v1/capabilities` lists | `-control-disabled-routes` (round 923): the control API's optional groups turned off, read at every request. An unknown name is refused |
 | `control_enabled_routes` | array of route group names; `[]` = none | the groups `GET /v1/capabilities` lists | `-control-enabled-routes` (round 924): the groups that are off by default turned on (`items.take`, `guilds.manage`, `unions.manage`), read at every request. `control_disabled_routes` wins. Naming a group that is on by default changes nothing. An unknown name is refused |
 | `max_jobs_per_ip`, `max_jobs_per_device` | integer, 0 = off | 0-65535 | `-max-jobs-per-ip`, `-max-jobs-per-device` (round 913): how many characters from one address (the PROXY-v2 real one behind a proxy) or one device may wear a job suit at once. GM accounts are exempt (the user's decision). Read when a suit goes on |
-| `rules` | array of rule objects; `[]` or `null` = none | at most 256 rules | `-rules-file` (round 934; env `OPENSRO_RULES_FILE`): a JSON file holding the same array. Skills, items or actions refused only where a rule's scope holds; see "Scoped rules (round 934)". Read at every request a rule can refuse |
+| `rules` | array of rule objects; `[]` or `null` = none | at most 256 rules | `-rules-file` (round 934; env `TRUESRO_RULES_FILE`): a JSON file holding the same array. Skills, items or actions refused only where a rule's scope holds; see "Scoped rules (round 934)". Read at every request a rule can refuse |
 | `stack_sizes` | object, default `{}` | 1 to 32767 items per slot | Live limits for categories of stackable items. Each update replaces the object. Omitted categories keep their individual server limits. See [Stack sizes](#stack-sizes). |
 | `durability_enabled` | boolean | default `true` | When false, weapons, shields and armour stop wearing in combat and a failed reinforcement cannot add a durability flaw. Repairs still work. Existing damage, item destruction and enhancement loss are unchanged. |
 | `weather_enabled` | boolean | default `true` | Show the current regional weather. `false` clears rain and snow immediately on receipt. See [climate tables](protocol/weather.md) for `-climate-dir`. |
 | `seasonal_decorations` | array of up to five objects | default `[]` | Each `set` may occur once. Omitted sets are off. The server evaluates the schedule even when the panel is closed. A set's event NPCs come and go with it (round 1103): `christmas` Santa So-Ok, `summer` the carnival managers, `newyear` four visitors in Jangan. |
 | `minimap_buttons` | object | distinct integers 1 through 12 | Default `{"macro":1,"chest":2,"server_menu":3,"quests":4,"letters":5}`. Send all five keys. The numbers give the order, left to right, then down: the shown icons fill the places from the first without a gap (client round 1187; an older client keeps each at its own number). |
 | `new_player_gifts` | boolean | default `false` | Whether new players start with the three gifts below (round 1294, OURS). The boot value is `true` when any of their flags is given. The amounts stay while it is off |
-| `new_account_silk` | integer | 0-1,000,000,000 | `-new-account-silk` (env `OPENSRO_NEW_ACCOUNT_SILK`): own silk for an account registered from now on. Accounts that exist get nothing |
-| `new_character_gold` | integer, 0 = the server's own start (1,000) | 0-1,000,000,000,000 | `-new-character-gold` (env `OPENSRO_NEW_CHARACTER_GOLD`): what a character created from now on carries |
-| `new_character_items` | array of `"CODE_NAME:count"` (or `"id:count"`; no count = 1); `[]` = none | at most 32 entries, 1-100,000 each, items of the server's table | `-new-character-items` (env `OPENSRO_NEW_CHARACTER_ITEMS`): put into a new character's bag besides the clothes and weapon it chose. A count above the stack size takes several slots; what does not fit is left out, with a WARN line |
-| `server_name` | string | 1-64 bytes of UTF-8 text, no control character, no space at either end | `-retail-shard-name` (env `OPENSRO_RETAIL_SHARD_NAME`, default `OpenSRO`; round 936): the server's name. The retail front door's server list (0xA101) names it at **every list**, so a client sees a change the next time it opens the list; the API's message uses it as the default whisper sender. A bad boot value stops the server (exit 2) |
+| `new_account_silk` | integer | 0-1,000,000,000 | `-new-account-silk` (env `TRUESRO_NEW_ACCOUNT_SILK`): own silk for an account registered from now on. Accounts that exist get nothing |
+| `new_character_gold` | integer, 0 = the server's own start (1,000) | 0-1,000,000,000,000 | `-new-character-gold` (env `TRUESRO_NEW_CHARACTER_GOLD`): what a character created from now on carries |
+| `new_character_items` | array of `"CODE_NAME:count"` (or `"id:count"`; no count = 1); `[]` = none | at most 32 entries, 1-100,000 each, items of the server's table | `-new-character-items` (env `TRUESRO_NEW_CHARACTER_ITEMS`): put into a new character's bag besides the clothes and weapon it chose. A count above the stack size takes several slots; what does not fit is left out, with a WARN line |
+| `server_name` | string | 1-64 bytes of UTF-8 text, no control character, no space at either end | `-retail-shard-name` (env `TRUESRO_RETAIL_SHARD_NAME`, default `TrueSRO`; round 936): the server's name. The retail front door's server list (0xA101) names it at **every list**, so a client sees a change the next time it opens the list; the API's message uses it as the default whisper sender. A bad boot value stops the server (exit 2) |
 
 The three world settings reach connected clients on the next one-second
 tick. A decoration has a `set` (`christmas`, `halloween`, `summer`, `obt` or `newyear`)
@@ -303,8 +303,8 @@ What a player of a refused rule sees (round 913; `docs/WORLD_ISSUES.md` has the 
 **Login settings (round 936).** The server name is the one login setting that exists, and it is
 live (`server_name` above). Two things read at restart only stay flags and are not settings:
 the shard's id (`-retail-shard-id`) and the front door's addresses. **There is no captcha**:
-OpenSRO's login asks no image code. The retail front door skips that step
-(`docs/protocol/opcodes/gateway.md`) and OpenSRO's own login has none, so there is no captcha
+TrueSRO's login asks no image code. The retail front door skips that step
+(`docs/protocol/opcodes/gateway.md`) and TrueSRO's own login has none, so there is no captcha
 setting; `GET /v1/capabilities` says so (`"login":{"captcha":false}`).
 
 The registry's `Validate` sets the ranges, and a refusal quotes it, for example
@@ -373,7 +373,7 @@ the blocked lists, and the same in `-rules-file` stops the server at boot (exit 
 and the state file show the rules canonical: code names in capitals, actions and zones in lower
 case, world codes in capitals, a negative region as its 16-bit id, each list's entries once.
 
-**Not scopes.** OpenSRO runs no fortress war (`server/internal/siege`), and no rule has been
+**Not scopes.** TrueSRO runs no fortress war (`server/internal/siege`), and no rule has been
 written for the battle arena or Capture the Flag (rounds 1040, 1041), so there is no such scope: `fortress_war`, `arena` and `ctf` are
 refused by name with the reason. Round 936 adds the teleport actions, a destination scope and
 an hour scope (below) and the region read ("Regions").
@@ -513,7 +513,7 @@ Round 934 adds `rules`: `{"count":2,"max":256,"what":["actions","items","skills"
 Round 936 adds to `rules` the keys `to` and `when` take, the day names (`days`) and the server's
 clock, `server_time: {"now": "<RFC 3339, local>", "zone": "EST", "utc_offset_minutes": -300}`, on
 which `when` is read. Round 940 adds `alchemy`, `berserk`, `drop`, `exit`, `restart`, `ride` and
-`trace` to `rules.actions` (sorted, as the list always is). It also adds `login`: `{"server_name": "OpenSRO", "captcha": false}`, the live
+`trace` to `rules.actions` (sorted, as the list always is). It also adds `login`: `{"server_name": "TrueSRO", "captcha": false}`, the live
 server name and whether the login asks an image code (it never does).
 
 Round 949 adds `ui`: `{"version":1,"kinds":[...],"limits":{...},"clients":3}`, the UI hook's
@@ -564,7 +564,7 @@ A route of a group that is off answers 403 `disabled`, and the message names the
 change.
 
 **Turning a group off.** The list setting `control_disabled_routes` names the groups that are
-off: the flag `-control-disabled-routes` (env `OPENSRO_CONTROL_DISABLED_ROUTES`, comma-separated)
+off: the flag `-control-disabled-routes` (env `TRUESRO_CONTROL_DISABLED_ROUTES`, comma-separated)
 at boot, and the registry field of the same name live (`PATCH /v1/settings
 {"control_disabled_routes":["characters.read"]}`, kept by the state file like any setting). A
 route of a group that is off answers **403** `disabled`, whatever the method, and the capabilities
@@ -634,7 +634,7 @@ without case. An unknown name or id is **404** `not_found`; a malformed one **40
 
 - `sp` is the unspent skill points; `stat_points` the unspent stat points; `max_level` the
   highest level reached.
-- `max_hp`, `mp` and `max_mp` are the running world's: OpenSRO does not keep MP (`internal/mana`),
+- `max_hp`, `mp` and `max_mp` are the running world's: TrueSRO does not keep MP (`internal/mana`),
   and the maxima take the worn gear's bonuses, which the world works out. They are `null` for a
   character that is not online.
 - `zone` is the zone label the game keeps (a town's name, `x/y` for a raw region, a dungeon's
@@ -649,7 +649,7 @@ without case. An unknown name or id is **404** `not_found`; a malformed one **40
   "Region-local positions".
 - `job` is `{"kind":"none",...}` outside the job guilds. `silk` is the account's three balances,
   round 921's kinds (`silk`, `gift`, `point`).
-- `not_kept` names what OpenSRO does not store, so it is never in an answer: the creation time
+- `not_kept` names what TrueSRO does not store, so it is never in an answer: the creation time
   and the last logout.
 
 Round 931 added the character's title, berserk, murder record, job suit and buffs, each read as the
@@ -729,7 +729,7 @@ the same warehouse and the same stored gold (`server/internal/storage`). So it i
   "nickname":"","level":32,"gp_donated":900,"contribution":0,"war_kills":0,"war_deaths":0,"online":true}]}
 ```
 
-`role` is `master` or `member` (OpenSRO has no vice master). `permissions` is the member's mask
+`role` is `master` or `member` (TrueSRO has no vice master). `permissions` is the member's mask
 (1 invite, 2 expel, 8 storage, 16 notice; a master holds every bit) and `permission_names` its
 known bits. `level` is the member's character level. `gp_donated` is the guild points the member
 gave. A **union** is `{"id","leader":{"id","name"},"guilds":[{"id","name","slot"}]}`; the leader
@@ -1193,7 +1193,7 @@ Characters are Unicode code points. A body over the API's own 64 KiB is 413 `too
 | 400 `over_limit` | A limit above, named. |
 | 404 `not_found` | A DELETE of a window or line the player does not have. |
 | 409 `not_in_world` | No character of that name is in this process's world. |
-| 409 `ui_unsupported` | The character's client never said it can show the hook: the original client, a bot with no client, an older OpenSRO client. |
+| 409 `ui_unsupported` | The character's client never said it can show the hook: the original client, a bot with no client, an older TrueSRO client. |
 | 503 `unavailable` | This build or server lacks the hook. |
 
 ### What the player did: the feed
@@ -1211,7 +1211,7 @@ and never reaches the feed. A closed window is gone on the server too (a later D
 **Rate limit.** A player's presses, picks and closes are taken at most 5 in any one second; the
 rest are dropped and counted, and the next event shown carries the count in `suppressed`. A close
 that is dropped still closes the window on the server. Dropped reports count in
-`opensro_ui_reports_dropped_total{reason}`: `rate`; `unknown` (a window, button or entry the
+`truesro_ui_reports_dropped_total{reason}`: `rate`; `unknown` (a window, button or entry the
 player does not have); `unreadable`; `unsupported` (a report from a client that never said
 hello); `not_in_world`.
 
@@ -1344,7 +1344,7 @@ message, or a whole device id.
 
 | `kind` | When | `code` | Other fields |
 |---|---|---|---|
-| `login_refused` | The server refused a login for its own reasons. | `blocked` (an account block), `blocked_other`, `device_banned`, `device_required`, `device_limit`, `ip_limit`, `full`, `inspection`, `already_connected`, `wrong_password_limit` | `account` as typed, `ip`, `device`, `message` (the words OpenSRO's own login reply shows; a client on the original's wire shows its own text for the same code), and for a block `reason` and `until`/`forever` (and `account_id`). |
+| `login_refused` | The server refused a login for its own reasons. | `blocked` (an account block), `blocked_other`, `device_banned`, `device_required`, `device_limit`, `ip_limit`, `full`, `inspection`, `already_connected`, `wrong_password_limit` | `account` as typed, `ip`, `device`, `message` (the words TrueSRO's own login reply shows; a client on the original's wire shows its own text for the same code), and for a block `reason` and `until`/`forever` (and `account_id`). |
 | `kicked` | The server ended a connection. | `kick` (a GM's `/ban`, `POST /v1/kick`), `ban` (an account ban of an online player), `device_ban` (every account on a banned PC), `protocol` (the original's own disconnect for a request out of place: a stall leave outside a stall), `rename` (round 950: a rename took the player out; `character_renamed` follows once the save and the rename are done) | `character`, `account`, `ip`, `device`, `by`, `reason`. No `message`: the player's client shows its own "disconnected" box. |
 | `chat_dropped` | A chat-banned player's line was dropped (and answered with 0x3405). | `chat_ban` | `action`: `chat`, `global_chat`, `letter`, `guild_notice`, `academy_notice`, or `stall_name` (the stall opened under the owner's name instead). `until`/`forever`. The client shows its own chat-ban message with the end. |
 | `trade_refused` | A trade-banned player's request was refused (0x3405). | `trade_ban` | `action`: `exchange`, `stall_open`, `stall_enter`. `until`/`forever`. |
@@ -1390,7 +1390,7 @@ Round 924's kinds, one for each write that changed something (each has `by` and,
 | `ui_menu` | A player picked an entry of the UI hook's menu (round 949). | `player` | `character`, `account`, `account_id`, `entry`. |
 | `ui_action` | A player pressed a button in a UI hook window. | `player` | `character`, `account`, `account_id`, `window`, `button`, `inputs`, `picks`. |
 | `ui_closed` | A player closed a UI hook window. | `player` | `character`, `account`, `account_id`, `window`. |
-| `teleported` | A player arrived by a teleport and its client has loaded (round 1181). Not at a login. Only for a client that can show the UI hook, so bots do not fill the ring. | the way, as `opensro_teleports_total` names it: `gate`, `return_scroll`, `revive`, `other` ... | `character`, `account`, `account_id`, `zone`. |
+| `teleported` | A player arrived by a teleport and its client has loaded (round 1181). Not at a login. Only for a client that can show the UI hook, so bots do not fill the ring. | the way, as `truesro_teleports_total` names it: `gate`, `return_scroll`, `revive`, `other` ... | `character`, `account`, `account_id`, `zone`. |
 
 None of these kinds is rate limited: each is one fact of play, and the ring's size is the bound
 (see "Sizing the ring"). A tool that needs fewer filters them itself.
@@ -1424,12 +1424,12 @@ loop, must not flood the feed. These kinds show at most one event a minute per k
 | `login_refused` | the code, the account name as typed and the address |
 
 The events held back are counted in the next shown event's `suppressed` and in
-`opensro_control_events_suppressed_total`. When the player stops, the last count is never shown.
+`truesro_control_events_suppressed_total`. When the player stops, the last count is never shown.
 Kicks, mutes, bans and unbans are never held back, and neither are round 921's kinds.
 
 Round 949's `ui_menu`, `ui_action` and `ui_closed` have their own limit: 5 a second per player,
 the rest dropped and counted in the next one's `suppressed` and in
-`opensro_ui_reports_dropped_total{reason="rate"}` ("The UI hook").
+`truesro_ui_reports_dropped_total{reason="rate"}` ("The UI hook").
 
 ### Sizing the ring
 
@@ -1519,7 +1519,7 @@ level=DEBUG msg="control API read" who=panel what=character target=Aria
 level=DEBUG msg="control API read" who=panel what=characters query="q=ar&limit=20"
 ```
 
-Every request, reads included, counts in `opensro_control_requests_total{endpoint, result}`:
+Every request, reads included, counts in `truesro_control_requests_total{endpoint, result}`:
 
 - `endpoint` is the route's name: `status`, `settings_get`, `settings_patch`, `players`, `notice`,
   `schedule_get`, `schedule_add`, `schedule_put`, `schedule_delete`, `kick`, `mute`, `unmute`,
@@ -1533,8 +1533,8 @@ Every request, reads included, counts in `opensro_control_requests_total{endpoin
 - `result` is `ok`, `bad_request`, `refused`, `unauthorized`, `not_found`, `method_not_allowed`,
   `too_large`, `internal`, `unavailable` or `disabled`.
 
-The event feed counts each event in `opensro_control_events_total{kind}`, and each event the rate
-limit held back in `opensro_control_events_suppressed_total{kind}` (round 908).
+The event feed counts each event in `truesro_control_events_total{kind}`, and each event the rate
+limit held back in `truesro_control_events_suppressed_total{kind}` (round 908).
 
 ## No TLS
 
@@ -1587,7 +1587,7 @@ expose the port to the internet.
 ## Curl examples
 
 ```sh
-H="Authorization: Bearer $(cat /etc/opensro/control-secret)"
+H="Authorization: Bearer $(cat /etc/truesro/control-secret)"
 curl -sS -H "$H" http://127.0.0.1:9470/v1/status
 curl -sS -H "$H" -X PATCH -d '{"stall_min_level":20}' http://127.0.0.1:9470/v1/settings
 curl -sS -H "$H" -X POST  -d '{"text":"Server restart in 10 minutes."}' http://127.0.0.1:9470/v1/notice

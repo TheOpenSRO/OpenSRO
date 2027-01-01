@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/skillparam"
+	"github.com/TrueSRO/TrueSRO/server/internal/skillparam"
 )
 
 func runsOf(codes ...[]int32) skillparam.Runs {

@@ -4,7 +4,7 @@ The user (2026-10-04), on the native Linux build: "There also seems to be some r
 when deleting a character that weren't there original. When they sit some parts of them become
 transparent." Their two screenshots of our client show the select screen with a character pending
 deletion, seated: arms, dress, face and a shoulder strap show the harbour through them, unevenly.
-They run the native `opensro-linux.zip` (Godot Forward+ on Vulkan), the renderer the render box
+They run the native `truesro-linux.zip` (Godot Forward+ on Vulkan), the renderer the render box
 uses, so the box reproduces it.
 
 Labels: READ (the client exe, with addresses), MEASURED, INFERRED, OURS, DEPARTURE.
@@ -77,10 +77,10 @@ where the original takes 0.8: OPEN.
 
 ## Measurements (MEASURED)
 
-`OPENSRO_QA_PENDING_PROBE=1` selects the pending character, holds pose and camera, and saves one
+`TRUESRO_QA_PENDING_PROBE=1` selects the pending character, holds pose and camera, and saves one
 frame hidden (bg1), at 255 (O), at 0xcc (P), at 1/255 and hidden again (bg2).
-`OPENSRO_QA_SELECT_INSTANCE_FADE=1` draws the old way on the same build. QA_Aria (woman, dress,
-seated) pending, hour pinned (`OPENSRO_QA_TITLE_HOUR`), bloom off (`OPENSRO_QA_VIDEO=bloom=0`), box
+`TRUESRO_QA_SELECT_INSTANCE_FADE=1` draws the old way on the same build. QA_Aria (woman, dress,
+seated) pending, hour pinned (`TRUESRO_QA_TITLE_HOUR`), bloom off (`TRUESRO_QA_VIDEO=bloom=0`), box
 RX 7600 Forward+ 1280x720. Body pixels: |O-B| >= 90 (RGB sum) with a still background. Residuals are
 |P - prediction|, RGB sum. Script: `/var/tmp/r719/r719_alpha.py`.
 
@@ -103,12 +103,12 @@ RX 7600 Forward+ 1280x720. Body pixels: |O-B| >= 90 (RGB sum) with a still backg
   background by more than 15 at any hour (the review measured 1,010 with the depth pass at -100);
   257 / 151 / 29 pixels exceed the strict 1/255 allowance by a few levels, which the linear blend's
   dark-end gain explains.
-- **The shadow** (`OPENSRO_QA_VIDEO=bloom=0,shadow_detail=2`, `OPENSRO_QA_PENDING_SHADOWS=1`, hour
+- **The shadow** (`TRUESRO_QA_VIDEO=bloom=0,shadow_detail=2`, `TRUESRO_QA_PENDING_SHADOWS=1`, hour
   0.5833): at 0xcc no pixel the body changes at 255 is back at the bare ground (0, as before the
   round; the review measured 2,679 without the twins); 14 shadow twins. At 1/255 the shadow is
   still at full strength in both old and new (3,190 / 3,189 pixels off by more than 15): kept, not
   faded (OURS above).
-- **Fade-in frame time** (`OPENSRO_QA_SELECT_FADEIN_FRAMES=1`, the longest wall-clock frame over the
+- **Fade-in frame time** (`TRUESRO_QA_SELECT_FADEIN_FRAMES=1`, the longest wall-clock frame over the
   first 3.0 s after the scene is usable, movie-maker mode writing PNGs): before 188.8 / 192.4 /
   196.6 / 196.2 ms, after 193.0 / 190.3 / 195.2 / 187.3 ms. The pairs add no measurable hitch above
   the frame the scene already has at that point; the first "after" run (cold for the new shaders)
@@ -162,8 +162,8 @@ UV surface was not measured; with the fix they draw at `tex.a x 0.8` as the orig
 
 ## QA hooks (OURS)
 
-`OPENSRO_QA_PENDING_PROBE`, `OPENSRO_QA_PENDING_NAME`, `OPENSRO_QA_PENDING_SHADOWS`,
-`OPENSRO_QA_SELECT_INSTANCE_FADE`, `OPENSRO_QA_SELECT_FADEIN_FRAMES`.
+`TRUESRO_QA_PENDING_PROBE`, `TRUESRO_QA_PENDING_NAME`, `TRUESRO_QA_PENDING_SHADOWS`,
+`TRUESRO_QA_SELECT_INSTANCE_FADE`, `TRUESRO_QA_SELECT_FADEIN_FRAMES`.
 
 ## Open
 

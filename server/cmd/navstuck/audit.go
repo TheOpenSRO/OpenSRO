@@ -10,8 +10,8 @@ import (
 	"sort"
 	"sync"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/navmesh"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/worldmap"
+	"github.com/TrueSRO/TrueSRO/server/internal/navmesh"
+	"github.com/TrueSRO/TrueSRO/server/internal/worldmap"
 )
 
 // The audit (round 1282): walks from points all over the world in several

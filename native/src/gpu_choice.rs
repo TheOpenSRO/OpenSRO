@@ -40,18 +40,18 @@
 //!
 //! What it found is left in the environment for the client's Boot line, the Option window and the
 //! debug panel (RendererChoice) and the first-start video defaults (VideoOptions):
-//! OPENSRO_GPU_ADAPTER, OPENSRO_GPU_PROFILE, OPENSRO_GPU_DRIVER (this machine's default driver),
-//! OPENSRO_GPU_VIDEO (the profile's video defaults, VideoOptions.apply_spec's "key=value,..."),
-//! OPENSRO_GPU_DECISION (one line: what was done and why). Linux sets none of them: nothing
+//! TRUESRO_GPU_ADAPTER, TRUESRO_GPU_PROFILE, TRUESRO_GPU_DRIVER (this machine's default driver),
+//! TRUESRO_GPU_VIDEO (the profile's video defaults, VideoOptions.apply_spec's "key=value,..."),
+//! TRUESRO_GPU_DECISION (one line: what was done and why). Linux sets none of them: nothing
 //! changes there.
 
-pub const ENV_ADAPTER: &str = "OPENSRO_GPU_ADAPTER";
-pub const ENV_PROFILE: &str = "OPENSRO_GPU_PROFILE";
-pub const ENV_DRIVER: &str = "OPENSRO_GPU_DRIVER";
-pub const ENV_VIDEO: &str = "OPENSRO_GPU_VIDEO";
-pub const ENV_DECISION: &str = "OPENSRO_GPU_DECISION";
+pub const ENV_ADAPTER: &str = "TRUESRO_GPU_ADAPTER";
+pub const ENV_PROFILE: &str = "TRUESRO_GPU_PROFILE";
+pub const ENV_DRIVER: &str = "TRUESRO_GPU_DRIVER";
+pub const ENV_VIDEO: &str = "TRUESRO_GPU_VIDEO";
+pub const ENV_DECISION: &str = "TRUESRO_GPU_DECISION";
 /// Set on the one restart gd.rs makes when the running settings cannot be changed: no second.
-pub const ENV_RESTARTED: &str = "OPENSRO_GPU_RESTARTED";
+pub const ENV_RESTARTED: &str = "TRUESRO_GPU_RESTARTED";
 
 /// One graphics adapter as DXGI describes it.
 #[derive(Clone, Debug, PartialEq)]
@@ -74,7 +74,7 @@ impl Adapter {
 /// chip family is a row here (and its device ids / name rule in `matches`).
 #[derive(Debug, PartialEq)]
 pub struct ChipProfile {
-    /// The key the client sees (OPENSRO_GPU_PROFILE).
+    /// The key the client sees (TRUESRO_GPU_PROFILE).
     pub key: &'static str,
     /// For the logs and the Option window.
     pub label: &'static str,
@@ -524,9 +524,9 @@ mod tests {
     fn decides_vulkan_only_without_a_choice() {
         let intel = ad("Intel(R) HD Graphics 630", INTEL, 0x5912);
         let amd = ad("AMD Radeon Graphics", 0x1002, 0x15bf);
-        let plain = args(&["OpenSRO.exe"]);
+        let plain = args(&["TrueSRO.exe"]);
         // A fresh install (no override.cfg) and a v0.1.662 one (override.cfg without the key).
-        for cfg in ["", "; Written by OpenSRO\n[application]\n\nrun/flush_stdout_on_print=true\n"] {
+        for cfg in ["", "; Written by TrueSRO\n[application]\n\nrun/flush_stdout_on_print=true\n"] {
             let d = decide(Some(&intel), cfg, "windows", "d3d12", &plain);
             assert_eq!(d.set_driver.as_deref(), Some("vulkan"), "{cfg:?}");
             assert_eq!(d.machine_driver, "vulkan");
@@ -540,7 +540,7 @@ mod tests {
             assert_eq!(d.machine_driver, "vulkan");
         }
         // The command line wins.
-        let d = decide(Some(&intel), "", "windows", "d3d12", &args(&["OpenSRO.exe", "--rendering-driver", "d3d12"]));
+        let d = decide(Some(&intel), "", "windows", "d3d12", &args(&["TrueSRO.exe", "--rendering-driver", "d3d12"]));
         assert_eq!(d.set_driver, None);
         // Other chips keep the project's default.
         let d = decide(Some(&amd), "", "windows", "d3d12", &plain);
@@ -558,7 +558,7 @@ mod tests {
     #[test]
     fn restart_adds_the_driver_before_user_arguments() {
         use std::ffi::OsString;
-        let raw: Vec<OsString> = ["OpenSRO.exe", "--verbose", "--", "--x=1"].iter().map(OsString::from).collect();
+        let raw: Vec<OsString> = ["TrueSRO.exe", "--verbose", "--", "--x=1"].iter().map(OsString::from).collect();
         let out: Vec<String> = restart_args(&raw, "vulkan").into_iter().map(|o| o.into_string().unwrap()).collect();
         assert_eq!(out, vec!["--verbose", "--rendering-driver", "vulkan", "--", "--x=1"]);
     }

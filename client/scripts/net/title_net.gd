@@ -18,7 +18,7 @@ class_name TitleNet
 ## the player's own text, which the server sends as
 ##   - S->C 0x01A8 {u32 uid, str text}
 ## and the scroll's use request carries (UseItemNet.encode_use_custom_title).
-## OpenSRO has no 0x3013: the own title comes as a 0x30DF after the entry,
+## TrueSRO has no 0x3013: the own title comes as a 0x30DF after the entry,
 ## so the own one is forgotten at every entry (NetClient.enter_world).
 ##
 ## Strings are u16 length + UTF-8 bytes, as everywhere on the wire.

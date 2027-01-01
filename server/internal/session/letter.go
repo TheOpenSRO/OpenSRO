@@ -4,7 +4,7 @@ package session
 // parts on the retail wire, beside friend.go's friend list.
 // docs/protocol/friends.md (sections 3.1, 3.5, 3.6) has the reading; the
 // addresses are its, c: the client, gs: SR_GameServer.exe, sm:
-// SR_ShardManager.exe. OpenSRO plays both processes.
+// SR_ShardManager.exe. TrueSRO plays both processes.
 //
 // Letters (READ):
 //
@@ -27,7 +27,7 @@ package session
 //	S->C 0xB30D {u8 op, u8 result[, str name when result is 0]}
 //
 // The list itself reaches the original client inside the character data,
-// 0x3013 (`u8 n, n x str`, gs:0x4e3d86). OpenSRO has no 0x3013, so the same
+// 0x3013 (`u8 n, n x str`, gs:0x4e3d86). TrueSRO has no 0x3013, so the same
 // section goes out at world entry as OURS 0x00E0 {u8 n, n x str}.
 
 import (
@@ -40,13 +40,13 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/friend"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/guild"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/wiretext"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/friend"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/guild"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/wiretext"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 const (
@@ -197,7 +197,7 @@ func EncodeBlockList(names []string) []byte {
 }
 
 // letterStringOK is the string check the send and the block run on names
-// and text (gs:0x7312f0, the SQL/abuse filter): OpenSRO tests the quotes
+// and text (gs:0x7312f0, the SQL/abuse filter): TrueSRO tests the quotes
 // only, as friend.go's ask does (OURS: the filter's word list is not used).
 func letterStringOK(s string) bool { return !strings.ContainsAny(s, `'"`) }
 

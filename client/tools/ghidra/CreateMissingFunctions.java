@@ -55,7 +55,7 @@
 //
 // Input: docs/protocol/missing_functions.tsv -- address, binary, evidence.
 //
-// @category OpenSRO
+// @category TrueSRO
 
 import java.io.BufferedReader;
 import java.io.FileReader;

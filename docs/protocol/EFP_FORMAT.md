@@ -372,7 +372,7 @@ depth:
   - Above-water characters' blended meshes draw before the world's effects here.
   - The water writes no depth here, so a particle under the water plane still shows, as it did
     before; OPEN.
-- `OPENSRO_QA_FX_PRIORITY=<n>` draws every effect at n, for an A/B (0 is the old order).
+- `TRUESRO_QA_FX_PRIORITY=<n>` draws every effect at n, for an A/B (0 is the old order).
 
 ### The order of one effect's particles (READ, round 843)
 
@@ -413,7 +413,7 @@ The user's report: the quest scroll over an NPC flickered between bright and dim
   and `EfpDisplayPass.draw_before` breaks equal distances the same way. The original's order follows
   the particles' births frame by frame; for nodes that keep emitting at different times this fixed
   order is an approximation (OPEN).
-- `OPENSRO_QA_FX_NODE_ORDER=off` drops both, for an A/B.
+- `TRUESRO_QA_FX_NODE_ORDER=off` drops both, for an A/B.
 
 ### Display-value blending under Forward+ (round 786: `EfpDisplayPass`)
 
@@ -497,8 +497,8 @@ OURS and OPEN:
   world's 170 ambient effect files only `map\guild\light_gate_blue.efp` (3 nodes) has a culled
   mesh node.
 - **Skill and equipment effects** keep Godot's pass, unchanged.
-- **QA switches:** `OPENSRO_QA_FX_PASS=off` (the twins), `OPENSRO_QA_MTRL_BLEND=linear`, and
-  `OPENSRO_QA_FX_PASS=mask|band|clip|nodepth|dump` (probes).
+- **QA switches:** `TRUESRO_QA_FX_PASS=off` (the twins), `TRUESRO_QA_MTRL_BLEND=linear`, and
+  `TRUESRO_QA_FX_PASS=mask|band|clip|nodepth|dump` (probes).
 
 ## Playback (round 620)
 
@@ -1235,7 +1235,7 @@ drawn with a guessed colour.
 The census covers every `.efp` in the retail `Particles.pk2` on the RE box. There are two
 implementations:
 - `go run ./cmd/efpcensus -pk2 <Particles.pk2>` from `server/`. The same census also runs as
-  `TestRetailCensus` when `OPENSRO_PARTICLES_PK2` is set.
+  `TestRetailCensus` when `TRUESRO_PARTICLES_PK2` is set.
 - `client/tools/efp_census.gd`, the GDScript twin.
 
 | | files | % |

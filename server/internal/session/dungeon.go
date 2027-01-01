@@ -2,7 +2,7 @@ package session
 
 // Dungeons (round 773): a place whose region id has bit 15 set -- the
 // Donwhang cave (0x8001), the Qin-Shi tomb's six floors (0x8002..0x8007), and
-// the instanced ones OpenSRO still refuses. docs/protocol/dungeon.md.
+// the instanced ones TrueSRO still refuses. docs/protocol/dungeon.md.
 //
 // READ: a dungeon has no region grid. Its positions are (region id, x, y, z)
 // with x, y, z absolute in the dungeon's own space (the .dof's; teleportdata's
@@ -28,9 +28,9 @@ import (
 	"sort"
 	"sync/atomic"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/teleport"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/worldmap"
+	"github.com/TrueSRO/TrueSRO/server/internal/teleport"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/worldmap"
 )
 
 // dungeonEntries is each served dungeon's entry, in world coordinates, by
@@ -38,7 +38,7 @@ import (
 // (InstallDungeonEntries). nil until then: no dungeon is served.
 var dungeonEntries atomic.Pointer[map[int]world.Position]
 
-// InstallDungeonEntries records the dungeons OpenSRO serves -- every rid a
+// InstallDungeonEntries records the dungeons TrueSRO serves -- every rid a
 // main-world teleport point stands in -- and each one's entry (OURS): the
 // destination point of a link that starts in the open field (Donwhang's
 // GATE_DUNGEON_DH_OUT, the tomb's GATE_JINSI_IN), else the lowest-id point of
@@ -81,7 +81,7 @@ func InstallDungeonEntries(network *teleport.Table) {
 }
 
 // dungeonEntry is the entry of the dungeon whose rid is rid; ok is false for
-// a dungeon OpenSRO does not serve.
+// a dungeon TrueSRO does not serve.
 func dungeonEntry(rid int) (world.Position, bool) {
 	m := dungeonEntries.Load()
 	if m == nil {
@@ -105,7 +105,7 @@ func ServedDungeons() []int {
 	return out
 }
 
-// ServedDungeon reports whether rid (signed or not) is a dungeon OpenSRO
+// ServedDungeon reports whether rid (signed or not) is a dungeon TrueSRO
 // serves: one a main-world teleport point stands in. cmd/server places
 // monsters and NPCs only in these.
 func ServedDungeon(rid int) bool {

@@ -6,16 +6,16 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/siege"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/trade"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/equipment"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/siege"
+	"github.com/TrueSRO/TrueSRO/server/internal/trade"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // Equipment opcodes, our own protocol. All take a character name (like
@@ -506,7 +506,7 @@ func handleEquip(ctx context.Context, sess *gateway.Session, p *proto.Packet, ch
 	// Round 869: the session's own world (gameworlds.go).
 	hub = hub.For(sess)
 	// CGObjPC::StorageOperation's opening StopMove (s:0x50f620); equip is a
-	// retail 0x7034 type on OpenSRO's own message.
+	// retail 0x7034 type on TrueSRO's own message.
 	haltForStorageOperation(hub, sess)
 	if deadBySession(hub, sess) {
 		return sess.Send(&proto.Packet{Opcode: OpEquipmentResult, Data: (&EquipmentResult{Error: deadRefusal}).Encode()})
@@ -575,7 +575,7 @@ func handleUnequip(ctx context.Context, sess *gateway.Session, p *proto.Packet, 
 	// Round 869: the session's own world (gameworlds.go).
 	hub = hub.For(sess)
 	// CGObjPC::StorageOperation's opening StopMove (s:0x50f620); unequip is a
-	// retail 0x7034 type on OpenSRO's own message.
+	// retail 0x7034 type on TrueSRO's own message.
 	haltForStorageOperation(hub, sess)
 	if deadBySession(hub, sess) {
 		return sess.Send(&proto.Packet{Opcode: OpEquipmentResult, Data: (&EquipmentResult{Error: deadRefusal}).Encode()})

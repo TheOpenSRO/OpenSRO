@@ -161,7 +161,7 @@ var knownOrphans = map[string]string{
 	"SetAfterCommitHookForTest": "round 743: txn's fault hook, an error answered after a successful commit; the pick-up and trade tests drive the commit-then-error path through it.",
 	"PartyByID":                 "round 710: lane S3 finds the party behind a match entry; party_test.go.",
 	"DecodeItemNotice":          "round 712: the 0x3068 reader as c:0x873990 reads it (the class from the item's TypeIDs), for the client lane's tests; golden-tested.",
-	"SingleSpawn": "round 708: the retail 0x3015 payload (record + spawn-type byte). OpenSRO's NPCs are all in the " +
+	"SingleSpawn": "round 708: the retail 0x3015 payload (record + spawn-type byte). TrueSRO's NPCs are all in the " +
 		"world before any player, so a player always meets them in a group spawn and the server never sends this " +
 		"(docs/protocol/npc_spawn.md); kept with its golden test so both sides hold the layout.",
 	"HeadingOf": "round 708: the client's heading of a spawn's angle (FUN_009c3a70 + FUN_009c40b0), the READ " +
@@ -173,9 +173,9 @@ var knownOrphans = map[string]string{
 	"DeathPenaltyFactorFor": "the per-cause EXP death penalty. Triaged out of the baseline in " +
 		"round 351: cause 5 (the lesser, 20x branch) requires BOTH parties to be guilded -- " +
 		"GObjPC::IsKilledByPlayer tests victim+0x1cbc and killer[0x72f], which are PARTY and " +
-		"GUILD -- so it is a guild-war or siege death. OpenSRO has neither, and its only PvP is " +
+		"GUILD -- so it is a guild-war or siege death. TrueSRO has neither, and its only PvP is " +
 		"a consensual duel, which duel.go declines to charge for because which death kind a duel " +
-		"is has not been read. Unreachable until OpenSRO grows open-world PK, not forgotten.",
+		"is has not been read. Unreachable until TrueSRO grows open-world PK, not forgotten.",
 	// internal/ai, unparked in round 537 when session/monsterai.go began driving
 	// the state machine behind -monster-ai. These are the recovered rules that
 	// tick does not run yet, each with the item that will call it.

@@ -20,7 +20,7 @@ import (
 // Union is one alliance.
 type Union struct {
 	ID int64
-	// CrestRev is the union's crest revision (0 none; OpenSRO has no union
+	// CrestRev is the union's crest revision (0 none; TrueSRO has no union
 	// crests, round 824).
 	CrestRev uint32
 	// Slots are the member guilds' ids, 0 for a free slot. A guild keeps
@@ -75,7 +75,7 @@ func (u *Union) Count() int { return len(u.GuildIDs()) }
 // MinUnionGuilds is the fewest guilds a union stands with. INFERRED: the
 // client clears its union when a leave leaves fewer than two
 // (c:0x887ecc `cmp eax,0x2; setl` on 0x988a60's count, 0x38F5 type 0x12),
-// so OpenSRO dissolves it then.
+// so TrueSRO dissolves it then.
 const MinUnionGuilds = 2
 
 // The union store's refusals (the alliance request's codes, alliance.go).
@@ -200,7 +200,7 @@ func appendUnionEntry(b []byte, e UnionEntry) []byte {
 // union's id and revision), u32 slot 0's guild (s:0x5b9260; the client's
 // +0x240), u8 the count (s:0x5b9240), the entries in slot order. An empty
 // union (id 0, no entries) tells the client it has none (OURS: the
-// original's client keeps its list then; OpenSRO's clears it).
+// original's client keeps its list then; TrueSRO's clears it).
 func EncodeUnionInfo(u *Union, entries []UnionEntry) []byte {
 	var id, leader int64
 	var crest uint32

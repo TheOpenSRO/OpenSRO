@@ -1,6 +1,6 @@
 # Debug tools for testers
 
-These are OpenSRO's own testing tools. None of them come from the original
+These are TrueSRO's own testing tools. None of them come from the original
 client; they exist so a playtest report arrives as **facts** — a position, a
 level, an error line — instead of impressions. Everything a command shows is
 disclosed, not read from real game data.
@@ -45,20 +45,20 @@ Three ways to ask which one serves a path, all OURS:
 
 - **In the game:** `/layer <path>` in chat (above). The `/copy` report's "archives" lines list the
   source mode, the base archives and the packs, highest first.
-- **In a QA run:** `OPENSRO_QA_WHICH="path;path;..."` logs one `QA WHICH <path> -> <layer>
+- **In a QA run:** `TRUESRO_QA_WHICH="path;path;..."` logs one `QA WHICH <path> -> <layer>
   (<file>); also in ...` line a path when the archive set opens (any run: the world, a front-end
   scene, qa_shot.sh).
 - **Without a game:** `client/tools/which_layer.gd` prints the set and the same answers headless
   (client/tools/README.md, "Asset packs").
 
 The load log names every override once (`AssetArchives: Data: 3 path(s) of Data.pk2 overridden:
-...`); `OPENSRO_PACK_LOG=all` lists all of them instead of the first 10. `OPENSRO_ASSET_SOURCE=pk2|
-pk3|mixed` and `OPENSRO_PACK_DIR=<folder>` set the source mode and the pack folder for a test run.
+...`); `TRUESRO_PACK_LOG=all` lists all of them instead of the first 10. `TRUESRO_ASSET_SOURCE=pk2|
+pk3|mixed` and `TRUESRO_PACK_DIR=<folder>` set the source mode and the pack folder for a test run.
 
 **Server packs** (round 789, lane U; docs/protocol/asset_packs.md "Server packs"). While a server
 that names its packs is connected, `QA WHICH` and `/layer` name its packs (`z_akatsuki.pk3
 (<pack folder>/servers/<host>_<port>/z_akatsuki.pk3)`), and the `/copy` report says `packs of
-server <host>_<port>`. `OPENSRO_QA_WHICH` answers once per archive set, so a run that reopens the
+server <host>_<port>`. `TRUESRO_QA_WHICH` answers once per archive set, so a run that reopens the
 set for a server prints the lines twice: before (the player's own set) and after. Every step of
 the fetch is a `PACKS:` line in the client log -- the question and the answer (`PACKS:
 127.0.0.1:15897 names 2 pack(s), listener port 15898: ...`), the plan per pack (`ready (verified
@@ -68,8 +68,8 @@ before)`, `hash (...)`, `fetch (not here)`), each download (`resuming after <n> 
 is `PACKS: NOT READY: <the words the login screen shows>`. The set's own log says what is set aside
 (`AssetArchives:   set aside while that server is connected: pack a_mine.pk3`). On the server,
 `-client-packs` logs the list at startup and one `client pack served` line per download. A QA run
-with `OPENSRO_QA_SERVER` fetches the packs too (QaSignIn), so `qa_shot.sh --server` renders with
-them; `OPENSRO_PACK_DIR=<empty folder>` gives a run a clean pack folder.
+with `TRUESRO_QA_SERVER` fetches the packs too (QaSignIn), so `qa_shot.sh --server` renders with
+them; `TRUESRO_PACK_DIR=<empty folder>` gives a run a clean pack folder.
 
 ## Sending a report
 
@@ -77,7 +77,7 @@ them; `OPENSRO_PACK_DIR=<empty folder>` gives a run a clean pack folder.
 2. Paste that into your report. It carries the build, your position, what is
    loaded, the entities around you, and the last log lines and script errors.
 3. Attach the log file if you can — `/log` prints where it is
-   (`user://logs/opensro.log`; the desktop build opens the folder).
+   (`user://logs/truesro.log`; the desktop build opens the folder).
 4. If the ground is white, type `/groundprobe` while you can see it, hold
    still until chat says it is done, and attach the `groundprobe-….txt` file
    it names (it sits beside the log).
@@ -131,7 +131,7 @@ logs the command line.
 
 ### The account PIN (OURS)
 
-The PIN ("Character Lock") is OpenSRO's own feature (`docs/protocol/pin.md`).
+The PIN ("Character Lock") is TrueSRO's own feature (`docs/protocol/pin.md`).
 An operator whose player lost the PIN can clear it from the console:
 
 | Command | What it does |
@@ -213,12 +213,12 @@ slot> <seconds>`. docs/protocol/avatars.md has the rules.
 ## For operators: enabling GM accounts
 
 The server reads the allowed accounts from the `-gm-accounts` flag, or the
-`OPENSRO_GM_ACCOUNTS` environment variable it defaults to:
+`TRUESRO_GM_ACCOUNTS` environment variable it defaults to:
 
 ```
-OPENSRO_GM_ACCOUNTS="alice,bob" ./opensro-server ...
+TRUESRO_GM_ACCOUNTS="alice,bob" ./truesro-server ...
 # or
-./opensro-server -gm-accounts="alice,bob" ...
+./truesro-server -gm-accounts="alice,bob" ...
 ```
 
 The value is a comma-separated list of **account usernames**, matched exactly

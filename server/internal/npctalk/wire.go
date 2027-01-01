@@ -112,14 +112,14 @@ type SelectNPC struct {
 	// IDs is the NPC's whole interaction set, in set (ascending) order.
 	IDs []byte
 	// StructureWord is the u16 sent when IDs holds 0x1f (FUN_004c95c0's
-	// value; OURS 0 -- OpenSRO has no siege structures).
+	// value; OURS 0 -- TrueSRO has no siege structures).
 	StructureWord uint16
 	// NPCByte is the u8 sent for an NPC (slot 0x24 true): FUN_00645790, what
 	// Event So-Ok offers for Capture the Flag (round 1041: internal/ctf's
 	// menu, 1 sign up, 2 take back; 0 for every other NPC).
 	NPCByte byte
 	// ArenaWord is the u16 sent when IDs holds 0x21 (FUN_00669dd0's value;
-	// OURS 0 -- OpenSRO has no arena).
+	// OURS 0 -- TrueSRO has no arena).
 	ArenaWord uint16
 	// Taxed sends TaxRate, what the NPC's fortress adds to its prices for this
 	// player, in percent (round 1055; s:0x52b625..0x52b656).

@@ -62,7 +62,7 @@ def record(mask, f):
     return b
 
 
-# The characters every case uses. JIDs are OpenSRO's (OURS): the low 32 bits of
+# The characters every case uses. JIDs are TrueSRO's (OURS): the low 32 bits of
 # the character id. Region 0x61a8 is 97/168 (x high byte, y low byte), Jangan.
 ARIA = dict(jid=101, name="Aria", refobj=1907, level=10, hpmp=0x5A, region=0x61A8,
             x=1002, y=30, z=1020, world=1, guild="", job=4, m1=257, m2=258)

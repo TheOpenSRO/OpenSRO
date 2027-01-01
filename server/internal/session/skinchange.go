@@ -28,7 +28,7 @@ package session
 //   - The reply is the plain success; the client (Item_OnUseItemResult
 //     0x87afef) shows no text for it. UIIT_MSG_CHAR_SKIN_CHANGE_SUCCESS is
 //     only the 0x3207 handler's, which the server sends for a skill transform,
-//     never for this scroll -- so OpenSRO shows none either.
+//     never for this scroll -- so TrueSRO shows none either.
 //
 // OURS, disclosed:
 //
@@ -53,14 +53,14 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/teleport"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/equipment"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/teleport"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // UseOptionSkinChange is the skin change's use (OURS, like UseOptionCOSTarget):

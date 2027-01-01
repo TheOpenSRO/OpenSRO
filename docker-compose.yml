@@ -12,7 +12,7 @@
 # The project name is fixed (round 704), so the stack's containers and its
 # volume (`opensro_opensro-postgres-data`) are named the same whatever the
 # checkout's folder is called. An install from before the rename is moved
-# over by deploy/README.md, "Moving an install from srrevamp to OpenSRO".
+# over by deploy/README.md, "Moving an install from srrevamp to TrueSRO".
 name: opensro
 
 services:

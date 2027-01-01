@@ -25,12 +25,12 @@ import (
 	"os"
 	"strings"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/ban"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/bms"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/bmt"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/bsk"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/ddj"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/pk2"
+	"github.com/TrueSRO/TrueSRO/server/internal/ban"
+	"github.com/TrueSRO/TrueSRO/server/internal/bms"
+	"github.com/TrueSRO/TrueSRO/server/internal/bmt"
+	"github.com/TrueSRO/TrueSRO/server/internal/bsk"
+	"github.com/TrueSRO/TrueSRO/server/internal/ddj"
+	"github.com/TrueSRO/TrueSRO/server/internal/pk2"
 )
 
 type genderPaths struct {

@@ -237,13 +237,13 @@ in for one (OURS).
 **The client's own choices (OURS), beside the Rules.**
 
 - **`custom/`** is round 678's folder **beside `pk2/`** (`FrontEndTheme.custom_dir`:
-  `OPENSRO_CUSTOM_DIR`, else `<executable's folder>/custom`): for a player the archives are in
+  `TRUESRO_CUSTOM_DIR`, else `<executable's folder>/custom`): for a player the archives are in
   `pk2/`, and the branding files already live in `custom/` beside it, which is where the Go tools
   look by default too (rule 1). Read in every source mode, branding files included; at most 20,000 files,
   16 folders deep, indexed at open (a file added later is seen after `reopen()`).
 - **The mode** is `setting/config.yaml`'s `assets.source` (`ClientConfig`), or
-  `OPENSRO_ASSET_SOURCE` for a test; `mixed` by default.
-- **The pack folder** is the folder the Data volume resolved to, or `OPENSRO_PACK_DIR`.
+  `TRUESRO_ASSET_SOURCE` for a test; `mixed` by default.
+- **The pack folder** is the folder the Data volume resolved to, or `TRUESRO_PACK_DIR`.
 - **A `.pk3` entry whose data would lie past the end of the file** is refused at open (the Go
   reader finds it when reading). **A symbolic-link entry** (a Unix-made entry whose mode is
   S_IFLNK) is refused, per rule 1's "nothing inside a pack may be" a link; the Go reader refuses it
@@ -258,9 +258,9 @@ in for one (OURS).
   per-handle lock only for the seek and the read, never for the inflate.
 - **The override log**: one line per pack (its files, zip or zip64, native or GDScript), one per
   pack another shadows, the refused entries, and -- the first time each volume is opened -- the
-  paths a pack or `custom/` hides in it (the first 10; `OPENSRO_PACK_LOG=all` for all).
+  paths a pack or `custom/` hides in it (the first 10; `TRUESRO_PACK_LOG=all` for all).
 
-**Which layer served this.** `/layer <path>` in the chat console; `OPENSRO_QA_WHICH="path;path"`
+**Which layer served this.** `/layer <path>` in the chat console; `TRUESRO_QA_WHICH="path;path"`
 in any run (`QA WHICH <path> -> <layer> (<file>); also in ...`); `client/tools/which_layer.gd`
 headless; the Shift+F3 debug panel lists the set. docs/DEBUG_TOOLS.md.
 
@@ -366,7 +366,7 @@ host, no user name or password, no fragment.
 `server/internal/clientpacks` and `cmd/server/clientpacks.go`. Flags (deploy/README.md, "Server
 packs"):
 
-- `-client-packs <dir>` (`OPENSRO_CLIENT_PACKS`): the folder of required packs. Only the folder
+- `-client-packs <dir>` (`TRUESRO_CLIENT_PACKS`): the folder of required packs. Only the folder
   itself is read (rule 1); a pack may be a symbolic link to a file elsewhere; folders and dot-files
   are skipped (logged); any other file -- a `.pk2`, a `readme.txt`, a name the rules call unsafe,
   a base archive's name, two names differing only in case -- **stops the server** (OURS: a server
@@ -376,13 +376,13 @@ packs"):
   entry is read back (CRC-32 and declared size checked by the reader); then the file is hashed
   (SHA-256) and its size and modified time are kept. A file that changes while it is checked is
   refused. The list is logged: `client packs: named to every client before login ... order=...`.
-- `-client-packs-url <base>` (`OPENSRO_CLIENT_PACKS_URL`): each pack's URL is `<base>/<name>` (a
+- `-client-packs-url <base>` (`TRUESRO_CLIENT_PACKS_URL`): each pack's URL is `<base>/<name>` (a
   CDN, or a GitHub release's `.../releases/download/<tag>`; a base with a query is refused).
-- `-client-packs-listen <addr|off>` (`OPENSRO_CLIENT_PACKS_LISTEN`): the server's own listener.
+- `-client-packs-listen <addr|off>` (`TRUESRO_CLIENT_PACKS_LISTEN`): the server's own listener.
   Default: `:15780` when no URL is set, off when one is (OURS). It is bound before the gateway
   opens (a port in use stops the server) and its port goes in the manifest. With both a URL and a
   listener, the client tries the URL first.
-- `-client-packs-local-extras` (`OPENSRO_CLIENT_PACKS_LOCAL_EXTRAS`): sets LOCAL_EXTRAS.
+- `-client-packs-local-extras` (`TRUESRO_CLIENT_PACKS_LOCAL_EXTRAS`): sets LOCAL_EXTRAS.
 
 **The listener** (`clientpacks.Handler`; OURS limits, `DefaultServeLimits`): `GET`/`HEAD
 /packs/<name>` for exactly the names in the manifest, case-sensitive; any other path, a folder
@@ -409,7 +409,7 @@ line per GET (pack, address, range, bytes, ms).
 | `ServerPacks` | which server's packs the set layers; the switch (`apply`), `layer_opts` for `AssetArchives` |
 
 **Where the packs go (OURS):** `<pack folder>/servers/<host>_<port>/` -- the pack folder is
-`Pk2Config.pack_dir()` (the `pk2/` folder beside the executable, or `OPENSRO_PACK_DIR`), and the
+`Pk2Config.pack_dir()` (the `pk2/` folder beside the executable, or `TRUESRO_PACK_DIR`), and the
 key is the gateway's host lower-cased, every character outside `[a-z0-9.-]` an underscore (an IPv6
 address's colons too), and the port. Two servers in the list that ship different packs of the same
 name never meet. The readers never look into subfolders, so a server's packs are read only while

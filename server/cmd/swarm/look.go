@@ -12,8 +12,8 @@ package main
 import (
 	"math/rand"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/session"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/session"
 )
 
 // look is what a bot is created as.

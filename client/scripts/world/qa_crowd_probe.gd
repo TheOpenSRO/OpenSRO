@@ -7,14 +7,14 @@ class_name QaCrowdProbe
 ## at a time, and prints one `QA CROWD` line per step: the frame time and what
 ## the engine says the frame went on, with that one part of every lineup body
 ## switched off. Never runs in play: QaLineup makes it only when
-## OPENSRO_QA_CROWD_STEPS is set.
+## TRUESRO_QA_CROWD_STEPS is set.
 ##
-##   OPENSRO_QA_CROWD_STEPS="base,pose,sound,mesh,labels,collide,fx,shadow,
+##   TRUESRO_QA_CROWD_STEPS="base,pose,sound,mesh,labels,collide,fx,shadow,
 ##                           blobs,overlay,run,move,gone,base"
-##   OPENSRO_QA_CROWD_SECONDS=<s>    each step's length (6); its first SETTLE
+##   TRUESRO_QA_CROWD_SECONDS=<s>    each step's length (6); its first SETTLE
 ##                                   seconds are not measured
-##   OPENSRO_QA_CROWD_QUIT=1         quit after the last step
-##   OPENSRO_QA_CROWD_DELAY=<s>      wait before the first step (4: the bodies'
+##   TRUESRO_QA_CROWD_QUIT=1         quit after the last step
+##   TRUESRO_QA_CROWD_DELAY=<s>      wait before the first step (4: the bodies'
 ##                                   2 s appear fade and the build's hitch pass)
 ##
 ## Round 756: before the arrival line, `QA CROWD visible` -- the frames and
@@ -39,7 +39,7 @@ class_name QaCrowdProbe
 ##            -- every overlay, not the bodies' only
 ##   run      every body plays its run loop in place (a different clip)
 ##   move     every body walks to a new spot within 8 units every second
-##   net      every body sent a position packet once a second (OPENSRO_QA_CROWD_NET_RATE
+##   net      every body sent a position packet once a second (TRUESRO_QA_CROWD_NET_RATE
 ##            a body a second, 1; `net20` sends 20 a body a second), through NetClient's own dispatch: the client's
 ##            share of a moving crowd's traffic (decode, handler, turn, walk)
 ##   dest     (round 749) as net, but each packet is retail's 0xB021 to a spot
@@ -51,7 +51,7 @@ class_name QaCrowdProbe
 ##   nodraw   mesh + labels + fx + blobs + overlay together
 ##   ab       (round 747) the same frame drawn with A5 on, then off: the clip,
 ##            glow and texture clocks held, EquipFx's particles hidden, each
-##            frame saved to OPENSRO_QA_CROWD_SHOTS (ab_<n>_gpu.png, then
+##            frame saved to TRUESRO_QA_CROWD_SHOTS (ab_<n>_gpu.png, then
 ##            ab_<n>_gpu2.png on the same path as many frames later -- the
 ##            noise floor -- then ab_<n>_near.png)
 ##            with the near and far bodies' screen boxes printed (`QA CROWD ab`)
@@ -60,8 +60,8 @@ class_name QaCrowdProbe
 ##            "1" A1 (pose only what is in view), "i" the indexed pose, "3" A3
 ##            (baked poses), "4" A4 (the far bodies' LOD); "anim=-" all off,
 ##            which poses another player exactly as before the round. The
-##            skins (A2) are the boot's (OPENSRO_QA_CROWD_SKINS=own: per piece)
-##   rezone   (round 760) a real zone change to OPENSRO_QA_REZONE (Hotan) and
+##            skins (A2) are the boot's (TRUESRO_QA_CROWD_SKINS=own: per piece)
+##   rezone   (round 760) a real zone change to TRUESRO_QA_REZONE (Hotan) and
 ##            back at the step's end, the crowd leaving and arriving again
 ##   leave    (round 762) every lineup body leaves in one call, as a group
 ##            despawn takes them (World3D._on_entity_left each); kept
@@ -79,17 +79,17 @@ class_name QaCrowdProbe
 ##            far from the player at the step's start (World3D._qa_click): the
 ##            live walk out of the crowd's blocks and back
 ##
-## Round 762: OPENSRO_QA_FRAME_LOG=<path> writes one line a frame from the
+## Round 762: TRUESRO_QA_FRAME_LOG=<path> writes one line a frame from the
 ## probe's start (the clock, the frame's ms, the step, the bodies held, not
 ## drawn, ghosts, far, to dress, fading, held in a page, departures queued and
 ## to free, the bytes and packets received, and the frame's FrameSplit timers
 ## in FRAME_LOG_SPLIT): the arrival and the departure frame by frame.
 ##
-## Round 759 (the live crowd): with OPENSRO_QA_LINEUP=none QaLineup makes the
+## Round 759 (the live crowd): with TRUESRO_QA_LINEUP=none QaLineup makes the
 ## probe over the SERVER's other players (`live`): it waits
-## OPENSRO_QA_CROWD_LIVE_WAIT seconds (90) for them to arrive and dress, then
+## TRUESRO_QA_CROWD_LIVE_WAIT seconds (90) for them to arrive and dress, then
 ## takes every other player then in the world as its bodies and runs the steps.
-## OPENSRO_QA_CROWD_PERSEC=1 (on in live mode) prints one `QA LIVE` line a
+## TRUESRO_QA_CROWD_PERSEC=1 (on in live mode) prints one `QA LIVE` line a
 ## second from the start: the frames, their mean / worst ms, the engine's
 ## monitors, the frame's phases and the received packets (FrameSplit), the
 ## crowd's far groups (CrowdGpu.batch_census), EquipFx and the plates.
@@ -148,7 +148,7 @@ var _ps_ops := {}
 var _ps_n := 0
 
 static func wanted() -> bool:
-	return OS.get_environment("OPENSRO_QA_CROWD_STEPS") != ""
+	return OS.get_environment("TRUESRO_QA_CROWD_STEPS") != ""
 
 ## Round 739: the arrival, measured from the spawn (QaLineup's start) until
 ## the last body is dressed (World3D._pump_other_builds): one `QA CROWD
@@ -218,23 +218,23 @@ func setup(w: Node, lineup_bodies: Array, spawn_usec: int = 0) -> void:
 	for b in lineup_bodies:
 		_ids.append(int(b["id"]))
 	_resolve_bodies()
-	steps = OS.get_environment("OPENSRO_QA_CROWD_STEPS").split(",", false)
-	var s := OS.get_environment("OPENSRO_QA_CROWD_SECONDS")
+	steps = OS.get_environment("TRUESRO_QA_CROWD_STEPS").split(",", false)
+	var s := OS.get_environment("TRUESRO_QA_CROWD_SECONDS")
 	if s.is_valid_float():
 		seconds = maxf(float(s), SETTLE + 1.0)
-	quit = OS.get_environment("OPENSRO_QA_CROWD_QUIT") != ""
-	var nr := OS.get_environment("OPENSRO_QA_CROWD_NET_RATE")
+	quit = OS.get_environment("TRUESRO_QA_CROWD_QUIT") != ""
+	var nr := OS.get_environment("TRUESRO_QA_CROWD_NET_RATE")
 	if nr.is_valid_float():
 		net_rate = float(nr)
-	var dl := OS.get_environment("OPENSRO_QA_CROWD_DELAY")
+	var dl := OS.get_environment("TRUESRO_QA_CROWD_DELAY")
 	if dl.is_valid_float():
 		delay = float(dl)
-	var lw := OS.get_environment("OPENSRO_QA_CROWD_LIVE_WAIT")
+	var lw := OS.get_environment("TRUESRO_QA_CROWD_LIVE_WAIT")
 	if lw.is_valid_float():
 		_live_wait = float(lw)
-	# Round 762: OPENSRO_QA_LIVE_PERSEC=0 turns the live lines off (their
+	# Round 762: TRUESRO_QA_LIVE_PERSEC=0 turns the live lines off (their
 	# census is itself a long frame now and then, and the frame log has the rest).
-	_persec = (live and OS.get_environment("OPENSRO_QA_LIVE_PERSEC") != "0") or OS.get_environment("OPENSRO_QA_CROWD_PERSEC") != ""
+	_persec = (live and OS.get_environment("TRUESRO_QA_LIVE_PERSEC") != "0") or OS.get_environment("TRUESRO_QA_CROWD_PERSEC") != ""
 	_open_frame_log()
 	_rng.seed = 736
 	_boot_switches = CrowdAnim.switches()
@@ -560,7 +560,7 @@ func _census() -> void:
 	print("QA CROWD census: body skeletons %d, skins registered on them %d (%.1f a body), binds written per pose %d (%.1f a body)" % [
 		posed_skels, regs, float(regs) / maxf(float(posed_skels), 1.0), binds, float(binds) / maxf(float(posed_skels), 1.0)])
 
-## Round 762 (QA): OPENSRO_QA_FRAME_LOG=<path> writes one line a frame from
+## Round 762 (QA): TRUESRO_QA_FRAME_LOG=<path> writes one line a frame from
 ## the probe's start: the clock (ms), the frame's wall ms, the step, the other
 ## players held, those not drawn yet (waiting, not a ghost), the ghosts, the
 ## far bodies, those still to dress, the bodies fading (AppearFade's and
@@ -573,11 +573,11 @@ const FRAME_LOG_SPLIT := ["proc_cb", "phys_cb", "post_flush", "w_world", "w_pump
 	"p_player", "p_stream", "p_heights", "p_mobpump", "w_others", "w_blobs", "w_light", "w_selfpose", "o_legs", "fx_masters", "draw", "pp_order", "pp_cam", "pp_qa", "pp_move", "pp_ray", "qa_probe", "pp_navstep", "pp_setpos", "g_rigid", "g_recipe", "g_geo_clip", "g_light", "g_holder", "plate_add", "sp_node", "sp_pre", "sp_post", "pt_skill", "pt_texani", "dress_calls", "ga_geo", "ga_lit", "ga_parts", "gf_bake", "gf_upload", "ga_twin", "ga_uniforms", "ga_addpart", "gu_tex", "gu_push", "tw_shader", "tw_assign", "tw_params", "tw_texani", "tw_new", "tw_set", "tw_first_set_calls"]
 var _fl_last_us := 0
 var _fl_start_us := 0
-var _fl_rs := OS.get_environment("OPENSRO_QA_FRAME_LOG_RS") == "1"
+var _fl_rs := OS.get_environment("TRUESRO_QA_FRAME_LOG_RS") == "1"
 var _fl_split := {}
 
 func _open_frame_log() -> void:
-	var path := OS.get_environment("OPENSRO_QA_FRAME_LOG")
+	var path := OS.get_environment("TRUESRO_QA_FRAME_LOG")
 	if path == "":
 		return
 	_frame_log = FileAccess.open(path, FileAccess.WRITE)
@@ -629,7 +629,7 @@ func _log_frame() -> void:
 	extra += " %.2f %d" % [float(NetClient.qa_max_op_usec) / 1000.0, NetClient.qa_max_opcode]
 	NetClient.qa_max_op_usec = 0
 	if _fl_rs:
-		# QA diagnostics (OPENSRO_QA_FRAME_LOG_RS=1): the render thread's last
+		# QA diagnostics (TRUESRO_QA_FRAME_LOG_RS=1): the render thread's last
 		# frame (its viewport's CPU time and the scene update) and the pipeline
 		# compilations so far -- each read waits for the render thread.
 		var vp := world.get_viewport().get_viewport_rid()
@@ -681,10 +681,10 @@ func _leave_all(east_half: bool = false) -> void:
 			int(gait.get("scale", look.scale)), look.pluses.duplicate(),
 			(node as Node3D).rotation.y])
 	var t0 := Time.get_ticks_usec()
-	# OPENSRO_QA_LINEUP_STEP_MS: handed over a frame's share at a time, as
+	# TRUESRO_QA_LINEUP_STEP_MS: handed over a frame's share at a time, as
 	# NetClient reads a group despawn since round 762 (_despawn_step); else in
 	# this one call, as before.
-	var sm := OS.get_environment("OPENSRO_QA_LINEUP_STEP_MS")
+	var sm := OS.get_environment("TRUESRO_QA_LINEUP_STEP_MS")
 	if sm.is_valid_float():
 		_leave_step_usec = int(float(sm) * 1000.0)
 		_leave_ids = []
@@ -757,9 +757,9 @@ func _come_back() -> void:
 	_back_kits = _leave_kits
 	_back_at = 0
 	_leave_kits = []
-	# OPENSRO_QA_LINEUP_STEP_MS: handed over a frame's share at a time, as
+	# TRUESRO_QA_LINEUP_STEP_MS: handed over a frame's share at a time, as
 	# NetClient hands a group over since round 762; else in this one call.
-	var sm := OS.get_environment("OPENSRO_QA_LINEUP_STEP_MS")
+	var sm := OS.get_environment("TRUESRO_QA_LINEUP_STEP_MS")
 	_back_step_usec = int(float(sm) * 1000.0) if sm.is_valid_float() else (1 << 40)
 	_back_hand_over()
 	_back_last_us = Time.get_ticks_usec()
@@ -1000,7 +1000,7 @@ func _report() -> void:
 				if lab.visible:
 					drawn_labels += 1
 		print("QA CROWD plates %-8s %s bodies_with_plate=%d label3d_drawn=%d" % [steps[_i], (pb as NamePlateBatch).describe(), bodies_with_plate, drawn_labels])
-	if OS.get_environment("OPENSRO_QA_CROWD_ATTACH_AUDIT") != "":
+	if OS.get_environment("TRUESRO_QA_CROWD_ATTACH_AUDIT") != "":
 		print("QA CROWD attach %-8s %s" % [steps[_i], attach_audit(world)])
 	if steps[_i].contains("net") or steps[_i].contains("dest"):
 		var sent := _net_sent - int(_acc["net_sent"])
@@ -1097,13 +1097,13 @@ func _rezone(off: bool) -> void:
 				look.worn.duplicate(), String((node as Node).get_meta("body", "")),
 				int(gait.get("scale", CharacterAppearance.DEFAULT_SCALE)), look.pluses.duplicate()])
 		world._replace_others_for_arrival([], [])
-		var away := OS.get_environment("OPENSRO_QA_REZONE")
+		var away := OS.get_environment("TRUESRO_QA_REZONE")
 		world._reload_zone_assets(away if away != "" else "hotan")
 		print("QA CROWD rezone: left with %d bodies, grid for %s" % [_rezone_kits.size(), away if away != "" else "hotan"])
 		return
-	var home := String(OS.get_environment("OPENSRO_MAPM_PATH")).replace("\\", "/").trim_suffix(".m")
+	var home := String(OS.get_environment("TRUESRO_MAPM_PATH")).replace("\\", "/").trim_suffix(".m")
 	world._reload_zone_assets(home)
-	var at := OS.get_environment("OPENSRO_QA_AT").split(",")
+	var at := OS.get_environment("TRUESRO_QA_AT").split(",")
 	var coords: Dictionary = world._parse_region_coords(home)
 	if at.size() == 2 and not coords.is_empty():
 		world._place_at_region_local(int(coords["x"]), int(coords["y"]), float(at[0]), float(at[1]))
@@ -1364,7 +1364,7 @@ func _switch(step: String, off: bool) -> void:
 		"rezone":
 			# Round 760: a real zone change and back, with the crowd: at the
 			# step's start every body leaves with an empty arrival list and the
-			# region grid is rebuilt for OPENSRO_QA_REZONE (Hotan unless set;
+			# region grid is rebuilt for TRUESRO_QA_REZONE (Hotan unless set;
 			# the zone change's own _reload_zone_assets: the cell prepares in
 			# flight dropped, new ones started); at its end the grid is rebuilt
 			# for the spawn's zone, the player stood on the spawn, and every body
@@ -1378,7 +1378,7 @@ func _switch(step: String, off: bool) -> void:
 var _ab_n := 0
 
 func _ab() -> void:
-	var dir := OS.get_environment("OPENSRO_QA_CROWD_SHOTS")
+	var dir := OS.get_environment("TRUESRO_QA_CROWD_SHOTS")
 	if dir == "":
 		dir = "/var/tmp/qa_crowd_ab"
 	DirAccess.make_dir_recursive_absolute(dir)
@@ -1429,9 +1429,9 @@ func _ab() -> void:
 ## noise floor). Prints each pair's mean absolute difference and the pixels
 ## differing by more than 8/255: the batches draw the holders' pixels when
 ## d(A,B) is near d(A,A2) and far under d(A,C). Frames fxab_<n>_*.png in
-## OPENSRO_QA_CROWD_SHOTS.
+## TRUESRO_QA_CROWD_SHOTS.
 func _fx_ab() -> void:
-	var dir := OS.get_environment("OPENSRO_QA_CROWD_SHOTS")
+	var dir := OS.get_environment("TRUESRO_QA_CROWD_SHOTS")
 	if dir == "":
 		dir = "/var/tmp/qa_crowd_ab"
 	DirAccess.make_dir_recursive_absolute(dir)
@@ -1444,7 +1444,7 @@ func _fx_ab() -> void:
 		return
 	var d: EquipFx = vp.get_meta(EquipFx.DRIVER_META)
 	if d._batch == null:
-		print("QA CROWD fxab: no batches (OPENSRO_QA_EQUIPFX_BATCH=0?)")
+		print("QA CROWD fxab: no batches (TRUESRO_QA_EQUIPFX_BATCH=0?)")
 		return
 	var hold := func() -> void: RenderingServer.global_shader_parameter_set(EquipGlow.CLOCK_GLOBAL, EquipGlow.clock)
 	world._qa_anim_hold = true
@@ -1475,7 +1475,7 @@ func _fx_ab() -> void:
 		elif mst.sim != null:
 			mst._update_draws()
 		# Natively the library chooses each frame: the holders are made for
-		# every host within 720 (run fxab with OPENSRO_QA_EQUIPFX_HOSTS=0).
+		# every host within 720 (run fxab with TRUESRO_QA_EQUIPFX_HOSTS=0).
 		var hs: Array = b.drawn
 		if d._batch.native:
 			hs = []
@@ -1540,9 +1540,9 @@ func _fx_ab() -> void:
 ## Round 757's `plateab` step: the same held frame with the other players'
 ## plates drawn batched (NamePlateBatch), batched again (the noise floor), and
 ## as Label3Ds -- `plates_<n>_batch.png`, `_batch2.png`, `_label.png` in
-## OPENSRO_QA_CROWD_SHOTS, for client/tools/frame_ab.py.
+## TRUESRO_QA_CROWD_SHOTS, for client/tools/frame_ab.py.
 func _plate_ab() -> void:
-	var dir := OS.get_environment("OPENSRO_QA_CROWD_SHOTS")
+	var dir := OS.get_environment("TRUESRO_QA_CROWD_SHOTS")
 	if dir == "":
 		dir = "/var/tmp/qa_crowd_ab"
 	DirAccess.make_dir_recursive_absolute(dir)

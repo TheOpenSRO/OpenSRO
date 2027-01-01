@@ -286,7 +286,7 @@ func ApplyRateBonus(exp, sp int64, r float64) (int64, int64) {
 }
 
 // ApplyRateBonusSP is ApplyRateBonus with the SP's own rate (round 904,
-// OURS: OPENSRO_SP_RATIO). rExp == rSP is exactly ApplyRateBonus, the engine's
+// OURS: TRUESRO_SP_RATIO). rExp == rSP is exactly ApplyRateBonus, the engine's
 // one factor for both; each side keeps the engine's float32 factor and its
 // 1.01 floor.
 func ApplyRateBonusSP(exp, sp int64, rExp, rSP float64) (int64, int64) {

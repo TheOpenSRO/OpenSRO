@@ -1,7 +1,7 @@
 # Ground items: dropping and picking up
 
 How the real server (SR_GameServer.exe) handles an item lying on the ground,
-recovered by reading the pick-up path, and what OpenSRO built on it.
+recovered by reading the pick-up path, and what TrueSRO built on it.
 
 ## The object
 
@@ -100,7 +100,7 @@ decides a pick. In order:
      `ITEM_ETC_JAPAN_EVENT_GIFTBOX` -- are owner-only for their 30 s window
      and anyone's after it.
 
-   **OpenSRO's `PickCheck` models the owner, the TypeID 3/3/9 exclusion and
+   **TrueSRO's `PickCheck` models the owner, the TypeID 3/3/9 exclusion and
    the party test (round 497).** `grounditem.OwnerOnlyPick(TypeID1, TypeID2,
    TypeID3, CodeName)` is the exclusion: true for TypeID 3/3/9 unless the
    codename begins `ITEM_QNO_RM_ARCHEMY`, compared case-sensitively (the
@@ -134,7 +134,7 @@ decides a pick. In order:
    first string read, `0x6a3130`/`0x6a3139`, into `ref+0x10`, which
    `CGObj::GetCodeName` (`0x004824c0`, slot 58) returns), exported as CSV
    column 70 and stored in `items.code_name`. **An empty codename -- an export
-   that predates the column -- answers not owner-only**, OpenSRO's own rule:
+   that predates the column -- answers not owner-only**, TrueSRO's own rule:
    without the name the eight `ITEM_QNO_RM_ARCHEMY_1..8` ids cannot be told
    from the other 682 3/3/9 ids (690 distinct over the combined itemdata), so
    such a deployment keeps the party rule for every item until it re-exports.
@@ -143,7 +143,7 @@ decides a pick. In order:
    (`session.samePartyFunc`) asks party membership, not whether the owner is in
    the world. That is a **known, unmodelled divergence**.
 
-**OpenSRO's `PickCheck` follows that order (round 493):** a gone id answers
+**TrueSRO's `PickCheck` follows that order (round 493):** a gone id answers
 `ErrNotThere` (3); an item whose row clears `CanPick` answers `ErrCannotPick`
 (`0x1839`) to everyone, its owner included, before the range, the busy flag and
 the owner are looked at; then the range (4), the busy flag (`0x1813`, moved
@@ -155,7 +155,7 @@ a failed lookup means pickable). Since round 497 that one lookup answers
 everything a drop needs -- DecayTime, CanTrade, CanPick and the owner-only
 exclusion -- from a single `GetItem`, called before `Drop` takes the hub's
 lock; before it, `Drop` made three reference-data lookups while holding it.
-The quest-condition refusal (`0x1874`) is not modelled: OpenSRO has no
+The quest-condition refusal (`0x1874`) is not modelled: TrueSRO has no
 quest-achieve condition to ask. The life-state test has nothing to act on,
 since every item in the hub is on the ground.
 
@@ -206,10 +206,10 @@ HP/MP potions carry `CanTrade = 1`, so they can become public after the
 
 The release has a second caller, `0x4e98b7`, in a job handler that asserts the
 item's `+0x150` is `-1` and chooses between it and `FUN_004901b0` on
-`[ebp+0x118]`; OpenSRO models no such reservation, so only the 30 s path is
+`[ebp+0x118]`; TrueSRO models no such reservation, so only the 30 s path is
 wired.
 
-OpenSRO: `grounditem.Item.Bound`, set at `Drop` from the hub's rules lookup
+TrueSRO: `grounditem.Item.Bound`, set at `Drop` from the hub's rules lookup
 (`DropRules.Bound`; `cmd/server` wires it to `refdata.Item.CanTrade` through
 `groundDropRules`). A bound item's `OwnerAt` keeps its owner and
 `ReleaseOwnerships` skips it, so the zone is never sent
@@ -223,10 +223,10 @@ DecayTime only its owner may pick it, party or not -- as in the engine.
 - ~~**How long an unclaimed item lies there before it vanishes.**~~ **Read in
   round 227** (`refobj_binary_format.md`, "Field 14 of the common prefix is
   DecayTime"): the item's own `DecayTime`, itemdata column 13, in ms, counted by
-  `CGObj::Update` (`0x484d10`). The 3 minutes OpenSRO used before is now only
+  `CGObj::Update` (`0x484d10`). The 3 minutes TrueSRO used before is now only
   `grounditem.FallbackLifetime`, for an export without the column.
 - ~~**The drop's scatter around the corpse.**~~ **Read in round 785**: "Where
-  a drop lands" below. OpenSRO's 2-unit disc (own design) is gone.
+  a drop lands" below. TrueSRO's 2-unit disc (own design) is gone.
 
 ## Expiry and leaving view (round 1019)
 
@@ -285,10 +285,10 @@ inventory moves (`0x4b798c`, `0x4b9c19`, `0x4b9d12`) and the market
 (`0x47b5a6`, `0x47b77f`) -- none on the drop path. So a monster's drop takes
 the default band. **OPEN:** what path, if any, reaches the class bands.
 
-**OpenSRO (`grounditem.Scatter`, `session.dropKillLoot`):** the engine's ring
+**TrueSRO (`grounditem.Scatter`, `session.dropKillLoot`):** the engine's ring
 with the engine's 15-bit draws. Not modelled: the off-mesh retry and the
 height (the server has no navmesh; a stack carries the corpse's y, which for
-OpenSRO's monsters is their listed y, often 0), the item's random heading (the
+TrueSRO's monsters is their listed y, often 0), the item's random heading (the
 snapshot carries none; every stack is drawn at the model's own yaw), and the
 class bands. The client stands each stack on the terrain under its x, z
 (`GroundItems.spawn`, `World3D._terrain_hit_height`: the terrain-only ray, as
@@ -330,7 +330,7 @@ dropped printed "the selected item is indisposable" (0x1838's line).
 1. `CGObjPC::FUN_004f0a00(1)` answers 1: refused with 2. It is a timed lock
    that also sends 0x3405 (not modelled, OPEN).
 2. The quest block (vslot 0x244 with 2): `0x185f` (not modelled).
-3. An interaction mode other than 0 (`[pc+0x30]+6`): 2. OpenSRO's exchange
+3. An interaction mode other than 0 (`[pc+0x30]+6`): 2. TrueSRO's exchange
    gate in front of the handler answers `0x1834` (`session/itemop.go`).
 4. A slot below 13 (worn): `0x186d` `UIIT_MSG_STRGERR_CANT_DROP_EQUIPED_ITEM_DIRECTLY`.
 5. `CGStorage::DropItem` (s:0x4b2ab0): past the bag `0x1806`; empty `0x1809`;
@@ -342,7 +342,7 @@ dropped printed "the selected item is indisposable" (0x1838's line).
    otherwise the owner stays -1 and nobody can pick it. **No exported row is
    droppable and not tradeable** (15,338 rows: 6,934 droppable, none with
    `CanTrade` 0, the exporter's coupling in `item_capability_flags.md`), so
-   OpenSRO drops every stack owned by nobody.
+   TrueSRO drops every stack owned by nobody.
 
 **READ, gold (`FUN_00526b00`, type 0x0A).** An interaction mode other than 0:
 `0x1834`. An amount of 0 or less: `0x1829`. More than 100,000,000
@@ -385,7 +385,7 @@ item is INFERRED (the client turns its character to it).
 The retail server walks the character to the item first: the auto-command's
 pick-up tick (`0x4ae0c0`, kind 2) checks the pick (`vslot 0x60c`), sets the
 range to 10.0 (`0xb45b44`), `MoveTowardObject` while beyond it, stops
-(`0x4ad780` -> `0x4b03f0`) once inside, then posts the 0x7034 pick. OpenSRO's
+(`0x4ad780` -> `0x4b03f0`) once inside, then posts the 0x7034 pick. TrueSRO's
 client walks itself (the arrival asks again, `_ask_pickup_after_walk`).
 
 OURS (round 1001). G skips known ownership refusals while finding the
@@ -412,16 +412,16 @@ state's prerequisite and exclusion words (`0xec6168..0xec616c`) are zero: the
 pick-up blocks nothing. The clip's sound track carries `snd_pickup`
 (`SOUND_FORMAT.md`).
 
-**OpenSRO:** `session.OpPickUpMotion` = 0x3036 with the retail payload, sent to
+**TrueSRO:** `session.OpPickUpMotion` = 0x3036 with the retail payload, sent to
 the zone (the picker included) after a successful pick -- after the picker's
 `OpPickUpResult`, before the zone's `OpGroundItemRemoved` (that order OURS).
 The client (`GroundItemsNet.OP_PICK_UP_MOTION`, `World3D._on_pick_up_motion`)
 faces the body and plays its type-38 clip once, for this player
 (`_play_player_once`) and for another player's drawn body (`_play_once`); a
 move cuts this player's clip short (OURS, standing in for event 2). There is
-no pet pick-up in OpenSRO, so the pet's 0x3036 is not sent.
+no pet pick-up in TrueSRO, so the pet's 0x3036 is not sent.
 
-## OpenSRO's protocol (own, additive)
+## TrueSRO's protocol (own, additive)
 
 Server `internal/session/grounditem.go`, client `scripts/net/ground_items.gd`:
 
@@ -483,7 +483,7 @@ now answers `3`, and the client's refusal line tells the two apart. Since round
 515 the refusal line for `0x1812` and `0x1839` is the game's own text, read from
 the player's `textuisystem.txt` (`UIIT_MSG_STRGERR_LOCKED_BY_OTHER_ONE`,
 `UIIT_MSG_STRGERR_CANNOT_BE_PICKED`, `client/scripts/net/error_text.gd`). `3`,
-`4` and `0x1813` keep OpenSRO's own wording: the client's storage switch has no
+`4` and `0x1813` keep TrueSRO's own wording: the client's storage switch has no
 case for `4` or `0x1813`, and `3` is category-dependent. The drop
 CONTENT comes from the operator's drop tables: [level_drops.md](level_drops.md) (round 1027) and the
 per-monster ones. They are server data; without them `combat.LootTables`, a placeholder, is used.

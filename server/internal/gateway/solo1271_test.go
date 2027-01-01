@@ -4,8 +4,8 @@ import (
 	"bytes"
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/metrics"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/metrics"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
 )
 
 // Round 1271: a write counts as one packet's only when it holds exactly one.

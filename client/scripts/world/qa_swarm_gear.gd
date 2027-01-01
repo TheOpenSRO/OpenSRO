@@ -2,7 +2,7 @@ extends RefCounted
 class_name QaSwarmGear
 
 ## QA only (round 759): the live swarm's bodies and gear for the offline
-## lineup (QaLineup, OPENSRO_QA_LINEUP=swarm), so the crowd the user stood in
+## lineup (QaLineup, TRUESRO_QA_LINEUP=swarm), so the crowd the user stood in
 ## -- 7,000 `cmd/swarm` bots in real gear -- can be measured without the
 ## server. Never used in play.
 ##

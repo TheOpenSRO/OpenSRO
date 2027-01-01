@@ -19,61 +19,62 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/academy"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/account"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/ai"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/avatar"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/berserk"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/clientpacks"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/climate"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/cos"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/duel"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/friend"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gameworld"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gm"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/grounditem"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/guild"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/guildstorage"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/jobs"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/leveldata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/magicopt"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/mall"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/mana"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/metrics"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/namefilter"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/navmesh"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/nest"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/openmarket"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/party"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proxyproto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/quest"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/safezone"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/session"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/shop"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/siege"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/skill"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/skilljob"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/spawn"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/specialty"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/species"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/stall"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/storage"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/teleport"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/temple"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/timedjob"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/trade"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/worldclock"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/worldmap"
+	"github.com/TrueSRO/TrueSRO/server/internal/academy"
+	"github.com/TrueSRO/TrueSRO/server/internal/account"
+	"github.com/TrueSRO/TrueSRO/server/internal/ai"
+	"github.com/TrueSRO/TrueSRO/server/internal/avatar"
+	"github.com/TrueSRO/TrueSRO/server/internal/berserk"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/clientpacks"
+	"github.com/TrueSRO/TrueSRO/server/internal/climate"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/cos"
+	"github.com/TrueSRO/TrueSRO/server/internal/duel"
+	"github.com/TrueSRO/TrueSRO/server/internal/equipment"
+	"github.com/TrueSRO/TrueSRO/server/internal/friend"
+	"github.com/TrueSRO/TrueSRO/server/internal/gameworld"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/gm"
+	"github.com/TrueSRO/TrueSRO/server/internal/grounditem"
+	"github.com/TrueSRO/TrueSRO/server/internal/guild"
+	"github.com/TrueSRO/TrueSRO/server/internal/guildstorage"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/jobs"
+	"github.com/TrueSRO/TrueSRO/server/internal/leveldata"
+	"github.com/TrueSRO/TrueSRO/server/internal/magicopt"
+	"github.com/TrueSRO/TrueSRO/server/internal/mall"
+	"github.com/TrueSRO/TrueSRO/server/internal/mana"
+	"github.com/TrueSRO/TrueSRO/server/internal/metrics"
+	"github.com/TrueSRO/TrueSRO/server/internal/namefilter"
+	"github.com/TrueSRO/TrueSRO/server/internal/navmesh"
+	"github.com/TrueSRO/TrueSRO/server/internal/nest"
+	"github.com/TrueSRO/TrueSRO/server/internal/oldenv"
+	"github.com/TrueSRO/TrueSRO/server/internal/openmarket"
+	"github.com/TrueSRO/TrueSRO/server/internal/party"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/proxyproto"
+	"github.com/TrueSRO/TrueSRO/server/internal/quest"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/safezone"
+	"github.com/TrueSRO/TrueSRO/server/internal/session"
+	"github.com/TrueSRO/TrueSRO/server/internal/settings"
+	"github.com/TrueSRO/TrueSRO/server/internal/shop"
+	"github.com/TrueSRO/TrueSRO/server/internal/siege"
+	"github.com/TrueSRO/TrueSRO/server/internal/skill"
+	"github.com/TrueSRO/TrueSRO/server/internal/skilljob"
+	"github.com/TrueSRO/TrueSRO/server/internal/spawn"
+	"github.com/TrueSRO/TrueSRO/server/internal/specialty"
+	"github.com/TrueSRO/TrueSRO/server/internal/species"
+	"github.com/TrueSRO/TrueSRO/server/internal/stall"
+	"github.com/TrueSRO/TrueSRO/server/internal/storage"
+	"github.com/TrueSRO/TrueSRO/server/internal/teleport"
+	"github.com/TrueSRO/TrueSRO/server/internal/temple"
+	"github.com/TrueSRO/TrueSRO/server/internal/timedjob"
+	"github.com/TrueSRO/TrueSRO/server/internal/trade"
+	"github.com/TrueSRO/TrueSRO/server/internal/txn"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/worldclock"
+	"github.com/TrueSRO/TrueSRO/server/internal/worldmap"
 )
 
 // monsterSpec describes one species of monster to keep alive somewhere in
@@ -474,7 +475,7 @@ var monsterSpecs = []monsterSpec{
 		Skills: []combat.MonsterSkill{{ID: 166, ReuseMs: 2000, Range: 16, AttMin: 41, AttMax: 47, Chance: 100}, {ID: 167, ReuseMs: 2500, Range: 16, AttMin: 41, AttMax: 47, Chance: 100}}, X: 500, Z: -360, Count: 2},
 	// Water Ghost's second skill, MSKILL_CH_WATERGHOST_ATTACK02 169, carries a
 	// zero-damage 'att' block (9,0,0,0,100) beside a `ps` param 28787
-	// (34,100,16): a status skill, which OpenSRO has no system for, so a
+	// (34,100,16): a status skill, which TrueSRO has no system for, so a
 	// swing of it lands nothing (session.monsterStrike). Its chance is 10
 	// against ATTACK01's 100.
 	{Zone: "jangan", Name: "Water Ghost", CodeName: "MOB_CH_WATERGHOST", RefObjID: 1939, WalkSpeed: 15, RunSpeed: 55, AttackReuseMs: 2000, AttackRange: 16, Level: 7, BCRadius: 6, Critical: 2, MaxHP: 156, Defense: 15, AttackMin: 47, AttackMax: 54, GoldMin: 49, GoldMax: 103,
@@ -861,7 +862,7 @@ func statusParamsWarning(inMemory bool, skills, withStatus int, err error, monst
 // regions" two rounds after the window changed).
 func monsterSleepUsage() string {
 	side := 2*session.MonsterWanderRadius + 1
-	return fmt.Sprintf("with -monster-ai, let the brains of monsters no player is near sleep (env OPENSRO_MONSTER_SLEEP): a "+
+	return fmt.Sprintf("with -monster-ai, let the brains of monsters no player is near sleep (env TRUESRO_MONSTER_SLEEP): a "+
 		"monster whose %g-unit block is outside the %dx%d blocks of %g units around the block every player stands "+
 		"in (retail's message blocks, 6x6 to a region) is neither moved nor run until a player comes that near, "+
 		"and its brain is dropped until then, keeping only what it must. Of those blocks the ones no player sees "+
@@ -980,15 +981,15 @@ func main() {
 		"PostgreSQL connection string for account/character storage")
 	tlsCert := flag.String("tls-cert", "", "path to a TLS certificate (PEM); if set with -tls-key, the gateway serves TLS instead of plain TCP")
 	tlsKey := flag.String("tls-key", "", "path to a TLS private key (PEM); see -tls-cert")
-	proxyTrusted := flag.String("proxy-trusted", os.Getenv("OPENSRO_PROXY_TRUSTED"),
+	proxyTrusted := flag.String("proxy-trusted", os.Getenv("TRUESRO_PROXY_TRUSTED"),
 		"comma-separated CIDRs (or addresses) of the proxies in front of the player listeners, e.g. 127.0.0.1/32 "+
-			"(env OPENSRO_PROXY_TRUSTED; round 901, OURS). A connection from one of them MUST open with a PROXY "+
+			"(env TRUESRO_PROXY_TRUSTED; round 901, OURS). A connection from one of them MUST open with a PROXY "+
 			"protocol v2 header, whose source address becomes the player's (logs, -max-users-per-ip, login records); "+
 			"one without it is refused. Turn it on together with the proxy's header (OpenFilter: proxy_header = true). "+
 			"Empty (the default): off, no connection is read for a header. Applies to -addr, the retail listeners "+
 			"and -role front. See deploy/README.md, \"Behind a proxy\".")
-	proxySocket := flag.String("proxy-socket", os.Getenv("OPENSRO_PROXY_SOCKET"),
-		"path of a Unix socket to listen on beside -addr, for a proxy on the same machine (env OPENSRO_PROXY_SOCKET; "+
+	proxySocket := flag.String("proxy-socket", os.Getenv("TRUESRO_PROXY_SOCKET"),
+		"path of a Unix socket to listen on beside -addr, for a proxy on the same machine (env TRUESRO_PROXY_SOCKET; "+
 			"round 1268, OURS). Only the server's own user can connect, and every connection MUST open with a PROXY "+
 			"protocol v2 header (OpenFilter: upstream = \"unix:PATH\", proxy_header = true). Empty (the default): off. "+
 			"Not with -role front.")
@@ -1004,14 +1005,14 @@ func main() {
 	qaSeedJobs := flag.String("qa-seed-jobs", "",
 		"QA only, with -in-memory (round 864 follow-up, OURS): a file of timed-job and item skill-job rows "+
 			"to put in the stores before serving (session.SeedQAJobs), to stand in for a character's kept state")
-	leveldataCSV := flag.String("leveldata-csv", os.Getenv("OPENSRO_LEVELDATA_CSV"),
+	leveldataCSV := flag.String("leveldata-csv", os.Getenv("TRUESRO_LEVELDATA_CSV"),
 		"path to a level,exp CSV (generated by cmd/export-leveldata from a client's own "+
 			"leveldata.txt); enables EXP/leveling. Without it, characters never level.")
-	skillsCSV := flag.String("skills-csv", os.Getenv("OPENSRO_SKILLS_CSV"),
+	skillsCSV := flag.String("skills-csv", os.Getenv("TRUESRO_SKILLS_CSV"),
 		"path to a skill-refdata CSV (from cmd/export-refdata -mode skills); with -in-memory it "+
 			"lets the server gate learning on real skills. With PostgreSQL, import it via "+
 			"cmd/import-refdata instead. Without either, learning real skills is unavailable.")
-	npcposCSV := flag.String("npcpos-csv", os.Getenv("OPENSRO_NPCPOS_CSV"),
+	npcposCSV := flag.String("npcpos-csv", os.Getenv("TRUESRO_NPCPOS_CSV"),
 		"path to the game's monster placements (from cmd/export-refdata -mode npcpos on a client's "+
 			"own npcpos.txt). Every roster species with rows in it stands where the game puts it; "+
 			"without the file the species keep their own-design anchors near the town.")
@@ -1022,25 +1023,25 @@ func main() {
 		"the weekday the weekly job procedure runs (the job rewards and rankings, round 799); \"off\" never runs it")
 	jobWeekHour := flag.Int("job-week-hour", 0, "the local hour (0..23) the weekly job procedure runs at")
 	// Round 837: the item mall's catalogue and the starting silk.
-	mallCSV := flag.String("mall-csv", os.Getenv("OPENSRO_MALL_CSV"),
+	mallCSV := flag.String("mall-csv", os.Getenv("TRUESRO_MALL_CSV"),
 		"path to the item mall's catalogue (from cmd/export-refdata -mode mall on a client's own shop tables and "+
 			"itemdata parts; round 837): the silk shops a 0x7034 type 0x18 buy names. Without it every buy is refused 2")
 	// Round 838: the Magic POP machine's tables.
-	gachaCSV := flag.String("gacha-csv", os.Getenv("OPENSRO_GACHA_CSV"),
+	gachaCSV := flag.String("gacha-csv", os.Getenv("TRUESRO_GACHA_CSV"),
 		"path to the Magic POP tables (from cmd/export-refdata -mode gacha on a client's own gachaitemset.txt and "+
 			"gachanpcmap.txt; round 838): which NPCs are machines and what they draw. Without it no NPC offers the game")
-	startingSilkEnv, startingSilkEnvErr := envInt("OPENSRO_STARTING_SILK", 0)
+	startingSilkEnv, startingSilkEnvErr := envInt("TRUESRO_STARTING_SILK", 0)
 	startingSilk := flag.Int64("starting-silk", int64(startingSilkEnv),
 		"own silk an account is given once, the first time its balances are read (round 837, OURS; 0 gives none)")
 	newPlayers := registerNewPlayerFlags(flag.CommandLine)
 	// Round 801: the specialty trade's tables.
-	specialtyShopsCSV := flag.String("specialty-shops-csv", os.Getenv("OPENSRO_SPECIALTY_SHOPS_CSV"),
+	specialtyShopsCSV := flag.String("specialty-shops-csv", os.Getenv("TRUESRO_SPECIALTY_SHOPS_CSV"),
 		"path to the specialty stores' goods (from cmd/export-refdata -mode specialty on a client's own shop "+
 			"tables and itemdata parts; round 801): what a transport buy names. Without it no good can be bought")
-	npcShopsCSV := flag.String("npc-shops-csv", os.Getenv("OPENSRO_NPC_SHOPS_CSV"),
+	npcShopsCSV := flag.String("npc-shops-csv", os.Getenv("TRUESRO_NPC_SHOPS_CSV"),
 		"path to stores for NPCs whose goods the clients' archives may lack (from cmd/export-refdata -mode npcshops; "+
 			"round 1160). Without it such an NPC offers no store")
-	quotationCSV := flag.String("quotation-csv", os.Getenv("OPENSRO_QUOTATION_CSV"),
+	quotationCSV := flag.String("quotation-csv", os.Getenv("TRUESRO_QUOTATION_CSV"),
 		"path to the specialty NPCs' quotations (the shard DB's _ItemQuotation table as CSV; round 801). Without "+
 			"it every good sells at its SellPrice and no NPC lists prices")
 	tradeScale := flag.String("trade-scale", "510,918,1428,2142",
@@ -1054,263 +1055,263 @@ func main() {
 	tradeCartLimit := flag.Bool("trade-cart-limit", false,
 		"a trade transport carries goods up to a value that grows with its owner's highest level; a buy past it is cut or "+
 			"refused (round 1287: one part of the engine's +0x42404 mode, whose other effects are not built)")
-	cosCSV := flag.String("cos-csv", os.Getenv("OPENSRO_COS_CSV"),
+	cosCSV := flag.String("cos-csv", os.Getenv("TRUESRO_COS_CSV"),
 		"path to the COS table (from cmd/export-refdata -mode cos on a client's own characterdata parts and "+
 			"textdata_object.txt; round 795): the rides, transports and pets the summon items call out. Without it "+
 			"every pet item and ride scroll answers \"cannot be used\"")
-	monstersCSV := flag.String("monsters-csv", os.Getenv("OPENSRO_MONSTERS_CSV"),
+	monstersCSV := flag.String("monsters-csv", os.Getenv("TRUESRO_MONSTERS_CSV"),
 		"path to the monster species table (from cmd/export-refdata -mode monsters on a client's own "+
 			"characterdata parts, levelgold.txt and textdata_object.txt; round 654). Every roster species "+
 			"takes its numbers from its row, and the GM console's /spawn knows every species in it by code "+
 			"name, id or English name. Without -full-map, who spawns where does not change; with it, every "+
 			"field nest spawns from this table (round 660). Without it the hand-typed roster is all the server knows. A configured path that does not load is fatal.")
-	gameWorldDir := flag.String("gameworld-dir", os.Getenv("OPENSRO_GAMEWORLD_DIR"),
+	gameWorldDir := flag.String("gameworld-dir", os.Getenv("TRUESRO_GAMEWORLD_DIR"),
 		"directory of the game worlds' reference tables (round 869: cmd/export-refdata -mode gameworlds on the "+
 			"operator's shard-database dumps): the worlds, their configs, groups, regions, start positions, event "+
 			"zones and triggers. With it the server runs instances (and world 1's triggers); without it the open "+
 			"world alone, as before. A configured path that does not load is fatal.")
-	qinShiTimes := flag.String("qinshi-event-times", envOr("OPENSRO_QINSHI_EVENT_TIMES", "10:59:12,13:59:12"),
+	qinShiTimes := flag.String("qinshi-event-times", envOr("TRUESRO_QINSHI_EVENT_TIMES", "10:59:12,13:59:12"),
 		"when the Qin-Shi Tomb's event opens each day, HH:MM:SS in the server's time zone, comma separated (round "+
 			"1025): the B4 snake then leads to the guardians' B5 for ten minutes. \"off\" runs none. Needs -gameworld-dir.")
-	templeRooms := flag.String("temple-rooms", envOr("OPENSRO_TEMPLE_ROOMS", "on"),
+	templeRooms := flag.String("temple-rooms", envOr("TRUESRO_TEMPLE_ROOMS", "on"),
 		"whether the Job Temple's rooms open at their hours (round 1029: Selkis and Neith 11:00 and 16:00, Anubis and "+
 			"Isis 13:00 and 19:00, Haroeris 15:00 and 20:00, in the server's time zone): on, all or off. With on, "+
 			"Anubis' and Haroeris' open to the side whose quests won more reputation (round 1144; a tie opens "+
 			"Anubis' to all, Haroeris' to nobody); with all, every room opens to every job. The hall is open "+
 			"either way. Needs -gameworld-dir.")
-	jupiterTemple := flag.String("jupiter-temple", envOr("OPENSRO_JUPITER_TEMPLE", "on"),
+	jupiterTemple := flag.String("jupiter-temple", envOr("TRUESRO_JUPITER_TEMPLE", "on"),
 		"whether the gate to the Mirror Dimension and the Jupiter Temple stands in Eastern Europe (round 1039): on or "+
 			"off. Needs -gameworld-dir with instancegates.csv.")
-	dimensionPillars := flag.String("dimension-pillars", envOr("OPENSRO_DIMENSION_PILLARS", "off"),
+	dimensionPillars := flag.String("dimension-pillars", envOr("TRUESRO_DIMENSION_PILLARS", "off"),
 		"whether a kill in the open world can bring a dimension pillar (round 1204), as in the original game: it breaks "+
-			"into a pack of Envies, one of which may drop a Dimension Hole. on, or off, OpenSRO's own default. Needs "+
+			"into a pack of Envies, one of which may drop a Dimension Hole. on, or off, TrueSRO's own default. Needs "+
 			"-gameworld-dir.")
-	battleArena := flag.String("battle-arena", envOr("OPENSRO_BATTLE_ARENA", "on"),
+	battleArena := flag.String("battle-arena", envOr("TRUESRO_BATTLE_ARENA", "on"),
 		"whether the battle arena runs (round 1040): sign-up at the arena managers and matches at the schedule's hours, "+
 			"in the server's time zone: on or off. Needs -gameworld-dir with arenaschedule.csv and _RefGameWorldNPC.csv.")
-	captureFlag := flag.String("capture-the-flag", envOr("OPENSRO_CAPTURE_THE_FLAG", "08:00,20:00,22:00"),
+	captureFlag := flag.String("capture-the-flag", envOr("TRUESRO_CAPTURE_THE_FLAG", "08:00,20:00,22:00"),
 		"when Capture the Flag starts each day (round 1041), HH:MM in the server's time zone, comma separated; Event "+
-			"So-Ok signs up from ten minutes before. The times are OpenSRO's own. \"off\" runs none. Needs -gameworld-dir "+
+			"So-Ok signs up from ten minutes before. The times are TrueSRO's own. \"off\" runs none. Needs -gameworld-dir "+
 			"and -npcs-csv.")
-	rocTimes := flag.String("roc-times", envOr("OPENSRO_ROC_TIMES", "mon 15:30"),
+	rocTimes := flag.String("roc-times", envOr("TRUESRO_ROC_TIMES", "mon 15:30"),
 		"when the gate to Legendary Roc's summit opens, in the server's time zone, comma separated (round 1033): "+
 			"\"mon 15:30\" each Monday, \"20:30\" every day. It stays open for ten minutes. \"off\" opens none; a GM's "+
 			"/instance roc open does at any hour. Needs -gameworld-dir.")
-	fortressTimes := flag.String("fortress-times", envOr("OPENSRO_FORTRESS_TIMES", "off"),
+	fortressTimes := flag.String("fortress-times", envOr("TRUESRO_FORTRESS_TIMES", "off"),
 		"when guilds sign up for Fortress War and when they fight, in the server's time zone (round 1055): "+
 			"\""+siege.DefaultTimes+"\" every day, as the game has it, or \"sat,sun 0:00-12:00 13:30-15:30\" on chosen days. "+
 			"\"off\", the default while the battle itself is not built, takes no sign-ups.")
-	npcsCSV := flag.String("npcs-csv", os.Getenv("OPENSRO_NPCS_CSV"),
+	npcsCSV := flag.String("npcs-csv", os.Getenv("TRUESRO_NPCS_CSV"),
 		"path to the NPC reference rows (from cmd/export-refdata -mode npcs on a client's own characterdata "+
 			"parts and refshopgroup.txt; round 708): the code names the NPC spawn record's interaction list "+
 			"is built from, and the talk menus with it (0xB045, round 727). REQUIRED with -npcpos-csv: the boot "+
 			"fails without it. A configured path that does not load is fatal.")
-	teleportDir := flag.String("teleport-dir", os.Getenv("OPENSRO_TELEPORT_DIR"),
+	teleportDir := flag.String("teleport-dir", os.Getenv("TRUESRO_TELEPORT_DIR"),
 		"directory holding the game's teleport network as teleportdata.csv, teleportlink.csv and "+
 			"teleportbuilding.csv (from cmd/export-refdata -mode teleport on a client's own "+
 			"teleportdata.txt, teleportlink.txt and teleportbuilding.txt). Loaded, checked and counted "+
 			"at boot; the town teleporters' OpTeleportUse 0x00F3 charges and moves by it (round 576), "+
 			"and without it every teleport is refused. A configured directory that does not load is fatal.")
-	magicOptionsCSV := flag.String("magic-options-csv", os.Getenv("OPENSRO_MAGIC_OPTIONS_CSV"),
-		"path to the game's magic option table as CSV (env OPENSRO_MAGIC_OPTIONS_CSV; from cmd/export-refdata "+
+	magicOptionsCSV := flag.String("magic-options-csv", os.Getenv("TRUESRO_MAGIC_OPTIONS_CSV"),
+		"path to the game's magic option table as CSV (env TRUESRO_MAGIC_OPTIONS_CSV; from cmd/export-refdata "+
 			"-mode magicoptions on a client's own server_dep\\silkroad\\textdata\\magicoption.txt, round 768). The "+
 			"alchemy window's magic stones write their blue options from it, and a failed reinforce its durability "+
 			"flaw. Without it every magic stone is refused and a flaw writes nothing; elixirs and attribute stones "+
 			"still work. A configured path that does not load is fatal.")
-	itemOptLevelCSV := flag.String("item-opt-level-csv", os.Getenv("OPENSRO_ITEM_OPT_LEVEL_CSV"),
-		"path to the devil's spirits' plus-level table as CSV (env OPENSRO_ITEM_OPT_LEVEL_CSV; from cmd/export-refdata "+
+	itemOptLevelCSV := flag.String("item-opt-level-csv", os.Getenv("TRUESRO_ITEM_OPT_LEVEL_CSV"),
+		"path to the devil's spirits' plus-level table as CSV (env TRUESRO_ITEM_OPT_LEVEL_CSV; from cmd/export-refdata "+
 			"-mode itemoptlevel on the client's refabilitybyitemoptleveldata.txt, refmagicoptbyitemoptleveldata.txt and "+
 			"refskillbyitemoptleveldata.txt, round 838): an awake spirit's HP / MP percent, block rate and skills by its "+
 			"plus level. Without it a spirit gives only its own blue options. A configured path that does not load is fatal. "+
 			"Round 839: the export may come from the shard DB's own _RefAbilityByItemOptLevel / _RefMagicOptByItemOptLevel / "+
 			"_RefSkillByItemOptLevel CSVs, the tables the original server runs on.")
-	inferredEnv, _ := envBoolDefault("OPENSRO_ITEM_OPT_LEVEL_INFERRED", true)
+	inferredEnv, _ := envBoolDefault("TRUESRO_ITEM_OPT_LEVEL_INFERRED", true)
 	itemOptLevelInferred := flag.Bool("item-opt-level-inferred", inferredEnv,
 		"apply the -item-opt-level-csv's inferred option rows (kind optinf, round 839, INFERRED/OURS): five angel's spirits "+
 			"have no option rows at +6..+10 in any source, and take their siblings' rows at the same plus level. false: "+
-			"only the tables' own rows (env OPENSRO_ITEM_OPT_LEVEL_INFERRED).")
-	magicOptAssignCSV := flag.String("magic-option-assign-csv", os.Getenv("OPENSRO_MAGIC_OPTION_ASSIGN_CSV"),
-		"path to the game's magic option assign table as CSV (env OPENSRO_MAGIC_OPTION_ASSIGN_CSV; from "+
+			"only the tables' own rows (env TRUESRO_ITEM_OPT_LEVEL_INFERRED).")
+	magicOptAssignCSV := flag.String("magic-option-assign-csv", os.Getenv("TRUESRO_MAGIC_OPTION_ASSIGN_CSV"),
+		"path to the game's magic option assign table as CSV (env TRUESRO_MAGIC_OPTION_ASSIGN_CSV; from "+
 			"cmd/export-refdata -mode magicoptassign on a client's own server_dep\\silkroad\\textdata\\"+
 			"magicoptionassign.txt, round 770): which blue options each kind of item can drop with. With it and "+
 			"-magic-options-csv a monster's equipment drop gets blue options as the original server gives them; "+
 			"without either, drops carry none. A configured path that does not load is fatal.")
-	dropsDir := flag.String("drops-dir", os.Getenv("OPENSRO_DROPS_DIR"),
+	dropsDir := flag.String("drops-dir", os.Getenv("TRUESRO_DROPS_DIR"),
 		"Directory with the by-level drop tables (dropgold.csv, dropoptlevel.csv, dropclass.csv, dropassign.csv and, optionally, "+
 			"droprules.csv; docs/protocol/level_drops.md): gold, gear, potions, elixirs and the rest by the monster's level. "+
-			"Server data, not in the repository. Empty keeps the stand-in loot (or set OPENSRO_DROPS_DIR)")
-	navmeshDir := flag.String("navmesh-dir", os.Getenv("OPENSRO_NAVMESH_DIR"),
+			"Server data, not in the repository. Empty keeps the stand-in loot (or set TRUESRO_DROPS_DIR)")
+	navmeshDir := flag.String("navmesh-dir", os.Getenv("TRUESRO_NAVMESH_DIR"),
 		"the game's navigation meshes, as cmd/export-navmesh writes them from a client's own Data.pk2 and Map.pk2 "+
-			"(env OPENSRO_NAVMESH_DIR; round 812). With it the server walks every mover on them as the original "+
+			"(env TRUESRO_NAVMESH_DIR; round 812). With it the server walks every mover on them as the original "+
 			"server does: a monster's leg and a player's 0x7021 leg end at the first wall, a wall-stopped player "+
 			"leg ends with a 0xB023 to the window, and a wandering monster reverses from a wall 30 ahead. Without "+
 			"it movers keep straight legs. A configured directory that does not open is fatal.")
-	climateDir := flag.String("climate-dir", os.Getenv("OPENSRO_CLIMATE_DIR"), "Directory with climates.csv and regions.csv for regional weather. Empty keeps the skies clear.")
-	regionsCSV := flag.String("regions-csv", os.Getenv("OPENSRO_REGIONS_CSV"),
-		"path to the game's region table as CSV (env OPENSRO_REGIONS_CSV; from cmd/export-refdata -mode regions "+
+	climateDir := flag.String("climate-dir", os.Getenv("TRUESRO_CLIMATE_DIR"), "Directory with climates.csv and regions.csv for regional weather. Empty keeps the skies clear.")
+	regionsCSV := flag.String("regions-csv", os.Getenv("TRUESRO_REGIONS_CSV"),
+		"path to the game's region table as CSV (env TRUESRO_REGIONS_CSV; from cmd/export-refdata -mode regions "+
 			"on a client's own server_dep\\silkroad\\textdata\\refregion.txt, round 674). Its IsBattleField 0 regions "+
 			"are the towns: with the monster AI on, a monster that walks into one -- chasing a player, say -- or is "+
 			"placed in one is removed, as SR_GameServer.exe's CGObjMob::SetCurRegion does (no death, no reward; "+
 			"docs/protocol/monster_ai.md). Without it no region is a town and monsters follow players in. "+
 			"A configured path that does not load is fatal.")
-	chargenCSV := flag.String("chargen-csv", os.Getenv("OPENSRO_CHARGEN_CSV"),
-		"path to the creatable catalogue as CSV (env OPENSRO_CHARGEN_CSV; from cmd/export-refdata -mode chargen "+
+	chargenCSV := flag.String("chargen-csv", os.Getenv("TRUESRO_CHARGEN_CSV"),
+		"path to the creatable catalogue as CSV (env TRUESRO_CHARGEN_CSV; from cmd/export-refdata -mode chargen "+
 			"on a client's own characterdata_*.txt and itemdata_*.txt, round 682): the 52 bodies and 52 starting items a "+
 			"new character may be made from, and the two ammunition rows. Without it every character create is refused "+
 			"(0x403) -- the server cannot tell what it may make. A configured path that does not load is fatal.")
-	abuseFilter := flag.String("abuse-filter", os.Getenv("OPENSRO_ABUSE_FILTER"),
-		"path to an AbuseFilter.txt (env OPENSRO_ABUSE_FILTER; round 788): the operator's own -- the copy beside "+
+	abuseFilter := flag.String("abuse-filter", os.Getenv("TRUESRO_ABUSE_FILTER"),
+		"path to an AbuseFilter.txt (env TRUESRO_ABUSE_FILTER; round 788): the operator's own -- the copy beside "+
 			"SR_ShardManager.exe, or a client's Media.pk2 server_dep\\silkroad\\textdata\\abusefilter.txt -- never "+
 			"shipped. Its group for -abuse-filter-locale gives the characters a new character or guild name may "+
 			"use and the words it may not contain or be, as SR_ShardManager's 0x40f200 applies them, and (round 840) "+
 			"the words a stall's title may not contain or be (its fourth flag, the client's own test in the original). Without it "+
 			"names are limited to [0-9A-Za-z_] and the compiled-in SQL words, and no word list applies. A "+
 			"configured path that does not load is fatal. See deploy/README.md, \"Name filter\".")
-	abuseFilterLocale := flag.String("abuse-filter-locale", os.Getenv("OPENSRO_ABUSE_FILTER_LOCALE"),
+	abuseFilterLocale := flag.String("abuse-filter-locale", os.Getenv("TRUESRO_ABUSE_FILTER_LOCALE"),
 		"which AbuseFilter.txt group -abuse-filter reads, as server.cfg's LOCALE names it (env "+
-			"OPENSRO_ABUSE_FILTER_LOCALE): KOREA 0, CHINA 1, TAIWAN 2, JAPAN 3, VIETNAM 5, ENGLISH 4, with or "+
+			"TRUESRO_ABUSE_FILTER_LOCALE): KOREA 0, CHINA 1, TAIWAN 2, JAPAN 3, VIETNAM 5, ENGLISH 4, with or "+
 			"without retail's LOCALE_ prefix; an unknown name reads group 4, as SR_ShardManager does. Unset, "+
 			"ENGLISH (OURS; the reference server.cfg says LOCALE_VIETNAM).")
-	charDefaultsDir := flag.String("chardefaults-dir", os.Getenv("OPENSRO_CHARDEFAULTS_DIR"),
+	charDefaultsDir := flag.String("chardefaults-dir", os.Getenv("TRUESRO_CHARDEFAULTS_DIR"),
 		"a directory holding the shard DB's _RefCharDefault_SkillMastery.csv, _RefCharDefault_Skill.csv and "+
-			"_RefCharDefault_Quest.csv as exported (env OPENSRO_CHARDEFAULTS_DIR; EXTERNAL, round 692): a new "+
+			"_RefCharDefault_Quest.csv as exported (env TRUESRO_CHARDEFAULTS_DIR; EXTERNAL, round 692): a new "+
 			"character gets its race's default masteries at level 0, its default skills, and its level-1 default "+
 			"quests recorded, as the shard's _AddNewChar gives them. A _RefCharGen.csv beside them is compared with "+
 			"the creatable catalogue at boot. Without it new characters get no defaults. A configured directory "+
 			"that does not load is fatal. See deploy/README.md, \"Character defaults\".")
-	questsDir := flag.String("quests-dir", os.Getenv("OPENSRO_QUESTS_DIR"),
+	questsDir := flag.String("quests-dir", os.Getenv("TRUESRO_QUESTS_DIR"),
 		"a directory holding the quest catalogue cmd/export-refdata -mode quests wrote from the operator's own "+
 			"questdata.txt, refqusetreward.txt, refquestrewarditems.txt and the game server's Script/VIETNAM/*.sct "+
-			"(env OPENSRO_QUESTS_DIR; round 785): NPCs offer their quests, kills and drops count, rewards are paid. "+
+			"(env TRUESRO_QUESTS_DIR; round 785): NPCs offer their quests, kills and drops count, rewards are paid. "+
 			"Without it no quest is offered. A configured directory that does not load is fatal. See deploy/README.md, \"Quests\".")
-	itemsCSV := flag.String("items-csv", os.Getenv("OPENSRO_ITEMS_CSV"),
+	itemsCSV := flag.String("items-csv", os.Getenv("TRUESRO_ITEMS_CSV"),
 		"path to an item-refdata CSV (from cmd/export-refdata -mode items); with -in-memory it "+
 			"feeds the shop catalogue and prices, item stat lookups and inventory stack limits. "+
 			"With PostgreSQL, import it via cmd/import-refdata instead. Without either, the shop "+
 			"has no items to sell.")
-	gmAccounts := flag.String("gm-accounts", os.Getenv("OPENSRO_GM_ACCOUNTS"),
-		"comma-separated account usernames allowed to run GM commands (env OPENSRO_GM_ACCOUNTS). "+
+	gmAccounts := flag.String("gm-accounts", os.Getenv("TRUESRO_GM_ACCOUNTS"),
+		"comma-separated account usernames allowed to run GM commands (env TRUESRO_GM_ACCOUNTS). "+
 			"Case is compared as stored in accounts.username. Default none: nobody is a GM. See "+
 			"docs/DEBUG_TOOLS.md.")
 	// The operator's front-end theme (round 678, OURS): served to any client
 	// before login over OpFrontEndThemeRequest; see session/frontendtheme.go.
-	loginIntro := flag.String("login-intro", os.Getenv("OPENSRO_LOGIN_INTRO"),
-		"the title intro the login screen plays (env OPENSRO_LOGIN_INTRO): a retail intro's short name "+
+	loginIntro := flag.String("login-intro", os.Getenv("TRUESRO_LOGIN_INTRO"),
+		"the title intro the login screen plays (env TRUESRO_LOGIN_INTRO): a retail intro's short name "+
 			"(roc, egypt, china_whatf, china_wharf, constantinople, rm, rmzh, jupiter_login, ruby_baghdad -- "+
 			"the files in Media.pk2 script\\intro\\), an operator's own name the client finds as "+
 			"custom/intro/<name>.txt, or an archive path like script\\intro\\roc.txt. A name is letters, digits, _ and - "+
 			"(an archive path's may also hold spaces); anything else is refused with a warning and none is served. Default empty: the client plays option.txt's IntroName.")
-	loginBGM := flag.String("login-bgm", os.Getenv("OPENSRO_LOGIN_BGM"),
-		"the title music's file name (env OPENSRO_LOGIN_BGM), e.g. maintheme_cut.ogg: letters, digits, "+
+	loginBGM := flag.String("login-bgm", os.Getenv("TRUESRO_LOGIN_BGM"),
+		"the title music's file name (env TRUESRO_LOGIN_BGM), e.g. maintheme_cut.ogg: letters, digits, "+
 			"space, _ . -, ending .ogg (the only music the client looks up in Music.pk2). Default empty: the client plays option.txt's IntroBGM.")
-	loginLogo := flag.String("login-logo", os.Getenv("OPENSRO_LOGIN_LOGO"),
-		"a logo file name the client loads from its own custom/frontend/ folder (env OPENSRO_LOGIN_LOGO), "+
+	loginLogo := flag.String("login-logo", os.Getenv("TRUESRO_LOGIN_LOGO"),
+		"a logo file name the client loads from its own custom/frontend/ folder (env TRUESRO_LOGIN_LOGO), "+
 			"e.g. mylogo.png: letters, digits, _ and -, ending .png or .ddj. Default empty: the archive's own logo.")
-	loginCopyright := flag.String("login-copyright", os.Getenv("OPENSRO_LOGIN_COPYRIGHT"),
+	loginCopyright := flag.String("login-copyright", os.Getenv("TRUESRO_LOGIN_COPYRIGHT"),
 		"one line of copyright or branding text for the login screen's bottom band (env "+
-			"OPENSRO_LOGIN_COPYRIGHT), at most 200 characters; control characters are removed. Default empty: none.")
-	loginBandTop := flag.String("login-band-top", os.Getenv("OPENSRO_LOGIN_BAND_TOP"),
+			"TRUESRO_LOGIN_COPYRIGHT), at most 200 characters; control characters are removed. Default empty: none.")
+	loginBandTop := flag.String("login-band-top", os.Getenv("TRUESRO_LOGIN_BAND_TOP"),
 		"the front-end's top band art, a file name the client loads from its own custom/frontend/ folder "+
-			"(env OPENSRO_LOGIN_BAND_TOP): letters, digits, _ and -, ending .png or .ddj. Default empty: the archive's own band art.")
-	loginBandBottom := flag.String("login-band-bottom", os.Getenv("OPENSRO_LOGIN_BAND_BOTTOM"),
+			"(env TRUESRO_LOGIN_BAND_TOP): letters, digits, _ and -, ending .png or .ddj. Default empty: the archive's own band art.")
+	loginBandBottom := flag.String("login-band-bottom", os.Getenv("TRUESRO_LOGIN_BAND_BOTTOM"),
 		"the front-end's bottom band art, a file name the client loads from its own custom/frontend/ folder "+
-			"(env OPENSRO_LOGIN_BAND_BOTTOM): letters, digits, _ and -, ending .png or .ddj. Default empty: the archive's own band art.")
+			"(env TRUESRO_LOGIN_BAND_BOTTOM): letters, digits, _ and -, ending .png or .ddj. Default empty: the archive's own band art.")
 	// The packs every client must have (round 789, lane U, OURS): named to
 	// the client before login over OpClientPacksRequest, fetched by it from
 	// -client-packs-url or this server's own listener; session/clientpacks.go,
 	// internal/clientpacks, docs/protocol/asset_packs.md "Server packs".
-	clientPacksDir := flag.String("client-packs", os.Getenv("OPENSRO_CLIENT_PACKS"),
-		"a folder of .pk3/.zip asset packs every client must load (env OPENSRO_CLIENT_PACKS): each is checked "+
+	clientPacksDir := flag.String("client-packs", os.Getenv("TRUESRO_CLIENT_PACKS"),
+		"a folder of .pk3/.zip asset packs every client must load (env TRUESRO_CLIENT_PACKS): each is checked "+
 			"as the readers check it and hashed at startup, and named with its SHA-256 to every client before login; "+
 			"the client downloads what it lacks and layers exactly these over its base archives. A pack that "+
 			"does not pass stops the server. Default empty: no packs are named; clients keep their own.")
-	clientPacksURL := flag.String("client-packs-url", os.Getenv("OPENSRO_CLIENT_PACKS_URL"),
-		"where clients download the packs from (env OPENSRO_CLIENT_PACKS_URL): a base URL each pack's file name "+
+	clientPacksURL := flag.String("client-packs-url", os.Getenv("TRUESRO_CLIENT_PACKS_URL"),
+		"where clients download the packs from (env TRUESRO_CLIENT_PACKS_URL): a base URL each pack's file name "+
 			"is appended to, e.g. https://cdn.example.com/packs or a GitHub release's .../releases/download/<tag>. "+
 			"Clients take https from any host and plain http only from the server's own host.")
-	clientPacksListen := flag.String("client-packs-listen", os.Getenv("OPENSRO_CLIENT_PACKS_LISTEN"),
-		"this server's own pack download listener (env OPENSRO_CLIENT_PACKS_LISTEN): an address like :15780, or "+
+	clientPacksListen := flag.String("client-packs-listen", os.Getenv("TRUESRO_CLIENT_PACKS_LISTEN"),
+		"this server's own pack download listener (env TRUESRO_CLIENT_PACKS_LISTEN): an address like :15780, or "+
 			"\"off\". Default: "+clientpacks.DefaultListen+" when -client-packs is set and -client-packs-url is not, "+
 			"off when it is. It serves only the named packs, with ranges (resume), at /packs/<name>.")
-	clientPacksExtrasEnv, clientPacksExtrasEnvErr := envBool("OPENSRO_CLIENT_PACKS_LOCAL_EXTRAS")
+	clientPacksExtrasEnv, clientPacksExtrasEnvErr := envBool("TRUESRO_CLIENT_PACKS_LOCAL_EXTRAS")
 	clientPacksExtras := flag.Bool("client-packs-local-extras", clientPacksExtrasEnv,
-		"let clients keep their own packs (below the server's) and custom/ folder (env OPENSRO_CLIENT_PACKS_LOCAL_EXTRAS). "+
+		"let clients keep their own packs (below the server's) and custom/ folder (env TRUESRO_CLIENT_PACKS_LOCAL_EXTRAS). "+
 			"Default off: a client connected to this server reads exactly its packs over the base archives.")
-	monsterAIEnv, monsterAIEnvErr := envBool("OPENSRO_MONSTER_AI")
+	monsterAIEnv, monsterAIEnvErr := envBool("TRUESRO_MONSTER_AI")
 	// The server list's status (round 679, OURS): the capacity the client's
 	// population band divides by, and the inspection switch it shows as
 	// "Check"; both also turn logins away (session.LoginService).
-	maxPlayersEnv, maxPlayersEnvErr := envInt("OPENSRO_MAX_PLAYERS", defaultMaxPlayers)
-	inspectionEnv, inspectionEnvErr := envBool("OPENSRO_INSPECTION")
+	maxPlayersEnv, maxPlayersEnvErr := envInt("TRUESRO_MAX_PLAYERS", defaultMaxPlayers)
+	inspectionEnv, inspectionEnvErr := envBool("TRUESRO_INSPECTION")
 	maxPlayers := flag.Int("max-players", maxPlayersEnv,
-		"the server's capacity: the client's server list shows current/max as Easy, Populated, Crowded or FULL, and a login is refused once this many characters are in the world (1-65535; OPENSRO_MAX_PLAYERS)")
+		"the server's capacity: the client's server list shows current/max as Easy, Populated, Crowded or FULL, and a login is refused once this many characters are in the world (1-65535; TRUESRO_MAX_PLAYERS)")
 	inspection := flag.Bool("inspection", inspectionEnv,
-		"under inspection: the client's server list shows \"Check\" and every login is refused with retail's inspection message (OPENSRO_INSPECTION)")
+		"under inspection: the client's server list shows \"Check\" and every login is refused with retail's inspection message (TRUESRO_INSPECTION)")
 	// The login rules (round 788, session.LoginService): retail's
 	// GlobalManager settings, their code defaults (READ) except the per-IP
 	// limit, off by default (OURS).
-	loginTolEnv, loginTolEnvErr := envInt("OPENSRO_LOGIN_FAILURE_TOLERANCE", session.DefaultLoginFailureTolerance)
-	loginBlockEnv, loginBlockEnvErr := envInt("OPENSRO_LOGIN_FAILURE_BLOCK_MIN", session.DefaultLoginFailureBlockMinutes)
-	maxPerIPEnv, maxPerIPEnvErr := envInt("OPENSRO_MAX_USERS_PER_IP", 0)
-	loginGuideEnv := os.Getenv("OPENSRO_LOGIN_PUNISHMENT_GUIDE")
+	loginTolEnv, loginTolEnvErr := envInt("TRUESRO_LOGIN_FAILURE_TOLERANCE", session.DefaultLoginFailureTolerance)
+	loginBlockEnv, loginBlockEnvErr := envInt("TRUESRO_LOGIN_FAILURE_BLOCK_MIN", session.DefaultLoginFailureBlockMinutes)
+	maxPerIPEnv, maxPerIPEnvErr := envInt("TRUESRO_MAX_USERS_PER_IP", 0)
+	loginGuideEnv := os.Getenv("TRUESRO_LOGIN_PUNISHMENT_GUIDE")
 	if loginGuideEnv == "" {
 		loginGuideEnv = session.DefaultLoginPunishmentGuide
 	}
 	loginTolerance := flag.Int("login-failure-tolerance", loginTolEnv,
 		"wrong passwords an account name may have; the one that reaches it closes the connection and raises the automatic block "+
-			"(1-100; env OPENSRO_LOGIN_FAILURE_TOLERANCE; retail's LoginFailureTolerance, default 3)")
+			"(1-100; env TRUESRO_LOGIN_FAILURE_TOLERANCE; retail's LoginFailureTolerance, default 3)")
 	loginBlockMin := flag.Int("login-failure-block-min", loginBlockEnv,
 		"minutes the automatic block for too many wrong passwords lasts; 0 raises none "+
-			"(env OPENSRO_LOGIN_FAILURE_BLOCK_MIN; retail's LoginFailureBlockTimeMin, default 10)")
+			"(env TRUESRO_LOGIN_FAILURE_BLOCK_MIN; retail's LoginFailureBlockTimeMin, default 10)")
 	loginGuide := flag.String("login-punishment-guide", loginGuideEnv,
-		"the reason the automatic block shows the player (env OPENSRO_LOGIN_PUNISHMENT_GUIDE; retail's LoginPunishmentGuide)")
+		"the reason the automatic block shows the player (env TRUESRO_LOGIN_PUNISHMENT_GUIDE; retail's LoginPunishmentGuide)")
 	maxPerIP := flag.Int("max-users-per-ip", maxPerIPEnv,
 		"accounts that may be logged in from one address at once; 0 is no limit "+
-			"(env OPENSRO_MAX_USERS_PER_IP; retail's MaxUserForNonePCBangIP; default 0)")
+			"(env TRUESRO_MAX_USERS_PER_IP; retail's MaxUserForNonePCBangIP; default 0)")
 	// Round 904: the rates and the server's rules (serverrules.go,
 	// internal/settings).
 	ruleFlagSet := defineRuleFlags()
-	npcThievesEnv, npcThievesEnvErr := envBool("OPENSRO_NPC_THIEVES")
+	npcThievesEnv, npcThievesEnvErr := envBool("TRUESRO_NPC_THIEVES")
 	npcThieves := flag.Bool("npc-thieves", npcThievesEnv,
-		"send waves of NPC thieves round a trader's caravan, as the original does (env OPENSRO_NPC_THIEVES). "+
+		"send waves of NPC thieves round a trader's caravan, as the original does (env TRUESRO_NPC_THIEVES). "+
 			"Default OFF (OURS, round 812): a trader's caravan meets none; the NPC hunters round a thief's caravan still come")
 	monsterAI := flag.Bool("monster-ai", monsterAIEnv,
-		"run the monster AI (env OPENSRO_MONSTER_AI): monsters idle, wander, run home past their "+
+		"run the monster AI (env TRUESRO_MONSTER_AI): monsters idle, wander, run home past their "+
 			"roam radius, and stand where a blow found them while any player in the zone has an "+
 			"auto-attack on them, each move pushed to the zone. Default OFF, and the kill switch: off, no monster moves "+
 			"and the wire is what it was. Needs a client that draws OpMonsterMoved (v0.1.435 or "+
 			"later). See deploy/README.md, \"Monster AI (off by default)\".")
-	strikePushEnv, strikePushEnvErr := envBool("OPENSRO_MONSTER_STRIKE_PUSH")
+	strikePushEnv, strikePushEnvErr := envBool("TRUESRO_MONSTER_STRIKE_PUSH")
 	strikePush := flag.Bool("monster-strike-push", strikePushEnv,
 		"push a monster's counterattack to its whole zone, the attacker included (env "+
-			"OPENSRO_MONSTER_STRIKE_PUSH): OpMonsterAttacked 0x007D, sent after the attacker's "+
+			"TRUESRO_MONSTER_STRIKE_PUSH): OpMonsterAttacked 0x007D, sent after the attacker's "+
 			"OpAttackResult, so everyone sees the blow. Default OFF: off, nothing is sent and the wire "+
 			"is what it was. Needs a client release that carries round 540. See deploy/README.md, "+
 			"\"Monster strike push (off by default)\".")
-	spawnPushEnv, spawnPushEnvErr := envBool("OPENSRO_MONSTER_SPAWN_PUSH")
+	spawnPushEnv, spawnPushEnvErr := envBool("TRUESRO_MONSTER_SPAWN_PUSH")
 	spawnPush := flag.Bool("monster-spawn-push", spawnPushEnv,
 		"push a monster that has just appeared -- a respawn or a GM /spawn -- to its whole zone at "+
-			"once (env OPENSRO_MONSTER_SPAWN_PUSH): OpMonsterSpawned 0x007E, the list's record plus "+
+			"once (env TRUESRO_MONSTER_SPAWN_PUSH): OpMonsterSpawned 0x007E, the list's record plus "+
 			"the heading it hatched facing. Default OFF: off, nothing is sent and the wire is what it "+
 			"was, so a respawn appears on each client's next monster list. Needs a client release that "+
 			"carries round 540. See deploy/README.md, \"Monster spawn push (off by default)\".")
-	uniqueOffEnv, uniqueOffEnvErr := envBool("OPENSRO_UNIQUE_NOTICE_OFF")
+	uniqueOffEnv, uniqueOffEnvErr := envBool("TRUESRO_UNIQUE_NOTICE_OFF")
 	uniqueNoticeOff := flag.Bool("unique-notice-off", uniqueOffEnv,
-		"silence the unique monster notices (env OPENSRO_UNIQUE_NOTICE_OFF): retail's "+
+		"silence the unique monster notices (env TRUESRO_UNIQUE_NOTICE_OFF): retail's "+
 			"CONTROL_NOTIFY_SPAWN_UNIQUE_MONSTER_MSG=ON. Default OFF: a unique's appearance and its "+
 			"killer are announced to every character, as retail does with the key absent (round 657).")
-	battleEnv, battleEnvErr := envBool("OPENSRO_MONSTER_BATTLE")
+	battleEnv, battleEnvErr := envBool("TRUESRO_MONSTER_BATTLE")
 	battle := flag.Bool("monster-battle", battleEnv,
-		"let a struck monster fight on its own (env OPENSRO_MONSTER_BATTLE): it chases its attacker "+
+		"let a struck monster fight on its own (env TRUESRO_MONSTER_BATTLE): it chases its attacker "+
 			"to its attack band at its run speed, swings on its attack skill's ReuseDelay with each blow "+
 			"pushed to the zone (OpMonsterAttacked 0x007D), and gives up by distance; the counterattack "+
 			"inside the attacker's OpAttackResult is then no longer made. Default OFF: off, the interim "+
 			"hold and the counter are what they were. Forced off with a WARN unless -monster-ai and "+
 			"-monster-strike-push are both on. Needs a client release that carries round 546. See "+
 			"deploy/README.md, \"Monster battle (off by default)\".")
-	deadStateEnv, deadStateEnvErr := envBool("OPENSRO_PLAYER_DEAD_STATE")
+	deadStateEnv, deadStateEnvErr := envBool("TRUESRO_PLAYER_DEAD_STATE")
 	deadState := flag.Bool("player-dead-state", deadStateEnv,
-		"leave a player a monster kills dead (env OPENSRO_PLAYER_DEAD_STATE): life state 2 at HP 0, "+
+		"leave a player a monster kills dead (env TRUESRO_PLAYER_DEAD_STATE): life state 2 at HP 0, "+
 			"its potion queue emptied, its moves, attacks, casts, items, pick-ups, duel blows, trade "+
 			"requests, zone changes and GM teleports refused, and no monster's target, until it asks for "+
 			"one of retail's resurrect choices with OpRevive 0x0028: option 1 returns it to its return point "+
@@ -1319,9 +1320,9 @@ func main() {
 			"the return point. Needs a client release that carries round 665 (the two buttons); an older "+
 			"client's one Revive button gets option 2 at level 10 or under and option 1 above. See "+
 			"deploy/README.md, \"Player dead state (off by default)\".")
-	aggroEnv, aggroEnvErr := envBool("OPENSRO_MONSTER_AGGRO")
+	aggroEnv, aggroEnvErr := envBool("TRUESRO_MONSTER_AGGRO")
 	aggro := flag.Bool("monster-aggro", aggroEnv,
-		"let monsters notice players (env OPENSRO_MONSTER_AGGRO): a monster idle, wandering or, once "+
+		"let monsters notice players (env TRUESRO_MONSTER_AGGRO): a monster idle, wandering or, once "+
 			"its blackout has passed, running home scans every 1001-1500 ms for the nearest living player "+
 			"within its collision radius + 100 units (the detection distance, an own-design stand-in for "+
 			"a server-database column: 104-111 units for the roster) and engages it as a blow would, "+
@@ -1329,9 +1330,9 @@ func main() {
 			"struck and the wire is what it was. Forced off with a WARN unless -monster-battle is in "+
 			"effect and -player-dead-state is on. Needs the client releases those two need (rounds 546 "+
 			"and 548). See deploy/README.md, \"Monster aggro (off by default)\".")
-	pkEnv, pkEnvErr := envBoolDefault("OPENSRO_PLAYER_KILLING", true)
+	pkEnv, pkEnvErr := envBoolDefault("TRUESRO_PLAYER_KILLING", true)
 	playerKilling := flag.Bool("player-killing", pkEnv,
-		"allow murder attacks (env OPENSRO_PLAYER_KILLING; round 897, docs/protocol/pvp.md): an attack "+
+		"allow murder attacks (env TRUESRO_PLAYER_KILLING; round 897, docs/protocol/pvp.md): an attack "+
 			"on a player who is no cape, job or war enemy makes the attacker an assaulter, a kill by an "+
 			"assaulter or murderer raises his PK counters (penalty, DailyPK, TotalPK), and the murderer's "+
 			"restrictions apply. Default ON (the original's). Off, such an attack is refused with 0x3025 "+
@@ -1341,7 +1342,7 @@ func main() {
 			"wherever it is, as before round 749. Default OFF: a stop is taken only on the server's own "+
 			"leg of the character's move, a placement only there or at a point the server named (an "+
 			"arrival, a GM /tp or /goto), and anything else is answered with the server's own position "+
-			"(0xB023). For QA runs, which place their players anywhere (OPENSRO_QA_AT and its kin); "+
+			"(0xB023). For QA runs, which place their players anywhere (TRUESRO_QA_AT and its kin); "+
 			"never on a public server.")
 	arrivalGuard := flag.Bool("arrival-guard", true,
 		"round 786: a character that arrives anywhere -- world entry, gate, walk-in portal, scroll, "+
@@ -1356,12 +1357,12 @@ func main() {
 			"runs one game second every 20 ms -- a day every 28 min 48 s -- in both binaries (READ). Off: "+
 			"nothing is sent and a client draws the fixed midday it drew before round 786. A client older "+
 			"than round 786 ignores both messages.")
-	worldClockStart := flag.String("world-clock-start", os.Getenv("OPENSRO_WORLD_CLOCK_START"),
-		"round 786: the game clock's reading when the server starts, HH:MM (env OPENSRO_WORLD_CLOCK_START; "+
+	worldClockStart := flag.String("world-clock-start", os.Getenv("TRUESRO_WORLD_CLOCK_START"),
+		"round 786: the game clock's reading when the server starts, HH:MM (env TRUESRO_WORLD_CLOCK_START; "+
 			"OURS). Empty or 00:00 is retail's: day 0, 00:00 at the start (READ, SR_GameServer 0x427660).")
-	singleFrameEnv, singleFrameEnvErr := envBool("OPENSRO_SINGLE_FRAME")
+	singleFrameEnv, singleFrameEnvErr := envBool("TRUESRO_SINGLE_FRAME")
 	singleFrame := flag.Bool("single-frame", singleFrameEnv,
-		"put the whole world in ONE coordinate frame (env OPENSRO_SINGLE_FRAME): every zone with a "+
+		"put the whole world in ONE coordinate frame (env TRUESRO_SINGLE_FRAME): every zone with a "+
 			"frame is named in Jangan's 97/168 (FrameRegion \"97/168\") and kept in one broadcast bucket, "+
 			"every roster monster with it, and a zone change (so a GM /goto <town> too) lands at the "+
 			"town's landing named in that frame -- so a player who walks from Jangan toward Donwhang meets Donwhang's "+
@@ -1371,27 +1372,27 @@ func main() {
 			"builds a zone's grid inside the server's FrameRegion) and 571 (it finds the grid's corner "+
 			"when the centre region's terrain fails to load). See deploy/README.md, \"Single world "+
 			"frame (off by default)\".")
-	teleportFreeEnv, teleportFreeEnvErr := envBool("OPENSRO_TELEPORT_FREE")
+	teleportFreeEnv, teleportFreeEnvErr := envBool("TRUESRO_TELEPORT_FREE")
 	teleportFree := flag.Bool("teleport-free", teleportFreeEnv,
-		"every gate teleport costs nothing (env OPENSRO_TELEPORT_FREE): the free-while-testing switch "+
+		"every gate teleport costs nothing (env TRUESRO_TELEPORT_FREE): the free-while-testing switch "+
 			"(own design, round 576). Default OFF: off, a teleport charges its link's fee from the table, "+
 			"waived below level 21 (the engine's rule) and for GM accounts (-gm-accounts, own design). "+
 			"See deploy/README.md, \"Town teleporters\".")
-	testItemsNPCEnv, testItemsNPCEnvErr := envBool("OPENSRO_TEST_ITEMS_NPC")
+	testItemsNPCEnv, testItemsNPCEnvErr := envBool("TRUESRO_TEST_ITEMS_NPC")
 	testItemsNPC := flag.Bool("test-items-npc", testItemsNPCEnv,
-		"spawn the Test Items NPC (env OPENSRO_TEST_ITEMS_NPC, round 783; OURS): an NPC of OpenSRO's own in "+
+		"spawn the Test Items NPC (env TRUESRO_TEST_ITEMS_NPC, round 783; OURS): an NPC of TrueSRO's own in "+
 			"Jangan's square, between the Storage-Keeper and So-Ok, wearing Alexandria's Potion Merchant "+
 			"Thiara's body, selling every 11th degree alchemy item and every Seal of Nova item at the items' "+
 			"own prices. Its goods are rules (server/internal/testnpc/test_items.json) resolved at boot "+
 			"against the loaded item reference data; needs -npcpos-csv and -npcs-csv (the NPC table names the "+
 			"body). Default OFF. See docs/protocol/test_items_npc.md.")
-	customNPCsPath := flag.String("custom-npcs", os.Getenv("OPENSRO_CUSTOM_NPCS"),
-		"a JSON file with NPCs of your own (env OPENSRO_CUSTOM_NPCS, round 1311; OURS): name, look, place, greeting, "+
+	customNPCsPath := flag.String("custom-npcs", os.Getenv("TRUESRO_CUSTOM_NPCS"),
+		"a JSON file with NPCs of your own (env TRUESRO_CUSTOM_NPCS, round 1311; OURS): name, look, place, greeting, "+
 			"a store with your prices, and trips to other places. Needs -npcpos-csv and -npcs-csv. Empty: none. "+
 			"See docs/CUSTOM_NPCS.md.")
-	persistPositionEnv, persistPositionEnvErr := envBool("OPENSRO_PERSIST_POSITION")
+	persistPositionEnv, persistPositionEnvErr := envBool("TRUESRO_PERSIST_POSITION")
 	persistPosition := flag.Bool("persist-position", persistPositionEnv,
-		"a character logs back in where it left off (env OPENSRO_PERSIST_POSITION): its zone label, "+
+		"a character logs back in where it left off (env TRUESRO_PERSIST_POSITION): its zone label, "+
 			"frame region and position are saved on its row -- on a disconnect, on each zone change, at "+
 			"most every 30 s while it walks (own design) and for everyone still in the world when the "+
 			"server stops -- and the next OpEnterWorldResult answers them, named in the zone's frame of "+
@@ -1399,59 +1400,59 @@ func main() {
 			"entry lands at the zone spawn with the wire as it was. Needs a client release that carries "+
 			"round 573: an older one moves a restored Jangan entry on to Jangan's landing spot. See "+
 			"deploy/README.md, \"Saved position (off by default)\".")
-	sleepEnv, sleepEnvErr := envBoolDefault("OPENSRO_MONSTER_SLEEP", true)
+	sleepEnv, sleepEnvErr := envBoolDefault("TRUESRO_MONSTER_SLEEP", true)
 	monsterSleep := flag.Bool("monster-sleep", sleepEnv, monsterSleepUsage())
-	qaSpreadEnv, qaSpreadEnvErr := envInt("OPENSRO_QA_SPREAD_MONSTERS", 0)
+	qaSpreadEnv, qaSpreadEnvErr := envInt("TRUESRO_QA_SPREAD_MONSTERS", 0)
 	qaSpread := flag.Int("qa-spread-monsters", qaSpreadEnv,
-		"QA ONLY (env OPENSRO_QA_SPREAD_MONSTERS): spawn N more monsters of Jangan's roster species at "+
+		"QA ONLY (env TRUESRO_QA_SPREAD_MONSTERS): spawn N more monsters of Jangan's roster species at "+
 			"deterministic pseudo-random spots over the regions around Jangan (-qa-spread-radius), kept alive "+
 			"by the respawn scheduler like the roster -- a synthetic crowd for load tests of the area of "+
 			"interest (round 656). Not a claim about where any monster stands. Default 0: none.")
-	qaSpreadRadiusEnv, qaSpreadRadiusEnvErr := envInt("OPENSRO_QA_SPREAD_RADIUS", 7)
+	qaSpreadRadiusEnv, qaSpreadRadiusEnvErr := envInt("TRUESRO_QA_SPREAD_RADIUS", 7)
 	qaSpreadRadius := flag.Int("qa-spread-radius", qaSpreadRadiusEnv,
-		"QA ONLY (env OPENSRO_QA_SPREAD_RADIUS): how many regions out from Jangan's region -qa-spread-monsters "+
+		"QA ONLY (env TRUESRO_QA_SPREAD_RADIUS): how many regions out from Jangan's region -qa-spread-monsters "+
 			"spreads its monsters, on each axis (default 7: a 15x15-region square).")
-	fullMapEnv, fullMapEnvErr := envBool("OPENSRO_FULL_MAP")
+	fullMapEnv, fullMapEnvErr := envBool("TRUESRO_FULL_MAP")
 	fullMap := flag.Bool("full-map", fullMapEnv,
-		"place every field monster of the game (env OPENSRO_FULL_MAP, round 660): each monster row of -npcpos-csv "+
+		"place every field monster of the game (env TRUESRO_FULL_MAP, round 660): each monster row of -npcpos-csv "+
 			"outside the dungeons and the shard's custom species becomes a nest hatching its species from "+
 			"-monsters-csv (a unique, rarity 3, rotates over its spots through its DB hive; a rarity-8 boss stands on its own field nest; the Pharaoh temple's rows are left to their instance worlds -- round 661) -- with -nest-db-dir, the DB nest's "+
 			"window, radius, cap, champion chance and tactics (EXTERNAL); without it one monster per row, "+
 			"respawning after 10 s, with the stand-in behaviour. Needs -npcpos-csv and -monsters-csv (forced off "+
 			"with a WARN otherwise) and turns -single-frame on. Default OFF: off, the hand-typed roster stands "+
 			"where it always has.")
-	nestDBDir := flag.String("nest-db-dir", os.Getenv("OPENSRO_NEST_DB_DIR"),
+	nestDBDir := flag.String("nest-db-dir", os.Getenv("TRUESRO_NEST_DB_DIR"),
 		"directory holding the shard DB's AI tables as Tab_RefTactics.csv, tab_refnest.csv and tab_refhive.csv "+
 			"(round 660; EXTERNAL: exported from the user's VSRO shard backup, never committed -- deploy/README.md), "+
 			"and optionally Tab_RefAISkill.csv and _RefSkill.csv (round 661: the uniques' triggers and summons). "+
 			"With -full-map every npcpos row joins the DB nest at its spot. A configured directory that does not load "+
 			"is fatal.")
-	swappedStandInEnv, swappedStandInEnvErr := envBool("OPENSRO_NEST_SWAPPED_STAND_IN")
+	swappedStandInEnv, swappedStandInEnvErr := envBool("TRUESRO_NEST_SWAPPED_STAND_IN")
 	swappedStandIn := flag.Bool("nest-swapped-stand-in", swappedStandInEnv,
 		"with -full-map and -nest-db-dir, place each of the 6,042 spots whose shard nest was repointed to "+
 			"the shard's own monsters as a one-monster stand-in nest (10 s, radius 200, no champion roll; OURS) "+
 			"instead of on that nest's own cap, window, radii and champion chance (EXTERNAL, the default; "+
-			"round 660's review, the user's decision). Env OPENSRO_NEST_SWAPPED_STAND_IN.")
-	nestRespawnEnv, nestRespawnEnvErr := envDuration("OPENSRO_NEST_RESPAWN", 0)
+			"round 660's review, the user's decision). Env TRUESRO_NEST_SWAPPED_STAND_IN.")
+	nestRespawnEnv, nestRespawnEnvErr := envDuration("TRUESRO_NEST_RESPAWN", 0)
 	nestRespawn := flag.Duration("nest-respawn", nestRespawnEnv,
-		"every nest's respawn window but the uniques', both ends, in whole seconds (env OPENSRO_NEST_RESPAWN, round 660): an "+
+		"every nest's respawn window but the uniques', both ends, in whole seconds (env TRUESRO_NEST_RESPAWN, round 660): an "+
 			"override for testing. Default 0: each DB nest's own [min, max] window (1-3 s on most, EXTERNAL) and 10 s "+
 			"for a stand-in nest.")
-	uniqueRespawnEnv, uniqueRespawnEnvErr := envDuration("OPENSRO_UNIQUE_RESPAWN", 0)
+	uniqueRespawnEnv, uniqueRespawnEnvErr := envDuration("TRUESRO_UNIQUE_RESPAWN", 0)
 	uniqueRespawn := flag.Duration("unique-respawn", uniqueRespawnEnv,
-		"the uniques' respawn wait after a death, both ends, in whole seconds (env OPENSRO_UNIQUE_RESPAWN, round 661): "+
+		"the uniques' respawn wait after a death, both ends, in whole seconds (env TRUESRO_UNIQUE_RESPAWN, round 661): "+
 			"an OURS override for testing. Default 0: the hive's nests' own window (EXTERNAL: 1,200-1,400 s for Tiger Girl, "+
 			"Uruchi, Isyutaru, Cerberus and Captain Ivy; 2,100-2,200 s for Lord Yarkan and Demon Shaitan).")
-	inventorySizeEnv, inventorySizeEnvErr := envInt("OPENSRO_INVENTORY_SIZE", inventory.DefaultBagSlots)
+	inventorySizeEnv, inventorySizeEnvErr := envInt("TRUESRO_INVENTORY_SIZE", inventory.DefaultBagSlots)
 	inventorySize := flag.Int("inventory-size", inventorySizeEnv,
-		"the bag's size in slots for every character without one of its own (env OPENSRO_INVENTORY_SIZE): "+
+		"the bag's size in slots for every character without one of its own (env TRUESRO_INVENTORY_SIZE): "+
 			"the client shows it as pages of 32, at most three (IFInventory 0x6b6620), and locks the "+
 			"slots of the last page past it. 1..96. Default 96, three full pages -- OURS, the test "+
 			"server's choice (round 633); the shard DB's _AddNewChar gives a new character "+
 			"InventorySize 109, the same 96 plus the 13 equipment slots (EXTERNAL, round 692). A GM's /invsize or the inventory expansion item gives a character its "+
 			"own. See deploy/README.md, \"Inventory size\".")
-	pprofAddr := flag.String("pprof-addr", os.Getenv("OPENSRO_PPROF_ADDR"),
-		"serve net/http/pprof on this address, e.g. 127.0.0.1:6060 (env OPENSRO_PPROF_ADDR), and log a runtime stats line "+
+	pprofAddr := flag.String("pprof-addr", os.Getenv("TRUESRO_PPROF_ADDR"),
+		"serve net/http/pprof on this address, e.g. 127.0.0.1:6060 (env TRUESRO_PPROF_ADDR), and log a runtime stats line "+
 			"every 30 s (GC, heap, goroutines, scheduler latency). OURS, debug only, off by default (empty). Never expose it: "+
 			"it serves stacks and the command line. See deploy/README.md, \"Profiling a lagging server\".")
 	// The original client's gateway and agent (round 788, retail.go).
@@ -1462,14 +1463,17 @@ func main() {
 	// companions. The default, -role all, is one process as before.
 	clusterOpts := registerClusterFlags()
 	flag.Parse()
+	if oldenv.Taken > 0 {
+		slog.Warn("settings come from OPENSRO_* variables, the project's old name: rename them to TRUESRO_*", "count", oldenv.Taken)
+	}
 
 	logger, closeLog, err := newLogger(observe)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "opensro server:", err)
+		fmt.Fprintln(os.Stderr, "truesro server:", err)
 		os.Exit(2)
 	}
 	defer closeLog()
-	logger.Info("OpenSRO server starting", "version", version, "pid", os.Getpid())
+	logger.Info("TrueSRO server starting", "version", version, "pid", os.Getpid())
 	if err := clusterOpts.check(*inMemory); err != nil {
 		logger.Error("the process's role", "err", err)
 		os.Exit(2)
@@ -1494,24 +1498,24 @@ func main() {
 		return
 	}
 	if maxPlayersEnvErr != nil {
-		logger.Warn("OPENSRO_MAX_PLAYERS is not a number; the capacity keeps its default unless -max-players is given",
+		logger.Warn("TRUESRO_MAX_PLAYERS is not a number; the capacity keeps its default unless -max-players is given",
 			"err", maxPlayersEnvErr, "default", defaultMaxPlayers)
 	}
 	if startingSilkEnvErr != nil {
-		logger.Warn("OPENSRO_STARTING_SILK is not a number; no starting silk unless -starting-silk is given", "err", startingSilkEnvErr)
+		logger.Warn("TRUESRO_STARTING_SILK is not a number; no starting silk unless -starting-silk is given", "err", startingSilkEnvErr)
 	}
 	// Round 837 (OURS): login notices, "account=text;account=text".
-	if n := session.SetLoginNotices(os.Getenv("OPENSRO_LOGIN_NOTICES")); n > 0 {
-		logger.Info("login notices on (OURS, OPENSRO_LOGIN_NOTICES)", "accounts", n)
+	if n := session.SetLoginNotices(os.Getenv("TRUESRO_LOGIN_NOTICES")); n > 0 {
+		logger.Info("login notices on (OURS, TRUESRO_LOGIN_NOTICES)", "accounts", n)
 	}
 	if inspectionEnvErr != nil {
-		logger.Warn("OPENSRO_INSPECTION is not a boolean; the server is open unless -inspection is given", "err", inspectionEnvErr)
+		logger.Warn("TRUESRO_INSPECTION is not a boolean; the server is open unless -inspection is given", "err", inspectionEnvErr)
 	}
 	for _, e := range []struct {
 		name string
 		err  error
-	}{{"OPENSRO_LOGIN_FAILURE_TOLERANCE", loginTolEnvErr}, {"OPENSRO_LOGIN_FAILURE_BLOCK_MIN", loginBlockEnvErr},
-		{"OPENSRO_MAX_USERS_PER_IP", maxPerIPEnvErr}} {
+	}{{"TRUESRO_LOGIN_FAILURE_TOLERANCE", loginTolEnvErr}, {"TRUESRO_LOGIN_FAILURE_BLOCK_MIN", loginBlockEnvErr},
+		{"TRUESRO_MAX_USERS_PER_IP", maxPerIPEnvErr}} {
 		if e.err != nil {
 			logger.Warn(e.name+" is not a number; its default applies unless the flag is given", "err", e.err)
 		}
@@ -1539,73 +1543,73 @@ func main() {
 		logger.Info("under inspection (-inspection): the server list shows Check and every login is refused")
 	}
 	if inventorySizeEnvErr != nil {
-		logger.Warn("OPENSRO_INVENTORY_SIZE is not a number; the bag keeps its default unless -inventory-size is given",
+		logger.Warn("TRUESRO_INVENTORY_SIZE is not a number; the bag keeps its default unless -inventory-size is given",
 			"err", inventorySizeEnvErr, "default", inventory.DefaultBagSlots)
 	}
-	for name, err := range map[string]error{"OPENSRO_MONSTER_SLEEP": sleepEnvErr, "OPENSRO_QA_SPREAD_MONSTERS": qaSpreadEnvErr,
-		"OPENSRO_QA_SPREAD_RADIUS": qaSpreadRadiusEnvErr, "OPENSRO_FULL_MAP": fullMapEnvErr, "OPENSRO_NEST_SWAPPED_STAND_IN": swappedStandInEnvErr, "OPENSRO_NEST_RESPAWN": nestRespawnEnvErr,
-		"OPENSRO_UNIQUE_RESPAWN": uniqueRespawnEnvErr} {
+	for name, err := range map[string]error{"TRUESRO_MONSTER_SLEEP": sleepEnvErr, "TRUESRO_QA_SPREAD_MONSTERS": qaSpreadEnvErr,
+		"TRUESRO_QA_SPREAD_RADIUS": qaSpreadRadiusEnvErr, "TRUESRO_FULL_MAP": fullMapEnvErr, "TRUESRO_NEST_SWAPPED_STAND_IN": swappedStandInEnvErr, "TRUESRO_NEST_RESPAWN": nestRespawnEnvErr,
+		"TRUESRO_UNIQUE_RESPAWN": uniqueRespawnEnvErr} {
 		if err != nil {
 			logger.Warn(name+" does not parse; its flag keeps its default unless given", "err", err)
 		}
 	}
 	if teleportFreeEnvErr != nil {
-		logger.Warn("OPENSRO_TELEPORT_FREE is not a boolean; teleports stay charged unless -teleport-free is given",
+		logger.Warn("TRUESRO_TELEPORT_FREE is not a boolean; teleports stay charged unless -teleport-free is given",
 			"err", teleportFreeEnvErr)
 	}
 	if testItemsNPCEnvErr != nil {
-		logger.Warn("OPENSRO_TEST_ITEMS_NPC is not a boolean; the Test Items NPC stays off unless -test-items-npc is given",
+		logger.Warn("TRUESRO_TEST_ITEMS_NPC is not a boolean; the Test Items NPC stays off unless -test-items-npc is given",
 			"err", testItemsNPCEnvErr)
 	}
 	if persistPositionEnvErr != nil {
-		logger.Warn("OPENSRO_PERSIST_POSITION is not a boolean; the saved position stays off unless -persist-position is given",
+		logger.Warn("TRUESRO_PERSIST_POSITION is not a boolean; the saved position stays off unless -persist-position is given",
 			"err", persistPositionEnvErr)
 	}
 	if singleFrameEnvErr != nil {
-		logger.Warn("OPENSRO_SINGLE_FRAME is not a boolean; the single frame stays off unless -single-frame is given",
+		logger.Warn("TRUESRO_SINGLE_FRAME is not a boolean; the single frame stays off unless -single-frame is given",
 			"err", singleFrameEnvErr)
 	}
 	if clientPacksExtrasEnvErr != nil {
-		logger.Warn("OPENSRO_CLIENT_PACKS_LOCAL_EXTRAS is not a boolean; local extras stay off unless -client-packs-local-extras is given",
+		logger.Warn("TRUESRO_CLIENT_PACKS_LOCAL_EXTRAS is not a boolean; local extras stay off unless -client-packs-local-extras is given",
 			"err", clientPacksExtrasEnvErr)
 	}
 	frontEndTheme := frontEndThemeFromFlags(session.FrontEndTheme{Intro: *loginIntro, BGM: *loginBGM, Logo: *loginLogo,
 		Copyright: *loginCopyright, BandTop: *loginBandTop, BandBottom: *loginBandBottom}, logger)
 	if monsterAIEnvErr != nil {
-		logger.Warn("OPENSRO_MONSTER_AI is not a boolean; the monster AI stays off unless -monster-ai is given",
+		logger.Warn("TRUESRO_MONSTER_AI is not a boolean; the monster AI stays off unless -monster-ai is given",
 			"err", monsterAIEnvErr)
 	}
 	if npcThievesEnvErr != nil {
-		logger.Warn("OPENSRO_NPC_THIEVES is not a boolean; NPC thieves stay off unless -npc-thieves is given",
+		logger.Warn("TRUESRO_NPC_THIEVES is not a boolean; NPC thieves stay off unless -npc-thieves is given",
 			"err", npcThievesEnvErr)
 	}
 	if strikePushEnvErr != nil {
-		logger.Warn("OPENSRO_MONSTER_STRIKE_PUSH is not a boolean; the strike push stays off unless -monster-strike-push is given",
+		logger.Warn("TRUESRO_MONSTER_STRIKE_PUSH is not a boolean; the strike push stays off unless -monster-strike-push is given",
 			"err", strikePushEnvErr)
 	}
 	if spawnPushEnvErr != nil {
-		logger.Warn("OPENSRO_MONSTER_SPAWN_PUSH is not a boolean; the spawn push stays off unless -monster-spawn-push is given",
+		logger.Warn("TRUESRO_MONSTER_SPAWN_PUSH is not a boolean; the spawn push stays off unless -monster-spawn-push is given",
 			"err", spawnPushEnvErr)
 	}
 	if battleEnvErr != nil {
-		logger.Warn("OPENSRO_MONSTER_BATTLE is not a boolean; the monster battle stays off unless -monster-battle is given",
+		logger.Warn("TRUESRO_MONSTER_BATTLE is not a boolean; the monster battle stays off unless -monster-battle is given",
 			"err", battleEnvErr)
 	}
 	if deadStateEnvErr != nil {
-		logger.Warn("OPENSRO_PLAYER_DEAD_STATE is not a boolean; the player dead state stays off unless -player-dead-state is given",
+		logger.Warn("TRUESRO_PLAYER_DEAD_STATE is not a boolean; the player dead state stays off unless -player-dead-state is given",
 			"err", deadStateEnvErr)
 	}
 	if aggroEnvErr != nil {
-		logger.Warn("OPENSRO_MONSTER_AGGRO is not a boolean; the monster aggro stays off unless -monster-aggro is given",
+		logger.Warn("TRUESRO_MONSTER_AGGRO is not a boolean; the monster aggro stays off unless -monster-aggro is given",
 			"err", aggroEnvErr)
 	}
 	if pkEnvErr != nil {
-		logger.Warn("OPENSRO_PLAYER_KILLING is not a boolean; player killing stays on unless -player-killing=false is given",
+		logger.Warn("TRUESRO_PLAYER_KILLING is not a boolean; player killing stays on unless -player-killing=false is given",
 			"err", pkEnvErr)
 	}
 	session.SetPlayerKilling(*playerKilling)
 	if !*playerKilling {
-		logger.Info("player killing off (-player-killing / OPENSRO_PLAYER_KILLING)")
+		logger.Info("player killing off (-player-killing / TRUESRO_PLAYER_KILLING)")
 	}
 
 	// Install the EXP curve if the operator provided one. Game data, so never
@@ -1628,7 +1632,7 @@ func main() {
 		session.SetLevelTable(table)
 		logger.Info("loaded EXP curve", "path", *leveldataCSV, "maxLevel", table.MaxLevel())
 	} else {
-		logger.Info("no leveldata CSV set (OPENSRO_LEVELDATA_CSV) -- characters will not level")
+		logger.Info("no leveldata CSV set (TRUESRO_LEVELDATA_CSV) -- characters will not level")
 	}
 
 	// Round 869 lane W2: a world host's SIGTERM is its drain
@@ -1642,7 +1646,7 @@ func main() {
 	ctx, cancelAll := context.WithCancel(ctx)
 	defer cancelAll()
 	if err := startDebug(ctx, *pprofAddr, logger); err != nil {
-		logger.Error("pprof listener (-pprof-addr / OPENSRO_PPROF_ADDR)", "addr", *pprofAddr, "err", err)
+		logger.Error("pprof listener (-pprof-addr / TRUESRO_PPROF_ADDR)", "addr", *pprofAddr, "err", err)
 		os.Exit(1)
 	}
 	if _, err := metrics.Serve(ctx, *observe.metricsAddr, logger); err != nil {
@@ -1653,7 +1657,7 @@ func main() {
 			logger.Warn("metrics off: the default -metrics-addr is taken (another server on this host?); set -metrics-addr",
 				"addr", *observe.metricsAddr, "err", err)
 		} else {
-			logger.Error("metrics listener (-metrics-addr / OPENSRO_METRICS_ADDR)", "addr", *observe.metricsAddr, "err", err)
+			logger.Error("metrics listener (-metrics-addr / TRUESRO_METRICS_ADDR)", "addr", *observe.metricsAddr, "err", err)
 			os.Exit(1)
 		}
 	}
@@ -2125,7 +2129,7 @@ func main() {
 		inv, eq, skills = sqlInv, sqlEq, sqlSkills
 		// Round 1245: only one process writes these rows, so it may keep
 		// them. A front and its worlds each write some, and keep none.
-		if !clusterOpts.on() && envOr("OPENSRO_ROW_CACHE", "1") != "0" {
+		if !clusterOpts.on() && envOr("TRUESRO_ROW_CACHE", "1") != "0" {
 			sqlChars.CacheRows()
 			sqlEq.CacheRows()
 			sqlInv.CacheRows()
@@ -2204,15 +2208,15 @@ func main() {
 		os.Exit(1)
 	}
 	if *climateDir == "" {
-		logger.Info("no climate tables (-climate-dir / OPENSRO_CLIMATE_DIR): weather stays clear")
+		logger.Info("no climate tables (-climate-dir / TRUESRO_CLIMATE_DIR): weather stays clear")
 	}
 	// Round 860: every change of a character's berserk count is told to its
 	// client as 0x304E kind 4 (retail's AddHwanCount), so a kill's rise flies
 	// as violet orbs out of the victim.
 	zerkTracker.SetNotify(session.HwanCountNotifier(hub))
-	if os.Getenv("OPENSRO_QA_HWAN_CERTAIN") != "" {
+	if os.Getenv("TRUESRO_QA_HWAN_CERTAIN") != "" {
 		berserk.ForceGainForQA()
-		slog.Warn("OPENSRO_QA_HWAN_CERTAIN: every kill earns its berserk orbs (QA only)")
+		slog.Warn("TRUESRO_QA_HWAN_CERTAIN: every kill earns its berserk orbs (QA only)")
 	}
 	// The avatar inventory (round 789): the spawn record's avatar block, the
 	// stats, the world entry's integrity check and the expiry notices read it.
@@ -2266,7 +2270,7 @@ func main() {
 	if *deadState {
 		logger.Info("player dead state on: a monster's kill leaves the player dead (life state 2, HP 0) until OpRevive 0x0028 -- option 1 to the return point, option 2 where it lies at level 10 or under")
 	} else {
-		logger.Info("player dead state off (-player-dead-state / OPENSRO_PLAYER_DEAD_STATE): a monster's kill respawns the player at once at the return point")
+		logger.Info("player dead state off (-player-dead-state / TRUESRO_PLAYER_DEAD_STATE): a monster's kill respawns the player at once at the return point")
 	}
 	monsters := combat.NewHub()
 	// Abnormal states (round 659, session/status.go): every monster's and
@@ -2369,7 +2373,7 @@ func main() {
 			logger.Warn("roster species kept hand-typed fields the table could not supply (re-export skills/levelgold/textdata_object, deploy/README.md)", "kept", k)
 		}
 	} else {
-		logger.Info("no monster species table (-monsters-csv / OPENSRO_MONSTERS_CSV): the hand-typed roster is every species the server knows")
+		logger.Info("no monster species table (-monsters-csv / TRUESRO_MONSTERS_CSV): the hand-typed roster is every species the server knows")
 	}
 	// The COS table (round 795): the rides, transports and pets.
 	var cosTable *species.Table
@@ -2382,7 +2386,7 @@ func main() {
 		cosTable = t
 		logger.Info("COS table loaded", "path", *cosCSV, "rows", t.Len())
 	} else {
-		logger.Info("no COS table (-cos-csv / OPENSRO_COS_CSV): pet items and ride scrolls cannot be used")
+		logger.Info("no COS table (-cos-csv / TRUESRO_COS_CSV): pet items and ride scrolls cannot be used")
 	}
 	session.SetCOSDeps(cosStore, cosBags, cosTable, speciesSkills, inv, refItems, chars, hub, monsters, logger)
 	// The job guild (round 799). Its curve and level unit are the level
@@ -2464,7 +2468,7 @@ func main() {
 				"path", *regionsCSV, "regions", regions.Len(), "towns", regions.SafeCount())
 		}
 	} else {
-		logger.Info("no region table (-regions-csv / OPENSRO_REGIONS_CSV): no region is a town, and a monster follows a player into one")
+		logger.Info("no region table (-regions-csv / TRUESRO_REGIONS_CSV): no region is a town, and a monster follows a player into one")
 	}
 	// Round 812: the navigation meshes.
 	if *navmeshDir != "" {
@@ -2484,7 +2488,7 @@ func main() {
 		}
 
 	} else {
-		logger.Info("no navigation meshes (-navmesh-dir / OPENSRO_NAVMESH_DIR): movers walk straight legs through walls")
+		logger.Info("no navigation meshes (-navmesh-dir / TRUESRO_NAVMESH_DIR): movers walk straight legs through walls")
 	}
 	// The magic option table (round 768): the alchemy stones' blue options.
 	var magicOptions *magicopt.Table
@@ -2499,7 +2503,7 @@ func main() {
 		session.SetMagicOptions(t)
 		logger.Info("magic option table loaded: the alchemy stones write blue options and worn options count", "path", *magicOptionsCSV, "rows", t.Len())
 	} else {
-		logger.Info("no magic option table (-magic-options-csv / OPENSRO_MAGIC_OPTIONS_CSV): every magic stone is refused")
+		logger.Info("no magic option table (-magic-options-csv / TRUESRO_MAGIC_OPTIONS_CSV): every magic stone is refused")
 	}
 	// The devil's spirits' plus-level table (round 838, avatarstats.go).
 	if *itemOptLevelCSV != "" {
@@ -2516,7 +2520,7 @@ func main() {
 		logger.Info("item opt level table loaded: devil's spirits give their plus-level abilities", "path", *itemOptLevelCSV, "keys", t.Len(),
 			"inferred_rows", t.Inferred(), "inferred_dropped", dropped)
 	} else {
-		logger.Info("no item opt level table (-item-opt-level-csv / OPENSRO_ITEM_OPT_LEVEL_CSV): a devil's spirit gives only its own blue options")
+		logger.Info("no item opt level table (-item-opt-level-csv / TRUESRO_ITEM_OPT_LEVEL_CSV): a devil's spirit gives only its own blue options")
 	}
 	// The by-level drop tables (round 1027).
 	if *dropsDir != "" {
@@ -2525,7 +2529,7 @@ func main() {
 			os.Exit(1)
 		}
 	} else {
-		logger.Info("no by-level drop tables (-drops-dir / OPENSRO_DROPS_DIR): monsters give the loot assigned to them, or the stand-in potions")
+		logger.Info("no by-level drop tables (-drops-dir / TRUESRO_DROPS_DIR): monsters give the loot assigned to them, or the stand-in potions")
 	}
 	// The magic option assign table (round 770): what equipment drops roll.
 	if *magicOptAssignCSV != "" {
@@ -2541,7 +2545,7 @@ func main() {
 			logger.Info("magic option assign table loaded: equipment drops roll blue options", "path", *magicOptAssignCSV, "rows", a.Len())
 		}
 	} else {
-		logger.Info("no magic option assign table (-magic-option-assign-csv / OPENSRO_MAGIC_OPTION_ASSIGN_CSV): drops carry no blue options")
+		logger.Info("no magic option assign table (-magic-option-assign-csv / TRUESRO_MAGIC_OPTION_ASSIGN_CSV): drops carry no blue options")
 	}
 	// The creatable catalogue (round 682): what the lobby's create checks
 	// bodies and items against (session.LobbyDeps.Catalogue).
@@ -2560,7 +2564,7 @@ func main() {
 		// Round 838: the skin change scroll picks among the same bodies.
 		session.SetSkinCatalogue(chargen)
 	} else {
-		logger.Warn("no creatable catalogue (-chargen-csv / OPENSRO_CHARGEN_CSV): every character create is refused (0x403) -- see deploy/README.md \"Reference data\"")
+		logger.Warn("no creatable catalogue (-chargen-csv / TRUESRO_CHARGEN_CSV): every character create is refused (0x403) -- see deploy/README.md \"Reference data\"")
 	}
 	// The name filter (round 788): SR_ShardManager's AbuseFilter.txt group
 	// for its locale, applied to every new character and guild name
@@ -2587,7 +2591,7 @@ func main() {
 				"stall_title_substring_words", stallSubstr, "stall_title_whole_words", stallWhole)
 			session.SetNameFilter(nf)
 		} else {
-			logger.Warn("no name filter word list (-abuse-filter / OPENSRO_ABUSE_FILTER): new names are limited to [0-9A-Za-z_] and the SQL words, no AbuseFilter words apply -- see deploy/README.md \"Name filter\"")
+			logger.Warn("no name filter word list (-abuse-filter / TRUESRO_ABUSE_FILTER): new names are limited to [0-9A-Za-z_] and the SQL words, no AbuseFilter words apply -- see deploy/README.md \"Name filter\"")
 		}
 	}
 	// A new character's default masteries, skills and quests (round 692):
@@ -2637,7 +2641,7 @@ func main() {
 			}
 		}
 	} else {
-		logger.Warn("no character defaults (-chardefaults-dir / OPENSRO_CHARDEFAULTS_DIR): new characters get no default masteries, skills or quests -- see deploy/README.md \"Character defaults\"")
+		logger.Warn("no character defaults (-chardefaults-dir / TRUESRO_CHARDEFAULTS_DIR): new characters get no default masteries, skills or quests -- see deploy/README.md \"Character defaults\"")
 	}
 	// The game's teleport network, when the operator supplies it (round 575).
 	// Loaded and checked here so a bad export fails at boot, the npcpos rule;
@@ -2684,7 +2688,7 @@ func main() {
 	if *teleportFree {
 		logger.Info("teleport free on: every gate teleport costs nothing (-teleport-free, own design, for testing)")
 	} else {
-		logger.Info("teleport free off (-teleport-free / OPENSRO_TELEPORT_FREE): a teleport charges its link's fee, waived below level 21 and for GM accounts")
+		logger.Info("teleport free off (-teleport-free / TRUESRO_TELEPORT_FREE): a teleport charges its link's fee, waived below level 21 and for GM accounts")
 	}
 	// The full map (round 660): every field monster row, as nests. It needs the
 	// placements and the species table, and the one world frame -- its rows
@@ -2741,7 +2745,7 @@ func main() {
 		logger.Info(fmt.Sprintf("single frame on: origin %d/%d -- every zone with a frame is named in one frame and kept in one bucket (%q), every roster monster with it; a zone change lands at the town's landing in that frame",
 			worldmap.WorldOrigin[0], worldmap.WorldOrigin[1], worldmap.WorldBucket))
 	} else {
-		logger.Info("single frame off (-single-frame / OPENSRO_SINGLE_FRAME)")
+		logger.Info("single frame off (-single-frame / TRUESRO_SINGLE_FRAME)")
 	}
 	// The saved position (round 573), behind its own flag. Set before the
 	// gateway serves, like the single frame above: every world handler reads
@@ -2750,7 +2754,7 @@ func main() {
 	if *persistPosition {
 		logger.Info("persist position on: a character re-enters where it last stood (saved on disconnect, zone change, every 30 s of walking and at stop)")
 	} else {
-		logger.Info("persist position off (-persist-position / OPENSRO_PERSIST_POSITION)")
+		logger.Info("persist position off (-persist-position / TRUESRO_PERSIST_POSITION)")
 	}
 	// The spawn push (round 542), behind its own flag: a respawn or a GM /spawn
 	// is sent to its zone as OpMonsterSpawned the moment it appears. Set
@@ -2759,7 +2763,7 @@ func main() {
 	if *spawnPush {
 		logger.Info("monster spawn push on: OpMonsterSpawned 0x007E to the zone for each respawn and GM /spawn")
 	} else {
-		logger.Info("monster spawn push off (-monster-spawn-push / OPENSRO_MONSTER_SPAWN_PUSH)")
+		logger.Info("monster spawn push off (-monster-spawn-push / TRUESRO_MONSTER_SPAWN_PUSH)")
 	}
 	// The NPCs (round 708): the server spawns them, as retail does, and the
 	// client builds none of its own. Installed after SetSingleFrame (their
@@ -2784,7 +2788,7 @@ func main() {
 	// unique's hatch is announced from the same spawn hook as the push.
 	session.SetUniqueNoticeOff(*uniqueNoticeOff)
 	if uniqueOffEnvErr != nil {
-		logger.Warn("OPENSRO_UNIQUE_NOTICE_OFF is not a boolean; the unique notices stay on unless -unique-notice-off is given",
+		logger.Warn("TRUESRO_UNIQUE_NOTICE_OFF is not a boolean; the unique notices stay on unless -unique-notice-off is given",
 			"err", uniqueOffEnvErr)
 	}
 	if *uniqueNoticeOff {
@@ -2805,11 +2809,11 @@ func main() {
 	// One respawn scheduler for all of them (round 656), where there was a
 	// goroutine per placement.
 	if err := checkNestRespawn(*nestRespawn); err != nil {
-		logger.Error("-nest-respawn / OPENSRO_NEST_RESPAWN refused", "err", err)
+		logger.Error("-nest-respawn / TRUESRO_NEST_RESPAWN refused", "err", err)
 		os.Exit(1)
 	}
 	if err := checkUniqueRespawn(*uniqueRespawn); err != nil {
-		logger.Error("-unique-respawn / OPENSRO_UNIQUE_RESPAWN refused", "err", err)
+		logger.Error("-unique-respawn / TRUESRO_UNIQUE_RESPAWN refused", "err", err)
 		os.Exit(1)
 	}
 	respawns := newRespawnScheduler(monsters, logger, spawned)
@@ -2879,7 +2883,7 @@ func main() {
 	if battleOn {
 		logger.Info("monster battle on: a struck monster chases to its attack band at its run speed and swings on its skill's ReuseDelay, each blow pushed as OpMonsterAttacked 0x007D; a party member's first hit on a monster links as many of its ten nearest neighbours as the party has members within 1000 units")
 	} else {
-		logger.Info("monster battle off (-monster-battle / OPENSRO_MONSTER_BATTLE)")
+		logger.Info("monster battle off (-monster-battle / TRUESRO_MONSTER_BATTLE)")
 	}
 
 	// Target acquisition (round 552), behind its own flag, which needs the
@@ -2895,15 +2899,15 @@ func main() {
 	if aggroOn {
 		logger.Info(fmt.Sprintf("monster aggro on: an aggressive monster notices the nearest living player within its collision radius + its tactics row's sight (EXTERNAL; %d units for a monster without one, own design) every 1001-1500 ms while idle, wandering or home from its blackout, and engages it; a passive one fights only when struck", ai.TacticsDetectionDistance))
 	} else {
-		logger.Info("monster aggro off (-monster-aggro / OPENSRO_MONSTER_AGGRO)")
+		logger.Info("monster aggro off (-monster-aggro / TRUESRO_MONSTER_AGGRO)")
 	}
 
 	// The monster AI (round 537), behind its kill switch. Installed here,
 	// before the gateway serves, so no handler ever sees it half-started.
 	if *monsterAI {
 		session.RunMonsterAI(ctx, hub, monsters, logger, session.MonsterAIConfig{
-			Trace:    os.Getenv("OPENSRO_AI_TRACE") != "",
-			PosTrace: os.Getenv("OPENSRO_AI_POS_TRACE") != "",
+			Trace:    os.Getenv("TRUESRO_AI_TRACE") != "",
+			PosTrace: os.Getenv("TRUESRO_AI_POS_TRACE") != "",
 			// What a monster's own swing reads and writes (-monster-battle),
 			// the potion queue its kill empties (-player-dead-state), and the
 			// party hub the aggro link reads (round 553, with the battle on).
@@ -2913,12 +2917,12 @@ func main() {
 			Sleep: *monsterSleep,
 			Lanes: monsterLanes(),
 			// The tick's cost, once a minute (round 660).
-			TickStats: os.Getenv("OPENSRO_AI_TICK_STATS") != "",
+			TickStats: os.Getenv("TRUESRO_AI_TICK_STATS") != "",
 		})
 		logger.Info(fmt.Sprintf("monster AI on: tick %v (own design), roam radius %.0f (own design), sleep %v (own design)",
 			session.MonsterAITick, session.MonsterRoamRadius, *monsterSleep))
 	} else {
-		logger.Info("monster AI off (-monster-ai / OPENSRO_MONSTER_AI)")
+		logger.Info("monster AI off (-monster-ai / TRUESRO_MONSTER_AI)")
 	}
 
 	// The strike push (round 541), behind its own flag and independent of the
@@ -2928,7 +2932,7 @@ func main() {
 	if *strikePush {
 		logger.Info("monster strike push on: OpMonsterAttacked 0x007D to the zone after each counterattack")
 	} else {
-		logger.Info("monster strike push off (-monster-strike-push / OPENSRO_MONSTER_STRIKE_PUSH)")
+		logger.Info("monster strike push off (-monster-strike-push / TRUESRO_MONSTER_STRIKE_PUSH)")
 	}
 
 	// The GM console (docs/DEBUG_TOOLS.md). The gate is the account-username
@@ -2936,7 +2940,7 @@ func main() {
 	// command is those stores' own methods and nothing more. The species and
 	// zones a GM can name are built from the running roster and the world map.
 	gmGate := gm.ParseAccounts(*gmAccounts)
-	// Round 822: OpenSRO's own join-by-id is a GM account's only.
+	// Round 822: TrueSRO's own join-by-id is a GM account's only.
 	session.SetGuildJoinGate(gmGate.Allows)
 	// Round 913: GM accounts are exempt from the job limits (the user's
 	// decision): neither limited nor counted.
@@ -2944,7 +2948,7 @@ func main() {
 	if names := gmGate.Names(); len(names) > 0 {
 		logger.Info("GM accounts enabled", "accounts", names)
 	} else {
-		logger.Info("no GM accounts set (-gm-accounts / OPENSRO_GM_ACCOUNTS) -- the GM console is off")
+		logger.Info("no GM accounts set (-gm-accounts / TRUESRO_GM_ACCOUNTS) -- the GM console is off")
 	}
 	gmDeps := &gm.Deps{
 		Chars: chars, Inv: inv, Equip: eq, Avatars: avatars, Items: refItems, Skills: skills,
@@ -3125,7 +3129,7 @@ func main() {
 			logger.Warn("the item store cannot look items up by code name: quest items and item rewards are not given")
 		}
 		if hidden := cat.HideUnspawnedQuestMonsters(func(code string) bool { return spawnedCodes[code] }); len(hidden) > 0 {
-			logger.Info("quests not offered: their monsters are spawned by quest handlers OpenSRO does not model",
+			logger.Info("quests not offered: their monsters are spawned by quest handlers TrueSRO does not model",
 				"quests", len(hidden), "codes", strings.Join(hidden, " "))
 		}
 		if hidden := cat.HideWorldless(func(code string) bool {
@@ -3143,10 +3147,10 @@ func main() {
 		logger.Info("quest catalogue loaded: NPCs offer their quests", "dir", *questsDir, "quests", cv.Total,
 			"playable", cv.Playable, "scripted", cv.Script, "compiled_not_extracted", cv.Compiled, "questdata_only", cv.None)
 	} else {
-		logger.Warn("no quest catalogue (-quests-dir / OPENSRO_QUESTS_DIR): no quest is offered -- see deploy/README.md \"Quests\"")
+		logger.Warn("no quest catalogue (-quests-dir / TRUESRO_QUESTS_DIR): no quest is offered -- see deploy/README.md \"Quests\"")
 	}
 
-	// The lobby, shared by OpenSRO's connection and the retail agent.
+	// The lobby, shared by TrueSRO's connection and the retail agent.
 	lobby := session.LobbyHandler(session.LobbyDeps{
 		Chars: lobbyChars, Catalogue: chargen, Inv: inv, Eq: eq, Avatars: avatars, Guilds: guilds, Mana: manaTracker, Hub: hub, Logger: logger,
 		Defaults: charDefaults, Skills: defaultSkills, Quests: defaultQuests,
@@ -3202,7 +3206,7 @@ func main() {
 	session.StartOpenMarket(ctx)
 	// The players' stalls (round 839), held here so the metrics can count them.
 	stalls := stall.NewHub()
-	// The scrape's view of the world (round 858, opensro_players_online & co.).
+	// The scrape's view of the world (round 858, truesro_players_online & co.).
 	metrics.SetWorldSource(session.MetricsSource(hub, monsters, ground, stalls, loginService, botSessions))
 	handle := gateway.Chain(
 		// Round 907, first: a connection whose bot hello was refused before
@@ -3499,7 +3503,7 @@ func main() {
 		ProxySocket:    *proxySocket,
 		Handle: func(ctx context.Context, sess *gateway.Session, p *proto.Packet) error {
 			// DEBUG since round 858: every packet at INFO made the prod log
-			// 847 MB; the per-opcode counts are opensro_gateway_packets_total.
+			// 847 MB; the per-opcode counts are truesro_gateway_packets_total.
 			// The status and theme questions sit below DEBUG.
 			lvl := slog.LevelDebug
 			if quietQuery(p.Opcode) {
@@ -3601,8 +3605,8 @@ func main() {
 	// The gateway does not run OnDisconnect for sessions still open when it
 	// stops, so the guild points they have pending are flushed here, before
 	// the deferred store Closes (see GuildPointSkills.FlushAllPending: this
-	// is OpenSRO's own handling). ctx is already cancelled at this point;
-	// the 30 s bound is OpenSRO's own too, so a stalled database cannot hold
+	// is TrueSRO's own handling). ctx is already cancelled at this point;
+	// the 30 s bound is TrueSRO's own too, so a stalled database cannot hold
 	// the stop open. It runs while connection goroutines and keep-up swings
 	// may still be booking points, and main does not wait for them: points
 	// booked after the flush passes a character are lost at exit (up to nine
@@ -3651,9 +3655,9 @@ func autoPotionStoreOf(chars character.Store) character.AutoPotionStore {
 }
 
 // monsterLanes is how many cores a monster AI pass may use (round 1246):
-// OPENSRO_AI_LANES, or else half the process's, at most 8.
+// TRUESRO_AI_LANES, or else half the process's, at most 8.
 func monsterLanes() int {
-	if n, err := strconv.Atoi(os.Getenv("OPENSRO_AI_LANES")); err == nil && n > 0 {
+	if n, err := strconv.Atoi(os.Getenv("TRUESRO_AI_LANES")); err == nil && n > 0 {
 		return n
 	}
 	return min(8, max(1, runtime.GOMAXPROCS(0)/2))

@@ -20,9 +20,9 @@ class_name HoleCensus
 ##
 ## Used by tools/window_hole_census.gd (every HUD window) and, through
 ## qa_hook, by the front-end scenes and World3D in a real client run:
-##   OPENSRO_QA_HOLES=LoginWindow,ServerListWindow   node names to measure
-##   OPENSRO_QA_HOLES_AT=10                           seconds after the scene's _ready
-##   OPENSRO_QA_HOLES_OUT=/var/tmp/x                  the magenta frames, for a human
+##   TRUESRO_QA_HOLES=LoginWindow,ServerListWindow   node names to measure
+##   TRUESRO_QA_HOLES_AT=10                           seconds after the scene's _ready
+##   TRUESRO_QA_HOLES_OUT=/var/tmp/x                  the magenta frames, for a human
 ## Prints `HOLES <name> full <n> part <n> area <n>` and `PIECE` lines.
 ## Needs a real renderer (the frame is read back).
 
@@ -246,13 +246,13 @@ static func texel_alpha(c: Control, tex: Texture2D, p: Vector2) -> String:
 	return "%.2f" % img.get_pixelv(Vector2i(int(uv.x), int(uv.y))).a
 
 ## The QA hook (see the header): measures the named nodes of `scene` once,
-## OPENSRO_QA_HOLES_AT seconds after this is called. Does nothing unset.
+## TRUESRO_QA_HOLES_AT seconds after this is called. Does nothing unset.
 static func qa_hook(scene: Node) -> void:
-	var wanted := OS.get_environment("OPENSRO_QA_HOLES")
+	var wanted := OS.get_environment("TRUESRO_QA_HOLES")
 	if wanted == "" or scene == null:
 		return
-	var at := float(OS.get_environment("OPENSRO_QA_HOLES_AT")) if OS.get_environment("OPENSRO_QA_HOLES_AT") != "" else 10.0
-	var out := OS.get_environment("OPENSRO_QA_HOLES_OUT")
+	var at := float(OS.get_environment("TRUESRO_QA_HOLES_AT")) if OS.get_environment("TRUESRO_QA_HOLES_AT") != "" else 10.0
+	var out := OS.get_environment("TRUESRO_QA_HOLES_OUT")
 	await scene.get_tree().create_timer(at).timeout
 	if not is_instance_valid(scene):
 		return

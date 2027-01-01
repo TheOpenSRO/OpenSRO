@@ -12,7 +12,7 @@ package character
 // in `_CharNameList`, so no character can be made or renamed to a name that
 // was given up -- the renamed character's own old name included.
 //
-// OpenSRO keeps those names in character_retired_names (OURS: the table; the
+// TrueSRO keeps those names in character_retired_names (OURS: the table; the
 // character id is kept for the operator, where the original zeroes it). The
 // characters table's unique index stays the test among the living names;
 // NameTaken, CreateCharacter and Rename add the retired ones, under the
@@ -25,7 +25,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
+	"github.com/TrueSRO/TrueSRO/server/internal/txn"
 )
 
 // RetiredNameSchema is the retired names' table (round 950). A character

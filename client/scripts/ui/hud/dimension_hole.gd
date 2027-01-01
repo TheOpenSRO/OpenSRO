@@ -13,7 +13,7 @@ class_name DimensionHole
 ##   local check (IFSlotWithHelp::FUN_00676570, c:0x677006 -> `push 0x2e`
 ##   c:0x677039; MsgBoxInif.Kind.MAGIC_HOLE). Its Yes is FUN_00797d90's case
 ##   0x2e (c:0x79865d), the plain item use through SendItem_HandleUseItem
-##   (c:0x796660 -> c:0x797660): retail 0x704C {u8 slot, u16 0x3E6C}. OpenSRO's
+##   (c:0x796660 -> c:0x797660): retail 0x704C {u8 slot, u16 0x3E6C}. TrueSRO's
 ##   client sends every item use as UseItemNet.OP_USE_ITEM (0x008a) with the
 ##   slot, so the hole's goes that way too.
 ## - **The re-use check** (READ c:0x7972aa..0x7972f5, in SendItem_HandleUseItem,
@@ -71,7 +71,7 @@ static func reuse_left_ms(item: ItemTableReader.Item, left_of: Callable) -> int:
 
 ## Box 0x2e's Yes (FUN_00797d90 case 0x2e -> SendItem_HandleUseItem): the
 ## client's own re-use check, then the use. `left_of` as reuse_left_ms;
-## `send` is Callable(slot) -- the item use (OpenSRO 0x008a; retail 0x704C
+## `send` is Callable(slot) -- the item use (TrueSRO 0x008a; retail 0x704C
 ## {u8 slot, u16 0x3E6C}); `refuse` is Callable(code) for the category-1 line.
 ## Returns "sent", "reuse" (refused, nothing sent) or "none" (no item).
 static func on_yes(item: ItemTableReader.Item, slot: int, left_of: Callable, send: Callable, refuse: Callable) -> String:

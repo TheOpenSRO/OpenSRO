@@ -69,7 +69,7 @@ Combined with the character-side reading, where params 6 and 7 come from authore
 `RefObjChar` fields with no equipment term in the arithmetic, **equipment does not reach
 params 5 or 7 by either route** in this build.
 
-That is a statement about the engine, not a verdict on OpenSRO. OpenSRO's `defenderArmor`
+That is a statement about the engine, not a verdict on TrueSRO. TrueSRO's `defenderArmor`
 adds equipment armour into the flat term, which the engine does not do — but what equipment
 *does* contribute defensively is still unread (several of the writable ids, 25-32 and
 128-131, are unidentified), so there is nothing yet to replace it with. The damage model is
@@ -109,7 +109,7 @@ Read 2026-10-11 from SR_GameServer.exe (gs) and sro_client.exe (c); implemented 
 
 **Not built (OPEN or OURS):** the
 regeneration, resist and avatar options; 'hpna' (a percent of the HP chain); the requirement gate
-(PublishEquipItemParams first checks CheckEquipRequirements 0x4919e0; OpenSRO checks requirements
+(PublishEquipItemParams first checks CheckEquipRequirements 0x4919e0; TrueSRO checks requirements
 only when an item is put on); the set items' opt-level bonus (0x4bb680). A character's bonus is
 cached and cleared whenever its worn items change, and the stored HP is clamped when a lower max
 leaves it above (OURS: the server's own bookkeeping; whether retail clamps there is OPEN).

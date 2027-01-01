@@ -5,8 +5,8 @@ package trigger
 // fake layer -- the 22 INS_GOD_* worlds (Togui 63..68, Flame 69..76, Wreck
 // inside 77, 78, 81, 82 and outside 79, 80, 83, 84), each hive killed once
 // all its nests are awake, the codename conditions (the Wreck bosses) by a
-// kill of that codename. Skipped without OPENSRO_GAMEWORLD_DIR and
-// OPENSRO_TRIGGER_NESTS.
+// kill of that codename. Skipped without TRUESRO_GAMEWORLD_DIR and
+// TRUESRO_TRIGGER_NESTS.
 
 import (
 	"os"
@@ -15,13 +15,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/reftable"
+	"github.com/TrueSRO/TrueSRO/server/internal/reftable"
 )
 
 func TestEveryGodScriptExport(t *testing.T) {
-	dir, nestFile := os.Getenv("OPENSRO_GAMEWORLD_DIR"), os.Getenv("OPENSRO_TRIGGER_NESTS")
+	dir, nestFile := os.Getenv("TRUESRO_GAMEWORLD_DIR"), os.Getenv("TRUESRO_TRIGGER_NESTS")
 	if dir == "" || nestFile == "" {
-		t.Skip("OPENSRO_GAMEWORLD_DIR / OPENSRO_TRIGGER_NESTS not set")
+		t.Skip("TRUESRO_GAMEWORLD_DIR / TRUESRO_TRIGGER_NESTS not set")
 	}
 	tables := map[string]*reftable.Table{}
 	for _, n := range TableNames {

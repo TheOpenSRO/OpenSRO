@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/account"
+	"github.com/TrueSRO/TrueSRO/server/internal/account"
 )
 
 // fakeRestrictions records the cache drops and keeps quest blocks by name.

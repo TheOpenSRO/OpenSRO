@@ -7,9 +7,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/durability"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/rowcache"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
+	"github.com/TrueSRO/TrueSRO/server/internal/durability"
+	"github.com/TrueSRO/TrueSRO/server/internal/rowcache"
+	"github.com/TrueSRO/TrueSRO/server/internal/txn"
 
 	_ "github.com/jackc/pgx/v5/stdlib" // driver registration ("pgx")
 )

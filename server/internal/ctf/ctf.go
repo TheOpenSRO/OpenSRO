@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/arena"
+	"github.com/TrueSRO/TrueSRO/server/internal/arena"
 )
 
 // The two teams. Red starts in the east and plants on the red pole, blue in the

@@ -2,7 +2,7 @@ package session
 
 // Round 785: every player attack row of the operator's own skills.csv cast
 // through the real handler at a monster with neighbours (run with
-// OPENSRO_SKILLS_CSV naming the round-785 export; skipped without it -- no
+// TRUESRO_SKILLS_CSV naming the round-785 export; skipped without it -- no
 // game data is in the repository). It checks that no row panics or leaves
 // its answer undecodable, that every accepted cast's action block names the
 // primary first and carries the row's hit count, and it reports the
@@ -18,23 +18,23 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/account"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/mana"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/quest"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/skill"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/account"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/equipment"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/mana"
+	"github.com/TrueSRO/TrueSRO/server/internal/quest"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/skill"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 func TestR785EveryPlayerAttackRow(t *testing.T) {
-	path := os.Getenv("OPENSRO_SKILLS_CSV")
+	path := os.Getenv("TRUESRO_SKILLS_CSV")
 	if path == "" {
-		t.Skip("OPENSRO_SKILLS_CSV not set")
+		t.Skip("TRUESRO_SKILLS_CSV not set")
 	}
 	f, err := os.Open(path)
 	if err != nil {

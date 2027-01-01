@@ -477,7 +477,7 @@ Before the apply, a virtual function's plate carries machine-read structure:
 	table 0x00aec0a4  slot 227  (offset 0x38c)
 	RTTI: reached as CGObjChar slot 227, CGObjMob slot 227, ...
 
-After it, the plate is `/* Identified by OpenSRO RE ... */` and whatever the
+After it, the plate is `/* Identified by TrueSRO RE ... */` and whatever the
 evidence column said. The slot and offset lines are gone.
 
 **So any tool that reads plates for structure is biased against named

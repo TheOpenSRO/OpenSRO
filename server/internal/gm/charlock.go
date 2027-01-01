@@ -10,12 +10,12 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/charlock"
+	"github.com/TrueSRO/TrueSRO/server/internal/charlock"
 )
 
 // unpin is /unpin <character|@account>: removes the account's PIN, its
 // failure count, the lock and every remembered PC. OURS -- the PIN is
-// OpenSRO's own feature and so is this command.
+// TrueSRO's own feature and so is this command.
 func (d *Deps) unpin(ctx context.Context, actor Actor, args []string) Result {
 	const usage = "usage: /unpin <character|@account>"
 	if len(args) != 1 {

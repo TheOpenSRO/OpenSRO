@@ -8,11 +8,11 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/safezone"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/worldmap"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/safezone"
+	"github.com/TrueSRO/TrueSRO/server/internal/worldmap"
 )
 
 // Towns (round 674): a monster that walks into a town region is removed.
@@ -28,7 +28,7 @@ import (
 // no region, so a monster still on the field side can hit a player standing
 // just inside, within its reach.
 //
-// OpenSRO: the monster AI's pass checks each monster whose step carried it
+// TrueSRO: the monster AI's pass checks each monster whose step carried it
 // over a cell line -- a region line is always one (combat.CellSpan divides
 // worldmap.RegionSpan) -- and each monster it meets for the first time, and
 // removes the ones standing in a town (combat.Hub.Remove). The players whose

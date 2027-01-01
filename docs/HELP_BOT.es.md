@@ -11,7 +11,7 @@ pociones, mantiene los buffs y más, según diga su **perfil**. Nunca se activa 
 - La entrada **Macro** de la ventana de acciones hace lo mismo.
 - Escape -> Sistema -> **Macro**.
 
-El título de la ventana es el nombre del servidor seguido de «Macro», por ejemplo «OpenSRO Macro». Cerrar
+El título de la ventana es el nombre del servidor seguido de «Macro», por ejemplo «TrueSRO Macro». Cerrar
 la ventana no detiene la macro.
 
 ## La ventana Macro

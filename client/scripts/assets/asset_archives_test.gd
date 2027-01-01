@@ -213,18 +213,18 @@ func _test_resolution() -> void:
 	w = PackedStringArray()
 	c = ClientConfig.from_text("assets:\n  source: zip\n  other: 1\n", "t", w)
 	_check(c.asset_source == "" and w.size() == 2, "a bad assets.source and an unknown key warn (%s)" % [w])
-	OS.set_environment("OPENSRO_ASSET_SOURCE", "pk2")
+	OS.set_environment("TRUESRO_ASSET_SOURCE", "pk2")
 	Pk2Config.reset_source_mode()
-	_check(Pk2Config.source_mode() == "pk2" and Pk2Config.source_mode_origin() == "OPENSRO_ASSET_SOURCE", "the env override")
-	OS.unset_environment("OPENSRO_ASSET_SOURCE")
+	_check(Pk2Config.source_mode() == "pk2" and Pk2Config.source_mode_origin() == "TRUESRO_ASSET_SOURCE", "the env override")
+	OS.unset_environment("TRUESRO_ASSET_SOURCE")
 	Pk2Config.reset_source_mode()
 
 ## The process's own set, from the environment, and reopen().
 func _test_current(opts: Dictionary) -> void:
 	var saved := {}
 	var env := {
-		"OPENSRO_PK2_PATH": opts["base_paths"]["Data"], "OPENSRO_MEDIA_PK2_PATH": opts["base_paths"]["Media"],
-		"OPENSRO_PACK_DIR": opts["pack_dir"], "OPENSRO_CUSTOM_DIR": opts["custom_dir"], "OPENSRO_ASSET_SOURCE": "mixed",
+		"TRUESRO_PK2_PATH": opts["base_paths"]["Data"], "TRUESRO_MEDIA_PK2_PATH": opts["base_paths"]["Media"],
+		"TRUESRO_PACK_DIR": opts["pack_dir"], "TRUESRO_CUSTOM_DIR": opts["custom_dir"], "TRUESRO_ASSET_SOURCE": "mixed",
 	}
 	for k in env:
 		saved[k] = OS.get_environment(k)
@@ -242,7 +242,7 @@ func _test_current(opts: Dictionary) -> void:
 	_check(_read(AssetArchives.data(), "prim/mtrl/a.ddj") == "late-a", "after reopen() the new pack wins")
 	_check(_read(data, "prim/mtrl/a.ddj") == "z-a", "a handle taken before reads the set it came from")
 	DirAccess.remove_absolute(opts["pack_dir"] + "/zz_late.pk3")
-	OS.set_environment("OPENSRO_ASSET_SOURCE", "pk2")
+	OS.set_environment("TRUESRO_ASSET_SOURCE", "pk2")
 	var g2 := AssetArchives.current_generation()
 	_check(_read(AssetArchives.data(), "prim/mtrl/a.ddj") == "base-a" and AssetArchives.current_generation() == g2 + 1
 		and AssetArchives.current().mode == "pk2", "a changed environment rebuilds the set (pk2: the .pk3 packs are not read)")

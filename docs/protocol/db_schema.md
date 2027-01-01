@@ -27,7 +27,7 @@ and the gateway's `_CertifyTB_User` / `_QueryBlockGuide <JID>`. The SMC's punish
 the record's fields (SerialNo, Type, Executor, Shard, CharName, Additional Char Info, Position,
 Guide For Web, Accident Description, Raised / Punish Begin / Punish End / Sentenced Time). The
 procedures' bodies are in SRO_VT_ACCOUNT, which is not among the backups on the RE box (only
-SRO_VT_SHARD is), so their logic is OPEN. OpenSRO's own table, `account_punishments`
+SRO_VT_SHARD is), so their logic is OPEN. TrueSRO's own table, `account_punishments`
 (`server/internal/account/sqlstore.go`): serial, account_id, type (1-4), executor, guide,
 description, raised_at, begin_at, end_at (NULL = no end). Details: `opcodes/login.md`,
 "Punishments".

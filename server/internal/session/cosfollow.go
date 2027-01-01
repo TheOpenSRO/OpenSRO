@@ -6,8 +6,8 @@ import (
 	"math/rand"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/cos"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/cos"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // How a COS follows its owner (round 851 lane F, READ SR_GameServer.exe;
@@ -118,7 +118,7 @@ var cosTable8 = func() (t [8][2]float64) {
 	return t
 }()
 
-// The region frame against OpenSRO's world frame: x the same way, z the
+// The region frame against TrueSRO's world frame: x the same way, z the
 // other (worldmap.ToWorld; round 812, "a world +Z is a local -Z").
 func localDir(wx, wz float64) (lx, lz float64) { return wx, -wz }
 func worldDir(lx, lz float64) (wx, wz float64) { return lx, -lz }

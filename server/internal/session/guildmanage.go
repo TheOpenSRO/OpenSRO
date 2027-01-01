@@ -21,13 +21,13 @@ import (
 	"log/slog"
 	"sync/atomic"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/guild"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/skill"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/wiretext"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/guild"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/skill"
+	"github.com/TrueSRO/TrueSRO/server/internal/wiretext"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // guildDonateSkills is the skill store the donation spends SP from (main
@@ -230,9 +230,9 @@ func (d guildOpsDeps) handleLevelUpNPC(ctx context.Context, sess *gateway.Sessio
 
 // handleHandOver is s:0x517300 -> 0x5c6900 (READ): the NPC in reach and a
 // guild manager, else 3; the target the master himself, 3; no guild 0x4c0d;
-// a master-release vote running 0x4c1e (OpenSRO has no vote: never); not the
+// a master-release vote running 0x4c1e (TrueSRO has no vote: never); not the
 // master 0x4c1e; a fortress guild in the siege period 0x4c5d and a hired
-// guild soldier (timed job (2, 4)) 0x4c55 (OpenSRO has neither: never); the
+// guild soldier (timed job (2, 4)) 0x4c55 (TrueSRO has neither: never); the
 // target not a member 0x4c1d. The target need not be online, and nothing
 // checks its level or penalty. Then (the ShardManager's
 // _Guild_Delegate_Master and its notification s:0x5c46e0): 0xB103 {1} to the
@@ -347,7 +347,7 @@ func memberOf(g *guild.Guild, id int64) (guild.Member, bool) {
 // handlePermissions is s:0x5173e0 -> 0x5c69f0 (READ): no guild 0x4c0d; not
 // the master 0x4c1e; more than 12 members holding the union chat bit after
 // the change 0x4c4b (s:0x5c49a0); the member using the guild storage losing
-// its storage bit 0x4c4c (lane H's storage; OpenSRO asks GuildStorageUser);
+// its storage bit 0x4c4c (lane H's storage; TrueSRO asks GuildStorageUser);
 // then the masks, 0xB104 {1}, and (s:0x5c4bb0): the master 0x38F5 type 0x16
 // mask 0x10 with the changed rows, each changed member type 6 mask 0x10,
 // every member in the world type 0x14 with the rows.

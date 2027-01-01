@@ -17,9 +17,9 @@ class_name StallBooth
 ## - the model put at the character's own world transform every frame
 ##   (CICUser::vslot_010 0x9dd350), its animation ticked (vslot_009).
 ##
-## OPEN, the gap: OpenSRO has no player stall yet (no 0x70B1 / 0x30B8, no
+## OPEN, the gap: TrueSRO has no player stall yet (no 0x70B1 / 0x30B8, no
 ## stall window), so nothing in the world calls this but the QA hook
-## (OPENSRO_QA_STALL_BOOTH, World3D); the server keeps the decoration for the
+## (TRUESRO_QA_STALL_BOOTH, World3D); the server keeps the decoration for the
 ## stall to send (session.StallDecorationOf). The booth's own animation
 ## (`prim\ani\avatar\booth_*.ban`) is not played: ObjectLoader draws the
 ## pieces as they stand.

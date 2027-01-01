@@ -12,7 +12,7 @@ corrected in section 15.
 
 Labels: **READ** (from a binary, with the address: `s:` game server, `m:` shard
 manager, `c:` client), **MEASURED** (observed in the running game), **INFERRED**,
-**OURS** (an OpenSRO choice), **OPEN** (not known; do not guess).
+**OURS** (an TrueSRO choice), **OPEN** (not known; do not guess).
 
 ## 1. Wire conventions
 
@@ -239,7 +239,7 @@ its 0x747A carried that moment; not shown), u8 level, u8
 max level, u32 guardian RefObjID (race from it), str guardian name, u32 GraduateCount,
 u8 honor rank, u32 assistants, u32 apprentices. The list header before the rows is u8,
 u8, u8 n: page count, then page (READ c:0x7738c0 stores them crossed). The server's page layout is
-built in the shard manager (OPEN beyond the empty reply and a one-row page). OpenSRO
+built in the shard manager (OPEN beyond the empty reply and a one-row page). TrueSRO
 (stage 2) sends 12 rows a page (the window's rows 70..81, INFERRED); round 866 puts the
 camp id and the registration time in the two unread u32s, as MEASURED. MEASURED one-row
 page: `01 01 00 01 | <entry> <camp> 01 <title> <time> 46 46 <body> <name> 00000000 05
@@ -255,7 +255,7 @@ server (BroadcastToLocalMember, s:0x5de1e0).
 | 01 | — | all members | camp disbanded | `UIIT_STT_TC_DISSOLUTION_SUCCESS`, store cleared, academy windows closed, type-8 buff icons removed | |
 | 02 | MemberEntry | members except the joiner | a member joined | adds it; system line `UIIT_MSG_TC_MACHING_JOINING_MEMBER` "[%s] has been added to the Academy." | yes |
 | 03 | u32 CharID, u8 reason (1 left, 2 banned, 3 silent) | all members incl. the removed one | removal | self: store cleared + `UIIT_STT_TC_OUT_TRAININGCAMP_ANNOUNCE` (1) or `UIIT_MSG_TC_EXPULSION_RESULT_ANNOUNCE` (2); others: `..._OUT_TRAININGCAMP_OTHER_USER` / `..._EXPULSION_RESULT` "[%s] ..." and the slot removed | |
-| 04 | u32 CharID, u8 kind | all members incl. the graduate | graduation | self: `UIIT_STT_TC_GRADUATION_CONGRATULATIONS`, store cleared; others: `UIIT_STT_TC_GRADUATION_ANNOUNCE` "[%s] has graduated." (kind 0 and 1 both; OPEN which is which -- INFERRED 1 for 0x7475 and 0 for 0x7476: the game server's job 4 carries one byte, the self flag, 1 from 0x7475 and 0 from 0x7476, READ s:0x5def20's two callers; OpenSRO sends that) | |
+| 04 | u32 CharID, u8 kind | all members incl. the graduate | graduation | self: `UIIT_STT_TC_GRADUATION_CONGRATULATIONS`, store cleared; others: `UIIT_STT_TC_GRADUATION_ANNOUNCE` "[%s] has graduated." (kind 0 and 1 both; OPEN which is which -- INFERRED 1 for 0x7475 and 0 for 0x7476: the game server's job 4 carries one byte, the self flag, 1 from 0x7475 and 0 from 0x7476, READ s:0x5def20's two callers; TrueSRO sends that) | |
 | 05 | u32 CharID, u8 field, value | all members incl. the subject | a member's field changed | field 1 u8 play state (0 online / 1 offline); 2 u8 max level (grade recomputed); 3 u32 honor; 5 str name; 6 u8 current level; 7 u32 RefObjID. The client reads 1, 2, 3, 6 and 7 only: its jump table c:0x6e9674 sends 4 and 5 to the exit, so a field-5 name reaches no display | field 1 both ways |
 | 07 | str title, str content | all members | notice changed | stored; banner `UIIT_MSG_TC_COMMON_KNOW_REMIND_UPDATE` "The Academy notice has been updated." | yes |
 | 0a | 01 + CampInfo, or 02 u16 code | the invitee only | invitation accepted (or matching join done) / failed | 01: store filled, the academy window opens (c:0x79af70), centre banner `UIIT_STT_TC_JOIN_ANNOUNCE` "Joined Academy."; 02: the code's text only (c:0x8a2fd5 -- the invitation box is left to its own timer) | yes (01; 02 with code 0x000e) |
@@ -368,7 +368,7 @@ MEASURED (round 866, twice): a No answers `3080 {02 00 00}`, and both sides got 
 not 0x6811 -- the inviter `B472 {02 00 00}`, the invitee `3C80 {0a 02 00 00}` in the same
 instant -- so neither printed anything (code 0 has no row); the inviter's last line stays
 "Request for Academy registration to [name] is in process.". The READ above (s:0x5df910's
-`mov eax,0x6811` for an answer byte other than 1) is not what was sent. **OpenSRO follows
+`mov eax,0x6811` for an answer byte other than 1) is not what was sent. **TrueSRO follows
 the measurement** (round 866, the user's decision): a refusal answers code 0 both ways
 (`academy.InviteRefusedCode`) and neither client prints anything; the client's 0x1d table
 keeps 0x6811's row ("Invitation has been refused.") as READ.
@@ -502,7 +502,7 @@ and the window opens empty.
     str name} (s:0x5df260 -> s:0x5e2c80) and the shard puts its job id and the requester in
     front (m:0x422230, as for a party's 0x706d). MEASURED: `<job> <key> <entry> <key> 1e 1e
     <body> <name>` for a level-30 requester, the two keys equal (the requester's account
-    id) and the job ids counting up by one per request. OpenSRO's key is
+    id) and the job ids counting up by one per request. TrueSRO's key is
     `party.JIDOf(CharID)`, as its party matching's.
   - Guardian: c:0x890fa0 reads it (the two u32s into the record's +0x2c / +0x30, then
     c:0x88f4d0) and opens CMessageBoxManager box kind 0xe (c:0x77f0a0; UI_SILKMALL::
@@ -529,7 +529,7 @@ and the window opens empty.
     apprentice [name] has logged on to the game.", the requester "Academy Notice “title”"
     and its academy window opens. The matching window's rows are not refreshed (the
     guardian's own row kept "3/8").
-  - OpenSRO (round 866): the server sends the question and acts on 0x347F
+  - TrueSRO (round 866): the server sends the question and acts on 0x347F
     (`session/academyboard.go`); only the camp's guardian may answer its job, with the
     job's requester echoed (OURS, as the party matching); a failed accept answers 0xB47E
     {02, code} to both (INFERRED from m:0x459b30's two sends). Its own backstop is 17 s
@@ -582,10 +582,10 @@ and the window opens empty.
 MEASURED: the client strips the leading `&` and sends `7025 {10, u8 index, str text}`;
 the server answers `B025 {01 10 <index>}` and sends `3026 {10, str sender name, str
 text}` to **every online member including the sender**, the result first (MEASURED
-order). On OpenSRO's wire these are its own chat messages OpChatSend / OpChatResult /
+order). On TrueSRO's wire these are its own chat messages OpChatSend / OpChatResult /
 OpChatUpdate (0x00A5..0x00A7) with type 0x10, as for every other channel: the update's
-bytes are 3026's, the result is OpenSRO's {ok, type, index, u16 code, str}. The receiver shows
-"name(Academy):text" in 0xff64c7ff (MEASURED colour light blue; OpenSRO's chat already
+bytes are 3026's, the result is TrueSRO's {ok, type, index, u16 code, str}. The receiver shows
+"name(Academy):text" in 0xff64c7ff (MEASURED colour light blue; TrueSRO's chat already
 formats this). The retail client refuses to send outside an academy with
 `UIIT_MSG_TC_ERROR_NOT_POSITION` (READ 0x7ad400); the server's own refusal is 0x200f
 (READ s:0x4b1dbf). Route: the game server relays through the shard to every game
@@ -602,7 +602,7 @@ server holding members (READ s:0x5de760).
 
 READ: CTJ_PenaltyKeeper::Create's jump table s:0x00651d00; the check helpers s:0x411440
 / s:0x4114d0 on the character's list at +0x1dfc; the timed-job manager polls every 10 s
-(docs/protocol/timed_jobs.md). They persist with the character's timed jobs. OpenSRO
+(docs/protocol/timed_jobs.md). They persist with the character's timed jobs. TrueSRO
 has `server/internal/timedjob` for them.
 
 ## 9. Honor
@@ -625,15 +625,15 @@ has `server/internal/timedjob` for them.
   +0x18): **only the academy's guardian** gets the keeper's store lines. MEASURED: a
   level-60 non-member at the honor keeper saw "1. Deposit into storage. 2. Academy
   Establishment 3. Honor Rank 4. End conversation.", the guardian "1. Purchase/ Sell Honor
-  Items 2. Deposit into storage. 3. Honor Rank 4. End conversation." OpenSRO keeps a
+  Items 2. Deposit into storage. 3. Honor Rank 4. End conversation." TrueSRO keeps a
   keeper's store lines for everyone (OURS since round 513, `npc_service_reader.gd`); the
   user decides. READ: an honor
   price above the member's HonorPoint refuses with 0x18d4 (s:0x617629); the store
   deducts it (payment device bit 32). Honor items cannot be disjointed or take the
   repair-count option except on honor items (`TC_ERROR_NOT_RONDO_HONOR_ITEM`,
   `TC_ERROR_ENCHANT_HONOR_ITEM` 0x5425, docs/protocol/alchemy.md).
-- **On OpenSRO's wire** (round 865 stage 2, OURS like the guild goods' refusals): the
-  NPC store's buy answers on OpenSRO's OpShopBuyResult with a reason string, so the
+- **On TrueSRO's wire** (round 865 stage 2, OURS like the guild goods' refusals): the
+  NPC store's buy answers on TrueSRO's OpShopBuyResult with a reason string, so the
   honor refusal is the client's own text for `UIIT_MSG_TC_LACK_HONOR_POINT`, "Selected
   item cannot be purchased due to insufficient amount of honor points.", which the
   client maps back to the key; the gold refusal comes first. The honor prices travel in
@@ -642,7 +642,7 @@ has `server/internal/timedjob` for them.
   rank: 4 `SKILL_TC_COPPER_BUFF_01`; 3 adds `SILVER`; 2 adds `GOLD`; 1 adds `CROWN`
   (READ s:0x5dd9b0, table s:0xc6748c); re-applied at the guardian's world entry, on a
   rank change (0x3C80 0c) and on revival; cancelled at disband. Their effects are the
-  skill rows' own params (OpenSRO's skill data).
+  skill rows' own params (TrueSRO's skill data).
 - **Each engage is a cancel then an engage** (round 873, READ): s:0x5dd8b0 finds the
   guardian's member record and, when its +0x38 is set (INFERRED: the member's PC), calls
   s:0x5dd8f0 (GObjPC::FUN_0059f0c0 for every row of the table, the cancel) then s:0x5dd9b0
@@ -652,14 +652,14 @@ has `server/internal/timedjob` for them.
   resurrection's answer (trs_wait_response::vslot_002, s:0x46cb30, after Revive(1)) and the
   resurrection scroll (s:0x49ff20, after Revive(1)). **The 0x3053 revive (s:0x50fee0)
   calls none**: option 1 is GObjPC::Revive(0), the return point, whose re-entry engages
-  them; option 2 is Revive(1) in place with no engage (OPEN for OpenSRO: it re-engages
+  them; option 2 is Revive(1) in place with no engage (OPEN for TrueSRO: it re-engages
   on every revive in place).
 - **The client's board adds a slot for every start** (READ c:0x8a59e0, the 0xB0BD
   handler, -> c:0x8048c0: 0x803cd0 builds the slot and 0x803ec0 inserts it, no search
   by skill or token), so one buff shows once only while the server ends the old token
-  before it starts a new one. OpenSRO's board replaces a token already held (OURS, the
+  before it starts a new one. TrueSRO's board replaces a token already held (OURS, the
   zone change's buff list re-sends tokens).
-- **OpenSRO** (round 873): the engage and the cancel go to the guardian's own client
+- **TrueSRO** (round 873): the engage and the cancel go to the guardian's own client
   even while its arrival holds it out of the world (`honorAudience`); the return point's
   revive engages nothing while held (the arrival does, as vslot_391); the daily update
   finds a guardian in an instance. Before, a death in an instance and the return point
@@ -682,7 +682,7 @@ written at, and only when that equals the current screen moves ten windows -- re
 0x19 the main popup, 0xf, 0x13, 0x1a, 0x1c, 0x78, 0x20, 0x2c, 0x87, 0x85 -- to their saved
 x, y; c:0x79e620 writes the file at c:0x788180). MEASURED: the popup drawn at y 416 of 1024
 where that file held y 416 for it; the earlier "(82, 442)" was a measurement 22 px off (the
-whole frame was offset). OpenSRO has no saved window places: its popup starts at 262.
+whole frame was offset). TrueSRO has no saved window places: its popup starts at 262.
 
 | id | control | rect | art / text | behaviour (READ) |
 |---:|---|---|---|---|
@@ -863,7 +863,7 @@ world map (10.6) and in the academy window.
 | disband | 0xB471, 0x3C80 01 | 0x3C80 01 | — |
 | rank change | 0x3C80 0c | 0x3C80 0c | — |
 
-## 14. OpenSRO today (before stage 2)
+## 14. TrueSRO today (before stage 2)
 
 - `server/internal/academy`: the rule constants and validators (open, disband, ban,
   leave, invite role / caps, penalties, graduation constants from round 865). No store,
@@ -886,7 +886,7 @@ world map (10.6) and in the academy window.
 `internal/session`: `academy.go` (0x7470..0x7478, 0x7483, the 0x3080 kind 9 answer),
 `academylive.go` (world entry, logout, moves, level / name / body refresh, honor rank,
 honor buffs, chat audience, lobby byte), `academyboard.go` (0x747A..0x747F),
-`academyshop.go` (the honor store). OURS: OpenSRO keeps no max level apart from the level
+`academyshop.go` (the honor store). OURS: TrueSRO keeps no max level apart from the level
 (a level never falls here), so choice 2's two rules agree; the members' places are
 sampled each second for 0x3C80 0d (the party sampler's cadence); a GM's `/academytime
 <duration>` moves the academy's clock forward for QA (a bots' aid, not in the console);
@@ -944,10 +944,10 @@ list (one game server); the board's type byte is read as the shard's bits (1 and
 3. (Round 866: 0x747E's push to the guardian, 0x347F's fields and MatchRow's two
    unstored u32s are READ and MEASURED, 7.10 and 5.) Still OPEN: the board's page size
    beyond a one-row page, and what the shard does to the entry when an accept fills the
-   recruited role (m:0x45ab50; OpenSRO keeps the client's own pull delete).
+   recruited role (m:0x45ab50; TrueSRO keeps the client's own pull delete).
 4. (Resolved in stage 2: the judge window's title is its registry caption; kind 7 draws
    tc_reserve_buff, kind 8 tc_amends_buff -- 10.3, 7.11.)
-5. What `SKILL_TC_*_BUFF_01` do (skill data; OpenSRO reads it).
+5. What `SKILL_TC_*_BUFF_01` do (skill data; TrueSRO reads it).
 6. Not measured live (READ only): success of leave, ban and disband (each needs a day
    or a week to pass), graduation of either kind, the honor shares, a matching join, the
    buff transfer, the honor rank update. Stage 3 can measure graduation after a level-up
@@ -967,7 +967,7 @@ retail client-side refusal (`UIIT_MSG_TC_ERROR_NOT_POSITION`). 4. Copy the stale
    invitee's current level, the store by its max level. Recommend: check by current
    level as the game server does, and store the class the store derives from the max
    level (both as the original), noting that they only differ after a level loss.
-3. **The no-academy chat refusal.** OpenSRO's server answers 0xf002 (OURS) because its
+3. **The no-academy chat refusal.** TrueSRO's server answers 0xf002 (OURS) because its
    client held no academy state. Once the client holds it, the client should refuse
    itself with `UIIT_MSG_TC_ERROR_NOT_POSITION` (retail). Recommend: keep the OURS server
    answer for safety and add the client-side refusal.

@@ -7,24 +7,24 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/berserk"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/buff"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/durability"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/grounditem"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/jobs"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/mana"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/party"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/quest"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/siege"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/skill"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/berserk"
+	"github.com/TrueSRO/TrueSRO/server/internal/buff"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/durability"
+	"github.com/TrueSRO/TrueSRO/server/internal/equipment"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/grounditem"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/jobs"
+	"github.com/TrueSRO/TrueSRO/server/internal/mana"
+	"github.com/TrueSRO/TrueSRO/server/internal/party"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/quest"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/siege"
+	"github.com/TrueSRO/TrueSRO/server/internal/skill"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // The keep-up. In the original ONE click starts a plain attack and the
@@ -55,13 +55,13 @@ import (
 // Movement differences:
 //
 //   - The engine WALKS the attacker back into reach (phase 1's
-//     MoveTowardObject). OpenSRO's server does not move players, so a
+//     MoveTowardObject). TrueSRO's server does not move players, so a
 //     repeat that finds its target out of reach ENDS the run instead. The
 //     reach test itself is the engine's (combat.InReach on the round-247
 //     band).
 //   - The retail client cancels a running action when the player clicks to
 //     move (0x7074 with the cancel byte), and holds the walk until its own
-//     swing has played. OpenSRO's client does the same since round 1020
+//     swing has played. TrueSRO's client does the same since round 1020
 //     (cancelByPlayer). An accepted move still ends the run by itself, for
 //     older clients and because the server cannot walk the player back
 //     into reach. That mapping is this project's, not read.
@@ -390,11 +390,11 @@ func plainSwingTerms(ctx context.Context, skills skill.Store, id int64, row *ref
 // guard: skillDamageBonus returns the DISCLOSED per-level bonus for a row with
 // no `att`, and a plain swing must not pick that up. A base row that carries
 // no percentage (an export predating the damage columns, or a test row) adds
-// nothing, which is exactly the swing OpenSRO dealt before.
+// nothing, which is exactly the swing TrueSRO dealt before.
 //
 // With no base row -- a store that cannot look skills up, or a weapon type the
 // default-attack table has no entry for -- the swing is {0, 0, 1, physical},
-// the plain blow OpenSRO dealt before round 505. A row whose mask names no
+// the plain blow TrueSRO dealt before round 505. A row whose mask names no
 // damage half (an export predating the AttackType column) stays physical for
 // the same reason; see combat.AttackType.IsPhysical.
 //
@@ -611,7 +611,7 @@ func armMonsterSwing(sess *gateway.Session, deps combatDeps, characterID, target
 			}
 			// Round 785: the client is told, so it walks back into reach
 			// and swings again -- the walk the engine's phase 1 makes
-			// (MoveTowardObject), done where OpenSRO walks the player. The
+			// (MoveTowardObject), done where TrueSRO walks the player. The
 			// run used to end in silence and the player stood idle beside
 			// a monster still fighting it. The refusal names the monster,
 			// and the monster's own position goes first (resyncMonster).

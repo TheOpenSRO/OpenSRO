@@ -3,7 +3,7 @@ class_name LatencyProbe
 
 ## Round 786 (QA, OURS): how late a monster appears and how long an attack
 ## takes to register, measured in the client's own clock -- the numbers the
-## round's before/after table is made of. On only with OPENSRO_QA_LATENCY=1;
+## round's before/after table is made of. On only with TRUESRO_QA_LATENCY=1;
 ## off, every call returns at its first line.
 ##
 ## Two records:
@@ -23,7 +23,7 @@ class_name LatencyProbe
 
 const SUMMARY_EVERY := 20
 
-static var on := OS.get_environment("OPENSRO_QA_LATENCY") == "1"
+static var on := OS.get_environment("TRUESRO_QA_LATENCY") == "1"
 ## The clock at the end of each `QA LAT mob` line (on in a live run; the test
 ## turns it off for its fixed lines).
 static var stamp := true

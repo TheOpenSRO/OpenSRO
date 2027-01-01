@@ -7,8 +7,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/txn"
 )
 
 // Round 1245, on the database: readers beside writers that commit and roll

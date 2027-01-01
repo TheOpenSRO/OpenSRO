@@ -8,7 +8,7 @@ package session
 // rank; academyboard.go the matching board; academyshop.go the honor store.
 //
 // Not modelled, labelled:
-//   - The character lock (char[0x30]+4, 0x6808): OpenSRO holds no DB-job
+//   - The character lock (char[0x30]+4, 0x6808): TrueSRO holds no DB-job
 //     lock on a character, so no request meets it.
 //   - A filtered word in a notice (the filter s:0x7312f0 also refuses the
 //     project's word list): only the quotes are refused, as the guild
@@ -31,18 +31,18 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/academy"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/charmsg"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/guild"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/mana"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/npcspawn"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/party"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/timedjob"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/academy"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/charmsg"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/guild"
+	"github.com/TrueSRO/TrueSRO/server/internal/mana"
+	"github.com/TrueSRO/TrueSRO/server/internal/npcspawn"
+	"github.com/TrueSRO/TrueSRO/server/internal/party"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/timedjob"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // AcademyDeps is what the academy needs.
@@ -422,7 +422,7 @@ func findByName(c *academy.Camp, name string) (academy.Member, bool) {
 	return academy.Member{}, false
 }
 
-// joinerOf is the character e as a store Joiner. OpenSRO keeps no max level
+// joinerOf is the character e as a store Joiner. TrueSRO keeps no max level
 // apart from the level (a character's level never falls here), so both are
 // the level.
 func (rt *academyRuntime) joinerOf(ctx context.Context, e world.Entity) academy.Joiner {
@@ -627,7 +627,7 @@ func (rt *academyRuntime) handleInvite(ctx context.Context, sess *gateway.Sessio
 }
 
 // targetAvailable is TrainingCamp_CheckCanEnter (s:0x4e4890) for t: busy
-// 0x6806 (an open NPC interaction or an exchange: OpenSRO's stand-ins for
+// 0x6806 (an open NPC interaction or an exchange: TrueSRO's stand-ins for
 // the lock bytes, as the guild's), dead 3, the entry penalties (2, 9) / (2,
 // 10) 0x681e, in this camp 0x680f or another 0x6812; else 0.
 func (rt *academyRuntime) targetAvailable(ctx context.Context, c *academy.Camp, t world.Entity) uint16 {

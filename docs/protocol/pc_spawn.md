@@ -4,7 +4,7 @@ READ from `SR_GameServer.exe` (`/var/tmp/decomp_server`, `/var/tmp/srgs.asm` on 
 `sro_client.exe` (`/var/tmp/decomp_client`, `/var/tmp/sro_client.asm`). Labels: READ, MEASURED,
 INFERRED, OURS, OPEN.
 
-Since round 737 OpenSRO sends the other players the way the original does: as the spawn messages
+Since round 737 TrueSRO sends the other players the way the original does: as the spawn messages
 `docs/protocol/npc_spawn.md` already describes for NPCs, with a PC's record.
 
 - **Server:** `server/internal/pcspawn` writes the record. `server/internal/session/playerview.go`
@@ -50,7 +50,7 @@ Slots 24 `0x9dade0`, 28 `0x9c7780`, 27 `0x9dbcc0` and 16 `0x9db940` read nothing
 
 ## The record
 
-| # | Width | Field | Server | Client | OpenSRO writes |
+| # | Width | Field | Server | Client | TrueSRO writes |
 |---|---|---|---|---|---|
 | 1 | u32 | RefObjID | `CInstancePC::vslot_010` `0x8412b0`: instance `+0x28` | `0x8a6bd0` | the character's body (`modelOf`) |
 | 2 | u8 | Scale (Height low nibble, Volume high) | instance `+0x64` | slot 22 → `+0x794` | the character's scale byte |
@@ -72,7 +72,7 @@ Slots 24 `0x9dade0`, 28 `0x9c7780`, 27 `0x9dbcc0` and 16 `0x9db940` read nothing
 | 17' | u16, i16 x 3 | (destination) region, x, y, z | the 0x48bad0 serialiser | `0x8a5640` | round 749: the leg's destination, region-local, truncated (a dungeon's would be i32 x 3) |
 | 18 | u8 ×4 | life, [1], motion, body mode | chardata `[0..3]` (`0x4a9b70`) | `+0x271`, `+0x273`, `+0x272`, `+0x470` | life from the hub; 0; `motions.state` (4 = SIT; 3 = RUN while a leg runs, round 749: the accepted move's SetMotionState(2 + run flag), READ `0x4b11b6`); 1 while berserk (round 651's value) |
 | 19 | f32 ×3 | walk, run, param 140 | params 23, 24, 140 | `+0x254`, `+0x258`, `+0x4e8` | 16 (MEASURED: characterdata column 46); `buffBooks.RunSpeed`; 100 (READ, `0x4e3200`). A rider's are its COS's (round 795, s:0x4aa410) |
-| 20 | u8 | buff count | `0x59cdc0` | `0x9d1300` | 0. OpenSRO's buffs follow the spawn as its own `OpBuffStart` (a DEPARTURE in carrier only) |
+| 20 | u8 | buff count | `0x59cdc0` | `0x9d1300` | 0. TrueSRO's buffs follow the spawn as its own `OpBuffStart` (a DEPARTURE in carrier only) |
 | 21 | u16 + bytes | name | the char name when the job state is 4, else the job alias | `+0x110` | the character name |
 | 22 | u8, u8 | job type, job level | `0x60e370` | `+0x7be`, `+0x7bf` | 0, 0 (OURS: no job system) |
 | 23 | u8 | PvP state | chardata `+0xc` | `+0x50c` | 0 |
@@ -97,22 +97,22 @@ Slots 24 `0x9dade0`, 28 `0x9c7780`, 27 `0x9dbcc0` and 16 `0x9db940` read nothing
   - **Equip slot 7 also holds ammunition**, TypeID 3/3/4 (`equipment.SlotFor`, the engine's
     resolver), which carries no plus byte. Round 737 wrote one for every item; with arrows worn, every
     record after it misread, and a whole block's players vanished (round 737's review, F1).
-  - OpenSRO asks its item table (`session.itemHasPlus`, through `SetSpawnItemRefs`). An item the
-    table does not know is taken as 3/1, as OpenSRO's client takes it (`UserSpawnNet.Types.has_plus`).
+  - TrueSRO asks its item table (`session.itemHasPlus`, through `SetSpawnItemRefs`). An item the
+    table does not know is taken as 3/1, as TrueSRO's client takes it (`UserSpawnNet.Types.has_plus`).
   - The accessories (slots 9..12) are not in the record.
 - **Row 21's and row 30's job state** comes from the suit in equip slot 8:
   - TypeID 3/1/7/1..3 gives its TypeID4;
   - anything else gives 4.
 
-  The server (`0x4e124e`) and the client (`0x9db8b0`) agree on this rule. OpenSRO asks its item table
+  The server (`0x4e124e`) and the client (`0x9db8b0`) agree on this rule. TrueSRO asks its item table
   (`session.SetSpawnItemRefs`), and the client asks World3D's (`NetClient.set_spawn_item_rows`).
 - **0x3015** is the record plus a u8 spawn type (`FUN_00533f70`; the client's `FUN_009c2180` stores
   it at `+0xf4`). **For spawn types 5 and 6 a u32 follows** (`obj+0x154`, `0x533fe1..0x534009`,
-  READ, round 737's review); those types assert IsItem, so never for a player, and OpenSRO sends 4:
+  READ, round 737's review); those types assert IsItem, so never for a player, and TrueSRO sends 4:
   - READ: a walk's block crossing passes 4 (`0x485b36`). That the stack slot is that argument is
     INFERRED.
-  - OPEN: the world entry's and the zone change's values. OpenSRO sends 4 for them too (OURS).
-  - OpenSRO's client reads it (`UserSpawnNet.decode_single_spawn`) and does not use it.
+  - OPEN: the world entry's and the zone change's values. TrueSRO sends 4 for them too (OURS).
+  - TrueSRO's client reads it (`UserSpawnNet.decode_single_spawn`) and does not use it.
 - **0x3016 and the type-2 group** carry u32 unique ids, the same for every class (READ:
   `FUN_00534050`, `FUN_00533b90`).
 - **The group's data frames** carry 4,052 bytes each. This is READ: the message buffer's capacity of
@@ -121,18 +121,18 @@ Slots 24 `0x9dade0`, 28 `0x9c7780`, 27 `0x9dbcc0` and 16 `0x9db940` read nothing
   INFERRED.
   - The client appends any amount (`0x833380`; pages of 4,096 with no cap).
   - The client asserts on a second 0x3017 before the 0x3018 (`0x8abfa0`), so groups must not
-    interleave. OpenSRO sends each group in one `SendFrames` batch.
+    interleave. TrueSRO sends each group in one `SendFrames` batch.
 - **The order** (round 762, READ): a block's records go out in its object maps' order, which is by
   unique id (`std::map` keyed by `obj+8`, walked by `FUN_0041fee0`; players of the receiver's layer
   first, then the layer's other objects, then a block-level map), and a full insert (CMsgBlock slot
   2, `0x534340`) sends the neighbour blocks first and the object's own block last (asm `0x534407`);
   a walk's crossing sends only the difference blocks. No cap, no pacing: every group of the window
-  is built and sent inside the one call. OpenSRO now sorts a group's records (and a despawn group's
+  is built and sent inside the one call. TrueSRO now sorts a group's records (and a despawn group's
   ids) by unique id and sends the receiver's own block last (`sortSpawnsByUID`, `ownCellLast`); the
   neighbours keep its (x, z) order, retail's being the order its blocks were linked at region load
   (INFERRED).
 
-## OpenSRO's additions (OURS)
+## TrueSRO's additions (OURS)
 
 - None. Until round 1057 a message of ours, 0x00B7, went ahead of the spawn or despawn of a player
   who arrived in or left the zone, and the client wrote "X entered the zone." / "X left the zone."
@@ -145,7 +145,7 @@ Slots 24 `0x9dade0`, 28 `0x9c7780`, 27 `0x9dbcc0` and 16 `0x9db940` read nothing
 
 `FUN_008a6bd0` creates the object from its RefObjID's TypeID (READ).
 
-OpenSRO's client reads each record as soon as its group ends, before it has characterdata. So it
+TrueSRO's client reads each record as soon as its group ends, before it has characterdata. So it
 takes the 52 creatable Figures' ids as the players: 1907-1932 and 14875-14900 (MEASURED,
 `CharacterNet.gender_of_model`). This classification is OURS. Any other id is read as an NPC.
 

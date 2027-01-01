@@ -11,17 +11,17 @@ import (
 	"sync"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/berserk"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gm"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/timedjob"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/berserk"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/equipment"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/gm"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/timedjob"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // The Energy of life scroll (round 632 review): a COMPOSITE item. What
@@ -67,7 +67,7 @@ import (
 //     vslot_007 does NOT ask IsReady: the 20 minutes gate the next SCROLL
 //     (which carries the same group 0xC9), not the fill.
 //
-// OURS: OpenSRO's own opcodes (0x0104-0x0107) carry this, not 0x715f/0xb15f.
+// OURS: TrueSRO's own opcodes (0x0104-0x0107) carry this, not 0x715f/0xb15f.
 // OURS, the user's request: a GM account consults and arms neither the
 // scroll's nor the fill's COOLTIME.
 //
@@ -89,19 +89,19 @@ import (
 //     and Skill_BroadcastBuffAdded_B0BD (0x59af00): an ordinary buff,
 //     which every client in the zone is told of and draws on its owner --
 //     the buff bar and a target's CIFBuffViewer (docs/protocol/
-//     target_window_buffs.md). OpenSRO starts it on the user's buff book
+//     target_window_buffs.md). TrueSRO starts it on the user's buff book
 //     (startCasterBuffOn) with that duration; of the skill gate 0x58d8f0
 //     only the recast rule is run (round 838, itemSkillRefusal), and the
 //     buff's params apply as any buff's do (round 785, buff/stats.go).
 //
 // Not modelled (disclosed): the berserk bonus is in memory, so a server
 // restart loses it; the engine's order queues the UIL1 job before it meets a
-// running 0x706874 job, OpenSRO checks both first. Round 838: the UIL1, BFI1
+// running 0x706874 job, TrueSRO checks both first. Round 838: the UIL1, BFI1
 // and UQL1 grants are kept in timedjob.Store (retail's _TIMEDJOB) and loaded
 // at the character's world entry, so they survive a restart; the UIU1
 // 3/3/13/4 premium time is goldtime.go's, BFI1 and UQL1 compositeextra.go's,
 // and a UIL1 fill of a return scroll runs the scroll's routine. OURS since
-// the round 638 review: an entry OpenSRO does not model -- a UIU1 3/3/3/10
+// the round 638 review: an entry TrueSRO does not model -- a UIU1 3/3/3/10
 // row whose FourCC is not 0x706874, BCS1, PSU1 (the pet composite's own
 // path, petgrowth.go) and USL1, and UQL1 on a server without a quest
 // catalogue -- is SKIPPED and logged; an item none of whose entries is
@@ -123,13 +123,13 @@ const (
 	compositeCannotUse      = "The selected item is unusable."
 	// reuseDelayRefusal is 0x185b's authored text,
 	// UIIT_MSG_STRGERR_WAIT_FOR_REUSE_DELAY (composite review); every item
-	// path's reuse refusal uses it. It replaced OpenSRO's own "wait for the
+	// path's reuse refusal uses it. It replaced TrueSRO's own "wait for the
 	// reuse delay".
 	reuseDelayRefusal = "Still have time to reuse the item."
 )
 
 // hwanTimeFourCC is the UIU1 buff item's Param2, the "ParamKeeper FourCC"
-// CTJ_CharParamKeeper maps to param 60 (0x6552fe). The only one OpenSRO
+// CTJ_CharParamKeeper maps to param 60 (0x6552fe). The only one TrueSRO
 // models.
 const hwanTimeFourCC = 0x706874
 
@@ -245,7 +245,7 @@ func (g *compositeGrant) refill(now time.Time) bool {
 // A grant ENDS by a timer, not lazily (composite review): retail's
 // CUsedItemLimit job sends 0x315B {compositeRefId, limitedRefId} when it
 // ends (0x653e80), and the client's handler (FUN_008993b0) removes the map
-// entry and the kind-5 icon. OpenSRO sends OpCompositeEnd to the session the
+// entry and the kind-5 icon. TrueSRO sends OpCompositeEnd to the session the
 // character last used the keeper through (bind), when the grant runs out and
 // when its last use consumes it.
 type CompositeKeeper struct {
@@ -375,7 +375,7 @@ func (k *CompositeKeeper) put(characterID int64, g compositeGrant, lasts time.Du
 // armPeriod starts the timer for a grant's next period end: the job's tick
 // (CUsedItemLimit::FUN_00653c30, slot 2) refills it there and sends 0x3161
 // {composite, fill}, whose client handler (c:0x899420 -> FUN_00805480) sets
-// the fill's count back to its UIL1 maximum (READ). OpenSRO pushes the
+// the fill's count back to its UIL1 maximum (READ). TrueSRO pushes the
 // whole OpCompositeState instead (OURS: its own opcodes). The tick runs only
 // while the character is in the world; a refill missed while away happens
 // at the next read (refill), as the job's load (slot 1, FUN_00653b40) does.
@@ -576,7 +576,7 @@ type compositePlan struct {
 	// skills are the USU1 entries' buffs, each with its job's duration.
 	skills   []*refdata.Skill
 	skillFor []time.Duration
-	// skipped names the entries OpenSRO does not model (OURS, logged).
+	// skipped names the entries TrueSRO does not model (OURS, logged).
 	skipped []string
 	// Round 838: the premium (a UIU1 3/3/13/4 row, goldtime.go) and the
 	// BFI1 / UQL1 grants (compositeextra.go).
@@ -661,7 +661,7 @@ func planComposite(ctx context.Context, items combat.ItemLookup, keeper *Composi
 				until: now.Add(time.Duration(e.seconds) * time.Second), remaining: e.count, max: e.count})
 			continue
 		default:
-			// OURS: a kind OpenSRO does not model is skipped (header).
+			// OURS: a kind TrueSRO does not model is skipped (header).
 			plan.skipped = append(plan.skipped, e.fourCC+":"+e.code)
 			continue
 		}
@@ -711,7 +711,7 @@ func planComposite(ctx context.Context, items combat.ItemLookup, keeper *Composi
 			// FUN_0049f590's UIU1 branch: a 3/3/13/4 row (FUN_004929c0,
 			// 0x4929c0: TypeID 3/3/13, and TID & 0xf800 == 0x2000) makes a
 			// type-3 job with its Param1, which
-			// OpenSRO does not model -- refused. Otherwise FUN_00488db0
+			// TrueSRO does not model -- refused. Otherwise FUN_00488db0
 			// (0x49fc8d; 0x488db0: TID bit 1 clear, TypeID 3/3/3/10) must
 			// answer 1 for the type-10 job; on 0 the branch jumps to
 			// 0x49fd55 and makes NO job, silently -- mirrored by skipping the
@@ -751,7 +751,7 @@ func planComposite(ctx context.Context, items combat.ItemLookup, keeper *Composi
 		}
 	}
 	if len(plan.grants) == 0 && !plan.bonusValid && len(plan.skills) == 0 && plan.premium == nil && len(plan.extras) == 0 {
-		// Nothing OpenSRO models: the item is refused, not spent.
+		// Nothing TrueSRO models: the item is refused, not spent.
 		return plan, "that cannot be used"
 	}
 	return plan, ""

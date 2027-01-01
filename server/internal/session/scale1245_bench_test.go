@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // dropSink1245 takes a session's packets and drops them: the benchmark is of
@@ -25,7 +25,7 @@ func (dropSink1245) CloseRemote() error               { return nil }
 // Round 1245's benchmark: one monster AI tick of a full field, 55,000
 // monsters in 420 hunting grounds, with 1,000 to 10,000 players who stand 25
 // to a ground and each strike a monster of it every 1.5 s, battle and aggro
-// on. OPENSRO_BENCH_PROF names a CPU profile of the measured ticks alone.
+// on. TRUESRO_BENCH_PROF names a CPU profile of the measured ticks alone.
 func BenchmarkMonsterAIScale(b *testing.B) {
 	for _, players := range []int{1000, 2500, 5000, 10000} {
 		b.Run(fmt.Sprintf("players=%d", players), func(b *testing.B) { benchAIScale(b, players) })
@@ -88,7 +88,7 @@ func benchAIScale(b *testing.B, nPlayers int) {
 	for i := 0; i < 60; i++ {
 		step()
 	}
-	if p := os.Getenv("OPENSRO_BENCH_PROF"); p != "" {
+	if p := os.Getenv("TRUESRO_BENCH_PROF"); p != "" {
 		f, err := os.Create(fmt.Sprintf("%s.%d", p, nPlayers))
 		if err != nil {
 			b.Fatal(err)
@@ -109,8 +109,8 @@ func benchAIScale(b *testing.B, nPlayers int) {
 	a.mu.Unlock()
 }
 
-// benchLanes1245 is the pass's lanes, OPENSRO_AI_LANES or one.
+// benchLanes1245 is the pass's lanes, TRUESRO_AI_LANES or one.
 func benchLanes1245() int {
-	n, _ := strconv.Atoi(os.Getenv("OPENSRO_AI_LANES"))
+	n, _ := strconv.Atoi(os.Getenv("TRUESRO_AI_LANES"))
 	return max(1, n)
 }

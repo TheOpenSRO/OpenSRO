@@ -6,8 +6,8 @@ import (
 	"os"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/account"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/mall"
+	"github.com/TrueSRO/TrueSRO/server/internal/account"
+	"github.com/TrueSRO/TrueSRO/server/internal/mall"
 )
 
 // loadMall reads -mall-csv (round 837): the silk shop registry from the
@@ -16,7 +16,7 @@ import (
 // not register.
 func loadMall(logger *slog.Logger, path string) *mall.Catalogue {
 	if path == "" {
-		logger.Info("no item mall catalogue (-mall-csv / OPENSRO_MALL_CSV): every mall buy is refused")
+		logger.Info("no item mall catalogue (-mall-csv / TRUESRO_MALL_CSV): every mall buy is refused")
 		return nil
 	}
 	cat, err := mall.LoadCSV(path)

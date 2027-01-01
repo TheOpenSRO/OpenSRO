@@ -13,14 +13,14 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/control"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gm"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/control"
+	"github.com/TrueSRO/TrueSRO/server/internal/gm"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/settings"
+	"github.com/TrueSRO/TrueSRO/server/internal/txn"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // controlFind is a character in this process's worlds by its name, exact
@@ -72,7 +72,7 @@ func controlTarget(hub *world.Hub, characterName, accountName string) (world.Ent
 // key}) takes a text KEY, not text: READ c:0x8c9b20 answers the empty
 // string at 0xec3b70 (zeros in .data) for a key the text table lacks, and
 // c:0x77b580 shows nothing for an empty string -- so free text cannot ride
-// it, and "banner" is OpenSRO's own.
+// it, and "banner" is TrueSRO's own.
 func ControlMessage(hub *world.Hub) func(ctx context.Context, m control.MessageRequest) (control.MessageResult, error) {
 	return func(ctx context.Context, m control.MessageRequest) (control.MessageResult, error) {
 		e, ok := controlTarget(hub, m.Character, m.Account)

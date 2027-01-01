@@ -3,7 +3,7 @@ package world
 import (
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
 )
 
 // fakeSession returns a *gateway.Session usable only for its ID() in these

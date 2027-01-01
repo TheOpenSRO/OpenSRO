@@ -5,12 +5,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/grounditem"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/metrics"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/stall"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/worldmap"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/grounditem"
+	"github.com/TrueSRO/TrueSRO/server/internal/metrics"
+	"github.com/TrueSRO/TrueSRO/server/internal/stall"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/worldmap"
 )
 
 // The world's side of the server metrics (round 858, OURS): the zone label
@@ -131,7 +131,7 @@ func gmMetricVerb(line string) string {
 }
 
 // The server loops' metrics (metrics.Loop): one per ticker, named in
-// opensro_loop_tick_seconds{loop}.
+// truesro_loop_tick_seconds{loop}.
 var (
 	loopMonsterAI   = metrics.NewLoop("monster_ai", MonsterAITick)
 	loopAOI         = metrics.NewLoop("monster_aoi", AOITick)

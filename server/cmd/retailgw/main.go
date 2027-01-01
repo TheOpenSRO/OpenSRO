@@ -37,7 +37,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/retailgw"
+	"github.com/TrueSRO/TrueSRO/server/internal/retailgw"
 )
 
 func main() {

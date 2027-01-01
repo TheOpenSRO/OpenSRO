@@ -90,7 +90,7 @@ impl Pool {
         while threads.len() < n {
             let idx = threads.len();
             let inner = self.inner.clone();
-            match thread::Builder::new().name(format!("opensro-efp-{idx}")).spawn(move || worker(inner, idx)) {
+            match thread::Builder::new().name(format!("truesro-efp-{idx}")).spawn(move || worker(inner, idx)) {
                 Ok(h) => threads.push(h),
                 Err(_) => break,
             }
@@ -234,6 +234,6 @@ mod tests {
         }
         pool.finish();
         assert_eq!(pool.helpers(), 3);
-        assert!(lock(&seen).iter().filter(|n| n.starts_with("opensro-efp-")).count() >= 2, "{:?}", lock(&seen));
+        assert!(lock(&seen).iter().filter(|n| n.starts_with("truesro-efp-")).count() >= 2, "{:?}", lock(&seen));
     }
 }

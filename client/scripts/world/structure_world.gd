@@ -995,7 +995,7 @@ func _skinned_body(model: String) -> Skeleton3D:
 
 ## The model's ambient particle sets (AmbientParticles, as a town gate's).
 func _attach_effects(holder: Node3D) -> void:
-	if OS.get_environment("OPENSRO_QA_AMBIENT") == "off":
+	if OS.get_environment("TRUESRO_QA_AMBIENT") == "off":
 		return
 	var body := holder.get_node_or_null("Model") as Node3D
 	if body == null or not body.has_meta(AmbientParticles.META_ENTRIES):

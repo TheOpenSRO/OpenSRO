@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/worldmap"
+	"github.com/TrueSRO/TrueSRO/server/internal/worldmap"
 )
 
 func clearWarpLanding(id int64) { warpLandings.Delete(id) }

@@ -72,7 +72,7 @@ static func remain_line(format: String, seconds: int) -> String:
 ## 2026-12-15). The archive's UIIT_MSG_LOGOUT_REMAIN_TIME reads "It will take
 ## %d seconds to exist Silkroad-Online." -- a typo, and the game's name, not
 ## the server's. This names the server the player picked, as the window title
-## does (WindowTitle: the server list entry's name, else "OpenSRO").
+## does (WindowTitle: the server list entry's name, else "TrueSRO").
 const EXIT_TEXT := "logout.exit"
 const EXIT_TEXT_ONE := "logout.exit_one"
 

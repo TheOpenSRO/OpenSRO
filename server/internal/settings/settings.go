@@ -8,14 +8,14 @@
 // Update validate a whole new snapshot and swap it in, so a later control API
 // can change any of them while the server runs, without a lock on any game
 // path and without a restart. cmd/server fills it once at startup from its
-// flags and OPENSRO_* variables (deploy/README.md, "Server rules").
+// flags and TRUESRO_* variables (deploy/README.md, "Server rules").
 //
 // Every default is the server's behaviour before round 904, so a server that
 // sets none of them changes nothing -- except the logout countdown, which is
 // new in round 904 and defaults to the original's 5 seconds (READ, s:0x50ef70;
 // session/logout.go).
 //
-// What is the original's and what is OpenSRO's is said field by field. In
+// What is the original's and what is TrueSRO's is said field by field. In
 // short: the rates, the capacity, the per-IP limit, the party creator's level,
 // the logout countdown and the highest plus are the engine's own knobs or
 // constants; the level minimums for global chat, exchange, stalls and party
@@ -32,8 +32,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/bot"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/rates"
+	"github.com/TrueSRO/TrueSRO/server/internal/bot"
+	"github.com/TrueSRO/TrueSRO/server/internal/rates"
 )
 
 // Defaults and bounds. Each default is today's behaviour.
@@ -75,7 +75,7 @@ const (
 
 	// DefaultServerName is the server's name (round 936): the
 	// -retail-shard-name flag's default. MaxServerNameBytes bounds it (OURS).
-	DefaultServerName  = "OpenSRO"
+	DefaultServerName  = "TrueSRO"
 	MaxServerNameBytes = 64
 )
 

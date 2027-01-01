@@ -33,7 +33,7 @@ extends SceneTree
 ## any --resolution (3840x2160 for the 4K figures). The scene carries a camera
 ## and a depth-reading 3D pass, as the world does (add_depth_reader; round
 ## 707: without it Compatibility's black frames never showed here);
-## OPENSRO_BLOOM_NO3D=1 leaves them out. tools/retail_bloom_box_test.sh runs
+## TRUESRO_BLOOM_NO3D=1 leaves them out. tools/retail_bloom_box_test.sh runs
 ## it under Compatibility as a check.
 
 const SAMPLES := 4000
@@ -60,7 +60,7 @@ func _initialize() -> void:
 	_bloom = RetailBloom.new()
 	_bloom.visible = false
 	root.add_child(_bloom)
-	if OS.get_environment("OPENSRO_BLOOM_NO3D") != "1":
+	if OS.get_environment("TRUESRO_BLOOM_NO3D") != "1":
 		add_depth_reader(root)
 
 ## The world as the bloom meets it (round 707): a 3D view with a camera and a

@@ -11,7 +11,7 @@
 # nothing else of this file is run.
 
 # Where oBot is (public, MIT).
-repository = https://github.com/TheOpenSRO/oBot.git
+repository = https://github.com/TrueSRO/oBot.git
 
 # The commit to build: all forty hexadecimal digits, never a branch or a tag.
 commit = 96cabd1594c782240430784f60c3ad36158d9889

@@ -12,7 +12,7 @@
 #      black, the bloom is within the tolerance against the CPU's 512 pipeline, no echo peak.
 #   2. the game itself (World3D at the Jangan spawn, needs the pk2s), started with Bloom off (so
 #      the world's 3D pass makes the back buffer before any screen reader exists, the harder
-#      order), then OPENSRO_QA_VIDEO_STEPS bloom=1 and bloom=0, a frame of each: the bloom's frame
+#      order), then TRUESRO_QA_VIDEO_STEPS bloom=1 and bloom=0, a frame of each: the bloom's frame
 #      must add light over the plain one x 198/255 -- a pass that read a black screen leaves
 #      exactly that (round 707 review: 0.776 of the plain frame, which a "half the picture" test
 #      passed). MEASURED there: +13 grey levels with the anchor, 0 without; the limit is 5 (OURS).
@@ -26,7 +26,7 @@
 #
 # Round 760 (Godot 4.7.2): RetailBloom's 3D anchor is gone -- 4.7.2's GLES3 keeps the back
 # buffer's colour texture (MEASURED round 754: every check passed with the anchor never shown) --
-# and with it the OPENSRO_QA_BLOOM_NO_ANCHOR self-test. The checks stay: they are what would
+# and with it the TRUESRO_QA_BLOOM_NO_ANCHOR self-test. The checks stay: they are what would
 # catch the black frame coming back.
 set -u
 D="${1:?client dir}"; O="${2:-/var/tmp/retail-bloom-test.$$}"
@@ -49,14 +49,14 @@ check $? "1. the measurement ran on Compatibility on the GPU ($(banner "$O/measu
 grep -q "^FRAME gl_compatibility" "$O/measure.log" && [ "$rc" = 0 ] && ! grep -q "^FAIL" "$O/measure.log"
 check $? "1. ... with a depth-reading 3D pass the bloom's frame is a picture, within tolerance, no echo ($(grep -E '^(FRAME|BLOOM)' "$O/measure.log" | sed 's/ vs the 512 pipeline//' | tr '\n' ' ' | cut -c1-220))"
 
-export OPENSRO_PK2_PATH=$P/Data.pk2 OPENSRO_MAP_PK2_PATH=$P/Map.pk2 OPENSRO_MEDIA_PK2_PATH=$P/Media.pk2 \
-  OPENSRO_PARTICLES_PK2_PATH=$P/Particles.pk2 OPENSRO_MAPM_PATH='97\168.m' OPENSRO_QA_AT=1002,1020 \
-  OPENSRO_QA_YAW=0 OPENSRO_QA_PITCH=-15 OPENSRO_QA_DIST=40 OPENSRO_QA_RADIUS=1 OPENSRO_QA_NOUI=1 \
-  OPENSRO_QA_VIDEO=bloom=0 OPENSRO_QA_VIDEO_QUIT=1
+export TRUESRO_PK2_PATH=$P/Data.pk2 TRUESRO_MAP_PK2_PATH=$P/Map.pk2 TRUESRO_MEDIA_PK2_PATH=$P/Media.pk2 \
+  TRUESRO_PARTICLES_PK2_PATH=$P/Particles.pk2 TRUESRO_MAPM_PATH='97\168.m' TRUESRO_QA_AT=1002,1020 \
+  TRUESRO_QA_YAW=0 TRUESRO_QA_PITCH=-15 TRUESRO_QA_DIST=40 TRUESRO_QA_RADIUS=1 TRUESRO_QA_NOUI=1 \
+  TRUESRO_QA_VIDEO=bloom=0 TRUESRO_QA_VIDEO_QUIT=1
 mean() { convert "$1" -alpha off -colorspace gray -format '%[fx:255*mean]' info: 2>/dev/null; }
 world() { # name steps
   mkdir -p "$O/$1"; rm -f "$O/$1"/step_*.png
-  OPENSRO_QA_VIDEO_STEPS="$2" OPENSRO_QA_VIDEO_SHOT_DIR="$O/$1" gl 1280x720 "$O/$1/world.log" res://scenes/World3D.tscn
+  TRUESRO_QA_VIDEO_STEPS="$2" TRUESRO_QA_VIDEO_SHOT_DIR="$O/$1" gl 1280x720 "$O/$1/world.log" res://scenes/World3D.tscn
   banner "$O/$1/world.log" | grep -q " - Compatibility - "
   check $? "$3. the world ran on Compatibility ($(banner "$O/$1/world.log" | cut -c1-70))"
 }

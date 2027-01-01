@@ -146,7 +146,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a846cbc04412cf509efcd8f3694b114fc700a035fb5a37f21517f9fb019f1ebc"
 
 [[package]]
-name = "opensro_native"
+name = "truesro_native"
 version = "0.1.0"
 dependencies = [
  "crc32fast",

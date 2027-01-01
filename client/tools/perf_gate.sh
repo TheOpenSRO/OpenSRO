@@ -18,7 +18,7 @@
 #            `--print-fps`'s per-second samples after the first 5 (start-up;
 #            round 693), at least 10 (1280x720, vsync off);
 #   entry    the world entry a player waits through: `region grid loaded in
-#            N ms` (the real loading drain, OPENSRO_QA_FORCE_LOADING=1);
+#            N ms` (the real loading drain, TRUESRO_QA_FORCE_LOADING=1);
 #   freeze   the longest main-thread frame: the largest `longest work frame
 #            W ms` of the run's LoadTimings summaries (round 561);
 #   hitches  frames over 100 ms: the summaries' `H over 100 ms`, summed.
@@ -26,13 +26,13 @@
 # animated objects in view), cross (a walk west from 97/168 into 97/167, so a
 # region streams in during play -- where a freeze is felt), hotan, ferry (the
 # Donwhang-region ferry landing 90/143, reeds and river in view; round 648),
-# mobs (the Jangan spawn with OPENSRO_QA_MOBS=500: a 500-monster list of 24
+# mobs (the Jangan spawn with TRUESRO_QA_MOBS=500: a 500-monster list of 24
 # real species over the 5 x 5-region window, delivered during the loading
 # drain as a server's list would be -- the density the server will send;
 # round 655. A base without the hook draws no monsters there: gate it against
 # a base that has the hook), crowd (the Jangan spawn with 2,500 monsters of 17
-# real species packed within 1,920 of the player -- OPENSRO_QA_MOBS=2500 and
-# OPENSRO_QA_MOBS_SPREAD=1920 -- the density round 660's swapped spots put in
+# real species packed within 1,920 of the player -- TRUESRO_QA_MOBS=2500 and
+# TRUESRO_QA_MOBS_SPREAD=1920 -- the density round 660's swapped spots put in
 # view: 1,378 bodies at the Europe starter field, 2,412 at the densest window;
 # round 664. A base without the SPREAD hook spreads them over the whole load
 # window instead: gate it against a base that has the hook), alex (round 786:
@@ -61,11 +61,11 @@
 #
 # Settings for both sides (round 702 review): `--env "VAR=value ..."` adds
 # variables to every run, `--base-env` to the base side's only -- e.g. both
-# sides on the same Video rows (OPENSRO_QA_VIDEO_STEPS), or `--base HEAD
+# sides on the same Video rows (TRUESRO_QA_VIDEO_STEPS), or `--base HEAD
 # --base-env ...` for one build in two settings without the native library
 # --ab-env needs. A run with --env or --base-env is never cached.
 #
-# One build, two settings (round 667): `--ab-env "OPENSRO_NATIVE=0"` runs the
+# One build, two settings (round 667): `--ab-env "TRUESRO_NATIVE=0"` runs the
 # BASE side on the head's own copy with those variables added, so the gate
 # compares one build both ways -- the native readers against the GDScript ones
 # (client/tools/README.md, "Native readers A/B"). No base revision is shipped
@@ -74,7 +74,7 @@
 # `--cold` (round 667) evicts the game archives from the page cache before
 # every run, so their reads come off the disk: the storage-bound case. The
 # box's container cannot write /proc/sys/vm/drop_caches (read-only there), so
-# each *.pk2, *.pk3 and *.zip under PK2_DIR (and under OPENSRO_PACK_DIR when a
+# each *.pk2, *.pk3 and *.zip under PK2_DIR (and under TRUESRO_PACK_DIR when a
 # run's --env sets it; round 789) is dropped with posix_fadvise(POSIX_FADV_DONTNEED),
 # which any process that can open a file may do, and `fincore` confirms how
 # much stayed resident (written to <log>.cold). Godot, the project and the
@@ -166,8 +166,8 @@ fi
 if [ -n "$ab_env" ]; then
   [ -z "$base" ] || { echo "--ab-env compares the head with itself: give no --base" >&2; exit 2; }
   [ -z "$head" ] || { echo "--ab-env needs the working tree's built library: --head REV carries none, so both sides would read in GDScript" >&2; exit 2; }
-  if [ ! -f client/native_bin/libopensro_native.so ] && [ "${PERF_SELFTEST_DROP_LIB:-0}" != 1 ]; then
-    echo "--ab-env: no client/native_bin/libopensro_native.so -- run native/build.sh first, or both sides read in GDScript" >&2; exit 2
+  if [ ! -f client/native_bin/libtruesro_native.so ] && [ "${PERF_SELFTEST_DROP_LIB:-0}" != 1 ]; then
+    echo "--ab-env: no client/native_bin/libtruesro_native.so -- run native/build.sh first, or both sides read in GDScript" >&2; exit 2
   fi
   base="HEAD"
 fi
@@ -200,11 +200,11 @@ view() {
     cross)  echo '97\168.m|120,1020|270|270' ;; # walk west into 97/167 (client/tools/README.md, "Load benchmark" (b))
     hotan)  echo '92\135.m|960,960|0|' ;;     # Hotan, the zone landing
     ferry)  echo '90\143.m|464,879|270||12000' ;;   # Donwhang-region ferry GATE_NPC_WC_FERRY4, looking at the dock over the reeds (round 648); 12000 frames: at 2.6 ms a frame 3000 gave 8 samples, under the minimum of 10 (the figure averages the last 30)
-    mobs)   echo '97\168.m|1002,1020|0||3000|OPENSRO_QA_MOBS=500' ;;   # the spawn with 500 monsters (round 655)
-    crowd)  echo '97\168.m|1002,1020|0||3000|OPENSRO_QA_MOBS=2500 OPENSRO_QA_MOBS_SPREAD=1920' ;;   # 2,500 monsters within 1,920 (round 664)
+    mobs)   echo '97\168.m|1002,1020|0||3000|TRUESRO_QA_MOBS=500' ;;   # the spawn with 500 monsters (round 655)
+    crowd)  echo '97\168.m|1002,1020|0||3000|TRUESRO_QA_MOBS=2500 TRUESRO_QA_MOBS_SPREAD=1920' ;;   # 2,500 monsters within 1,920 (round 664)
     alex)   echo '91\49.m|105,330|180|' ;;   # Alexandria's library square, facing the fountain alex_library_01 76 units off: its five ambient sprays and its MULTITEX spouts in view (round 786)
     togui)  echo '126\228.m|1063,1125|0|' ;;   # round 869: the Forgotten World's Togui start (region 0x7EE4, an instance region)
-    flame)  echo '97\168.m|1002,1020|0||3000|OPENSRO_QA_ZONE=dungeon/32786@10897,-6110' ;;   # round 869: the Forgotten World's Flame start (dungeon 0x8012), reached by the QA zone change after Jangan
+    flame)  echo '97\168.m|1002,1020|0||3000|TRUESRO_QA_ZONE=dungeon/32786@10897,-6110' ;;   # round 869: the Forgotten World's Flame start (dungeon 0x8012), reached by the QA zone change after Jangan
     *) echo "unknown site $1" >&2; exit 2 ;;
   esac
 }
@@ -264,14 +264,14 @@ ship "$box_head" "$head"
 ssh "$RENDER_HOST" "cat > '$work/run1.sh'" <<EOF
 #!/bin/bash
 # run1.sh <client dir> <log> <mapm> <x,z> <yaw> [walk heading] [frames] [VAR=value] [cold: 1] [renderer] [base|head: which binary]
-export OPENSRO_PK2_PATH=$PK2_DIR/Data.pk2 OPENSRO_MAP_PK2_PATH=$PK2_DIR/Map.pk2 OPENSRO_MEDIA_PK2_PATH=$PK2_DIR/Media.pk2
-export OPENSRO_PARTICLES_PK2_PATH=$PK2_DIR/Particles.pk2 OPENSRO_MUSIC_PK2_PATH=$PK2_DIR/Music.pk2
-export OPENSRO_MAPM_PATH="\$3" OPENSRO_QA_AT="\$4" OPENSRO_QA_YAW="\$5" OPENSRO_QA_FORCE_LOADING=1
+export TRUESRO_PK2_PATH=$PK2_DIR/Data.pk2 TRUESRO_MAP_PK2_PATH=$PK2_DIR/Map.pk2 TRUESRO_MEDIA_PK2_PATH=$PK2_DIR/Media.pk2
+export TRUESRO_PARTICLES_PK2_PATH=$PK2_DIR/Particles.pk2 TRUESRO_MUSIC_PK2_PATH=$PK2_DIR/Music.pk2
+export TRUESRO_MAPM_PATH="\$3" TRUESRO_QA_AT="\$4" TRUESRO_QA_YAW="\$5" TRUESRO_QA_FORCE_LOADING=1
 # Round 708: NPCs come only from a server's spawns; the gate runs offline, so
-# the head places the archive's own (OPENSRO_QA_LOCAL_NPCS, QA only) -- the
+# the head places the archive's own (TRUESRO_QA_LOCAL_NPCS, QA only) -- the
 # same NPCs a base before round 708 placed by itself, so the views compare.
-export OPENSRO_QA_LOCAL_NPCS=1
-[ -n "\${6:-}" ] && export OPENSRO_QA_WALK="\$6"
+export TRUESRO_QA_LOCAL_NPCS=1
+[ -n "\${6:-}" ] && export TRUESRO_QA_WALK="\$6"
 read -r -a kvs <<< "\${8:-}"; for kv in "\${kvs[@]}"; do export "\$kv"; done  # split on spaces, no globbing
 # Another lane's Godot, rendered or headless (both load the CPU, the shared
 # resource): a Godot process whose --path is not this run's client dir.
@@ -279,10 +279,10 @@ DIR="\$1"   # captured here: inside others() \$1 is the function's own (empty) a
 others() { pgrep -af "^/opt/godot-bin/Godot_v4" | grep -v -- "--path \$DIR " | wc -l; }
 for i in \$(seq 1 120); do [ "\$(others)" = 0 ] && break; sleep 5; done
 if [ "\${9:-0}" = 1 ]; then  # --cold, after the wait so no other run re-reads them: the archives off the page cache (see the header)
-  # Round 789: the .pk3/.zip archives and packs too, and those in OPENSRO_PACK_DIR when a run sets it.
+  # Round 789: the .pk3/.zip archives and packs too, and those in TRUESRO_PACK_DIR when a run sets it.
   shopt -s nullglob nocaseglob
   arcs=($PK2_DIR/*.pk2 $PK2_DIR/*.pk3 $PK2_DIR/*.zip)
-  [ -n "\${OPENSRO_PACK_DIR:-}" ] && arcs+=("\$OPENSRO_PACK_DIR"/*.pk2 "\$OPENSRO_PACK_DIR"/*.pk3 "\$OPENSRO_PACK_DIR"/*.zip)
+  [ -n "\${TRUESRO_PACK_DIR:-}" ] && arcs+=("\$TRUESRO_PACK_DIR"/*.pk2 "\$TRUESRO_PACK_DIR"/*.pk3 "\$TRUESRO_PACK_DIR"/*.zip)
   shopt -u nullglob nocaseglob
   python3 -c 'import os,sys
 for p in sys.argv[1:]:
@@ -373,7 +373,7 @@ one1() {
     [ -n "$ab_env" ] && [ "$b" = head ] && want="ON"
     # Round 789: an --ab-env that is not the native A/B (e.g. the archives .pk2 against .pk3)
     # keeps the library on both sides.
-    [ -n "$ab_env" ] && [ "$b" = base ] && [[ " $ab_env " != *" OPENSRO_NATIVE=0 "* ]] && want="ON"
+    [ -n "$ab_env" ] && [ "$b" = base ] && [[ " $ab_env " != *" TRUESRO_NATIVE=0 "* ]] && want="ON"
     if { [ "$want" = ON ] && [ "$native" != ON ]; } || { [ "$want" != ON ] && [ "$native" = ON ]; }; then
       echo "  $s $b run $tag: FAIL native readers $native, this side must be $want -- the comparison would not be what it says (see $RENDER_HOST:$work/${s}_${b}_$tag.log)" >&2; exit 1
     fi

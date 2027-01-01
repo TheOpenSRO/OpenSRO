@@ -5,10 +5,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
-// Round 854: OpChangeZone (0x0026, OpenSRO's own message) is a GM's tool.
+// Round 854: OpChangeZone (0x0026, TrueSRO's own message) is a GM's tool.
 // Before, any living player could warp to any zone with it -- the developer
 // panel's zone box and town buttons, open in every build since round 849, or
 // a crafted packet. The original has no message by which a client chooses its

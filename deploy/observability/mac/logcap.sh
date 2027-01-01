@@ -1,14 +1,14 @@
 #!/bin/bash
-# Caps the logs on OpenSRO's prod host that nothing else rotates (round 859).
+# Caps the logs on TrueSRO's prod host that nothing else rotates (round 859).
 # Run hourly by the launch agent com.opensro.logcap (com.opensro.logcap.plist).
 #
-# - The game server rotates its own logs/opensro.log (-log-file, round 858).
+# - The game server rotates its own logs/truesro.log (-log-file, round 858).
 # - launchd holds logs/server.log (the server's stdout/stderr: crash traces only)
 #   and observability/alloy.log open in APPEND mode, so a copy then truncate is
 #   safe: the writer keeps writing at the new end. A file over MAX_MB is
 #   gzipped to <file>.1.gz (older copies shift up, KEEP kept) and emptied.
 # - Compressed copies older than PRUNE_DAYS are deleted, including the server's
-#   own opensro.log.N.gz beyond its count and the one-off server.log.pre-*.gz.
+#   own truesro.log.N.gz beyond its count and the one-off server.log.pre-*.gz.
 set -u
 MAX_MB=${MAX_MB:-50}
 KEEP=${KEEP:-5}

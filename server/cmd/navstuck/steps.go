@@ -9,7 +9,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/navmesh"
+	"github.com/TrueSRO/TrueSRO/server/internal/navmesh"
 )
 
 // runSteps walks every line of a -replay file with the record walk

@@ -8,24 +8,24 @@ import (
 	"sort"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/berserk"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/buff"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/cos"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/durability"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/grounditem"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/jobs"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/mana"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/party"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/quest"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/skill"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/berserk"
+	"github.com/TrueSRO/TrueSRO/server/internal/buff"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/cos"
+	"github.com/TrueSRO/TrueSRO/server/internal/durability"
+	"github.com/TrueSRO/TrueSRO/server/internal/equipment"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/grounditem"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/jobs"
+	"github.com/TrueSRO/TrueSRO/server/internal/mana"
+	"github.com/TrueSRO/TrueSRO/server/internal/party"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/quest"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/skill"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // Skill opcodes, our own protocol. All three require a prior OpLogin;
@@ -116,7 +116,7 @@ const (
 // The engine's sum (FUN_0059e7c0, called at each total compare) skips a mastery
 // entry whose status byte, `*(entry+0x10)+0xc`, is 3 -- the same state
 // FUN_0059d6f0, Mastery_LevelUp's first check, treats as "no such mastery"
-// (0x3801). OpenSRO stores no such state, so the caller's total counts every
+// (0x3801). TrueSRO stores no such state, so the caller's total counts every
 // stored mastery; nothing it holds would be excluded.
 func masteryTotalRefusal(country, total, requested, charLevel int) uint16 {
 	sum := total + requested
@@ -139,7 +139,7 @@ func masteryTotalRefusal(country, total, requested, charLevel int) uint16 {
 
 // characterCountry is the Country byte (ref object +0x88, common column 14) of
 // a character: its body's race (character.RaceOf its Gender, which round 682
-// derives from RefObjID). Until round 682 every OpenSRO character was China
+// derives from RefObjID). Until round 682 every TrueSRO character was China
 // and this returned China outright; Europe is creatable now (the user's
 // decision, 2026-10-02), so the mastery total cap and the potion reuse delay
 // read the real race here.
@@ -427,7 +427,7 @@ func LearnSkillHandler(chars character.Store, skills skill.Store, skillRef Skill
 			}
 		}
 		// FUN_0059e450 tests the race byte after the masteries (and the Str/Int
-		// requirements, which OpenSRO does not model) and before the chain.
+		// requirements, which TrueSRO does not model) and before the chain.
 		if !skill.LearnRaceAllows(ref.ReqLearnRace, country) {
 			return fail("not your race's skill")
 		}
@@ -772,7 +772,7 @@ func useSkillHandler(
 		var skillRange int
 		// noCombat: the engine resolves no blow at all for this skill, and
 		// zeroDmg: it resolves one whose damage is zero. The first is a strict
-		// subset of the second and OpenSRO treats them the same way today; see
+		// subset of the second and TrueSRO treats them the same way today; see
 		// refdata.Skill.NoCombatParam and refdata.Skill.ZeroDamage.
 		var noCombat, zeroDmg bool
 		// The row itself, kept for the keep-up hand-off below (its
@@ -953,13 +953,13 @@ func useSkillHandler(
 		// whose first step takes both costs through vtable slot 0x308
 		// (docs/protocol/skill_params.md, "EngageSkill, step by step"). The
 		// function that consumes 0x7070 and dispatches them was not traced.
-		// OpenSRO cannot walk the player, so it refuses instead -- and until
+		// TrueSRO cannot walk the player, so it refuses instead -- and until
 		// round 534 it refused only AFTER paying the HP and MP and recording
 		// the use, so a cast refused as too far away cost its MP and its
 		// cooldown, and the client's retry after the walk was refused on
 		// cooldown or paid twice.
 		//
-		// What the engine DOES test before the reach, OpenSRO tests first
+		// What the engine DOES test before the reach, TrueSRO tests first
 		// too: the cooldown (above) and whether the caster can pay. Both
 		// gates the tick runs before the reach test -- mask 0x17 in phase 0
 		// (0x4ae6af) and 0x91 in phase 1 (0x4aea11, called at 0x4aea18) --
@@ -1313,7 +1313,7 @@ func useSkillHandler(
 		gen := nextChain(characterID)
 
 		// NO DAMAGE, and this is the engine's own answer rather than a choice.
-		// Combat_ResolveDamage (0x0058e5f0) reaches it two ways, and OpenSRO
+		// Combat_ResolveDamage (0x0058e5f0) reaches it two ways, and TrueSRO
 		// treats them alike because it models neither of the differences yet:
 		//
 		//   - It RETURNS before resolving anything when the skill carries none
@@ -2248,7 +2248,7 @@ func equippedTypes(ctx context.Context, characterID int64, eq equipment.Store, i
 		// 277 (+0x454, an avatar-item predicate, RE_COMPLETION.md's
 		// CanBeEquipedAt note) or 284 (+0x470, unnamed) (495982-4959bd).
 		// IsBroken does not test those. Two of them cannot arise here:
-		// OpenSRO has no avatar slots (equipment.SlotFor gives TypeID3 13/14
+		// TrueSRO has no avatar slots (equipment.SlotFor gives TypeID3 13/14
 		// none), and inventory.FreshInstance makes an item with no durability
 		// range Untracked (-1), never 0. The third, vslot 284, is unread, so
 		// an item answering it at durability 0 would be read as broken here
@@ -2294,7 +2294,7 @@ func equippedTypes(ctx context.Context, characterID int64, eq equipment.Store, i
 // and "we match a read" are different claims, and only the second is worth
 // anything later.
 //
-// The thirteen refusals OpenSRO does not implement are listed on that page
+// The thirteen refusals TrueSRO does not implement are listed on that page
 // with the shape of each test: stealth and musical range, trap placement, buff
 // duplication and overlap, ammunition, line of sight, and a level requirement
 // read off the TARGET's ref object rather than the skill's.

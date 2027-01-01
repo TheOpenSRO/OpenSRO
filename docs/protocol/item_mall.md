@@ -292,7 +292,7 @@ background 214 `mall_charac_textbox.ddj` (3,0,220,88).
   (`0x87e00e` / `0x87e31a`).
 - `UIIT_STT_SILKMALL_DONOT_USE_TELEPORT` ("Portal cannot be used during Item Mall trading") is
   not in the exe (ASCII or UTF-16); no setter traced (OPEN).
-- OpenSRO today binds F10 to OURS "hide UI" (`client/scripts/ui/keymap.gd`); retail F10 is the
+- TrueSRO today binds F10 to OURS "hide UI" (`client/scripts/ui/keymap.gd`); retail F10 is the
   path above.
 
 ## 2. The category tree, the main page and the scroll
@@ -534,7 +534,7 @@ The message is in section 6.
      `InstallEquipVisual(slot, src[+0x38 + 12·slot].id, plus byte, 0)`. Mode 1 does the same from
      `+0x16c` / `+0xa4` (its caller is OPEN). Then the scale byte (`0xa5b960(src+0x30)`) and a
      rebuild (vslot `0x20`). The plus is copied, so the glow shows.
-     OpenSRO (round 843): `MallModels.build_body` takes the worn items as the Equipment window
+     TrueSRO (round 843): `MallModels.build_body` takes the worn items as the Equipment window
      draws them -- a model switcher's choice as its row (`World3D._display_equipped`), with the
      item's own glow and seal where that row has none (`item_switchers.md` §3a). Until then it
      read the items' own ids and showed the item's original model.
@@ -832,7 +832,7 @@ From / Date; "Inventory Remaining 60"; a page control; Take All / Take) is **not
   "You have recieved item [%s] into your chest." and `VPLUS_MSG_CHEST_INVENTORY_FULL_ERROR`. The
   DLL (`vsroplus_lib.dll`, 13 MB) is packed: no readable strings.
 
-So the chest, its minimap-side icon and its take flow are the vPlus add-on's. If OpenSRO builds
+So the chest, its minimap-side icon and its take flow are the vPlus add-on's. If TrueSRO builds
 one, it is **OURS** (per the private-server rule: offer it as our own part). Which mall goods the
 retail flow delivers to the inventory and what happens when it is full are section 6's and
 `item_mall_wire.md`'s.

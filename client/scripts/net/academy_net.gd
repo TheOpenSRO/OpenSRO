@@ -10,8 +10,8 @@ class_name AcademyNet
 ##
 ## Conventions (academy.md section 1):
 ## - a string is a u16 length and that many bytes, no NUL (c:0x4f7a70; the
-##   client's writer c:0x53d8c0). OURS: OpenSRO's wire carries UTF-8, as every
-##   other OpenSRO string does; an ASCII name is the same bytes either way;
+##   client's writer c:0x53d8c0). OURS: TrueSRO's wire carries UTF-8, as every
+##   other TrueSRO string does; an ASCII name is the same bytes either way;
 ## - a date is 16 bytes, i16 year, u16 month, day, hour, minute, second, u32
 ##   fraction (TIMESTAMP_STRUCT); the client stores it and never shows it;
 ## - every reply is u8 1 (success, a body may follow) or u8 2 + u16 code

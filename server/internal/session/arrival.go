@@ -13,7 +13,7 @@ package session
 //     6.0 s, `.rdata 0xb45b78`; the fortress world 0x600c50: 11.0 s,
 //     0xb45bb8) through CGObjChar::SetBodyMode (0x4a9fc0), which broadcasts
 //     0x30BF kind 4 value 2.
-//   - OURS: the mechanism. OpenSRO's arrival is its own message
+//   - OURS: the mechanism. TrueSRO's arrival is its own message
 //     (OpChangeZoneResult / OpEnterWorldResult) rather than 0x34B5 and the
 //     character data, so the hold is the hub's (world.Entity.Held): the
 //     character is filed out of every message block until its client sends
@@ -31,14 +31,14 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gameworld"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/gameworld"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // OpReadyToPlay is the client's loading-done report, retail's 0x3012
 // (SR_READY_TO_PLAY: the server's handler Game__EnterWorld -> CGame::
-// EnterWorld 0x417240, READ). No payload. OpenSRO's client sends it when its
+// EnterWorld 0x417240, READ). No payload. TrueSRO's client sends it when its
 // loading screen's work is done (World3D._report_ready_to_play).
 const OpReadyToPlay uint16 = 0x3012
 
@@ -58,7 +58,7 @@ func SetArrivalGuard(on bool) { arrivalGuardOn.Store(on) }
 // 0x414140) adds the elapsed time to every entry waiting for its 0x3012
 // (state 2) and deletes one past 300.0 s (`.rdata 0xb45c40`, the test at
 // 0x4370e0), logging "StalePlayer clear!" -- the character is never put into
-// the world (READ). OpenSRO does the same: the session is closed
+// the world (READ). TrueSRO does the same: the session is closed
 // (staleArrival), and the disconnect takes the character out. A variable so
 // a test can shorten it.
 var arrivalHoldTimeout = 300 * time.Second

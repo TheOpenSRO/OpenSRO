@@ -12,7 +12,7 @@ extends SceneTree
 ##   - The image-code window (READ CIFConfirmbox): a picture shows it with
 ##     the edit cleared; Enter submits once until the next picture, the button
 ##     submits the text as typed; it hides on 0xA323.
-##   - The title's 0xA102 handling on OpenSRO's connection: the box text for a
+##   - The title's 0xA102 handling on TrueSRO's connection: the box text for a
 ##     refusal, the input given back.
 ##
 ## NEGATIVE: before round 788 Login.connect_allowed, NetOffBox and
@@ -61,7 +61,7 @@ func _message_line() -> void:
 	_check(login.status_label.text == "second", "still there at 14.9 s")
 	login._process(0.2)
 	_check(login.status_label.text == "", "cleared after 15 s")
-	# The 0xA102 on OpenSRO's connection: a refusal's text, input given back.
+	# The 0xA102 on TrueSRO's connection: a refusal's text, input given back.
 	login._busy = true
 	var a := LoginAckNet.Ack.new()
 	a.code = LoginAckNet.ERR_PASSWORD

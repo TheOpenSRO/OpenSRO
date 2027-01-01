@@ -74,7 +74,7 @@ func _init() -> void:
 
 	# Round 727: the lines come from the NPC's interaction-id set, which the
 	# server sends (0xB045); services_from_ids walks it in FUN_00700440's
-	# order. Each set below is the one OpenSRO's server builds for that
+	# order. Each set below is the one TrueSRO's server builds for that
 	# codename (npcspawn.Interactions, CGObjNPCNPC::Create's rules). The
 	# codename derivation (services_for) is gone.
 	var reader_script := load("res://scripts/npc/npc_service_reader.gd") as Script
@@ -284,7 +284,7 @@ func _init() -> void:
 	for code in want_repair:
 		var yes: bool = has_offers_repair and bool(reader_script.call("offers_repair", code))
 		_check(yes, "%s shows the store's repair buttons (interaction 4)" % code)
-	# NEGATIVE: every other store hides them. Before this round OpenSRO showed
+	# NEGATIVE: every other store hides them. Before this round TrueSRO showed
 	# both buttons at every store. None of these carries id 4: a warehouse
 	# keeper (ids 1 and 3), a potion seller, an accessory merchant, a guild NPC
 	# (0x0f, 1) and a guild agent (no id by codename, round 520). An

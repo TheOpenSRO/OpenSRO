@@ -64,14 +64,20 @@ static func is_newer_version(current_tag: String, latest_tag: String) -> bool:
 ## this project doesn't build for, so a caller can report
 ## "no update available for your platform" honestly instead of guessing a
 ## filename that doesn't exist. The macOS zip is Apple silicon only.
-static func asset_name_for_os(os_name: String) -> String:
+##
+## Round 1320: an install from before the rename still runs as OpenSRO.exe
+## (.x86_64, or the program inside its .app). An update replaces files by
+## name and starts the same program again, so such an install takes the zip
+## whose program has that name: the same build, release.yml.
+static func asset_name_for_os(os_name: String, exe_path: String = "") -> String:
+	var name := "opensro" if exe_path.get_file().get_basename().to_lower() == "opensro" else "truesro"
 	match os_name:
 		"Windows":
-			return "opensro-windows.zip"
+			return name + "-windows.zip"
 		"Linux":
-			return "opensro-linux.zip"
+			return name + "-linux.zip"
 		"macOS":
-			return "opensro-macos.zip"
+			return name + "-macos.zip"
 		_:
 			return ""
 

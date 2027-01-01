@@ -21,7 +21,7 @@ func TestGatewayListsTheLiveName936(t *testing.T) {
 		t.Fatalf("after the change %+v", l)
 	}
 	name.Store("")
-	if _, l := h.gatewayReady(); l.Shards[0].Name != "OpenSRO" {
+	if _, l := h.gatewayReady(); l.Shards[0].Name != "TrueSRO" {
 		t.Fatalf("empty %+v", l)
 	}
 }

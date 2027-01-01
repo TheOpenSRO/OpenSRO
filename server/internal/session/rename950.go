@@ -25,7 +25,7 @@ package session
 //     id; the CreaterName of items in the character's COS bags that carry the
 //     old name. It leaves `_BlockedWhisperers`, the logs and every other copy.
 //
-// So OpenSRO never renames a character in the world either. A character in
+// So TrueSRO never renames a character in the world either. A character in
 // the world, or an account at character select, on this process has its
 // connection closed first, as a GM's kick closes it (the client shows its
 // own "disconnected" box); the disconnect hooks then run as for any
@@ -42,7 +42,7 @@ package session
 // academy_members.char_name. A failure in any undoes all of it. Kept as
 // they are (history, or keyed by something else): blocked_whisperers
 // (READ: the procedure leaves them; the old name is retired, so no one else
-// can ever be blocked by it), the items' creator strings (OpenSRO's creator
+// can ever be blocked by it), the items' creator strings (TrueSRO's creator
 // is a specialty good's buyer's job alias, inventory.Instance.Creator, which
 // a rename does not change -- the procedure's CreaterName update is not
 // taken, OURS), device_bans.character, account_punishments.executor,
@@ -56,15 +56,15 @@ import (
 	"sync"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/academy"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/control"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/events"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/friend"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/guild"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/academy"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/control"
+	"github.com/TrueSRO/TrueSRO/server/internal/events"
+	"github.com/TrueSRO/TrueSRO/server/internal/friend"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/guild"
+	"github.com/TrueSRO/TrueSRO/server/internal/txn"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // KickedRename is a kicked event's code for a connection a rename closed.

@@ -3,8 +3,8 @@ package mall
 import (
 	"encoding/binary"
 	"errors"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/wiretext"
+	"github.com/TrueSRO/TrueSRO/server/internal/settings"
+	"github.com/TrueSRO/TrueSRO/server/internal/wiretext"
 )
 
 // The buy on the retail wire (item_mall_wire.md §1, §3; READ):
@@ -22,7 +22,7 @@ import (
 // rent table is empty in the data (item_mall_data.md §1.11, MEASURED), so
 // every block here is the u32 0.
 //
-// OURS: n = 0 says the purchase went to OpenSRO's item chest (chest.go), the
+// OURS: n = 0 says the purchase went to TrueSRO's item chest (chest.go), the
 // bag having had too few empty slots; retail refuses 0x1807 there.
 
 // OpItemMove's type for the mall buy.
@@ -232,7 +232,7 @@ func stackOf(sc Scrap, qty int) int {
 // Check runs the buy's checks in the server's order (wire §3.2 with the
 // review's corrections) and answers the plan, or the refusal's code. The
 // StorageOperation guards (INTERACTMODE) are the caller's, as is the bag's
-// room: retail refuses 0x1807 when it is short, OpenSRO sends the purchase to
+// room: retail refuses 0x1807 when it is short, TrueSRO sends the purchase to
 // the chest instead (OURS).
 func Check(cat *Catalogue, r BuyRequest, w Wallet) (Plan, uint16) {
 	// 2. The silk shop: the group, then the shop at its index (s:0x526610).
@@ -296,7 +296,7 @@ func Check(cat *Catalogue, r BuyRequest, w Wallet) (Plan, uint16) {
 
 // oneStackRule is s:0x617b27..0x617cf6 for a one-row stackable (W5). Part (a)
 // runs only with the server flag CMainProcess+0x42404 (the trade limit), which
-// OpenSRO does not have. Part (b), Data 0: a non-bionic 3/3 must fit MaxStack
+// TrueSRO does not have. Part (b), Data 0: a non-bionic 3/3 must fit MaxStack
 // (s:0x728130); a TypeID2-1 item has its own test (s:0x7283a0, not read here:
 // INFERRED the same MaxStack test, and no such item stacks in the data); any
 // other item refuses (its quantity must be 0). Every failure is 2.
@@ -351,7 +351,7 @@ func checkCurrency(pk *Package, r BuyRequest, qty int, w Wallet) (Payment, uint1
 	var pay Payment
 	// Gold: INFERRED Cost x qty. The engine prices bit 1 through the shop
 	// (vslot 0xc), adds the fortress tax and floors it at 1 (s:0x617000);
-	// OpenSRO has no fortress tax.
+	// TrueSRO has no fortress tax.
 	if pk.Mask&DeviceGold != 0 {
 		pay.Gold = max(price(pk, DeviceGold, qty), 1)
 		if w.Gold < pay.Gold {
@@ -363,7 +363,7 @@ func checkCurrency(pk *Package, r BuyRequest, qty int, w Wallet) (Payment, uint1
 	if pk.Mask&DeviceTokens != 0 {
 		return Payment{}, CodeFail
 	}
-	// Honour (the academy's points): OURS, OpenSRO keeps none, so any honour
+	// Honour (the academy's points): OURS, TrueSRO keeps none, so any honour
 	// price above 0 is short.
 	if pk.Mask&DeviceHonor != 0 && price(pk, DeviceHonor, qty) > 0 {
 		return Payment{}, CodeHonor

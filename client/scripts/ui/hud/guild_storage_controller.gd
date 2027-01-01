@@ -393,7 +393,7 @@ func _on_moved(r: Dictionary) -> void:
 		_net().list_inventory(who)
 		_net().character_stats(who)
 
-## QA (OPENSRO_QA_GUILD_STORAGE): the kept list as one line.
+## QA (TRUESRO_QA_GUILD_STORAGE): the kept list as one line.
 func describe() -> String:
 	var parts := PackedStringArray()
 	var keys := state().slots.keys()

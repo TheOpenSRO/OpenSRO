@@ -1,5 +1,14 @@
 # Release notes
 
+## v0.1.909 (2026-12-31)
+
+Updates now come from opensro.org
+
+- The game now looks for new versions on opensro.org instead of GitHub. If the project's name or address changes later, your game still finds its updates.
+- For you nothing changes: the game still asks before it updates, and still checks every download.
+- For server owners: a server that updates itself with `deploy/update.sh` now asks opensro.org for the source as well. Forks and checkouts with a deploy key keep their own address.
+- Only the game and the update script changed. Your server doesn't need an update for this.
+
 ## v0.1.908 (2026-12-31)
 
 Quests in the Job Temple
@@ -172,12 +181,4 @@ The gifts for new players can be changed while the server runs
 
 - Server owners can now switch the gifts for new players on or off and change the silk, gold and items without a restart. OpenFilter v0.3.5 has them on its Game server page.
 - The start options from v0.1.889 still work. They now set what the server begins with.
-- Only the server changed. Your v0.1.888 game works with it as it is.
-
-## v0.1.889 (2026-12-29)
-
-A welcome gift for new players, as an option for server owners
-
-- Server owners can now give every newly registered account some silk, and every new character gold and items in its bag.
-- All of it is off by default. The new options are -new-account-silk, -new-character-gold and -new-character-items.
 - Only the server changed. Your v0.1.888 game works with it as it is.

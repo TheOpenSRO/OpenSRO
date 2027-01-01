@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/metrics/opcodescan"
+	"github.com/TrueSRO/TrueSRO/server/internal/metrics/opcodescan"
 )
 
 func main() {

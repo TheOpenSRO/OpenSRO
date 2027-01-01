@@ -1,7 +1,7 @@
 extends SceneTree
 
 ## UserDataMigration (round 704): a player's user:// files are copied once
-## from the old SRRevamp folder into the OpenSRO one.
+## from the old SRRevamp folder into the TrueSRO one.
 ##
 ## `godot4 --headless --path client --script res://scripts/setting/user_data_migration_test.gd`
 
@@ -45,14 +45,16 @@ func _remove_tree(dir: String) -> void:
 	DirAccess.remove_absolute(dir)
 
 func _names() -> void:
-	_check(ProjectSettings.get_setting("application/config/name") == "OpenSRO", "config/name is OpenSRO")
+	_check(ProjectSettings.get_setting("application/config/name") == "TrueSRO", "config/name is TrueSRO")
 	_check(not bool(ProjectSettings.get_setting("application/config/use_custom_user_dir", false)),
 		"no custom user folder: the folder is keyed by config/name")
-	_check(OS.get_user_data_dir().get_file() == "OpenSRO", "this run's user folder is .../OpenSRO (%s)" % OS.get_user_data_dir())
-	_check(UserDataMigration.old_dir_for("/home/p/.local/share/godot/app_userdata/OpenSRO") == "/home/p/.local/share/godot/app_userdata/SRRevamp",
-		"the old folder is the SRRevamp sibling (Linux)")
-	_check(UserDataMigration.old_dir_for("C:/Users/p/AppData/Roaming/Godot/app_userdata/OpenSRO") == "C:/Users/p/AppData/Roaming/Godot/app_userdata/SRRevamp",
-		"the old folder is the SRRevamp sibling (Windows)")
+	_check(OS.get_user_data_dir().get_file() == "TrueSRO", "this run's user folder is .../TrueSRO (%s)" % OS.get_user_data_dir())
+	var base := _root.path_join("names/app_userdata")
+	_check(UserDataMigration.old_dir_for(base.path_join("TrueSRO")) == "", "no old folder gives none")
+	DirAccess.make_dir_recursive_absolute(base.path_join("SRRevamp"))
+	_check(UserDataMigration.old_dir_for(base.path_join("TrueSRO")) == base.path_join("SRRevamp"), "the first name's folder, for whoever skipped the second")
+	DirAccess.make_dir_recursive_absolute(base.path_join("OpenSRO"))
+	_check(UserDataMigration.old_dir_for(base.path_join("TrueSRO")) == base.path_join("OpenSRO"), "the newest old name first")
 	_check(ProjectSettings.get_setting("autoload/UserDataMigrator", "") == "*res://scripts/setting/user_data_migration.gd",
 		"registered as an autoload")
 	var first := ""
@@ -64,26 +66,28 @@ func _names() -> void:
 	_check(first == "autoload/UserDataMigrator", "and it is the first autoload, before Audio reads settings.cfg (%s)" % first)
 
 func _copies_once() -> void:
-	var old := _root.path_join("a/SRRevamp")
-	var new := _root.path_join("a/OpenSRO")
+	var old := _root.path_join("a/OpenSRO")
+	var new := _root.path_join("a/TrueSRO")
 	_put(old.path_join("settings.cfg"), "[server]\nusername=\"p\"\n")
 	_put(old.path_join("quickslots.cfg"), "q")
 	_put(old.path_join("screenshots/SRO1.jpg"), "jpg")
-	_put(old.path_join("logs/srrevamp.log"), "old log")
+	_put(old.path_join("migrated_from_srrevamp.txt"), "the first rename's marker")
+	_put(old.path_join("logs/opensro.log"), "old log")
 	_put(old.path_join("shader_cache/x.bin"), "cache")
 	_put(old.path_join("vulkan/pipe.cache"), "cache")
 	# The new log is already open when the migration runs.
-	_put(new.path_join("logs/opensro.log"), "new log")
+	_put(new.path_join("logs/truesro.log"), "new log")
 	var out := UserDataMigration.migrate(old, new)
 	_check(out["copied"] == 3 and out["failed"] == 0, "three files copied: %s" % [out])
 	_check(FileAccess.get_file_as_string(new.path_join("settings.cfg")).contains("username=\"p\""), "settings.cfg copied")
 	_check(FileAccess.get_file_as_string(new.path_join("quickslots.cfg")) == "q", "quickslots.cfg copied")
 	_check(FileAccess.file_exists(new.path_join("screenshots/SRO1.jpg")), "subfolders copied (screenshots)")
-	_check(not FileAccess.file_exists(new.path_join("logs/srrevamp.log")), "the old logs are not copied")
-	_check(FileAccess.get_file_as_string(new.path_join("logs/opensro.log")) == "new log", "the new log is untouched")
+	_check(not FileAccess.file_exists(new.path_join("logs/opensro.log")), "the old logs are not copied")
+	_check(FileAccess.get_file_as_string(new.path_join("logs/truesro.log")) == "new log", "the new log is untouched")
 	_check(not DirAccess.dir_exists_absolute(new.path_join("shader_cache")) and not DirAccess.dir_exists_absolute(new.path_join("vulkan")),
 		"the engine caches are not copied")
 	_check(FileAccess.file_exists(new.path_join(UserDataMigration.MARKER)), "the marker is written")
+	_check(not FileAccess.file_exists(new.path_join("migrated_from_srrevamp.txt")), "the first rename's marker is not taken along")
 	_check(FileAccess.file_exists(old.path_join("settings.cfg")), "the old folder is left as it was")
 	# Once only: even with settings.cfg deleted, a second start copies nothing.
 	DirAccess.remove_absolute(new.path_join("settings.cfg"))
@@ -92,8 +96,8 @@ func _copies_once() -> void:
 	_check(not FileAccess.file_exists(new.path_join("settings.cfg")), "and does not bring a deleted settings.cfg back")
 
 func _keeps_existing_settings() -> void:
-	var old := _root.path_join("b/SRRevamp")
-	var new := _root.path_join("b/OpenSRO")
+	var old := _root.path_join("b/OpenSRO")
+	var new := _root.path_join("b/TrueSRO")
 	_put(old.path_join("settings.cfg"), "old")
 	_put(old.path_join("quickslots.cfg"), "old q")
 	_put(new.path_join("settings.cfg"), "new")
@@ -104,8 +108,8 @@ func _keeps_existing_settings() -> void:
 	_check(FileAccess.file_exists(new.path_join(UserDataMigration.MARKER)), "and it is marked, so it is not asked again")
 
 func _failed_copy_is_retried() -> void:
-	var old := _root.path_join("d/SRRevamp")
-	var new := _root.path_join("d/OpenSRO")
+	var old := _root.path_join("d/OpenSRO")
+	var new := _root.path_join("d/TrueSRO")
 	_put(old.path_join("settings.cfg"), "s")
 	_put(old.path_join("quickslots.cfg"), "q")
 	# A directory where the file should go: that one copy fails.
@@ -123,8 +127,8 @@ func _failed_copy_is_retried() -> void:
 		"then the marker is written and the pending one removed")
 
 func _nothing_to_move() -> void:
-	var new := _root.path_join("c/OpenSRO")
-	var out := UserDataMigration.migrate(_root.path_join("c/SRRevamp"), new)
+	var new := _root.path_join("c/TrueSRO")
+	var out := UserDataMigration.migrate(_root.path_join("c/OpenSRO"), new)
 	_check(out["copied"] == 0 and out["reason"] == "no old user folder", "a fresh install has nothing to move: %s" % [out])
 	_check(not FileAccess.file_exists(new.path_join(UserDataMigration.MARKER)), "and writes no marker")
 	out = UserDataMigration.migrate("", new)

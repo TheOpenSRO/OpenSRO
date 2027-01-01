@@ -126,7 +126,7 @@ static func from_lobby(c: LobbyNet.Character) -> CharacterLook:
 	return l
 
 ## Another player as its spawn names it (WorldNet.EntitySnapshot, from the
-## 0x3015 / group spawn record or OpenSRO's snapshot): worn by equip slot, the
+## 0x3015 / group spawn record or TrueSRO's snapshot): worn by equip slot, the
 ## avatars under AVATAR_KEY_BASE (UserSpawnNet.to_snapshot), the pluses, the
 ## body. The record has no own id: a switched item's comes in the 0x3038 the
 ## server sends after it (apply_broadcast).
@@ -157,7 +157,7 @@ func spawned(equipped: Dictionary, spawn_pluses, scale_byte: int, body_key: Stri
 ## block and its OptLevel / elixir, NetClient.last_equipment_instances);
 ## `avatars` / `avatar_pluses` AVATAR_KEY_BASE + n -> RefItemID / plus (the
 ## avatar inventory). `qa_pluses`, when a Dictionary, stands for every plus (a
-## QA loadout with no server, OPENSRO_QA_EQUIP's "+p").
+## QA loadout with no server, TRUESRO_QA_EQUIP's "+p").
 ## - A slot whose instance carries a model is drawn as the model's row when it
 ##   still holds that item (round 838: the server tells other players the same,
 ##   displayRef), and its own id kept (round 843, the glow and seal).

@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/account"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/namefilter"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/stall"
+	"github.com/TrueSRO/TrueSRO/server/internal/account"
+	"github.com/TrueSRO/TrueSRO/server/internal/namefilter"
+	"github.com/TrueSRO/TrueSRO/server/internal/stall"
 )
 
 // Round 840, lane B: the chat and trade bans (restriction slots 4 and 3,

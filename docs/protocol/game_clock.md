@@ -103,15 +103,15 @@ on the return of `FUN_009edd60`, not a direct reference). Round 688's review had
 call (TODO.md's "the day phase" item). The front end is different: there only `CPSTitle::OnCreate`
 sets the phase (`rand() & 3` over 5, 14, 18 and 23 o'clock, TitleIntro), and nothing advances it.
 
-### What OpenSRO does (round 786)
+### What TrueSRO does (round 786)
 
 - **Server** (`server/internal/worldclock`, `session/celestial.go`): the clock as above, started
-  when the server starts; **0x3020 right after `OpEnterWorldResult`** (OpenSRO's stand-in for the
+  when the server starts; **0x3020 right after `OpEnterWorldResult`** (TrueSRO's stand-in for the
   character data), once per world entry; **0x3027 to everyone on the GM's `/hour <0-23>`** (the
   operator's set-hour). Flags: `-world-clock` (default on; off sends nothing, the kill switch) and
   `-world-clock-start HH:MM` (OURS; empty is retail's 00:00). **The day length is not a flag**: the
   client's rate is fixed in its binary, so a server running another rate would put the two clocks
-  apart (an OpenSRO client would follow 0x3027 re-sends; retail sends none).
+  apart (an TrueSRO client would follow 0x3027 re-sends; retail sends none).
 - **Client** (`scripts/net/game_clock.gd`, `GameClock`, kept in the NetClient autoload): the two
   handlers, the timer's integer arithmetic, `day_phase()` = FUN_0084ac90's map, and
   `is_night_hour()` for the ambient sound (MusicDirector). Before any message -- a server older
@@ -120,8 +120,8 @@ sets the phase (`rand() & 3` over 5, 14, 18 and 23 o'clock, TitleIntro), and not
 - **Compatibility:** an older client receiving 0x3020 / 0x3027 logs each once as unhandled and
   ignores it; a newer client on an older server draws midday as before. The uid in 0x3020 is
   decoded and logged only (OpSelfID already names the player).
-- **QA** (OURS): `OPENSRO_QA_CLOCK="HH:MM"` pins the clock for a run, `"name=HH:MM,..."` per QA
-  shot; `OPENSRO_QA_CLOCK_RUN=<x>` runs a pinned clock x times faster.
+- **QA** (OURS): `TRUESRO_QA_CLOCK="HH:MM"` pins the clock for a run, `"name=HH:MM,..."` per QA
+  shot; `TRUESRO_QA_CLOCK_RUN=<x>` runs a pinned clock x times faster.
 
 ### The world's night flag (round 806)
 
@@ -199,4 +199,4 @@ So every connected character is re-synced to the server's local time every ten m
 - The lock: `FUN_00834de0` returns the byte at `+0x931`, set by the scene command
   `S_SetWorldTime` (`Process_S_SetWorldTime`, `0x529580`).
 
-**OpenSRO does not send 0x34be** (OPEN): nothing this client draws reads it yet.
+**TrueSRO does not send 0x34be** (OPEN): nothing this client draws reads it yet.

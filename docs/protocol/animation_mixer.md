@@ -2,7 +2,7 @@
 
 Recovered in round 808. Labels: **READ** = from `sro_client.exe` at the cited address (read from the
 disassembly: Ghidra loses the x87 stack in nearly every function below); **MEASURED** = counted in
-`Data.pk2`; **INFERRED** = a conclusion from read facts, with its basis; **OURS** = OpenSRO's own
+`Data.pk2`; **INFERRED** = a conclusion from read facts, with its basis; **OURS** = TrueSRO's own
 choice. The research notes are in round 808's WORLD_ISSUES entry.
 
 ## Why it matters
@@ -88,7 +88,7 @@ holds its last pose and glides in it until a clip plays again (the arrival's sta
 MEASURED (`tools/census_gait_clips.gd`, every characterdata model on the box): the rabbit's type 1
 IS its run file (`p_rabbit_run.ban`), so it walks in its run clip; of the bodies that move, only
 the trade lizard (`COS_T_LIZARD`, `cos\t_lizard.bsr`) has no walk -- it holds its pose while its
-rider walks. OpenSRO: `World3D._body_gait` (monsters and COS).
+rider walks. TrueSRO: `World3D._body_gait` (monsters and COS).
 
 The constants are pushed immediates at those sites (`0xc8` = 200, `0x64` = 100, `0x190` = 400).
 
@@ -127,13 +127,13 @@ and 6 (`0x9c8810`), stores the group, and enters them again (`0x9c9920(n, 0)`):
   (`0xc55360` → the layer's vslot 1) restarts it from its first frame at full weight.
 - SIT's enter (`0xa5a270`) plays loop 14 in over 200 (and the sit-down 13 only from STAND).
 - OPEN: re-entering 9 runs before 3 is back, so MOVE's needs fail there. Whether the mover
-  re-enters 9 at once is not read. OpenSRO restarts a moving body's run (or walk) in the new group
+  re-enters 9 at once is not read. TrueSRO restarts a moving body's run (or walk) in the new group
   with its fade.
 
 The state table's function pointers are written at run time (`0xd772a2..`, member-function
 pointers 8 bytes apart: enter `+0x00`, update `+0x08`, event `+0x10`, exit `+0x18`).
 
-## OpenSRO
+## TrueSRO
 
 - `client/scripts/assets/clip_mixer.gd` (`ClipMixer`): the two lists, the loop and one-shot rules
   and the per-bone mix, exactly as above (the clock keeps the fraction instead of rounding);
@@ -149,7 +149,7 @@ pointers 8 bytes apart: enter `+0x00`, update `+0x08`, event `+0x10`, exit `+0x1
 - OURS: a body in the clip tick blends its change only within `MonsterCrowd.POSE_FULL` (300) of the
   camera -- the bodies posed every frame -- and a farther one swaps at once (the crowd gate measured
   +0.3 ms a frame over 2,500 monsters when every change blended; +0.1 with this, in the box's noise);
-  the die clip is held (OpenSRO's death pose) where the client fades it into loop 36; a
+  the die clip is held (TrueSRO's death pose) where the client fades it into loop 36; a
   repeating decoration clip is a one-shot that wraps; a GPU-drawn far body (round 747's crowd)
   swaps its loop at once; a rider and a ridden pet do not fidget; the fidget countdown of the
   bodies in the clip tick is stepped every 0.25 s; a skill's own fades (state 2, `+0x9c` slots
@@ -173,7 +173,7 @@ ground query, the tile2d type: 1 SAND, 9 SNOW; `AnimSounds.MATERIALS`, `navmesh\
 - **How it draws (READ, `Map::FUN_00a1fdb0`).** SRCALPHA / INVSRCALPHA; texture × a factor whose RGB the
   footprint flag (+0x4c, set by the caller) replaces with the object ambient (world +0x6853.., channel 3)
   and whose alpha is full until the last 1020 ms, then linear to 0.
-- **OpenSRO** (`client/scripts/world/footprints.gd`, `AnimSounds.footstep`, `World3D._on_footstep` /
+- **TrueSRO** (`client/scripts/world/footprints.gd`, `AnimSounds.footstep`, `World3D._on_footstep` /
   `_footprints_at_stop`). OURS: a 3 × 4 grid on the terrain's height lifted 0.1 and depth-tested (the client
   clips the ground's triangles and draws with depth off before the objects); a body's keys are read only
   within the sounds' 600 of the listener; at most 400 prints at once.

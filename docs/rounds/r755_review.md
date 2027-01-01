@@ -170,8 +170,8 @@ These were MEASURED with a throwaway test against `startDebug`:
 These are the test lines (MEASURED). Each Postgres-backed run used a private database, created for
 this review and dropped afterwards:
 
-- `opensro_test_r755`;
-- `opensro_test_r755race`.
+- `truesro_test_r755`;
+- `truesro_test_r755race`.
 
 ```
 go test -race -count=1 ./internal/world/ ./internal/party/
@@ -239,7 +239,7 @@ The toolchain was go1.25.0 (`go.mod` `go 1.25.0`, `GOTOOLCHAIN=auto`).
   Both are documented (`server/README.md`, `deploy/README.md`) and opt-in.
 - **Fix (suggested):**
   - refuse a non-loopback address unless it is explicitly forced, for example by a
-    `OPENSRO_PPROF_PUBLIC=1` or a `-pprof-allow-public` flag;
+    `TRUESRO_PPROF_PUBLIC=1` or a `-pprof-allow-public` flag;
   - and/or log the listen error and continue without the profiler, rather than exiting. A debug aid
     should not be able to keep the production server down.
 

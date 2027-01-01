@@ -4,7 +4,7 @@ import (
 	"math"
 	"sort"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/nest"
+	"github.com/TrueSRO/TrueSRO/server/internal/nest"
 )
 
 // Row is one npcpos row (the client's own placement table, READ).
@@ -26,7 +26,7 @@ const (
 	// the npcpos position and no angle (OURS, the stand-in the client faces
 	// by its own heuristic; OpNpcFacingUnknown).
 	FromNpcpos
-	// FromDefinition: an NPC of OpenSRO's own (round 783, internal/testnpc;
+	// FromDefinition: an NPC of TrueSRO's own (round 783, internal/testnpc;
 	// OURS) -- not in npcpos, its position and angle its definition's.
 	FromDefinition
 )
@@ -55,7 +55,7 @@ type NPC struct {
 	Near bool
 }
 
-// UIDBase is the first unique id an NPC gets: OpenSRO's monsters and
+// UIDBase is the first unique id an NPC gets: TrueSRO's monsters and
 // characters take their ids from their own counters, so the NPCs are kept in
 // a range of their own (OURS; retail has one id space for every object).
 const UIDBase uint32 = 0x7f000000

@@ -22,7 +22,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/assetfs"
+	"github.com/TrueSRO/TrueSRO/server/internal/assetfs"
 )
 
 // Version is the manifest's first byte. OURS.

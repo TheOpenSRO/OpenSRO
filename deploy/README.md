@@ -7,9 +7,9 @@ The timer runs it every five minutes, so **pushing to `dev` is deploying**.
 
 ```
 deploy/install.sh                              # once, as the user that owns the checkout
-systemctl list-timers opensro-update.timer    # when it next runs
-journalctl -u opensro-update                  # every update, build failure and rollback
-sudo systemctl start opensro-update.service   # do not wait for the timer
+systemctl list-timers truesro-update.timer    # when it next runs
+journalctl -u truesro-update                  # every update, build failure and rollback
+sudo systemctl start truesro-update.service   # do not wait for the timer
 FORCE=1 deploy/update.sh                       # rebuild even if nothing changed
 SOURCE=<git address> deploy/update.sh          # another source than origin
 ```
@@ -48,7 +48,7 @@ docker compose exec postgres psql -U postgres -d opensro -c 'SELECT count(*) FRO
 
 A backup first (`pg_dump`) is the usual precaution; rolling back to an older server leaves the
 columns in place, unread and harmless. GMs can set the values with `/give <id> [qty] [plus]` and
-`/item <bag slot> plus|var|quality|opt|adv|clear ...` (OpenSRO's own test hooks).
+`/item <bag slot> plus|var|quality|opt|adv|clear ...` (TrueSRO's own test hooks).
 
 ## Economy transactions, item serials and one connection pool (round 743)
 
@@ -87,7 +87,7 @@ docker compose exec postgres psql -U postgres -d opensro -c "SELECT count(*) FRO
 ```
 
 **Connections.** The server now opens one capped pool for its stores and a small one for the
-reference data, instead of ten uncapped pools. `OPENSRO_PG_MAX_CONNS` is the whole budget (default
+reference data, instead of ten uncapped pools. `TRUESRO_PG_MAX_CONNS` is the whole budget (default
 40: 32 for the stores, 8 for the reference data; a value under 4 is ignored). It is optional; to
 set it, add it to the server service in the untracked `docker-compose.override.yml`:
 
@@ -95,7 +95,7 @@ set it, add it to the server service in the untracked `docker-compose.override.y
 services:
   server:
     environment:
-      OPENSRO_PG_MAX_CONNS: "40"
+      TRUESRO_PG_MAX_CONNS: "40"
 ```
 
 The boot log says what it used: `postgres pools stores=32 refdata=8`. Keep the budget of every
@@ -107,7 +107,7 @@ A `pg_dump` first is the usual precaution.
 
 ## The Test Items NPC (round 783)
 
-An NPC of OpenSRO's own -- "Test Items", in Jangan's square between the Storage-Keeper and So-Ok,
+An NPC of TrueSRO's own -- "Test Items", in Jangan's square between the Storage-Keeper and So-Ok,
 wearing Alexandria's Potion Merchant Thiara -- selling every 11th degree alchemy item and every Seal
 of Nova item, **for free** (docs/protocol/test_items_npc.md). **Off by default.** It needs no new
 export and no new file: its goods are rules in the server binary
@@ -120,7 +120,7 @@ on, add one line to the server service in the untracked `docker-compose.override
 services:
   server:
     environment:
-      OPENSRO_TEST_ITEMS_NPC: "1"
+      TRUESRO_TEST_ITEMS_NPC: "1"
 ```
 
 then `docker compose up -d` (or let the updater restart it). The boot log says what it built:
@@ -134,10 +134,10 @@ msg="Test Items NPC spawned (round 783, OURS)" name="Test Items" uid=... body=NP
 what is missing: no NPC rows (`-npcpos-csv` / `-npcs-csv`), an item import without code names (older
 than round 497: re-run `export-refdata -mode items` and `import-refdata`), or an NPC table without
 Thiara's row. The players' clients need this round's release (the NPC's lines and tabs arrive in
-OpenSRO's own message 0x00BA; an older client draws the NPC and its name but shows no store line).
+TrueSRO's own message 0x00BA; an older client draws the NPC and its name but shows no store line).
 
 Round 786: its Seal of Nova goods are the unlocked, level-101 rows (`_A_RARE_ACTIVE`), and a bought
-piece is +12, full variance and full blue. The store lists each piece that way too, in OpenSRO's own
+piece is +12, full variance and full blue. The store lists each piece that way too, in TrueSRO's own
 message 0x00BB sent after 0x00BA (`listed_instance_messages` in the line above; 0 without
 `-magic-option-assign-csv`, whose item table the instance needs). The server and the clients can be
 updated in either order: a client from before round 786 ignores 0x00BB and shows the reference items.
@@ -154,7 +154,7 @@ Put a file as `docs/CUSTOM_NPCS.md` describes beside `docker-compose.yml`, and i
 services:
   server:
     environment:
-      OPENSRO_CUSTOM_NPCS: /custom/npcs.json
+      TRUESRO_CUSTOM_NPCS: /custom/npcs.json
     volumes:
       - ./npcs.json:/custom/npcs.json:ro
 ```
@@ -180,7 +180,7 @@ archive (the unique dresses that take one, of 454; MEASURED, AVATAR_RESEARCH.md 
 
 The blacksmith's grant reads the magic option table the alchemy already loads (`-magic-options-csv`,
 round 768); without it every grant is refused 0xa. The players' clients need this round's release for
-the avatar slots, the list (OpenSRO's own 0x0044/0x0045) and the grant window. Rolling back leaves the
+the avatar slots, the list (TrueSRO's own 0x0044/0x0045) and the grant window. Rolling back leaves the
 table in place, unread: the avatars worn then are invisible to an older server until it is updated
 again (nothing is lost).
 
@@ -214,7 +214,7 @@ grep -c '^npchonor,' mall.csv.new        # MEASURED: 16 on an archive whose hono
                                           # whose honor tabs are empty
 diff <(grep -v '^npchonor,' ~/opensro/data/mall.csv) <(grep -v '^npchonor,' mall.csv.new) && echo "only the honor rows are new"
 
-# 4. Swap it in and restart the server (-mall-csv / OPENSRO_MALL_CSV is read at boot):
+# 4. Swap it in and restart the server (-mall-csv / TRUESRO_MALL_CSV is read at boot):
 cp ~/opensro/data/mall.csv ~/opensro/data/mall.csv.bak && mv mall.csv.new ~/opensro/data/mall.csv
 ```
 
@@ -738,7 +738,7 @@ index file).
 
 ## Monster species table
 
-`-monsters-csv` (env `OPENSRO_MONSTERS_CSV`, round 654) loads every monster species in the
+`-monsters-csv` (env `TRUESRO_MONSTERS_CSV`, round 654) loads every monster species in the
 client's characterdata: `cmd/export-refdata -mode monsters` writes one row per TypeID (1,2,1,x)
 row -- id, code name, the Org code name and id, the name key and its English, TypeID4, rarity,
 level, HP, walk/run speed, collision radius, the eight combat columns 71-78, the ten attack-skill
@@ -789,12 +789,12 @@ comes into a player's 3 x 3 window, and despawns when it goes out (`docs/protoco
   client faces them by its stand-in. opensro-01 runs with `-npcpos-csv`, `-monsters-csv` and `-nest-db-dir` (and `-full-map`, so the
   NPCs are filed in the one world frame); **since round 727 it needs `-npcs-csv` too** (below). The boot log says what it did: `NPCs spawned by the server (round 708) ...
   rows=257 from_nest=230 from_npcpos=27 near_nest=2`.
-- **Required with `-npcpos-csv` since round 727: `-npcs-csv` (`OPENSRO_NPCS_CSV`).** The NPC
+- **Required with `-npcpos-csv` since round 727: `-npcs-csv` (`TRUESRO_NPCS_CSV`).** The NPC
   code names and which NPCs run a store. The server builds each NPC's interaction ids from it, and
   since round 727 those ids ARE the talk menu: the select reply `0xB045` carries them, and the
   client builds its lines from them alone (`docs/protocol/npc_gui.md` §8). Without the table every
   NPC would offer "End conversation." alone, so the server now refuses to boot:
-  `-npcpos-csv spawns NPCs but no -npcs-csv (OPENSRO_NPCS_CSV) is configured` and exit 1. It is a
+  `-npcpos-csv spawns NPCs but no -npcs-csv (TRUESRO_NPCS_CSV) is configured` and exit 1. It is a
   CSV the server reads at boot; nothing goes into Postgres.
 - **Order of rollout:** a client from round 708 shows no NPC on a server older than round 708 (which
   sends none). A client from round 727 opens no NPC window on a server older than round 727 (its
@@ -818,11 +818,11 @@ order() { iconv -f UTF-16LE -t UTF-8 "$1" | tr -d '\r' | sed 's/^\xef\xbb\xbf//'
 rm -f characterdata.txt characterdata_* refshopgroup.txt     # game data; keep only npcs.csv
 
 # 2. Copy it next to the other CSVs on the server host:
-scp npcs.csv opensro@opensro-01:~/opensro-data/npcs.csv
+scp npcs.csv truesro@opensro-01:~/opensro-data/npcs.csv
 
 # 3. On opensro-01, add the flag to the (untracked) override's server command, beside -npcpos-csv:
 #      - "-npcs-csv=/data/npcs.csv"
-#    (or the environment variable OPENSRO_NPCS_CSV=/data/npcs.csv). Then pull and restart:
+#    (or the environment variable TRUESRO_NPCS_CSV=/data/npcs.csv). Then pull and restart:
 cd ~/opensro && git pull && docker compose up -d --build
 docker compose logs server | grep -E 'NPC table loaded|NPCs spawned by the server'
 #    expect: NPC table loaded path=/data/npcs.csv rows=313
@@ -845,12 +845,12 @@ stands while anyone keeps auto-attacking it (the interim hold); `-monster-battle
 chase and swing on its own, `-monster-aggro` makes it notice players, and a unique fights with its
 own skills and summons (round 661). The players whose area of interest holds a monster see each
 move (round 664: the 3 x 3 blocks of 320 units around each player). What is grounded and what is a
-stand-in is in `docs/protocol/monster_ai.md`, "OpenSRO's runtime" and the rounds after it.
+stand-in is in `docs/protocol/monster_ai.md`, "TrueSRO's runtime" and the rounds after it.
 
-It is behind the `-monster-ai` flag (env `OPENSRO_MONSTER_AI`), and **the default is off**. Off,
+It is behind the `-monster-ai` flag (env `TRUESRO_MONSTER_AI`), and **the default is off**. Off,
 nothing moves and the wire is exactly what it was, so pushing to `dev` changes nothing until the
 operator turns it on. After an update the boot log reads
-`monster AI off (-monster-ai / OPENSRO_MONSTER_AI)`.
+`monster AI off (-monster-ai / TRUESRO_MONSTER_AI)`.
 
 **Turn it on only when both of these hold:**
 
@@ -875,8 +875,8 @@ budget, is closed without holding anyone else.
 services:
   server:
     environment:
-      OPENSRO_MONSTER_AI: "1"
-      # OPENSRO_AI_TRACE: "1"     # every state change, leg and strike in the log; only for a check
+      TRUESRO_MONSTER_AI: "1"
+      # TRUESRO_AI_TRACE: "1"     # every state change, leg and strike in the log; only for a check
 ```
 
 Or append `- "-monster-ai=true"` to the `command:` list the override already restates (step 4 of the
@@ -896,9 +896,9 @@ target. The counter itself has not changed, and no number changes: the push repe
 attacker's result already says. It does not depend on the monster AI. What is grounded and what is
 a stand-in is in `docs/protocol/monster_ai.md`, "The strike push's server half (round 541)".
 
-It is behind the `-monster-strike-push` flag (env `OPENSRO_MONSTER_STRIKE_PUSH`), and **the
+It is behind the `-monster-strike-push` flag (env `TRUESRO_MONSTER_STRIKE_PUSH`), and **the
 default is off**. With it off nothing is sent, and the wire is exactly what it was. After an update
-the boot log reads `monster strike push off (-monster-strike-push / OPENSRO_MONSTER_STRIKE_PUSH)`.
+the boot log reads `monster strike push off (-monster-strike-push / TRUESRO_MONSTER_STRIKE_PUSH)`.
 
 **Turn it on only when both of these hold:**
 
@@ -909,8 +909,8 @@ the boot log reads `monster strike push off (-monster-strike-push / OPENSRO_MONS
 2. The live check in that `monster_ai.md` section passes on the render box. It passed in round
    543 ("Measured (round 543)" there).
 
-**On.** Add `OPENSRO_MONSTER_STRIKE_PUSH: "1"` under the server's `environment:` in the untracked
-`docker-compose.override.yml`, the same way as `OPENSRO_MONSTER_AI` above, then run
+**On.** Add `TRUESRO_MONSTER_STRIKE_PUSH: "1"` under the server's `environment:` in the untracked
+`docker-compose.override.yml`, the same way as `TRUESRO_MONSTER_AI` above, then run
 `docker compose up -d`. You can instead append `- "-monster-strike-push=true"` to the override's
 restated `command:` list. The boot log then reads
 `monster strike push on: OpMonsterAttacked 0x007D to the zone after each counterattack`.
@@ -949,12 +949,12 @@ older client needs nothing new: the legs and blows are the same `OpMonsterMoved`
 separate switch. Its reading and stand-ins: `docs/protocol/monster_ai.md`, "The second attack
 skill: the runtime (round 554)".
 
-It is behind the `-monster-battle` flag (env `OPENSRO_MONSTER_BATTLE`), and **the default is
+It is behind the `-monster-battle` flag (env `TRUESRO_MONSTER_BATTLE`), and **the default is
 off**. Off, the interim hold and the counter are exactly what they were. It also **needs
-`OPENSRO_MONSTER_AI` and `OPENSRO_MONSTER_STRIKE_PUSH` both on**: without them the boot log reads
+`TRUESRO_MONSTER_AI` and `TRUESRO_MONSTER_STRIKE_PUSH` both on**: without them the boot log reads
 `monster battle forced off why=...` and the flag does nothing (never an exit, so the update loop
 never rolls back over a flag combination). After an update the boot log reads
-`monster battle off (-monster-battle / OPENSRO_MONSTER_BATTLE)`.
+`monster battle off (-monster-battle / TRUESRO_MONSTER_BATTLE)`.
 
 **Turn it on only when all of these hold:**
 
@@ -969,14 +969,14 @@ never rolls back over a flag combination). After an update the boot log reads
 3. The live check in that `monster_ai.md` section passes on the render box (its "Measured"
    paragraph says whether it has).
 
-**On.** Add `OPENSRO_MONSTER_BATTLE: "1"` under the server's `environment:` in the untracked
-`docker-compose.override.yml`, beside `OPENSRO_MONSTER_AI` and `OPENSRO_MONSTER_STRIKE_PUSH`, then
+**On.** Add `TRUESRO_MONSTER_BATTLE: "1"` under the server's `environment:` in the untracked
+`docker-compose.override.yml`, beside `TRUESRO_MONSTER_AI` and `TRUESRO_MONSTER_STRIKE_PUSH`, then
 run `docker compose up -d`. You can instead append `- "-monster-battle=true"` to the override's
 restated `command:` list. The boot log then reads
 `monster battle on: a struck monster chases to its attack band ...`.
 
 **Off, the kill switch.** Remove that line (or set it to `"0"`), then run `docker compose up -d`.
-Turning `OPENSRO_MONSTER_AI` off also turns this off (the chase runs in the AI tick).
+Turning `TRUESRO_MONSTER_AI` off also turns this off (the chase runs in the AI tick).
 
 ## Monster spawn push (off by default)
 
@@ -991,9 +991,9 @@ roll, `rand() / 32767 * 2pi`, and the monster AI starts the monster from the sam
 does not depend on the monster AI. What is grounded and what is a stand-in is in
 `docs/protocol/monster_ai.md`, "The spawn push's server half (round 542)".
 
-It is behind the `-monster-spawn-push` flag (env `OPENSRO_MONSTER_SPAWN_PUSH`), and **the default
+It is behind the `-monster-spawn-push` flag (env `TRUESRO_MONSTER_SPAWN_PUSH`), and **the default
 is off**. With it off nothing is sent, and the wire is exactly what it was. After an update the
-boot log reads `monster spawn push off (-monster-spawn-push / OPENSRO_MONSTER_SPAWN_PUSH)`.
+boot log reads `monster spawn push off (-monster-spawn-push / TRUESRO_MONSTER_SPAWN_PUSH)`.
 
 **Turn it on only when both of these hold:**
 
@@ -1005,8 +1005,8 @@ boot log reads `monster spawn push off (-monster-spawn-push / OPENSRO_MONSTER_SP
 2. The live check in that `monster_ai.md` section passes on the render box. It has not been run
    yet.
 
-**On.** Add `OPENSRO_MONSTER_SPAWN_PUSH: "1"` under the server's `environment:` in the untracked
-`docker-compose.override.yml`, the same way as `OPENSRO_MONSTER_AI` above, then run
+**On.** Add `TRUESRO_MONSTER_SPAWN_PUSH: "1"` under the server's `environment:` in the untracked
+`docker-compose.override.yml`, the same way as `TRUESRO_MONSTER_AI` above, then run
 `docker compose up -d`. You can instead append `- "-monster-spawn-push=true"` to the override's
 restated `command:` list. The boot log then reads
 `monster spawn push on: OpMonsterSpawned 0x007E to the zone for each respawn and GM /spawn`.
@@ -1023,7 +1023,7 @@ requests, zone changes, GM `/tp`/`/goto` and guild founding and level-ups, empti
 queue, and no monster targets it.
 Since round 665 the client offers retail's two choices and `OpRevive 0x0028` carries the
 option: "Resurrect at the specified point." takes the character to its return point and revives
-it there at 40 % HP -- OpenSRO's return point is the world entry in Jangan, a stand-in for
+it there at 40 % HP -- TrueSRO's return point is the world entry in Jangan, a stand-in for
 retail's designated gate -- and "Resurrect at the present point." revives it where it lies (HP at
 1 + 40 % of the maximum, the retail handler's arithmetic), at level 10 or under only, as retail.
 Nothing revives a dead player unasked any more: retail has no timed revive outside a fortress war,
@@ -1032,14 +1032,14 @@ A character that logs out dead is saved at the return point (with `-persist-posi
 What is grounded and what is a stand-in is in `docs/protocol/character_state.md`, "The
 resurrect choices (round 665)".
 
-It is behind the `-player-dead-state` flag (env `OPENSRO_PLAYER_DEAD_STATE`), and **the default
+It is behind the `-player-dead-state` flag (env `TRUESRO_PLAYER_DEAD_STATE`), and **the default
 is off**. Off, a kill respawns the player at once, and since round 665 the respawn is moved to the
 return point after the kill's messages (an `OpChangeZoneResult` to Jangan), so it no longer comes
 back among its killers; the one other flag-independent piece is the entry revive of a stored HP 0
 (the last paragraph). It does not
 depend on the monster flags: it covers the counterattack inside the attacker's result and the
 monster's own swings under `-monster-battle` alike. After an update the boot log reads
-`player dead state off (-player-dead-state / OPENSRO_PLAYER_DEAD_STATE): a monster's kill respawns
+`player dead state off (-player-dead-state / TRUESRO_PLAYER_DEAD_STATE): a monster's kill respawns
 the player at once at the return point`.
 
 **Turn it on only when both of these hold:**
@@ -1057,8 +1057,8 @@ the player at once at the return point`.
    the round's own build. (The round-549 check in `monster_ai.md` asserted the 30 s auto-revive,
    which is gone.)
 
-**On.** Add `OPENSRO_PLAYER_DEAD_STATE: "1"` under the server's `environment:` in the untracked
-`docker-compose.override.yml`, the same way as `OPENSRO_MONSTER_AI` above, then run
+**On.** Add `TRUESRO_PLAYER_DEAD_STATE: "1"` under the server's `environment:` in the untracked
+`docker-compose.override.yml`, the same way as `TRUESRO_MONSTER_AI` above, then run
 `docker compose up -d`. You can instead append `- "-player-dead-state=true"` to the override's
 restated `command:` list. The boot log then reads
 `player dead state on: a monster's kill leaves the player dead ...`.
@@ -1080,15 +1080,15 @@ takes to run its own radius (4818 ms for a Mangyang, a value derived from the st
 player is never noticed. What is grounded and what is a stand-in is in
 `docs/protocol/monster_ai.md`, "Target acquisition: the runtime (round 552)".
 
-It is behind the `-monster-aggro` flag (env `OPENSRO_MONSTER_AGGRO`), and **the default is off**:
-off, a monster fights only when struck, exactly as before. It also **needs `OPENSRO_MONSTER_BATTLE`
-in effect (so `OPENSRO_MONSTER_AI` and `OPENSRO_MONSTER_STRIKE_PUSH` too) and
-`OPENSRO_PLAYER_DEAD_STATE` on**: a noticed player is engaged by the chase and the monster's own
+It is behind the `-monster-aggro` flag (env `TRUESRO_MONSTER_AGGRO`), and **the default is off**:
+off, a monster fights only when struck, exactly as before. It also **needs `TRUESRO_MONSTER_BATTLE`
+in effect (so `TRUESRO_MONSTER_AI` and `TRUESRO_MONSTER_STRIKE_PUSH` too) and
+`TRUESRO_PLAYER_DEAD_STATE` on**: a noticed player is engaged by the chase and the monster's own
 swings, and a monster that seeks players out kills ones who never struck it, who must then stay
 dead rather than respawn in place. Without them the boot log reads `monster aggro forced off
 why=...` and the flag does nothing (never an exit, so the update loop never rolls back over a flag
 combination). After an update the boot log reads
-`monster aggro off (-monster-aggro / OPENSRO_MONSTER_AGGRO)`.
+`monster aggro off (-monster-aggro / TRUESRO_MONSTER_AGGRO)`.
 
 **Turn it on only when all of these hold:**
 
@@ -1100,13 +1100,13 @@ combination). After an update the boot log reads
 3. You want EVERY roster species aggressive at 100 units. That is the stand-in; there is no
    per-species setting yet, and the only other setting is this flag off.
 
-**On.** Add `OPENSRO_MONSTER_AGGRO: "1"` under the server's `environment:` in the untracked
+**On.** Add `TRUESRO_MONSTER_AGGRO: "1"` under the server's `environment:` in the untracked
 `docker-compose.override.yml`, beside the four flags above, then run `docker compose up -d`. You
 can instead append `- "-monster-aggro=true"` to the override's restated `command:` list. The boot
 log then reads `monster aggro on: a monster notices the nearest living player ...`.
 
 **Off, the kill switch.** Remove that line (or set it to `"0"`), then run `docker compose up -d`.
-Turning `OPENSRO_MONSTER_BATTLE` or `OPENSRO_PLAYER_DEAD_STATE` off also turns this off.
+Turning `TRUESRO_MONSTER_BATTLE` or `TRUESRO_PLAYER_DEAD_STATE` off also turns this off.
 
 ## Single world frame (off by default)
 
@@ -1127,9 +1127,9 @@ One bucket has no spatial filter, so moves, local chat and the monster list (413
 `-npcpos-csv`) reach every player. A label with no frame (a typo, "Jangan" with a capital) keeps its
 own bucket and the old wire.
 
-It is behind the `-single-frame` flag (env `OPENSRO_SINGLE_FRAME`), and **the default is off**:
+It is behind the `-single-frame` flag (env `TRUESRO_SINGLE_FRAME`), and **the default is off**:
 off, every zone keeps its own frame and bucket and the wire is what it was. After an update the boot
-log reads `single frame off (-single-frame / OPENSRO_SINGLE_FRAME)`.
+log reads `single frame off (-single-frame / TRUESRO_SINGLE_FRAME)`.
 
 **Turn it on only when all of these hold:**
 
@@ -1179,8 +1179,8 @@ log reads `single frame off (-single-frame / OPENSRO_SINGLE_FRAME)`.
    list split over several packets in `handleMonsterList`) is built; it is a `docs/TODO.md` item to
    close before the flip (round 571's review).
 
-**On.** Add `OPENSRO_SINGLE_FRAME: "1"` under the server's `environment:` in the untracked
-`docker-compose.override.yml`, the same way as `OPENSRO_MONSTER_AI` above, then run
+**On.** Add `TRUESRO_SINGLE_FRAME: "1"` under the server's `environment:` in the untracked
+`docker-compose.override.yml`, the same way as `TRUESRO_MONSTER_AI` above, then run
 `docker compose up -d`. You can instead append `- "-single-frame=true"` to the override's restated
 `command:` list. The boot log then reads `single frame on: origin 97/168 ...`.
 
@@ -1198,7 +1198,7 @@ login's `OpEnterWorldResult` answers them: the saved label, that label's bucket 
 are that day, and the saved point named in that frame, with a trailing `Restored` byte after
 `FrameRegion`. The engine keeps the same fields on its own row (`_CHAR.LatestRegion`, `PosX`,
 `PosY`, `PosZ`, bound to charData +0x94..+0xa0 in `docs/protocol/db_bind_offsets.tsv`); when
-OpenSRO saves them, their shape and the frame rule are own design -- `docs/RE_COMPLETION.md`,
+TrueSRO saves them, their shape and the frame rule are own design -- `docs/RE_COMPLETION.md`,
 round 573.
 
 The columns (`latest_zone`, `latest_frame`, `pos_x`, `pos_y`, `pos_z`) are added by the character
@@ -1227,10 +1227,10 @@ What changes for players with it on:
   (`handleEnterWorld`'s revive of a stored HP 0, `character.RespawnFraction`). Before round 665 it
   was saved where it fell and re-entered beside the monster that killed it.
 
-It is behind the `-persist-position` flag (env `OPENSRO_PERSIST_POSITION`), and **the default is
+It is behind the `-persist-position` flag (env `TRUESRO_PERSIST_POSITION`), and **the default is
 off**: off, nothing is saved or read, every entry lands at the zone spawn, and the wire is what it
 was. After an update the boot log reads
-`persist position off (-persist-position / OPENSRO_PERSIST_POSITION)`.
+`persist position off (-persist-position / TRUESRO_PERSIST_POSITION)`.
 
 **Turn it on only when:** a client release that carries round 573 is tagged, CI is green for it
 (`gh run list`), and its zips are published. An older client ignores the `Restored` byte: it moves
@@ -1240,8 +1240,8 @@ first move the server and everyone else hold it at the saved point, not at the l
 a restored entry in any other zone where the server put it, and its `/unstuck` returns such a
 player to the saved point itself.
 
-**On.** Add `OPENSRO_PERSIST_POSITION: "1"` under the server's `environment:` in the untracked
-`docker-compose.override.yml`, the same way as `OPENSRO_MONSTER_AI` above, then run
+**On.** Add `TRUESRO_PERSIST_POSITION: "1"` under the server's `environment:` in the untracked
+`docker-compose.override.yml`, the same way as `TRUESRO_MONSTER_AI` above, then run
 `docker compose up -d`. You can instead append `- "-persist-position=true"` to the override's
 restated `command:` list. The boot log then reads `persist position on: a character re-enters
 where it last stood ...`.
@@ -1262,7 +1262,7 @@ ordinary `OpChangeZoneResult` to the destination gate's own point -- the client 
 behind its loading screen, as for any zone change. Every teleport is logged:
 `msg=teleport account=... character=... gate=STORE_CH_GATE from=GATE_CH dest=GATE_WC zone=donwhang
 ... fee=5000 waiver=0`. What is grounded and what is a stand-in: `docs/RE_COMPLETION.md`, round
-576, and `docs/protocol/teleport_network.md`, "What OpenSRO built".
+576, and `docs/protocol/teleport_network.md`, "What TrueSRO built".
 
 It needs the teleport directory above (`-teleport-dir`). There is no flag for the teleport itself:
 the request is new, and a client release before round 576's client half never sends it, so pushing
@@ -1288,19 +1288,19 @@ described above.
 
 Talk to one, then 'Select teleport area', then a destination. The log names the NPC's point:
 `gate=GATE_NPC_CH_FERRY`. A destination in an instanced area (a fortress, tomb, temple, arena or
-survival map) is refused with nothing charged: OpenSRO has only the open world.
+survival map) is refused with nothing charged: TrueSRO has only the open world.
 
 **Who pays.** Everyone pays the link's fee from the table (5,000 gold from Jangan to Donwhang),
 except:
 
 - characters below level 21 -- the engine's own waiver (`GObjPC::HandleTeleportUse`, `0x513590`);
-- GM accounts (`-gm-accounts` / `OPENSRO_GM_ACCOUNTS`), always -- own design, the user's ask;
-- everyone, while `-teleport-free` (env `OPENSRO_TELEPORT_FREE`) is on -- own design, the
+- GM accounts (`-gm-accounts` / `TRUESRO_GM_ACCOUNTS`), always -- own design, the user's ask;
+- everyone, while `-teleport-free` (env `TRUESRO_TELEPORT_FREE`) is on -- own design, the
   free-while-testing switch. **The default is off**; after an update the boot log reads
-  `teleport free off (-teleport-free / OPENSRO_TELEPORT_FREE): ...`.
+  `teleport free off (-teleport-free / TRUESRO_TELEPORT_FREE): ...`.
 
 **Whether the public server runs `-teleport-free` on is the user's decision**, not the deploy
-loop's. To turn it on, add `OPENSRO_TELEPORT_FREE: "1"` under the server's `environment:` in the
+loop's. To turn it on, add `TRUESRO_TELEPORT_FREE: "1"` under the server's `environment:` in the
 untracked `docker-compose.override.yml` (or append `- "-teleport-free=true"` to the override's
 restated `command:` list), then run `docker compose up -d`; the boot log then reads `teleport free
 on: every gate teleport costs nothing ...`. Remove the line (or set it to `"0"`) and run
@@ -1333,7 +1333,7 @@ them no unique is placed, and a notice follows only a GM's `/spawnunique <id|nam
 
 It is on by default, as the original is with its `CONTROL_NOTIFY_SPAWN_UNIQUE_MONSTER_MSG` key
 absent. The boot log reads `unique notices on: ...`. **Off:** add
-`OPENSRO_UNIQUE_NOTICE_OFF: "1"` under the server's `environment:` in the override (or
+`TRUESRO_UNIQUE_NOTICE_OFF: "1"` under the server's `environment:` in the override (or
 `- "-unique-notice-off=true"` in its `command:`), then `docker compose up -d`; the boot log then
 reads `unique notices off (-unique-notice-off): no nest-hatch or kill notice is sent; a GM spawn is still
 announced`. As in the original, the
@@ -1350,7 +1350,7 @@ follow the clock's hour (16 clock hours of day, 8 of night). A GM sets the hour 
 every character is told at once (`0x3027`). `docs/protocol/game_clock.md` has the read.
 
 The boot log reads `game clock sent=true start="day 0 00:00" real_day=28m48s`. **Start at another
-hour:** `OPENSRO_WORLD_CLOCK_START: "06:00"` under the server's `environment:` (or
+hour:** `TRUESRO_WORLD_CLOCK_START: "06:00"` under the server's `environment:` (or
 `- "-world-clock-start=06:00"` in its `command:`). **Off:** `- "-world-clock=false"` in the
 `command:`; nothing is sent and clients draw a fixed midday, as before round 786.
 
@@ -1364,7 +1364,7 @@ Round 633 gave every character its own bag size, and the client pages the bag by
 page, up to three pages ("Page 1 / Page 2 / Page 3" above the grid, the client's own tabs), with the
 slots of the last page past the size drawn locked, as the original draws them.
 
-- `-inventory-size` (env `OPENSRO_INVENTORY_SIZE`) is the size of every character nobody has sized:
+- `-inventory-size` (env `TRUESRO_INVENTORY_SIZE`) is the size of every character nobody has sized:
   **96 by default, three full pages** -- our choice for the test server, not a retail value. Set
   it lower (for example 32, one page) with `- "-inventory-size=32"` in the override's `command`, or
   the env variable, and `docker compose up -d`.
@@ -1395,19 +1395,19 @@ format and every recovered value: `docs/protocol/intro_script.md`.
 
 | Piece | Server setting (flag / env) | Client file (next to the executable) | Default |
 |---|---|---|---|
-| The intro (the camera's flight) | `-login-intro` / `OPENSRO_LOGIN_INTRO` | `custom/intro/<name>.txt` | option.txt's `IntroName` (roc) |
-| The title music | `-login-bgm` / `OPENSRO_LOGIN_BGM` | -- (a file in the archives) | option.txt's `IntroBGM` |
-| The logo above the login box | `-login-logo` / `OPENSRO_LOGIN_LOGO` | `custom/frontend/<file>`, or `custom/frontend/logo.png` | Media.pk2 `interface\outer\logo.ddj` |
-| The top band | `-login-band-top` / `OPENSRO_LOGIN_BAND_TOP` | `custom/frontend/<file>`, or `custom/frontend/band_top.png` | `blackbar_up_18.ddj` |
-| The bottom band | `-login-band-bottom` / `OPENSRO_LOGIN_BAND_BOTTOM` | `custom/frontend/<file>`, or `custom/frontend/band_bottom.png` | `blackbar_down_copyright.ddj` |
-| A copyright / branding line | `-login-copyright` / `OPENSRO_LOGIN_COPYRIGHT` | -- | none (the archive's band art carries its own line) |
+| The intro (the camera's flight) | `-login-intro` / `TRUESRO_LOGIN_INTRO` | `custom/intro/<name>.txt` | option.txt's `IntroName` (roc) |
+| The title music | `-login-bgm` / `TRUESRO_LOGIN_BGM` | -- (a file in the archives) | option.txt's `IntroBGM` |
+| The logo above the login box | `-login-logo` / `TRUESRO_LOGIN_LOGO` | `custom/frontend/<file>`, or `custom/frontend/logo.png` | Media.pk2 `interface\outer\logo.ddj` |
+| The top band | `-login-band-top` / `TRUESRO_LOGIN_BAND_TOP` | `custom/frontend/<file>`, or `custom/frontend/band_top.png` | `blackbar_up_18.ddj` |
+| The bottom band | `-login-band-bottom` / `TRUESRO_LOGIN_BAND_BOTTOM` | `custom/frontend/<file>`, or `custom/frontend/band_bottom.png` | `blackbar_down_copyright.ddj` |
+| A copyright / branding line | `-login-copyright` / `TRUESRO_LOGIN_COPYRIGHT` | -- | none (the archive's band art carries its own line) |
 
 All server settings default to empty: with none set, players see retail's screen. Set them in the
 compose override's `command` (`- "-login-intro=constantinople"`) or as environment variables, then
 `docker compose up -d`. The server logs what it serves at startup (`front-end theme ...`) and warns
 about, and refuses, anything that is not a plain file name.
 
-**How the client picks** (per piece): a `OPENSRO_LOGIN_*` variable on the player's own machine
+**How the client picks** (per piece): a `TRUESRO_LOGIN_*` variable on the player's own machine
 (for previewing, below) > the server's answer > the answer it cached last launch > the client's
 `setting/config.yaml` (round 679: only the intro, `global.loginScreen`; next section) > a
 `custom/theme.json` shipped with the client > retail's default. The client asks the server it is
@@ -1472,11 +1472,11 @@ layout: the top one at y 0, the bottom one at y 1030), so draw them 1600 x 172. 
 your line centred where the archive's own line sits, so the two never overlap.
 
 **Previewing on your own machine, no server needed.** Run the client with the same names as
-environment variables, e.g. `OPENSRO_LOGIN_INTRO=myserver OPENSRO_LOGIN_LOGO=mylogo.png`, and
-`OPENSRO_CUSTOM_DIR=<folder>` to use a folder other than `custom/` next to the executable. They win
+environment variables, e.g. `TRUESRO_LOGIN_INTRO=myserver TRUESRO_LOGIN_LOGO=mylogo.png`, and
+`TRUESRO_CUSTOM_DIR=<folder>` to use a folder other than `custom/` next to the executable. They win
 over the server's answer, so you see your files at once; the client's log (`FrontEnd:` and `TITLE:`
-lines) says what it used and why it fell back. For a render on the box: `OPENSRO_QA_TITLE_SEEK=0,10,20`
-stands the camera at those times and logs `QA TITLE SHOT t=.. frame ..`; `OPENSRO_QA_TITLE_HOUR=0..3`
+lines) says what it used and why it fell back. For a render on the box: `TRUESRO_QA_TITLE_SEEK=0,10,20`
+stands the camera at those times and logs `QA TITLE SHOT t=.. frame ..`; `TRUESRO_QA_TITLE_HOUR=0..3`
 pins the time of day (retail picks 5, 14, 18 or 23 o'clock at random).
 
 ## Configuring the client: setting/config.yaml (round 679)
@@ -1488,7 +1488,7 @@ reads it. (Retail keeps its own options in a `Setting\` folder beside its exe to
 `wndpos.dat` and others.) This folder will later hold the client's own saved settings as well --
 display, sound, hot bar and the rest; for now it holds one file, the general client config,
 `setting/config.yaml`. Developers can point the client at another folder with
-`OPENSRO_SETTING_DIR=<folder>`.
+`TRUESRO_SETTING_DIR=<folder>`.
 
 ```yaml
 # setting/config.yaml -- every key is optional, except each server's type and gateway.
@@ -1499,7 +1499,7 @@ assets:
   source: mixed                    # pk2, pk3 or mixed (round 789; "Asset packs in the client")
 servers:
   MyServer:                        # the name the login screen shows
-    type: opensro                 # this project's server
+    type: truesro                 # this project's server
     gateway: { address: login.example.com, port: 15779 }
     agent:   { address: agent.example.com, port: 15884 }
   SomePrivateServer:
@@ -1511,11 +1511,11 @@ servers:
 |---|---|
 | `global.loginScreen` | The title intro: a retail name (`roc`, `constantinople`, `china_wharf`, `jupiter_login`, `rm`, `ruby_baghdad`, ...) or your own `custom/intro/<name>.txt`. The server's `-login-intro` wins over it (below). |
 | `global.region` | Kept and reserved: a short code (letters, digits, `_`, `-`). vSRO's client reads no region: its `DIVISIONINFO.TXT` starts with a locale byte (22 in vSRO's archive) that the client's own loader skips, and the iSRO "Located In" bar's art is in the archive but no code names it. A later round may use it for the language or the content id. |
-| `assets.source` | Round 789: which archive types the client reads -- `pk2`, `pk3` or `mixed` (the default). See "Asset packs in the client" below. `OPENSRO_ASSET_SOURCE` overrides it. |
+| `assets.source` | Round 789: which archive types the client reads -- `pk2`, `pk3` or `mixed` (the default). See "Asset packs in the client" below. `TRUESRO_ASSET_SOURCE` overrides it. |
 | `servers.<name>` | One server. `<name>` is what the Server field and the list show (1-32 characters). The file's order is the list's order. |
-| `servers.<name>.type` | **Required** (round 681): the protocol the server speaks. `opensro` -- this project's server: its status is asked with this project's own question. `legacy` -- the original gateway protocol (a retail-style private server): the client asks it for its shard list the way the original client does (the handshake, then the patch check and the list) and shows each shard's real status; it is never sent this project's own messages, the login screen keeps its own intro for it (no theme question). Round 788: logging in works the original way (the image code included) as far as the character list; entering the world there is not supported yet. An entry without a type, or with another word, is skipped with a `SETTING:` line naming the server and the two values. Once this project's server also speaks the original protocol (the superset plan in `docs/protocol/PROTOCOL_DECISION.md`), `opensro` will mean "also has our extensions" rather than a different wire. |
+| `servers.<name>.type` | **Required** (round 681): the protocol the server speaks. `truesro` -- this project's server: its status is asked with this project's own question. `legacy` -- the original gateway protocol (a retail-style private server): the client asks it for its shard list the way the original client does (the handshake, then the patch check and the list) and shows each shard's real status; it is never sent this project's own messages, the login screen keeps its own intro for it (no theme question). Round 788: logging in works the original way (the image code included) as far as the character list; entering the world there is not supported yet. An entry without a type, or with another word, is skipped with a `SETTING:` line naming the server and the two values. Once this project's server also speaks the original protocol (the superset plan in `docs/protocol/PROTOCOL_DECISION.md`), `truesro` will mean "also has our extensions" rather than a different wire. |
 | `servers.<name>.gateway` | Where the client connects: `address` (a host name or IP address) and `port` (default 15779). Required. It plays the part of retail's `DIVISIONINFO.TXT` host and `GATEPORT.TXT` port. |
-| `servers.<name>.agent` | `address` and `port`, both required if given. Retail's gateway tells the client which agent server to connect to in its login reply. Round 788: for a `legacy` server a configured agent stands in for the address the gateway names (a proxy feature, OURS); an `opensro` server is one process and has no such hand-off, so it is not used there. |
+| `servers.<name>.agent` | `address` and `port`, both required if given. Retail's gateway tells the client which agent server to connect to in its login reply. Round 788: for a `legacy` server a configured agent stands in for the address the gateway names (a proxy feature, OURS); an `truesro` server is one process and has no such hand-off, so it is not used there. |
 
 **What the player sees.** With `servers` listed, the login screen's Server field shows the chosen
 server's name (read-only, centred) and a **LIST** button opens the server list -- retail's window,
@@ -1528,7 +1528,7 @@ double click) puts its name in the field; the client remembers it for the next l
 
 | Shown | When |
 |---|---|
-| Check | the server runs with `-inspection` (env `OPENSRO_INSPECTION`) |
+| Check | the server runs with `-inspection` (env `TRUESRO_INSPECTION`) |
 | Easy | fewer than 35 % of `-max-players` in the world |
 | Populated | 35 % to under 97 % |
 | Crowded | 97 % to under 100 % |
@@ -1546,14 +1546,14 @@ the log. Closed also means no answer within 4 s. To try it without a real server
 fake one (`server/README.md`).
 
 The percentages come from the archive's text table (`UIO_STT_SERVER_35` / `UIO_STT_SERVER_75`, 35
-and 97 in the English column), as retail's do. `-max-players` (env `OPENSRO_MAX_PLAYERS`, 1-65535,
+and 97 in the English column), as retail's do. `-max-players` (env `TRUESRO_MAX_PLAYERS`, 1-65535,
 default 10000) is the capacity; a login is refused with retail's "The server is full, please try
 again later." once that many characters are in the world (characters that have entered the world,
 not accounts at character select). Under `-inspection` every login is refused with retail's "Cannot
 connect to the server because the server is now in inspection." The `-gm-accounts` names are let
 through both, so staff can test a server under inspection or a full one.
 
-**Which setting wins when two places set the intro:** the player's `OPENSRO_LOGIN_INTRO` (a preview)
+**Which setting wins when two places set the intro:** the player's `TRUESRO_LOGIN_INTRO` (a preview)
 > the server's `-login-intro` (its fresh answer, else the one cached from the last launch) >
 `setting/config.yaml`'s `global.loginScreen` > `custom/theme.json`'s `intro` > retail's `option.txt`.
 The reasoning: the server's answer is the branding of the server being connected to, which its own
@@ -1563,7 +1563,7 @@ theme is asked of the chosen server.
 
 **Mistakes.** The client logs every problem in its log file as a `SETTING:` line and carries on: a
 file that does not parse (the line number is in the message) is ignored whole; a server entry
-without a usable gateway, or without a `type` of `opensro` or `legacy`, is skipped and the others
+without a usable gateway, or without a `type` of `truesro` or `legacy`, is skipped and the others
 kept; an unknown key is ignored. The file is a
 strict subset of YAML: maps by indentation (spaces, not tabs), `{ a: 1, b: 2 }` and `[1, 2]` on one
 line, `- item` lists, quoted or plain values, `#` comments; no anchors, tags or multi-line strings.
@@ -1582,7 +1582,7 @@ converting the retail archives and building a pack are "Asset packs (`.pk3`): co
 building, exporting through them" above. This section is what the client does with them.
 
 **Where packs go.** In the folder the client found the Data archive in (the `pk2/` folder beside
-the executable for players; `OPENSRO_PK2_PATH`'s folder for a developer), or in `OPENSRO_PACK_DIR`.
+the executable for players; `TRUESRO_PK2_PATH`'s folder for a developer), or in `TRUESRO_PACK_DIR`.
 The client reads every `*.pk3`, `*.zip` and `*.pk2` there that the source mode reads and whose name
 is not one of the five base names (`Data`, `Map`, `Media`, `Music`, `Particles`). No subfolders.
 Nothing to configure: a pack in the folder is read at the next start.
@@ -1590,7 +1590,7 @@ Nothing to configure: a pack in the folder is read at the next start.
 **The order.** A lookup checks, highest priority first, and the first that has the path serves it:
 
 1. the loose `custom/` folder beside the executable (round 678's folder, beside `pk2/`;
-   `OPENSRO_CUSTOM_DIR` for a developer): a path overlay, `custom/prim/mtrl/foo.ddj` answers
+   `TRUESRO_CUSTOM_DIR` for a developer): a path overlay, `custom/prim/mtrl/foo.ddj` answers
    `prim\mtrl\foo.ddj`. Read in every source mode. Round 678's branding files live there too;
 2. the packs, **by name, case ignored, the later name winning**: `z_assets.pk3` over
    `assets.pk3`. Of one name, `.pk2` < `.zip` < `.pk3`;
@@ -1602,7 +1602,7 @@ A pack overlays every volume: its `prim\...` paths override Data's, its `textdat
 Media's, and a path no base holds appears in all of them. Paths match case-insensitively, `/` and
 `\` alike, empty segments ignored.
 
-**The source mode** (`setting/config.yaml`'s `assets.source`, or `OPENSRO_ASSET_SOURCE` for a test):
+**The source mode** (`setting/config.yaml`'s `assets.source`, or `TRUESRO_ASSET_SOURCE` for a test):
 
 | Mode | Reads |
 |---|---|
@@ -1625,8 +1625,8 @@ refused too.
 file(s) (zip, native)`), which packs shadow which, any refused entries, and, the first time each
 volume is opened, every path a pack or `custom/` overrides in it (`AssetArchives: Data: 3 path(s)
 of Data.pk2 overridden: prim/mtrl/foo.ddj <- z_assets.pk3; ...`; the first 10, or all with
-`OPENSRO_PACK_LOG=all`). The debug panel (Shift+F3) lists the mode, the archives and the packs.
-Which layer serves a given path: `/layer <path>` in chat, `OPENSRO_QA_WHICH="path;path"`, or
+`TRUESRO_PACK_LOG=all`). The debug panel (Shift+F3) lists the mode, the archives and the packs.
+Which layer serves a given path: `/layer <path>` in chat, `TRUESRO_QA_WHICH="path;path"`, or
 `client/tools/which_layer.gd` (docs/DEBUG_TOOLS.md).
 
 **A server's own packs** (round 789): a server can name packs every player must have; the client
@@ -1654,9 +1654,9 @@ base archive's name (`Data`, `Map`, `Media`, `Music`, `Particles`). Up to 32 pac
 GiB together. Only the folder itself is read; a pack may be a symbolic link. Any other file in it
 (a `.pk2`, a `readme.txt`) stops the server, so nothing is half-served.
 
-**2. Start the server with `-client-packs`** (env `OPENSRO_CLIENT_PACKS`):
+**2. Start the server with `-client-packs`** (env `TRUESRO_CLIENT_PACKS`):
 ```
-opensro-server ... -client-packs /srv/sro/client-packs
+truesro-server ... -client-packs /srv/sro/client-packs
 ```
 At startup it opens every pack the way the clients will (any entry the readers refuse -- an unsafe
 name, a zip bomb, a bad CRC -- refuses the whole pack and stops the server), hashes it, and logs:
@@ -1670,13 +1670,13 @@ name, a later name wins).
 **3. Where players download them from.** Two ways, either or both:
 
 - **The server's own listener** (the default when no URL is given): `-client-packs-listen :15780`
-  (env `OPENSRO_CLIENT_PACKS_LISTEN`; `off` turns it off). Open that TCP port as you opened 15779
+  (env `TRUESRO_CLIENT_PACKS_LISTEN`; `off` turns it off). Open that TCP port as you opened 15779
   (a compose file publishes it: `- "15780:15780"`). It serves only the listed packs at
   `/packs/<name>`, with resume, 16 downloads at once and 2 per address, and nothing else (no
   listing, no other file). Players fetch it over plain http from the address they connect the game
   to; the hash (sent over the game connection) is what proves the file.
 - **Your own URL** -- a CDN, a web server, a GitHub release: `-client-packs-url
-  https://github.com/<owner>/<repo>/releases/download/packs-1` (env `OPENSRO_CLIENT_PACKS_URL`);
+  https://github.com/<owner>/<repo>/releases/download/packs-1` (env `TRUESRO_CLIENT_PACKS_URL`);
   each pack is fetched from `<url>/<name>`, so upload the files there under the same names.
   **Use https** -- clients take plain http only from the game server's own host. With a URL the
   listener is off unless `-client-packs-listen` turns it on (then clients try the URL first and
@@ -1688,7 +1688,7 @@ changed since the server started`). If you serve from a URL, upload the new file
 the restart. Players download the new version at their next login; the old one is removed from
 their folder.
 
-**Optional: `-client-packs-local-extras`** (env `OPENSRO_CLIENT_PACKS_LOCAL_EXTRAS`). By default a
+**Optional: `-client-packs-local-extras`** (env `TRUESRO_CLIENT_PACKS_LOCAL_EXTRAS`). By default a
 player connected to your server reads **exactly** your packs over the base archives: their own
 packs and their `custom/` folder are set aside while they are connected (so a modified local pack
 cannot change what your server assumes -- walls, item tables). With this flag their own packs stay
@@ -1710,7 +1710,7 @@ against a server from before round 789 waits 2.5 s once for an answer that does 
 plays with its own packs.
 
 **Checking it.** `pk2list -archives /srv/sro/client-packs -layers` shows the stack the clients get.
-On a client: `/layer <path>` in chat or `OPENSRO_QA_WHICH="<path>;..."` names the pack serving a
+On a client: `/layer <path>` in chat or `TRUESRO_QA_WHICH="<path>;..."` names the pack serving a
 path (docs/DEBUG_TOOLS.md), and the Shift+F3 panel says `packs of server <host>_<port>`.
 
 ## Logging in: wrong passwords, blocks, one session per account (round 788)
@@ -1721,20 +1721,20 @@ read from its gateway and GlobalManager (docs/protocol/opcodes/login.md, "The lo
 
 | Flag | Env | Default | What |
 |---|---|---|---|
-| `-login-failure-tolerance` | `OPENSRO_LOGIN_FAILURE_TOLERANCE` | 3 | wrong passwords an account name may have (1-100). The client shows "Out of a maximum of 3 attempts, you have used N". The one that reaches it closes the connection. Retail's `LoginFailureTolerance`, code default 3. |
-| `-login-failure-block-min` | `OPENSRO_LOGIN_FAILURE_BLOCK_MIN` | 10 | minutes the automatic login block lasts after that (0-525600; 0 raises none, as the reference package's server.cfg has it). Retail's `LoginFailureBlockTimeMin`, code default 10. |
-| `-login-punishment-guide` | `OPENSRO_LOGIN_PUNISHMENT_GUIDE` | "Too many wrong passwords. Please try again later." | the reason the automatic block shows the player, under retail's "Account Ban Reason:" (1-511 bytes). Retail's `LoginPunishmentGuide`. |
-| `-max-users-per-ip` | `OPENSRO_MAX_USERS_PER_IP` | 0 (off) | accounts logged in from one address at once; past it the login is refused with retail's "insufficient IP" message and the connection closed. Retail's `MaxUserForNonePCBangIP`. Leave it off for a LAN party or a bot swarm (`server/cmd/swarm` logs everything in from one address). Behind a proxy every player has the proxy's address unless `-proxy-trusted` is set ("Behind a proxy" below). |
-| `-max-accounts-per-device` | `OPENSRO_MAX_ACCOUNTS_PER_DEVICE` | 0 (off) | accounts logged in from one PC at once (round 905). A current client sends an opaque device id just before its login (`docs/protocol/device_id.md`); past the limit the login is refused with the per-address message above and the connection closed. A client without an id (older than round 905, or the original client) is never counted. The id is whatever the client says: a modified client can send any. |
-| `-require-device-id` | `OPENSRO_REQUIRE_DEVICE_ID` | off | refuse a login whose client sent no device id, with the generic "Failed to connect to server.(C7)" (round 905). Turn it on only once players have a client from round 905 or later; it also shuts out the original client on the retail listener. |
-| `-bot-policy` | `OPENSRO_BOT_POLICY` | `allowed` | what the server answers a client that declares a bot (round 907, `docs/protocol/bot_hello.md`): `allowed` accepts any declared bot, `builtin` only the client's built-in bot, `refused` none. Refused before the login, the connection is closed; after it, the player stays and is not a bot. It governs bots that declare themselves; one that does not is not detected. Also the live setting `bot_policy` of the control API. |
-| `-max-bots-per-ip` | `OPENSRO_MAX_BOTS_PER_IP` | 0 (off) | sessions from one address with a declared bot on at once (round 907); the next declaration from it is refused. Behind a proxy every player has the proxy's address unless `-proxy-trusted` is set. Also the live setting `max_bots_per_ip`. |
-| `-blocked-skills` | `OPENSRO_BLOCKED_SKILLS` | none | skills nobody may use or learn (round 913), a comma-separated list of skill ids or code names. An entry blocks the skill's whole group: name any level and every level is blocked. An unknown entry stops the server (exit 2). Applies to GM accounts too. Also the live setting `blocked_skills` (`docs/CONTROL_API.md`). |
-| `-blocked-items` | `OPENSRO_BLOCKED_ITEMS` | none | items nobody may use (round 913), ids or code names; the player sees the client's own "The selected item is unusable.". Also the live setting `blocked_items`. |
-| `-blocked-jobs` | `OPENSRO_BLOCKED_JOBS` | none | job kinds nobody may join or wear the suit of (round 913): `trader`, `thief`, `hunter`. Also the live setting `blocked_jobs`. |
-| `-max-jobs-per-ip` | `OPENSRO_MAX_JOBS_PER_IP` | 0 (off) | characters from one address that may wear a job suit at once (round 913); the next suit is refused, a suit already worn stays on. GM accounts are exempt (the user's decision): neither limited nor counted. Behind a proxy set `-proxy-trusted`, or every player has the proxy's address. Also the live setting `max_jobs_per_ip`. |
-| `-max-jobs-per-device` | `OPENSRO_MAX_JOBS_PER_DEVICE` | 0 (off) | the same per device (round 905's device id); a client without one is not limited, GM accounts are exempt. Also the live setting `max_jobs_per_device`. |
-| `-rules-file` | `OPENSRO_RULES_FILE` | none | scoped rules (round 934): a JSON file holding the `rules` array, skills, items or actions (exchange, trade, stall, party, pk) refused only in the regions, zones, instance worlds, towns or job suits a rule names. A bad file stops the server (exit 2). Applies to GM accounts too. Also the live setting `rules` (`docs/CONTROL_API.md`, "Scoped rules"). |
+| `-login-failure-tolerance` | `TRUESRO_LOGIN_FAILURE_TOLERANCE` | 3 | wrong passwords an account name may have (1-100). The client shows "Out of a maximum of 3 attempts, you have used N". The one that reaches it closes the connection. Retail's `LoginFailureTolerance`, code default 3. |
+| `-login-failure-block-min` | `TRUESRO_LOGIN_FAILURE_BLOCK_MIN` | 10 | minutes the automatic login block lasts after that (0-525600; 0 raises none, as the reference package's server.cfg has it). Retail's `LoginFailureBlockTimeMin`, code default 10. |
+| `-login-punishment-guide` | `TRUESRO_LOGIN_PUNISHMENT_GUIDE` | "Too many wrong passwords. Please try again later." | the reason the automatic block shows the player, under retail's "Account Ban Reason:" (1-511 bytes). Retail's `LoginPunishmentGuide`. |
+| `-max-users-per-ip` | `TRUESRO_MAX_USERS_PER_IP` | 0 (off) | accounts logged in from one address at once; past it the login is refused with retail's "insufficient IP" message and the connection closed. Retail's `MaxUserForNonePCBangIP`. Leave it off for a LAN party or a bot swarm (`server/cmd/swarm` logs everything in from one address). Behind a proxy every player has the proxy's address unless `-proxy-trusted` is set ("Behind a proxy" below). |
+| `-max-accounts-per-device` | `TRUESRO_MAX_ACCOUNTS_PER_DEVICE` | 0 (off) | accounts logged in from one PC at once (round 905). A current client sends an opaque device id just before its login (`docs/protocol/device_id.md`); past the limit the login is refused with the per-address message above and the connection closed. A client without an id (older than round 905, or the original client) is never counted. The id is whatever the client says: a modified client can send any. |
+| `-require-device-id` | `TRUESRO_REQUIRE_DEVICE_ID` | off | refuse a login whose client sent no device id, with the generic "Failed to connect to server.(C7)" (round 905). Turn it on only once players have a client from round 905 or later; it also shuts out the original client on the retail listener. |
+| `-bot-policy` | `TRUESRO_BOT_POLICY` | `allowed` | what the server answers a client that declares a bot (round 907, `docs/protocol/bot_hello.md`): `allowed` accepts any declared bot, `builtin` only the client's built-in bot, `refused` none. Refused before the login, the connection is closed; after it, the player stays and is not a bot. It governs bots that declare themselves; one that does not is not detected. Also the live setting `bot_policy` of the control API. |
+| `-max-bots-per-ip` | `TRUESRO_MAX_BOTS_PER_IP` | 0 (off) | sessions from one address with a declared bot on at once (round 907); the next declaration from it is refused. Behind a proxy every player has the proxy's address unless `-proxy-trusted` is set. Also the live setting `max_bots_per_ip`. |
+| `-blocked-skills` | `TRUESRO_BLOCKED_SKILLS` | none | skills nobody may use or learn (round 913), a comma-separated list of skill ids or code names. An entry blocks the skill's whole group: name any level and every level is blocked. An unknown entry stops the server (exit 2). Applies to GM accounts too. Also the live setting `blocked_skills` (`docs/CONTROL_API.md`). |
+| `-blocked-items` | `TRUESRO_BLOCKED_ITEMS` | none | items nobody may use (round 913), ids or code names; the player sees the client's own "The selected item is unusable.". Also the live setting `blocked_items`. |
+| `-blocked-jobs` | `TRUESRO_BLOCKED_JOBS` | none | job kinds nobody may join or wear the suit of (round 913): `trader`, `thief`, `hunter`. Also the live setting `blocked_jobs`. |
+| `-max-jobs-per-ip` | `TRUESRO_MAX_JOBS_PER_IP` | 0 (off) | characters from one address that may wear a job suit at once (round 913); the next suit is refused, a suit already worn stays on. GM accounts are exempt (the user's decision): neither limited nor counted. Behind a proxy set `-proxy-trusted`, or every player has the proxy's address. Also the live setting `max_jobs_per_ip`. |
+| `-max-jobs-per-device` | `TRUESRO_MAX_JOBS_PER_DEVICE` | 0 (off) | the same per device (round 905's device id); a client without one is not limited, GM accounts are exempt. Also the live setting `max_jobs_per_device`. |
+| `-rules-file` | `TRUESRO_RULES_FILE` | none | scoped rules (round 934): a JSON file holding the `rules` array, skills, items or actions (exchange, trade, stall, party, pk) refused only in the regions, zones, instance worlds, towns or job suits a rule names. A bad file stops the server (exit 2). Applies to GM accounts too. Also the live setting `rules` (`docs/CONTROL_API.md`, "Scoped rules"). |
 
 A bad value stops the server at startup with the reason; a non-numeric env value logs a WARN and
 keeps the default.
@@ -1746,8 +1746,8 @@ which the server creates at startup. With OpenFilter in front, add `0x000B` (the
 at login.
 
 Declared bots (round 907): the GM console's `/bots` lists the characters whose client declared a
-bot, the login line says `bot=<kind>`, and `opensro_bots_online{kind}` /
-`opensro_bot_hellos_total{verdict}` count them. With OpenFilter in front, add `0x000C` (the bot
+bot, the login line says `bot=<kind>`, and `truesro_bots_online{kind}` /
+`truesro_bot_hellos_total{verdict}` count them. With OpenFilter in front, add `0x000C` (the bot
 hello, which a bot with no client sends before its login) to `pre_login_opcodes` too.
 
 What a player meets:
@@ -1788,7 +1788,7 @@ no longer blocks anyone -- use `/block` or insert a row as above.
 
 ## Server rules: rates, level minimums, delays, logout, plus and level caps (round 904)
 
-Each rule is a flag with an `OPENSRO_*` variable (the flag wins). At startup
+Each rule is a flag with an `TRUESRO_*` variable (the flag wins). At startup
 they fill one settings registry (`server/internal/settings`) that every rule
 reads, atomically, each time it is used, so a later control API can change
 them while the server runs. A value out of its range stops the boot with the
@@ -1797,28 +1797,28 @@ countdown, new in round 904, defaults to the original's 5 seconds.
 
 | Flag | Env | Default | Range | What it does |
 |---|---|---|---|---|
-| `-exp-ratio` | `OPENSRO_EXP_RATIO` | 100 | 100-100000 (%) | EXP rate out of a party (`ExpRatio`). Below 100 is 1x (READ floor); above 250 is OURS (the engine caps it at 2.5x) |
-| `-exp-ratio-party` | `OPENSRO_EXP_RATIO_PARTY` | 100 | 100-100000 | EXP rate in a party (`ExpRatioParty`) |
-| `-sp-ratio` | `OPENSRO_SP_RATIO` | empty = the EXP rate | 100-100000 | SP rate out of a party (OURS: the engine has one knob for both) |
-| `-sp-ratio-party` | `OPENSRO_SP_RATIO_PARTY` | empty = the party EXP rate | 100-100000 | SP rate in a party (OURS) |
-| `-drop-item-ratio` | `OPENSRO_DROP_ITEM_RATIO` | 100 | 100-100000 | drop rate (`DropItemRatio`); carried, nothing applies it yet |
-| `-drop-gold-amount-coef` | `OPENSRO_DROP_GOLD_AMOUNT_COEF` | 100 | 100-100000 | gold per kill (`DropGoldAmountCoef`) |
-| (env only) | `OPENSRO_HWAN_GAIN_FACTOR` | 100 | 100-1000 | berserk gauge gain (`HwanGainFactor`) |
-| `-global-chat-min-level` | `OPENSRO_GLOBAL_CHAT_MIN_LEVEL` | 0 (none) | 0-255 | level the global chatting item needs (OURS) |
-| `-exchange-min-level` | `OPENSRO_EXCHANGE_MIN_LEVEL` | 0 | 0-255 | level both sides of an exchange need (OURS) |
-| `-stall-min-level` | `OPENSRO_STALL_MIN_LEVEL` | 0 | 0-255 | level opening a stall needs (OURS) |
-| `-party-match-min-level` | `OPENSRO_PARTY_MATCH_MIN_LEVEL` | 0 | 0-255 | level listing or joining a party-matching entry needs (OURS) |
-| `-party-create-min-level` | `OPENSRO_PARTY_CREATE_MIN_LEVEL` | 5 | 0-255 | level forming a party needs (READ default) |
-| `-global-chat-delay-seconds` | `OPENSRO_GLOBAL_CHAT_DELAY_SECONDS` | 0 (none) | 0-86400 | seconds between two global messages of one character (OURS) |
-| `-exchange-delay-seconds` | `OPENSRO_EXCHANGE_DELAY_SECONDS` | 0 | 0-86400 | seconds between two exchange requests (OURS) |
-| `-stall-delay-seconds` | `OPENSRO_STALL_DELAY_SECONDS` | 0 | 0-86400 | seconds between two stalls opened (OURS) |
-| `-logout-seconds` | `OPENSRO_LOGOUT_SECONDS` | 5 | 0-255 | the Exit / Restart countdown (READ default) |
-| `-logout-trade-seconds` | `OPENSRO_LOGOUT_TRADE_SECONDS` | 60 | 0-255 | the countdown with trade goods on the transport (READ default) |
-| `-max-plus` | `OPENSRO_MAX_PLUS` | 250 | 0-250 | highest base enhancement. A single advanced elixir adds +1 or +2 separately |
-| `-level-cap` | `OPENSRO_LEVEL_CAP` | 0 (the table's) | 0-255 | level EXP stops at; the EXP is held just below the next level (OURS) |
+| `-exp-ratio` | `TRUESRO_EXP_RATIO` | 100 | 100-100000 (%) | EXP rate out of a party (`ExpRatio`). Below 100 is 1x (READ floor); above 250 is OURS (the engine caps it at 2.5x) |
+| `-exp-ratio-party` | `TRUESRO_EXP_RATIO_PARTY` | 100 | 100-100000 | EXP rate in a party (`ExpRatioParty`) |
+| `-sp-ratio` | `TRUESRO_SP_RATIO` | empty = the EXP rate | 100-100000 | SP rate out of a party (OURS: the engine has one knob for both) |
+| `-sp-ratio-party` | `TRUESRO_SP_RATIO_PARTY` | empty = the party EXP rate | 100-100000 | SP rate in a party (OURS) |
+| `-drop-item-ratio` | `TRUESRO_DROP_ITEM_RATIO` | 100 | 100-100000 | drop rate (`DropItemRatio`); carried, nothing applies it yet |
+| `-drop-gold-amount-coef` | `TRUESRO_DROP_GOLD_AMOUNT_COEF` | 100 | 100-100000 | gold per kill (`DropGoldAmountCoef`) |
+| (env only) | `TRUESRO_HWAN_GAIN_FACTOR` | 100 | 100-1000 | berserk gauge gain (`HwanGainFactor`) |
+| `-global-chat-min-level` | `TRUESRO_GLOBAL_CHAT_MIN_LEVEL` | 0 (none) | 0-255 | level the global chatting item needs (OURS) |
+| `-exchange-min-level` | `TRUESRO_EXCHANGE_MIN_LEVEL` | 0 | 0-255 | level both sides of an exchange need (OURS) |
+| `-stall-min-level` | `TRUESRO_STALL_MIN_LEVEL` | 0 | 0-255 | level opening a stall needs (OURS) |
+| `-party-match-min-level` | `TRUESRO_PARTY_MATCH_MIN_LEVEL` | 0 | 0-255 | level listing or joining a party-matching entry needs (OURS) |
+| `-party-create-min-level` | `TRUESRO_PARTY_CREATE_MIN_LEVEL` | 5 | 0-255 | level forming a party needs (READ default) |
+| `-global-chat-delay-seconds` | `TRUESRO_GLOBAL_CHAT_DELAY_SECONDS` | 0 (none) | 0-86400 | seconds between two global messages of one character (OURS) |
+| `-exchange-delay-seconds` | `TRUESRO_EXCHANGE_DELAY_SECONDS` | 0 | 0-86400 | seconds between two exchange requests (OURS) |
+| `-stall-delay-seconds` | `TRUESRO_STALL_DELAY_SECONDS` | 0 | 0-86400 | seconds between two stalls opened (OURS) |
+| `-logout-seconds` | `TRUESRO_LOGOUT_SECONDS` | 5 | 0-255 | the Exit / Restart countdown (READ default) |
+| `-logout-trade-seconds` | `TRUESRO_LOGOUT_TRADE_SECONDS` | 60 | 0-255 | the countdown with trade goods on the transport (READ default) |
+| `-max-plus` | `TRUESRO_MAX_PLUS` | 250 | 0-250 | highest base enhancement. A single advanced elixir adds +1 or +2 separately |
+| `-level-cap` | `TRUESRO_LEVEL_CAP` | 0 (the table's) | 0-255 | level EXP stops at; the EXP is held just below the next level (OURS) |
 | `-max-players`, `-inspection`, `-max-users-per-ip` | as in "Logging in" | | | in the registry too; the first two are read live by the server list's status and the login, the per-IP limit at every login (round 906) |
-| `-welcome-text` | `OPENSRO_WELCOME_TEXT` | empty (none) | 0-512 bytes | a line each character gets on entering the world; `{name}` is its name (OURS, round 906) |
-| `-welcome-as` | `OPENSRO_WELCOME_AS` | `notice` | `notice`, `banner` | the welcome as the GM notice's "(Notice):" line and banner, to that character only, or as the big notice of `OPENSRO_LOGIN_NOTICES` (OURS, round 906) |
+| `-welcome-text` | `TRUESRO_WELCOME_TEXT` | empty (none) | 0-512 bytes | a line each character gets on entering the world; `{name}` is its name (OURS, round 906) |
+| `-welcome-as` | `TRUESRO_WELCOME_AS` | `notice` | `notice`, `banner` | the welcome as the GM notice's "(Notice):" line and banner, to that character only, or as the big notice of `TRUESRO_LOGIN_NOTICES` (OURS, round 906) |
 
 What a player sees when a rule refuses:
 
@@ -1830,7 +1830,7 @@ What a player sees when a rule refuses:
   level 20 or higher to exchange.", "You can request an exchange again in 12
   seconds.") and a refusal code the client shows nothing for (0xf904 level,
   0xf905 delay). An older client prints the line too: it is the service line
-  (0x0138) every OpenSRO client since round 838 shows.
+  (0x0138) every TrueSRO client since round 838 shows.
 - **Party matching**: retail's own codes, "Cannot create a party at your
   level." for a listing and the level message for a join.
 - **Logout**: Exit or Restart in the System menu starts the countdown; the
@@ -1866,19 +1866,19 @@ The full reference, with every endpoint, error and field, is `docs/CONTROL_API.m
 
 | Flag | Env | Default | What it does |
 |---|---|---|---|
-| `-control-addr` | `OPENSRO_CONTROL_ADDR` | empty (off) | `host:port`, e.g. `127.0.0.1:9470`. A non-loopback address stops the server (exit 2) unless `-control-allow-remote` is set. |
-| `-control-allow-remote` | `OPENSRO_CONTROL_ALLOW_REMOTE` | off | allow a non-loopback address. The API has **no TLS**: put your own TLS proxy and firewall in front. |
-| `-control-token-file` | `OPENSRO_CONTROL_TOKEN_FILE` | required when on | one `name:secret` per line (secret at least 16 characters, e.g. `openssl rand -hex 32`); chmod 600. Edit it and restart to rotate. |
-| `-control-state-file` | `OPENSRO_CONTROL_STATE_FILE` | empty (runtime-only) | keeps the API's setting overrides and notice schedule across restarts (written atomically, 0600). |
-| `-control-events-size` | `OPENSRO_CONTROL_EVENTS_SIZE` | `10000` | how many of the newest events `GET /v1/events` keeps in memory (round 908), 1 to 1,000,000. Since round 921 the feed also carries the game's own facts; a busy server wants 50,000 or more (about 0.5 KiB each held). |
-| `-events-plus-min` | `OPENSRO_EVENTS_PLUS_MIN` | `5` | the lowest plus a successful reinforce reports as a `plus_reached` event (round 921), 1 to 250. A bad value stops the server (exit 2). |
-| `-control-disabled-routes` | `OPENSRO_CONTROL_DISABLED_ROUTES` | empty (none) | optional route groups to turn off (round 923), e.g. `characters.read,storage.read`; their routes answer 403. Live as the setting `control_disabled_routes`. |
-| `-control-enabled-routes` | `OPENSRO_CONTROL_ENABLED_ROUTES` | empty (none) | the off-by-default route groups to turn on (round 924): `items.take`, `guilds.manage`, `unions.manage`; e.g. `items.take`. `-control-disabled-routes` wins. Live as the setting `control_enabled_routes`. |
+| `-control-addr` | `TRUESRO_CONTROL_ADDR` | empty (off) | `host:port`, e.g. `127.0.0.1:9470`. A non-loopback address stops the server (exit 2) unless `-control-allow-remote` is set. |
+| `-control-allow-remote` | `TRUESRO_CONTROL_ALLOW_REMOTE` | off | allow a non-loopback address. The API has **no TLS**: put your own TLS proxy and firewall in front. |
+| `-control-token-file` | `TRUESRO_CONTROL_TOKEN_FILE` | required when on | one `name:secret` per line (secret at least 16 characters, e.g. `openssl rand -hex 32`); chmod 600. Edit it and restart to rotate. |
+| `-control-state-file` | `TRUESRO_CONTROL_STATE_FILE` | empty (runtime-only) | keeps the API's setting overrides and notice schedule across restarts (written atomically, 0600). |
+| `-control-events-size` | `TRUESRO_CONTROL_EVENTS_SIZE` | `10000` | how many of the newest events `GET /v1/events` keeps in memory (round 908), 1 to 1,000,000. Since round 921 the feed also carries the game's own facts; a busy server wants 50,000 or more (about 0.5 KiB each held). |
+| `-events-plus-min` | `TRUESRO_EVENTS_PLUS_MIN` | `5` | the lowest plus a successful reinforce reports as a `plus_reached` event (round 921), 1 to 250. A bad value stops the server (exit 2). |
+| `-control-disabled-routes` | `TRUESRO_CONTROL_DISABLED_ROUTES` | empty (none) | optional route groups to turn off (round 923), e.g. `characters.read,storage.read`; their routes answer 403. Live as the setting `control_disabled_routes`. |
+| `-control-enabled-routes` | `TRUESRO_CONTROL_ENABLED_ROUTES` | empty (none) | the off-by-default route groups to turn on (round 924): `items.take`, `guilds.manage`, `unions.manage`; e.g. `items.take`. `-control-disabled-routes` wins. Live as the setting `control_enabled_routes`. |
 
 ```sh
-umask 077; printf 'panel:%s\n' "$(openssl rand -hex 32)" > /etc/opensro/control-tokens
-opensro-server ... -control-addr 127.0.0.1:9470 -control-token-file /etc/opensro/control-tokens \
-  -control-state-file /var/lib/opensro/control-state.json
+umask 077; printf 'panel:%s\n' "$(openssl rand -hex 32)" > /etc/truesro/control-tokens
+truesro-server ... -control-addr 127.0.0.1:9470 -control-token-file /etc/truesro/control-tokens \
+  -control-state-file /var/lib/truesro/control-state.json
 curl -sS -H "Authorization: Bearer <secret>" http://127.0.0.1:9470/v1/status
 ```
 
@@ -1890,7 +1890,7 @@ value the rules refuse, stops the boot with the reason.
 
 Every change writes one `msg="control API"` INFO line naming the token (never its secret), what
 changed, the value before and after, and the result. Every request counts in
-`opensro_control_requests_total{endpoint,result}`. A request without a valid token gets 401 and
+`truesro_control_requests_total{endpoint,result}`. A request without a valid token gets 401 and
 a WARN line.
 
 ## Behind a proxy: players keep their own address (round 901, off by default)
@@ -1904,7 +1904,7 @@ nothing like it; the format is docs/protocol/PACKET_FORMAT.md, "Before the first
 
 | Flag (env) | Default | What |
 |---|---|---|
-| `-proxy-trusted` (`OPENSRO_PROXY_TRUSTED`) | empty: off | comma-separated CIDRs or plain addresses of the proxies, e.g. `127.0.0.1/32` for a filter on the same host, or `10.0.0.5,10.0.0.6` |
+| `-proxy-trusted` (`TRUESRO_PROXY_TRUSTED`) | empty: off | comma-separated CIDRs or plain addresses of the proxies, e.g. `127.0.0.1/32` for a filter on the same host, or `10.0.0.5,10.0.0.6` |
 
 What it does:
 
@@ -1916,7 +1916,7 @@ What it does:
 - No header, a broken one, a version 1 (text) one, a UDP or UNIX one, one longer than 1024 bytes,
   or nothing within 5 s: the connection is closed before it becomes a session, with one WARN
   `PROXY header refused, closing the connection peer=<proxy> err=...`, and counted in
-  `opensro_gateway_disconnects_total{reason="proxy_header"}`.
+  `truesro_gateway_disconnects_total{reason="proxy_header"}`.
 - A connection from any other address is served exactly as before and never read for a header:
   a header sent from there is just bytes the game's framing does not take, so nobody outside the
   list can claim an address.
@@ -1946,19 +1946,19 @@ upstream = "unix:/path/to/game.sock"
 proxy_header = true
 ```
 
-From OpenFilter 0.3.6 and OpenSRO v0.1.894 on, `shared_links = 4` on that listener carries all players over four
+From OpenFilter 0.3.6 and TrueSRO v0.1.894 on, `shared_links = 4` on that listener carries all players over four
 connections where each had one of its own (round 1300, `docs/protocol/proxy_link.md`). With an older server the filter
 says so in its log and goes on with one for each. If a link breaks, every player on it is disconnected.
 
 Both must run as the same user. The path must be absolute and at most 103 bytes long. For PostgreSQL's own socket give its
-folder as the host: `postgres://user:password@/opensro?host=/tmp` (Homebrew), `host=/var/run/postgresql` (Debian).
+folder as the host: `postgres://user:password@/truesro?host=/tmp` (Homebrew), `host=/var/run/postgresql` (Debian).
 
 # 1. stop the filter (players cannot connect for the next minute)
 # 2. restart the server with the flag, e.g. -addr=127.0.0.1:15778 -proxy-trusted=127.0.0.1/32
 # 3. in openfilter.toml, on the listener in front of the server:  proxy_header = true
 #    (openfilter check -c openfilter.toml warns that the server must read the header: it does now)
 # 4. start the filter, then check the server's log: players' own addresses, not 127.0.0.1
-grep -E 'session connected|msg=login' logs/opensro.log | tail
+grep -E 'session connected|msg=login' logs/truesro.log | tail
 ```
 
 Anything else that connects straight to the server's port **from a listed address** -- a bot, a
@@ -1970,7 +1970,7 @@ the line), then restart both, the same way. The server behaves exactly as before
 
 ## The full map (round 660)
 
-`-full-map` (env `OPENSRO_FULL_MAP`, off by default) places every field monster of the game.
+`-full-map` (env `TRUESRO_FULL_MAP`, off by default) places every field monster of the game.
 Each monster row of `-npcpos-csv` outside the dungeon regions becomes a nest hatching its species
 from `-monsters-csv`, run by the engine's own hatch rules (`server/internal/nest`,
 `docs/protocol/monster_ai.md`, "Nests on the map"). Left out: the dungeons (1,915 rows), the
@@ -1986,7 +1986,7 @@ uses its summon skills each time it loses a tenth of its HP -- but only Cerberus
 nothing for them (READ). For the summons and Captain Ivy's trigger the directory also needs
 `Tab_RefAISkill.csv` and `_RefSkill.csv` (below). Without those two files the uniques still rotate
 and fight but summon nothing, and the boot log says so. `-unique-respawn=60s` (env
-`OPENSRO_UNIQUE_RESPAWN`) shortens the wait for testing (OURS); `-nest-respawn` does not reach
+`TRUESRO_UNIQUE_RESPAWN`) shortens the wait for testing (OURS); `-nest-respawn` does not reach
 the uniques. The boot log has one `unique rotation` line per unique, and every hatch, re-pin and
 summon is logged (`unique hatched`, `unique rotation: re-pinned`, `unique summons`).
 
@@ -1994,7 +1994,7 @@ summon is logged (`unique hatched`, `unique rotation: re-pinned`, `unique summon
 bucket, so local chat, other players' moves and the ground-item lists go world-wide rather than
 zone-wide, and players need a client that carries rounds 569-571 (see "Single world frame").
 
-- **With `-nest-db-dir`** (env `OPENSRO_NEST_DB_DIR`, the three CSVs of the section below, mounted
+- **With `-nest-db-dir`** (env `TRUESRO_NEST_DB_DIR`, the three CSVs of the section below, mounted
   at `/data/nestdb`): a row whose spot's shard nest hatches the same species (`matched=4063` in this release's boot
   log; round 660 counted 4,068 before round 661's changes) takes that
   nest's numbers -- its cap (up to 17 alive), its respawn window (1-3 s on most, 8-12 s on 459), its
@@ -2003,7 +2003,7 @@ zone-wide, and players need a client that carries rounds 569-571 (see "Single wo
   to its own custom monster (6,041 rows) places the original species, under its own tactics row
   when it has one (2,346 rows; the stand-in behaviour otherwise), on that nest's own cap, window,
   radii and champion chance (the user's decision, round 660's review). EXTERNAL values throughout.
-  `-nest-swapped-stand-in` (env `OPENSRO_NEST_SWAPPED_STAND_IN`, OURS) puts those rows back on a
+  `-nest-swapped-stand-in` (env `TRUESRO_NEST_SWAPPED_STAND_IN`, OURS) puts those rows back on a
   one-monster stand-in nest each (10 s, no champion roll) -- half the monsters.
 - **Without it**: one monster per row, respawning 10 s after its death, all aggressive with the
   stand-in sight and leash, no champions. The boot log says so.
@@ -2047,7 +2047,7 @@ list) or as environment variables:
 A client must be a release that carries round 656 (the paged list and the enter/leave pushes) for
 a window this dense; one that also carries round 660 gets the party flag and draws champions,
 giants and elites at their retail scale. An older client is sent no party flag and draws every
-rank at its species' size. `OPENSRO_AI_TICK_STATS=1` logs the AI tick's p50/p99 once a minute.
+rank at its species' size. `TRUESRO_AI_TICK_STATS=1` logs the AI tick's p50/p99 once a minute.
 
 ## Character lobby (round 682)
 
@@ -2063,7 +2063,7 @@ Round 682 moves character select and create onto the retail lobby (0x7007 / 0x70
   only 1909 and 1923 for the old rows.
 - **Creating a character needs the creatable catalogue.** Without `-chargen-csv` the server
   refuses every create with 0x403 ("Failed to create a character...") and warns at boot
-  (`no creatable catalogue (-chargen-csv / OPENSRO_CHARGEN_CSV): every character create is
+  (`no creatable catalogue (-chargen-csv / TRUESRO_CHARGEN_CSV): every character create is
   refused`). Existing characters list, start and play as before.
 
 On opensro-01, in this order (round 682's review: nothing breaks at any step, and the data is
@@ -2072,18 +2072,18 @@ backed up before the migration runs):
    "Reference data": the `-mode chargen` line, after the characterdata and itemdata parts are
    extracted; it prints `wrote 104 creatable ids (52 bodies, 52 items) and 2 ammunition rows`),
    then
-   `scp chargen.csv opensro@<server-host>:~/opensro-data/ && ssh opensro@<server-host> 'chmod 644 ~/opensro-data/chargen.csv'`.
+   `scp chargen.csv truesro@<server-host>:~/opensro-data/ && ssh truesro@<server-host> 'chmod 644 ~/opensro-data/chargen.csv'`.
    Set it in the untracked override as the environment form of `-chargen-csv`, under the server's
-   `environment:` (edit only that key): `OPENSRO_CHARGEN_CSV: /data/chargen.csv`, then
+   `environment:` (edit only that key): `TRUESRO_CHARGEN_CSV: /data/chargen.csv`, then
    `cd ~/opensro && docker compose up -d`. The server running now is the old one; it does not
    read the variable and runs on unchanged.
 2. **Back up the characters table**:
-   `docker compose exec -T postgres pg_dump -U postgres -t characters opensro > ~/characters-before-682.sql`.
+   `docker compose exec -T postgres pg_dump -U postgres -t characters truesro > ~/characters-before-682.sql`.
 3. **Merge to dev**; the update timer deploys it within 5 minutes (step 0 of "Deploying the
    monster-epic release"). The new server migrates the table at its first boot.
 4. **Check** the boot line, `docker compose logs server | grep 'creatable catalogue loaded'`
    (`... ids=104`), and the migration:
-   `docker compose exec -T postgres psql -U postgres opensro -c "SELECT ref_obj_id, count(*) FROM characters GROUP BY 1;"`
+   `docker compose exec -T postgres psql -U postgres truesro -c "SELECT ref_obj_id, count(*) FROM characters GROUP BY 1;"`
    lists only 1909 and 1923. The names the new rules would refuse are kept and still play; to see
    them:
    `... -c "SELECT id, name FROM characters WHERE name ~ '[ ''\"]' OR name ~ '[^ -~]' OR octet_length(name) NOT BETWEEN 2 AND 12;"`
@@ -2100,25 +2100,25 @@ waits 7 days (10080 minutes, restorable) and is then removed by the server's onc
 
 The server can let the ORIGINAL client (sro_client.exe, vSRO 1.188) log in as far as its character
 list: a retail gateway and a retail agent listener that speak the original wire
-(`docs/protocol/opcodes/gateway.md`, "OpenSRO's retail listeners"). The world is not offered to it:
-Start is refused with the client's own "GameServer is currently offline" message. OpenSRO's own
+(`docs/protocol/opcodes/gateway.md`, "TrueSRO's retail listeners"). The world is not offered to it:
+Start is refused with the client's own "GameServer is currently offline" message. TrueSRO's own
 client and listener are unaffected.
 
 | Flag (env) | Default | What |
 |---|---|---|
-| `-retail-gateway-addr` (`OPENSRO_RETAIL_GATEWAY_ADDR`) | empty: both listeners off | where the original client connects first, e.g. `:15780` -- the port its archive names (Media.pk2 `GATEPORT.TXT`) |
-| `-retail-agent-addr` (`OPENSRO_RETAIL_AGENT_ADDR`) | `:15781` | where a logged-in client is sent |
-| `-retail-agent-public-host` (`OPENSRO_RETAIL_AGENT_PUBLIC_HOST`) | the agent address's host, else 127.0.0.1 (with a warning) | the host the gateway names for the agent: one the CLIENT can reach |
-| `-retail-shard-id` (`OPENSRO_RETAIL_SHARD_ID`) | 1 | the shard id in the server list (the client sends it back at login) |
-| `-retail-shard-name` (`OPENSRO_RETAIL_SHARD_NAME`) | OpenSRO | the shard name in the server list |
-| `-retail-content-id` (`OPENSRO_RETAIL_CONTENT_ID`) | 22 | the client's content id (its DIVISIONINFO.TXT's first byte; vSRO 1.188: 22) -- checked at the agent |
-| `-retail-version` (`OPENSRO_RETAIL_VERSION`) | 1000 | the client version accepted (its SV.T; vSRO 1.188: 1000); older is told "(C4)" and quits |
+| `-retail-gateway-addr` (`TRUESRO_RETAIL_GATEWAY_ADDR`) | empty: both listeners off | where the original client connects first, e.g. `:15780` -- the port its archive names (Media.pk2 `GATEPORT.TXT`) |
+| `-retail-agent-addr` (`TRUESRO_RETAIL_AGENT_ADDR`) | `:15781` | where a logged-in client is sent |
+| `-retail-agent-public-host` (`TRUESRO_RETAIL_AGENT_PUBLIC_HOST`) | the agent address's host, else 127.0.0.1 (with a warning) | the host the gateway names for the agent: one the CLIENT can reach |
+| `-retail-shard-id` (`TRUESRO_RETAIL_SHARD_ID`) | 1 | the shard id in the server list (the client sends it back at login) |
+| `-retail-shard-name` (`TRUESRO_RETAIL_SHARD_NAME`) | TrueSRO | the shard name in the server list |
+| `-retail-content-id` (`TRUESRO_RETAIL_CONTENT_ID`) | 22 | the client's content id (its DIVISIONINFO.TXT's first byte; vSRO 1.188: 22) -- checked at the agent |
+| `-retail-version` (`TRUESRO_RETAIL_VERSION`) | 1000 | the client version accepted (its SV.T; vSRO 1.188: 1000); older is told "(C4)" and quits |
 
 The list's population and "Check" come from `-max-players` and `-inspection`. Accounts are the
-server's own (the same login rules as OpenSRO's client). The client finds the gateway by the host
+server's own (the same login rules as TrueSRO's client). The client finds the gateway by the host
 and port in its own archive (`DIVISIONINFO.TXT`, `GATEPORT.TXT` in Media.pk2): point that host at
 the server (DNS, the PC's hosts file) and listen on that port, or edit the archive. The client
-also binds TCP 15779 on its own PC as a single-instance guard, so OpenSRO's own listener and the
+also binds TCP 15779 on its own PC as a single-instance guard, so TrueSRO's own listener and the
 original client cannot share a machine on that port. Every message each way is logged as
 `retail gateway packet` / `retail agent packet` with its bytes (passwords withheld; the keep-alive
 and the 5-second server-list refresh at Debug).
@@ -2130,13 +2130,13 @@ and the 5-second server-list refresh at Debug).
 ## Account PIN (Character Lock) (round 788)
 
 A player may protect an account with a 4-digit PIN, asked at character select once per login before
-the first Start, Delete or Restore (`docs/protocol/pin.md`; the feature is OpenSRO's own, the
+the first Start, Delete or Restore (`docs/protocol/pin.md`; the feature is TrueSRO's own, the
 retail game has none). Five wrong entries lock the PIN for 30 minutes, kept in the database.
 
 - **Nothing to do to keep it optional.** The server creates its two tables (`character_locks`,
   `character_lock_devices`) on the accounts' database at boot and logs
   `account PIN (character lock) required=false lock_after=5 lock_for=30m0s`.
-- **`-require-pin`** (env `OPENSRO_REQUIRE_PIN=true`): every account must have a PIN; one with none
+- **`-require-pin`** (env `TRUESRO_REQUIRE_PIN=true`): every account must have a PIN; one with none
   is shown the create window before it can start, delete or restore. Default off. A value that is
   not a boolean leaves it off, with a warning at boot.
 - **Retail clients.** The original client has no PIN window: on an account with a PIN it can list
@@ -2155,11 +2155,11 @@ A new character gets its race's default masteries (level 0), skills and level-1 
 shard DB's `_AddNewChar` gives them (`docs/protocol/charselect.md` section 5, "`_AddNewChar`,
 read"). The tables are the shard DB's `_RefCharDefault_SkillMastery`, `_RefCharDefault_Skill` and
 `_RefCharDefault_Quest` (EXTERNAL, a private shard's export; **never in this repo**). The server
-reads them as exported, from the directory `-chardefaults-dir` (env `OPENSRO_CHARDEFAULTS_DIR`)
+reads them as exported, from the directory `-chardefaults-dir` (env `TRUESRO_CHARDEFAULTS_DIR`)
 names; a `_RefCharGen.csv` in the same directory is compared with the creatable catalogue at boot.
 
 - **Unset** (the default): nothing changes. The server warns at boot, `no character defaults
-  (-chardefaults-dir / OPENSRO_CHARDEFAULTS_DIR): new characters get no default masteries, skills
+  (-chardefaults-dir / TRUESRO_CHARDEFAULTS_DIR): new characters get no default masteries, skills
   or quests`, and creates characters as before.
 - **Set**: the boot log reads `character defaults loaded ... masteries=13 skills=13 quests=15
   china="7 masteries, 4 skills, 3 quests" europe="6 masteries, 10 skills, 2 quests"` and, with
@@ -2176,22 +2176,22 @@ On opensro-01:
    `_RefCharGen.csv`, nothing else -- the procedures' text is not needed):
    ```
    ssh root@192.168.10.78 'tar cf - -C /opt/sro-files/db/csv/charsel _RefCharDefault_SkillMastery.csv _RefCharDefault_Skill.csv _RefCharDefault_Quest.csv _RefCharGen.csv' \
-     | ssh opensro@<server-host> 'mkdir -p ~/opensro-data/chardefaults && tar xf - -C ~/opensro-data/chardefaults && chmod 644 ~/opensro-data/chardefaults/*.csv'
+     | ssh truesro@<server-host> 'mkdir -p ~/opensro-data/chardefaults && tar xf - -C ~/opensro-data/chardefaults && chmod 644 ~/opensro-data/chardefaults/*.csv'
    ```
 2. **Check the files are readable** before the server is told about them -- a configured directory
    that does not load stops the server at boot:
-   `ssh opensro@<server-host> 'ls -l ~/opensro-data/chardefaults/ && head -1 ~/opensro-data/chardefaults/_RefCharDefault_*.csv'`
+   `ssh truesro@<server-host> 'ls -l ~/opensro-data/chardefaults/ && head -1 ~/opensro-data/chardefaults/_RefCharDefault_*.csv'`
    must list four `-rw-r--r--` files and print the headers `Race,MasteryID`, `Race,SkillID` and
    `Service,ID,Race,CodeName,RequiredLevel`. The container reads them as another user, so
    `chmod 644` (step 1) matters; a directory the container cannot enter needs `chmod 755`.
 3. **Set it** in the untracked override, under the server's `environment:` (edit only that key):
-   `OPENSRO_CHARDEFAULTS_DIR: /data/chardefaults` (the data directory is mounted at `/data`). The
+   `TRUESRO_CHARDEFAULTS_DIR: /data/chardefaults` (the data directory is mounted at `/data`). The
    server running now does not read the variable; nothing changes until the release lands.
 4. **Merge to dev**; the update timer deploys it within 5 minutes.
 5. **Check** `docker compose logs server | grep -E 'character defaults loaded|agrees with the shard|odd row'`
    (no `odd row` line on the shard's export),
    then create a character and look:
-   `docker compose exec -T postgres psql -U postgres opensro -c "SELECT mastery_id, level FROM character_mastery_levels WHERE character_id = <id>;"`
+   `docker compose exec -T postgres psql -U postgres truesro -c "SELECT mastery_id, level FROM character_mastery_levels WHERE character_id = <id>;"`
    (7 rows at 0 for China, 6 for Europe),
    `... -c "SELECT skill_id FROM character_skills WHERE character_id = <id>;"` (4 China, 10 Europe), and
    `... -c "SELECT quest_code, status FROM character_default_quests WHERE character_id = <id>;"`.
@@ -2213,21 +2213,21 @@ your `SR_ShardManager.exe`, or your client's
 (the two retail copies differ a little; the client checks names against its own copy before it
 sends them).
 
-- `-abuse-filter <path>` (env `OPENSRO_ABUSE_FILTER`): the file, UTF-16 as shipped. A path that does
+- `-abuse-filter <path>` (env `TRUESRO_ABUSE_FILTER`): the file, UTF-16 as shipped. A path that does
   not load is fatal. The boot log reads `name filter loaded ... group=4 allow_rows=4
   substring_words=31 whole_words=462` (the server copy's English group; 733 and 366 for VIETNAM).
-- `-abuse-filter-locale <name>` (env `OPENSRO_ABUSE_FILTER_LOCALE`): which group, as server.cfg's
+- `-abuse-filter-locale <name>` (env `TRUESRO_ABUSE_FILTER_LOCALE`): which group, as server.cfg's
   `LOCALE` names it -- `KOREA`, `CHINA`, `TAIWAN`, `JAPAN`, `VIETNAM`, `ENGLISH`, with or without
-  `LOCALE_`. Unset: `ENGLISH` (OpenSRO's default; the reference server.cfg says `LOCALE_VIETNAM`).
+  `LOCALE_`. Unset: `ENGLISH` (TrueSRO's default; the reference server.cfg says `LOCALE_VIETNAM`).
   An unknown name reads the English group, as the original does, with a warning.
 - **Unset** (no file): the server warns at boot, `no name filter word list (-abuse-filter /
-  OPENSRO_ABUSE_FILTER): new names are limited to [0-9A-Za-z_] and the SQL words, no AbuseFilter
-  words apply`. Names are then limited to letters, digits and `_` (OpenSRO's choice: the original
+  TRUESRO_ABUSE_FILTER): new names are limited to [0-9A-Za-z_] and the SQL words, no AbuseFilter
+  words apply`. Names are then limited to letters, digits and `_` (TrueSRO's choice: the original
   refuses no character without the file).
 
-On opensro-01: extract the file as above, `scp AbuseFilter.txt opensro@<server-host>:~/opensro-data/`
-and `chmod 644` it, set `OPENSRO_ABUSE_FILTER: /data/AbuseFilter.txt` in the untracked override
-(and `OPENSRO_ABUSE_FILTER_LOCALE` if not English), `docker compose up -d`, then check
+On opensro-01: extract the file as above, `scp AbuseFilter.txt truesro@<server-host>:~/opensro-data/`
+and `chmod 644` it, set `TRUESRO_ABUSE_FILTER: /data/AbuseFilter.txt` in the untracked override
+(and `TRUESRO_ABUSE_FILTER_LOCALE` if not English), `docker compose up -d`, then check
 `docker compose logs server | grep 'name filter'`. Nothing in the database changes; to undo, remove
 the variable.
 
@@ -2236,10 +2236,10 @@ the variable.
 NPCs offer their real quests (talk page, accept, kill/gather/deliver/talk, reward window, gold/EXP/
 skill EXP/SP/items, give up), from a catalogue exported from the operator's own data
 (`docs/protocol/quests.md`). The server reads it from the directory `-quests-dir` (env
-`OPENSRO_QUESTS_DIR`) names: `quests.csv`, `quest_missions.csv`, `quest_menus.csv`,
+`TRUESRO_QUESTS_DIR`) names: `quests.csv`, `quest_missions.csv`, `quest_menus.csv`,
 `quest_reward_items.csv`, `quest_rules.csv`, written by `export-refdata -mode quests`. **Game data: never in this repo.**
 
-- **Unset** (the default): the boot log warns `no quest catalogue (-quests-dir / OPENSRO_QUESTS_DIR): no
+- **Unset** (the default): the boot log warns `no quest catalogue (-quests-dir / TRUESRO_QUESTS_DIR): no
   quest is offered`; NPCs keep their static talk stand-in, kills credit nothing.
 - **Set**: `quest catalogue loaded: NPCs offer their quests ... quests=696 playable=651 scripted=529
   compiled_not_extracted=154 questdata_only=13` (the user's data, MEASURED; `compiled_not_extracted` counts
@@ -2276,14 +2276,14 @@ East Europe chains among them) are catalogued but not offered (`playable=520`).
 
 On opensro-01:
 1. **Stage the directory**:
-   `ssh root@192.168.10.78 'tar cf - -C /var/tmp/questexport quests' | ssh opensro@<server-host> 'tar xf - -C ~/opensro-data && chmod 755 ~/opensro-data/quests && chmod 644 ~/opensro-data/quests/*.csv'`
-2. **Check** `ssh opensro@<server-host> 'head -1 ~/opensro-data/quests/quests.csv'` prints the header
+   `ssh root@192.168.10.78 'tar cf - -C /var/tmp/questexport quests' | ssh truesro@<server-host> 'tar xf - -C ~/opensro-data && chmod 755 ~/opensro-data/quests && chmod 644 ~/opensro-data/quests/*.csv'`
+2. **Check** `ssh truesro@<server-host> 'head -1 ~/opensro-data/quests/quests.csv'` prints the header
    starting `ID,Code,Level,LevelArg2,Source`.
-3. **Set it** in the untracked override, under the server's `environment:`: `OPENSRO_QUESTS_DIR: /data/quests`.
+3. **Set it** in the untracked override, under the server's `environment:`: `TRUESRO_QUESTS_DIR: /data/quests`.
 4. **Merge to dev**; the update timer deploys it.
 5. **Check** `docker compose logs server | grep -E 'quest catalogue loaded|quest:'`, then take
    `QNO_CH_SMITH_1` from the Jangan blacksmith (China) or `QNO_EU_CONS_1` from Constantinople's nun
-   (Europe) and look: `docker compose exec -T postgres psql -U postgres opensro -c "SELECT * FROM character_quest_state;"`.
+   (Europe) and look: `docker compose exec -T postgres psql -U postgres truesro -c "SELECT * FROM character_quest_state;"`.
 
 To undo: remove the variable and `docker compose up -d`; the table stays, unread.
 
@@ -2323,7 +2323,7 @@ stones. Two things on the server need refreshing for it:
 4. **Round 1027: loot by the monster's level.** Gold, gear, potions, cures, arrows, scrolls, elixirs,
    stones and tablets come from server tables you bring yourself. Write the five CSVs of
    `docs/protocol/level_drops.md`, "The files", into a directory and add `- "-drops-dir=/data/drops"`
-   (or set `OPENSRO_DROPS_DIR`). Export `monsters.csv` again for its `Country` column. The boot log says
+   (or set `TRUESRO_DROPS_DIR`). Export `monsters.csv` again for its `Country` column. The boot log says
    `by-level drop tables loaded: every monster drops by its level`, with the items it did not know.
    `drop_item_rate` then scales these drops.
 
@@ -2333,7 +2333,7 @@ Elixirs, powders and stones come from drops or `/give`; a GM can test with
 ## Server collision: the navigation meshes (round 812)
 
 The server walks every mover on the game's own navigation mesh when `-navmesh-dir`
-(`OPENSRO_NAVMESH_DIR`) names a directory `export-navmesh` wrote from a client's archives. The
+(`TRUESRO_NAVMESH_DIR`) names a directory `export-navmesh` wrote from a client's archives. The
 data is the user's, never committed. On the render box (where the archives are):
 
 ```
@@ -2354,7 +2354,7 @@ Monsters stop at walls and turn back from one 30 units ahead while wandering.
 
 ## Towns (round 674)
 
-`-regions-csv` (env `OPENSRO_REGIONS_CSV`) gives the server the game's region table, `_RefRegion`,
+`-regions-csv` (env `TRUESRO_REGIONS_CSV`) gives the server the game's region table, `_RefRegion`,
 whose `IsBattleField` 0 regions are the towns. With the monster AI on, a monster that walks into a
 town region -- a monster chasing a player through Jangan's gate, say -- is removed at the line: no
 death, no reward, the players who could see it told it left (`OpMonsterLeft`; the client drops the
@@ -2367,7 +2367,7 @@ On opensro-01, with this release's server running (the update timer, step 0 of t
 1. Export `regions.csv` (step 2 of "Reference data": the `refregion.txt` and `-mode regions` lines).
    The exporter prints `wrote 3194 regions to regions.csv, 103 of them towns (IsBattleField 0)` on
    a retail archive.
-2. `scp regions.csv opensro@<server-host>:~/opensro-data/ && ssh opensro@<server-host> 'chmod 644 ~/opensro-data/regions.csv'`
+2. `scp regions.csv truesro@<server-host>:~/opensro-data/ && ssh truesro@<server-host> 'chmod 644 ~/opensro-data/regions.csv'`
 3. Add `- "-regions-csv=/data/regions.csv"` to the override's `command:` list (edit only that key,
    as in step 6 of the next section), then `cd ~/opensro && docker compose up -d`.
 4. The boot log (`docker compose logs server`) says
@@ -2395,13 +2395,13 @@ the checkout there was `~/opensro`, and
 0. **First, the host must be running this release's server.** Steps 6-7 pass `-full-map` and
    `-nest-db-dir`; a server built before them (dev at ab66d9c has neither) exits with `flag
    provided but not defined`, and Docker restarts it in a loop. opensro-01 follows `dev` by
-   itself: `deploy/update.sh` runs from the `opensro-update.timer` (enabled there, every 5 min,
+   itself: `deploy/update.sh` runs from the `truesro-update.timer` (enabled there, every 5 min,
    `OnUnitActiveSec=5min`; checked 2026-09-30), fetches `origin/dev`, fast-forwards, rebuilds and
    restarts the stack, and rolls back a build that does not come up. So once the release is merged
    to `dev`, either wait for the timer or run it now, then check the host's commit:
    ```
-   ssh opensro@<server-host> 'sudo systemctl start opensro-update.service; journalctl -u opensro-update -n 5 --no-pager'
-   ssh opensro@<server-host> 'cd ~/opensro && git log --oneline -1'
+   ssh truesro@<server-host> 'sudo systemctl start truesro-update.service; journalctl -u truesro-update -n 5 --no-pager'
+   ssh truesro@<server-host> 'cd ~/opensro && git log --oneline -1'
    ```
    The journal line `server at <commit> listening on 15779` and a `git log` at the release's
    commit (or later) mean it is running. (By hand, the same thing: `cd ~/opensro && git pull &&
@@ -2426,8 +2426,8 @@ the checkout there was `~/opensro`, and
 3. **Copy the three changed CSVs and the importer** to the host, and make them readable by the
    container:
    ```
-   scp skills.csv monsters.csv npcpos.csv /tmp/import-refdata opensro@<server-host>:~/opensro-data/
-   ssh opensro@<server-host> 'chmod 644 ~/opensro-data/*.csv'
+   scp skills.csv monsters.csv npcpos.csv /tmp/import-refdata truesro@<server-host>:~/opensro-data/
+   ssh truesro@<server-host> 'chmod 644 ~/opensro-data/*.csv'
    ```
 4. **Copy exactly the five shard files** into `~/opensro-data/nestdb/` -- `Tab_RefTactics.csv`,
    `tab_refnest.csv`, `tab_refhive.csv`, `Tab_RefAISkill.csv`, `_RefSkill.csv` (EXTERNAL; from the
@@ -2452,7 +2452,7 @@ the checkout there was `~/opensro`, and
    status); the second should be about **26650**.
 6. **Edit only the `command:` key of the override** (`~/opensro/docker-compose.override.yml`,
    untracked). Leave its `environment:` and `volumes:` as they are: opensro-01's override sets
-   the GM accounts, `OPENSRO_PERSIST_POSITION` and the six monster flags there (checked
+   the GM accounts, `TRUESRO_PERSIST_POSITION` and the six monster flags there (checked
    2026-09-30), and a pasted `services:` block would drop them. `command` REPLACES the base list,
    so it restates all of it; add the last three lines below to what is there. No
    `-nest-swapped-stand-in`, no `-unique-respawn`:
@@ -2469,7 +2469,7 @@ the checkout there was `~/opensro`, and
    ```
    The six monster flags -- `-monster-ai`, `-monster-strike-push`, `-monster-spawn-push`,
    `-monster-battle`, `-player-dead-state`, `-monster-aggro` -- must be on too: as
-   `OPENSRO_MONSTER_AI: "1"` and the rest under `environment:` (opensro-01's way), or as
+   `TRUESRO_MONSTER_AI: "1"` and the rest under `environment:` (opensro-01's way), or as
    `- "-monster-ai=true"` lines in `command:`. One of the two is enough.
 7. **Start it and read the boot log**, from the checkout:
    `cd ~/opensro && docker compose up -d && docker compose logs server`.
@@ -2587,7 +2587,7 @@ PY
 # From the host: pct pull 104 /srv/export/tab_refnest.csv ./tab_refnest.csv (and the other four), then
 # copy the five to the server host's ~/opensro-data/nestdb/ -- mounted as /data/nestdb:
 scp Tab_RefTactics.csv tab_refnest.csv tab_refhive.csv Tab_RefAISkill.csv _RefSkill.csv \
-  opensro@<server-host>:~/opensro-data/nestdb/
+  truesro@<server-host>:~/opensro-data/nestdb/
 # Then, ON THE SERVER HOST, make them readable by the container:
 chmod 755 ~/opensro-data/nestdb; chmod 644 ~/opensro-data/nestdb/*.csv
 # The render box already holds all five, from round 658's full export: /opt/sro-files/db/csv/.
@@ -2637,7 +2637,7 @@ re-seeds their gear, level and spot. `down` deletes them.
   whose north edge is the deck's railing line (97/168 local z 960), radius 85 x sqrt(n/1000) by
   default (`-radius`). Where the deck was measured flat: x 946..1031, z 953..1418; a larger disc
   reaches ground not measured.
-- **Capacity.** Bots count against `-max-players` (default 10000; `OPENSRO_MAX_PLAYERS`). `up`
+- **Capacity.** Bots count against `-max-players` (default 10000; `TRUESRO_MAX_PLAYERS`). `up`
   reads the server's status first and runs no more bots than there is room for, warning when it
   cuts `-n`; a full server turns non-GM logins away (GM accounts still log in). `-headroom N`
   keeps N slots free. 10,000 bots need the server's maximum raised to at least 10,000 first.
@@ -2672,7 +2672,7 @@ re-seeds their gear, level and spot. `down` deletes them.
   of the two machines); a click with no echo in 5 s is a `NO ECHO` line, a dropped connection a
   `DISCONNECTED` one. One click is in flight at a time, so a stall shows as one long round trip.
   Run it from the swarm's machine or any other: it is one connection.
-- **down** stops the running `up` (its pid is in `$TMPDIR/opensro-swarm-PREFIX.json`, checked to
+- **down** stops the running `up` (its pid is in `$TMPDIR/truesro-swarm-PREFIX.json`, checked to
   be a `swarm up` before it is signalled), then in one transaction deletes the accounts named
   exactly `^PREFIX[0-9]{4}$`, their characters and every row that names them (equipment, bag,
   warehouse, skills, masteries, quests, friends, guild rows; any other `character_id` /
@@ -2680,7 +2680,7 @@ re-seeds their gear, level and spot. `down` deletes them.
 
 ## Profiling a lagging server (`-pprof-addr`, off by default)
 
-`-pprof-addr ADDR` (env `OPENSRO_PPROF_ADDR`) serves Go's `net/http/pprof` on ADDR and, while it
+`-pprof-addr ADDR` (env `TRUESRO_PPROF_ADDR`) serves Go's `net/http/pprof` on ADDR and, while it
 is on, logs a `runtime stats` line every 30 s: `gc_total` / `gc_window` (GC cycles), `gc_pause_last`
 and `gc_pause_max_window`, `heap_inuse_mb`, `heap_alloc_mb`, `sys_mb`, `goroutines`, and the
 scheduler latency over the window (`sched_lat_p50` / `p99` / `max`: how long a runnable goroutine
@@ -2694,13 +2694,13 @@ On the Mac mini (launch agent `com.opensro.server`; the script it starts is the 
 
 ```
 # on the Mac: in run.sh, with the other exports (before its exec line), add
-#   export OPENSRO_PPROF_ADDR=127.0.0.1:6060
+#   export TRUESRO_PPROF_ADDR=127.0.0.1:6060
 # then restart the agent and check
 launchctl kickstart -k gui/$(id -u)/com.opensro.server
 grep 'pprof on\|runtime stats' ~/opensro/logs/server.log | tail
 
 # from a workstation: tunnel, then profile
-ssh -N -L 6060:127.0.0.1:6060 opensro@192.168.10.146 &
+ssh -N -L 6060:127.0.0.1:6060 truesro@192.168.10.146 &
 go tool pprof -top 'http://127.0.0.1:6060/debug/pprof/profile?seconds=30'     # CPU
 go tool pprof -top 'http://127.0.0.1:6060/debug/pprof/mutex'                  # lock waits
 curl -o trace.out 'http://127.0.0.1:6060/debug/pprof/trace?seconds=5' && go tool trace trace.out
@@ -2714,7 +2714,7 @@ it happens.
 ## Metrics, logs and their rotation (round 858)
 
 The server serves Prometheus metrics on `127.0.0.1:9469` by default (`-metrics-addr`) and, with
-`-log-file` (env `OPENSRO_LOG_FILE`), writes and rotates its own log. Grafana Alloy on the host
+`-log-file` (env `TRUESRO_LOG_FILE`), writes and rotates its own log. Grafana Alloy on the host
 feeds both to the monitoring stack (CT 111, `192.168.10.86`). What runs where, the metric list,
 the dashboards, the alert rules and what to set on the Mac mini: `deploy/observability/README.md`.
 
@@ -2738,7 +2738,7 @@ the dashboards, the alert rules and what to set on the Mac mini: `deploy/observa
 Every world host also needs `-host-id` (stable across restarts: the registry row's key) and,
 when it listens on an address the fronts cannot dial as written, `-relay-advertise`.
 
-**The shared secret.** Every process gets the same `OPENSRO_RELAY_SECRET` (or `-relay-secret`):
+**The shared secret.** Every process gets the same `TRUESRO_RELAY_SECRET` (or `-relay-secret`):
 a stream whose hello does not carry it is refused. The relay listeners carry decoded client
 frames in clear: bind them to a private network (loopback or a host-only bridge), never to the
 LAN or the internet. Across machines, add a tunnel or a firewall rule pair per host; mutual
@@ -2748,12 +2748,12 @@ TLS on the relay is not built (OPEN).
 through it; the registry's `world_*` tables and the bus's `bus_spill` are created at the first
 start). Connections per process:
 
-- a world host: `OPENSRO_PG_MAX_CONNS` (default 40: 32 stores + 8 reference data) + 6 (the
+- a world host: `TRUESRO_PG_MAX_CONNS` (default 40: 32 stores + 8 reference data) + 6 (the
   cluster pool: registry and bus publishes) + 1 (the bus's dedicated LISTEN connection);
 - a front: 6 + 1 (no stores).
 
 Prod's PostgreSQL has `max_connections` 100. One front, the open world's host and two instance
-hosts at the default budget need 3 x 47 + 7 = 148: either set `OPENSRO_PG_MAX_CONNS=16` on every
+hosts at the default budget need 3 x 47 + 7 = 148: either set `TRUESRO_PG_MAX_CONNS=16` on every
 world host (3 x 23 + 7 = 76; the load test ran at 10) or raise `max_connections` (and
 `shared_buffers` with it). The bus's LISTEN connection must reach PostgreSQL directly:
 **a transaction-pooling PgBouncer drops LISTEN** (`-cluster-dsn` may name a direct DSN while
@@ -2765,7 +2765,7 @@ host must be started with the same game data and switches: `-navmesh-dir`, `-nes
 `-leveldata-csv`, `-skills-csv`/`-items-csv` (or the imported tables), `-mall-csv`,
 `-gacha-csv`, `-quests-dir`, `-chargen-csv` (logins happen on the open world's host; harmless
 elsewhere), `-gm-accounts`, `-persist-position`, `-world-clock-start` (the game clock of every
-host follows the open world's host's start; the offset must match), the `OPENSRO_MONSTER_*`
+host follows the open world's host's start; the offset must match), the `TRUESRO_MONSTER_*`
 switches and `-arrival-guard`. On the Mac mini these are the exports in `~/opensro/run.sh`:
 one run script per process, each with its own `-host-id`, `-relay-listen`, `-metrics-addr` and
 `-log-file`. A front needs none of the game data.
@@ -2781,30 +2781,30 @@ services:
   server:        # becomes the front
     command: ["-role=front", "-addr=:15779", "-host-id=front",
               "-postgres-dsn=postgres://postgres:postgres@postgres:5432/opensro?sslmode=disable"]
-    environment: {OPENSRO_RELAY_SECRET: "<secret>"}
+    environment: {TRUESRO_RELAY_SECRET: "<secret>"}
   world-open:
     build: {context: ./server}
     command: ["-role=world", "-world-layers=open", "-host-id=world-open", "-relay-listen=:15790",
               "-relay-advertise=world-open:15790", "-metrics-addr=:9470", "...the game data flags..."]
-    environment: {OPENSRO_RELAY_SECRET: "<secret>", OPENSRO_PG_MAX_CONNS: "16"}
+    environment: {TRUESRO_RELAY_SECRET: "<secret>", TRUESRO_PG_MAX_CONNS: "16"}
   world-1:
     build: {context: ./server}
     command: ["-role=world", "-world-layers=instances", "-host-id=world-1", "-relay-listen=:15790",
               "-relay-advertise=world-1:15790", "-metrics-addr=:9471", "...the same data flags..."]
-    environment: {OPENSRO_RELAY_SECRET: "<secret>", OPENSRO_PG_MAX_CONNS: "16"}
+    environment: {TRUESRO_RELAY_SECRET: "<secret>", TRUESRO_PG_MAX_CONNS: "16"}
 ```
 
 **Metrics.** One `-metrics-addr` per process (9469 the front or the single process, 9470 the
 open world's host, 9471.. the instance hosts) and one scrape target each in
 `deploy/observability/alloy/config.alloy` (with a `process` label). New series:
-`opensro_world_tick_seconds{world}` (each instance's tick cost) and
-`opensro_handoff_seconds{dir="in"}` (a move's entry time); every world host also logs a
+`truesro_world_tick_seconds{world}` (each instance's tick cost) and
+`truesro_handoff_seconds{dir="in"}` (a move's entry time); every world host also logs a
 `world load` line every 10 s (`-load-report`): its instances, players, tick percentiles, CPU,
 bus messages and hand-offs. The registry is readable as it runs:
 
 ```
-psql opensro -c "SELECT id, state, open_world, instances, players, live, round(load::numeric,2), now()-heartbeat AS age FROM world_hosts ORDER BY id"
-psql opensro -c "SELECT host, count(*) FROM world_instances WHERE state='open' GROUP BY host"
+psql truesro -c "SELECT id, state, open_world, instances, players, live, round(load::numeric,2), now()-heartbeat AS age FROM world_hosts ORDER BY id"
+psql truesro -c "SELECT host, count(*) FROM world_instances WHERE state='open' GROUP BY host"
 ```
 
 **Failures.** A world host that stops beating for `-host-lease` (10 s) is declared dead by
@@ -2826,5 +2826,5 @@ release that changes it needs every process restarted together. `deploy/update.s
 whole stack and does none of this yet: it would need a drain step per instance service (OPEN).
 
 **Trying it.** `server/cmd/server/cluster_test.go` runs four processes on loopback
-(`OPENSRO_TEST_CLUSTER_DSN` = a throwaway database), and `server/cmd/loadworld/run.sh` is the
+(`TRUESRO_TEST_CLUSTER_DSN` = a throwaway database), and `server/cmd/loadworld/run.sh` is the
 load test (a synthetic game from `cmd/loadworld`, never the game's data).

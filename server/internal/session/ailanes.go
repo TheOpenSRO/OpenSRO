@@ -6,8 +6,8 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/ai"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/ai"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
 )
 
 // The monster AI's lanes (round 1246). OURS: the pass was one goroutine's
@@ -177,7 +177,7 @@ func (a *monsterAI) refresh(order []combat.Ref) {
 		// pass's snapshot: its leg start, or where a stop left it).
 		b.stepFromX, b.stepFromZ, b.stepMoving, b.stepTick = b.m.X, b.m.Z, b.m.Moving, a.tickN
 		// Round 853 (QA): where the step put a monster that moved, each
-		// pass (OPENSRO_AI_POS_TRACE), against which a client's drawn body
+		// pass (TRUESRO_AI_POS_TRACE), against which a client's drawn body
 		// is measured.
 		if a.posTrace && a.logger != nil && (b.m.Moving || m.Moving) {
 			a.logger.Info(fmt.Sprintf("aipos %d %.3f %.3f %t", m.ID, m.X, m.Z, m.Moving))

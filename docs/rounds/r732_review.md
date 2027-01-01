@@ -49,7 +49,7 @@ carry an expiry where the round sends durability.
     (+0xd4) serialise itself, or, when there is none, writes a u32 0 (`gs:0x862960`).
   - Only then does it write the u32 RefItemID (`gs:0x4958c0`).
 - **Effect:**
-  - OpenSRO's own container and parser agree with each other, so nothing breaks live today.
+  - TrueSRO's own container and parser agree with each other, so nothing breaks live today.
   - The record labelled READ/retail is 4 bytes short. Any retail carrier (0x3013, an 0xB034
     pickup) built on `AppendItemRecord` would be misaligned for every item.
   - The golden tests in Go and GD pin the wrong bytes.
@@ -213,7 +213,7 @@ carry an expiry where the round sends durability.
 - **What writes item +0x70:**
   - c:0x8beae0 writes it, and c:0x8bcbc0 resets it.
   - When ref +0x1d4 ≠ 0, the value comes from a reference-table lookup (`0x97af60` → +0x2c), not
-    from the wire. It is client-derived, so OpenSRO's 0 is correct for items with ref +0x1d4 == 0.
+    from the wire. It is client-derived, so TrueSRO's 0 is correct for items with ref +0x1d4 == 0.
   - Lane A's `effective_plus` should add that term once the table is read.
 
 ## The messages: is a trailing block the right carrier?

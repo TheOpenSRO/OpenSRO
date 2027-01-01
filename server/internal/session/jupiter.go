@@ -11,7 +11,7 @@ import (
 	"fmt"
 	"log/slog"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gameworld"
+	"github.com/TrueSRO/TrueSRO/server/internal/gameworld"
 )
 
 // The temple's worlds and the codes of its gates.

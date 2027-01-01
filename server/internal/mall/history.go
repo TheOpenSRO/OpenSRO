@@ -28,7 +28,7 @@ import (
 //	bits 20..25 minute           (>> 0x14 & 0x3f)
 //
 // Bits 26..31 are not read by the drawer; they are written 0 here. Which
-// clock retail's billing side wrote is OPEN; OpenSRO writes the server's
+// clock retail's billing side wrote is OPEN; TrueSRO writes the server's
 // local time (OURS).
 const (
 	OpHistory         uint16 = 0x711a

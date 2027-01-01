@@ -6,13 +6,13 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/durability"
+	"github.com/TrueSRO/TrueSRO/server/internal/durability"
 
 	_ "github.com/jackc/pgx/v5/stdlib" // driver registration ("pgx")
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/rowcache"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/rowcache"
+	"github.com/TrueSRO/TrueSRO/server/internal/txn"
 )
 
 const schema = `

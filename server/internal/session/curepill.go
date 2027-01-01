@@ -5,13 +5,13 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/statuseffect"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/equipment"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/statuseffect"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // The cure pills (round 786): TypeID 3/3/2/x, read in SR_GameServer.exe
@@ -47,7 +47,7 @@ import (
 //     nothing to cure is used up, as a potion at full HP is.
 //
 // OPEN, refused with the restores-nothing reason as before: the pets' pills
-// (slot 327; OpenSRO has no pet states) and the mall's cure bags
+// (slot 327; TrueSRO has no pet states) and the mall's cure bags
 // ITEM_MALL_CURE_SUPERSET_*_BAG (TypeID4 8, every Param -1) -- DoJob would
 // send them to slot 308's universal branch, but whether Item_HandleUseItem
 // opens a bag before DoJob was not read.

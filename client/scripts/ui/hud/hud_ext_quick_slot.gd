@@ -4,7 +4,7 @@ class_name HudExtQuickSlot
 ## One Additional Quick Slot bar (round 788): retail's `CIFExtQuickSlot`
 ## (`GDR_EXT_QUICK_SLOT`, window 133), built from the player's own
 ## `resinfo\ifextquickslot.txt` the way its class does it -- or, with
-## `bar_index` > 0, one of OpenSRO's own extra bars (OURS), the same window
+## `bar_index` > 0, one of TrueSRO's own extra bars (OURS), the same window
 ## with pages of new quick slots and a page footer. Every address is
 ## sro_client.exe's (md5 2a5794b72c90908d945be8b3f3f2edd4);
 ## docs/protocol/ext_quick_slot.md has the record, ExtQuickSlotLayout the

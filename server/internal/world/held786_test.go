@@ -3,7 +3,7 @@ package world
 import (
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
 )
 
 // Round 786: a held character (Entity.Held) is in no message block until

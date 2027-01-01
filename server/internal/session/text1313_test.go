@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/account"
+	"github.com/TrueSRO/TrueSRO/server/internal/account"
 )
 
 type namesAsked struct{ names []string }

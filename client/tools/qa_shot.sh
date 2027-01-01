@@ -41,7 +41,7 @@
 #                     at, and the server's coordinates are in the zone-centre
 #                     frame, so the default drew a Jangan monster on 98/168's
 #                     ground (round 557; _qa_columns_report says the same).
-#   --teleport <id>   (round 578; needs --server and OPENSRO_QA_CLICK=gate)
+#   --teleport <id>   (round 578; needs --server and TRUESRO_QA_CLICK=gate)
 #                     once the gate's talk box is up, choose its teleport
 #                     line, then click the talk box's destination line for
 #                     this teleportdata id (round 603; 2 = Donwhang from
@@ -61,12 +61,12 @@
 #                     one a movie frame) or "drain", the first tick that
 #                     finds the entry's loading screen up, i.e. a drop while
 #                     the world is still loading. Exports
-#                     OPENSRO_QA_FORCE_LOADING=1 (both entries take the
+#                     TRUESRO_QA_FORCE_LOADING=1 (both entries take the
 #                     real loading-screen drain; the QA path would build the
 #                     grid in one frame and "drain" could never fire) and
-#                     OPENSRO_QA_NOUI=1 (the run's product is a frame-colour
+#                     TRUESRO_QA_NOUI=1 (the run's product is a frame-colour
 #                     statistic over the lower part of the picture, where
-#                     the chat log and hotbar sit). Every OPENSRO_QA_* hook
+#                     the chat log and hotbar sit). Every TRUESRO_QA_* hook
 #                     re-arms on the second entry, so --shots names each
 #                     viewpoint twice: `QA SHOT <name> frame <n>` once per
 #                     entry, and each entry prints `QA ENTRY <n> ...` and
@@ -78,16 +78,16 @@
 #                     (needs --server)
 #   --second-client "K=V|K=V"  (round 711; needs --server) start a second,
 #                     headless client against the same server before this
-#                     one, with these OPENSRO_QA_* settings on top (its own
-#                     OPENSRO_QA_ACCOUNT / _CHARACTER, an OPENSRO_QA_PARTY
-#                     step list, OPENSRO_QA_COMMANDS ...). It draws nothing,
+#                     one, with these TRUESRO_QA_* settings on top (its own
+#                     TRUESRO_QA_ACCOUNT / _CHARACTER, an TRUESRO_QA_PARTY
+#                     step list, TRUESRO_QA_COMMANDS ...). It draws nothing,
 #                     runs at 30 frames a second of its own, logs to
 #                     <out>/second.log and is killed when this run ends. The
-#                     main client's own OPENSRO_QA_ACCOUNT/_CHARACTER/_PARTY/
+#                     main client's own TRUESRO_QA_ACCOUNT/_CHARACTER/_PARTY/
 #                     _COMMANDS/_SHOTS/_PANELS are not passed to it. The two
 #                     clients' clocks differ (this one renders a frame per
 #                     tick), so the second client's steps should react
-#                     (OPENSRO_QA_PARTY=1:accept) rather than be timed.
+#                     (TRUESRO_QA_PARTY=1:accept) rather than be timed.
 #   --out <dir>       where to write frames (required)
 #
 # Startup dominates a run -- roughly 65 seconds of loading against 0.33
@@ -217,7 +217,7 @@ pkill -9 -x Xvfb 2>/dev/null || true
 pkill -9 -f "tools/xwl_run.sh" 2>/dev/null || true
 pkill -9 -x weston 2>/dev/null || true
 pkill -9 -x Xwayland 2>/dev/null || true
-pkill -9 -f "opensro-server -in-memory" 2>/dev/null || true
+pkill -9 -f "truesro-server -in-memory" 2>/dev/null || true
 sleep 1
 fi
 rm -rf "$OUT"; mkdir -p "$OUT"
@@ -258,25 +258,25 @@ if [ "$RENDERER" = gl_compatibility ]; then
     echo "qa_shot: no usable render node -- falling back to software GL (slow)" >&2
   fi
 fi
-export OPENSRO_PK2_PATH="$PK2_DIR/Data.pk2"
-export OPENSRO_MAP_PK2_PATH="$PK2_DIR/Map.pk2"
-export OPENSRO_MEDIA_PK2_PATH="$PK2_DIR/Media.pk2"
-export OPENSRO_PARTICLES_PK2_PATH="$PK2_DIR/Particles.pk2"
+export TRUESRO_PK2_PATH="$PK2_DIR/Data.pk2"
+export TRUESRO_MAP_PK2_PATH="$PK2_DIR/Map.pk2"
+export TRUESRO_MEDIA_PK2_PATH="$PK2_DIR/Media.pk2"
+export TRUESRO_PARTICLES_PK2_PATH="$PK2_DIR/Particles.pk2"
 # Music.pk2 holds the zone music (round 611, AudioBank); without it the world is silent.
-export OPENSRO_MUSIC_PK2_PATH="$PK2_DIR/Music.pk2"
-export OPENSRO_MAPM_PATH="$REGION"
-[ -n "$AT" ]    && export OPENSRO_QA_AT="$AT"
-[ -n "$YAW" ]   && export OPENSRO_QA_YAW="$YAW"
-[ -n "$PITCH" ] && export OPENSRO_QA_PITCH="$PITCH"
-[ -n "$DIST" ]  && export OPENSRO_QA_DIST="$DIST"
-[ -n "$WALK" ]  && export OPENSRO_QA_WALK="$WALK"
-[ -n "$NOFOG" ] && export OPENSRO_QA_NOFOG=1
-[ -n "$FREE" ]  && export OPENSRO_QA_FREE=1
-[ -n "$RADIUS" ] && export OPENSRO_QA_RADIUS="$RADIUS"
-[ -n "$SHOTS" ]  && export OPENSRO_QA_SHOTS="$SHOTS"
-[ -n "$PANELS" ] && export OPENSRO_QA_PANELS="$PANELS"
-[ -n "$PANELS_IN_PLACE" ] && export OPENSRO_QA_PANELS_IN_PLACE=1
-[ -n "$WORLDMAP" ] && export OPENSRO_QA_WORLDMAP="$WORLDMAP"
+export TRUESRO_MUSIC_PK2_PATH="$PK2_DIR/Music.pk2"
+export TRUESRO_MAPM_PATH="$REGION"
+[ -n "$AT" ]    && export TRUESRO_QA_AT="$AT"
+[ -n "$YAW" ]   && export TRUESRO_QA_YAW="$YAW"
+[ -n "$PITCH" ] && export TRUESRO_QA_PITCH="$PITCH"
+[ -n "$DIST" ]  && export TRUESRO_QA_DIST="$DIST"
+[ -n "$WALK" ]  && export TRUESRO_QA_WALK="$WALK"
+[ -n "$NOFOG" ] && export TRUESRO_QA_NOFOG=1
+[ -n "$FREE" ]  && export TRUESRO_QA_FREE=1
+[ -n "$RADIUS" ] && export TRUESRO_QA_RADIUS="$RADIUS"
+[ -n "$SHOTS" ]  && export TRUESRO_QA_SHOTS="$SHOTS"
+[ -n "$PANELS" ] && export TRUESRO_QA_PANELS="$PANELS"
+[ -n "$PANELS_IN_PLACE" ] && export TRUESRO_QA_PANELS_IN_PLACE=1
+[ -n "$WORLDMAP" ] && export TRUESRO_QA_WORLDMAP="$WORLDMAP"
 
 # A render with a server behind it. Without one the client shows an
 # undressed character, a blank HP bar and an empty inventory, because none
@@ -290,24 +290,24 @@ if [ "$SERVER" = "start" ]; then
   # Feed the in-memory server its refdata so the shop has items to sell (and
   # prices) and learning has skills: an items/skills CSV beside the pk2s, or
   # named explicitly. Without them the shop opens but sells nothing.
-  ITEMS_CSV="${OPENSRO_ITEMS_CSV:-$PK2_DIR/items.csv}"
-  SKILLS_CSV="${OPENSRO_SKILLS_CSV:-$PK2_DIR/skills.csv}"
-  LEVELDATA_CSV="${OPENSRO_LEVELDATA_CSV:-$PK2_DIR/leveldata.csv}"
+  ITEMS_CSV="${TRUESRO_ITEMS_CSV:-$PK2_DIR/items.csv}"
+  SKILLS_CSV="${TRUESRO_SKILLS_CSV:-$PK2_DIR/skills.csv}"
+  LEVELDATA_CSV="${TRUESRO_LEVELDATA_CSV:-$PK2_DIR/leveldata.csv}"
   # The teleport network (round 575): export-refdata -mode teleport's three
   # CSVs in a teleport/ directory beside the pk2s. The server logs its counts.
-  TELEPORT_DIR="${OPENSRO_TELEPORT_DIR:-$PK2_DIR/teleport}"
+  TELEPORT_DIR="${TRUESRO_TELEPORT_DIR:-$PK2_DIR/teleport}"
   # The creatable catalogue (round 682's lobby; export-refdata -mode
   # chargen): without it the server refuses every create (S1027, "no
   # creatable catalogue loaded"), the QA sign-in renders offline and a
   # --reconnect-via-login finds no character to start (round 693).
-  CHARGEN_CSV="${OPENSRO_CHARGEN_CSV:-$PK2_DIR/chargen.csv}"
+  CHARGEN_CSV="${TRUESRO_CHARGEN_CSV:-$PK2_DIR/chargen.csv}"
   # The magic option table (round 768; export-refdata -mode magicoptions):
   # the alchemy stones' blue options. Without it every magic stone is refused.
-  MAGIC_OPTIONS_CSV="${OPENSRO_MAGIC_OPTIONS_CSV:-$PK2_DIR/magicoptions.csv}"
+  MAGIC_OPTIONS_CSV="${TRUESRO_MAGIC_OPTIONS_CSV:-$PK2_DIR/magicoptions.csv}"
   # Round 770: which options each item kind drops with (-mode magicoptassign).
-  MAGIC_OPT_ASSIGN_CSV="${OPENSRO_MAGIC_OPTION_ASSIGN_CSV:-$PK2_DIR/magicoptassign.csv}"
+  MAGIC_OPT_ASSIGN_CSV="${TRUESRO_MAGIC_OPTION_ASSIGN_CSV:-$PK2_DIR/magicoptassign.csv}"
   SERVER_ARGS=(-in-memory -addr "127.0.0.1:$SERVER_PORT")
-  # Round 749: the QA hooks place the player anywhere (OPENSRO_QA_AT, the
+  # Round 749: the QA hooks place the player anywhere (TRUESRO_QA_AT, the
   # attack and pick-up placements), which a server takes only under
   # -trust-client-positions; a binary from before round 749 has no such flag.
   if [ "${QA_SHOT_NO_TRUST:-0}" != 1 ] && "$SERVER_BIN" -h 2>&1 | grep -q -- "-trust-client-positions"; then
@@ -320,16 +320,16 @@ if [ "$SERVER" = "start" ]; then
   [ -f "$MAGIC_OPTIONS_CSV" ] && SERVER_ARGS+=(-magic-options-csv "$MAGIC_OPTIONS_CSV")
   [ -f "$MAGIC_OPT_ASSIGN_CSV" ] && SERVER_ARGS+=(-magic-option-assign-csv "$MAGIC_OPT_ASSIGN_CSV")
   if [ -f "$CHARGEN_CSV" ]; then SERVER_ARGS+=(-chargen-csv "$CHARGEN_CSV")
-  else echo "qa_shot: no chargen CSV at $CHARGEN_CSV (set OPENSRO_CHARGEN_CSV) -- the server can create no character" >&2; fi
+  else echo "qa_shot: no chargen CSV at $CHARGEN_CSV (set TRUESRO_CHARGEN_CSV) -- the server can create no character" >&2; fi
   # The NPCs (round 708): the server spawns them from npcpos (an NPC row is
   # one the monster table -- or the NPC table -- names), at their nests when
   # a nest DB is given. Without an npcpos CSV the server spawns none, and the
-  # client is told to place its own from the archive (OPENSRO_QA_LOCAL_NPCS,
+  # client is told to place its own from the archive (TRUESRO_QA_LOCAL_NPCS,
   # QA only) so a --server render still has its town.
-  NPCPOS_CSV="${OPENSRO_NPCPOS_CSV:-$PK2_DIR/npcpos.csv}"
-  MONSTERS_CSV="${OPENSRO_MONSTERS_CSV:-$PK2_DIR/monsters.csv}"
-  NPCS_CSV="${OPENSRO_NPCS_CSV:-$PK2_DIR/npcs.csv}"
-  NEST_DB_DIR="${OPENSRO_NEST_DB_DIR:-}"
+  NPCPOS_CSV="${TRUESRO_NPCPOS_CSV:-$PK2_DIR/npcpos.csv}"
+  MONSTERS_CSV="${TRUESRO_MONSTERS_CSV:-$PK2_DIR/monsters.csv}"
+  NPCS_CSV="${TRUESRO_NPCS_CSV:-$PK2_DIR/npcs.csv}"
+  NEST_DB_DIR="${TRUESRO_NEST_DB_DIR:-}"
   # Round 727's review: the server refuses -npcpos-csv without -npcs-csv (the
   # talk menus are the NPC table's), so both are needed.
   if [ -f "$NPCPOS_CSV" ] && [ -f "$NPCS_CSV" ]; then
@@ -338,8 +338,8 @@ if [ "$SERVER" = "start" ]; then
     [ -f "$NPCS_CSV" ] && SERVER_ARGS+=(-npcs-csv "$NPCS_CSV")
     [ -n "$NEST_DB_DIR" ] && SERVER_ARGS+=(-nest-db-dir "$NEST_DB_DIR")
   else
-    echo "qa_shot: no npcpos CSV at $NPCPOS_CSV (or no NPC table, npcs.csv, beside it) -- the server spawns no NPC; OPENSRO_QA_LOCAL_NPCS=1 places the archive's" >&2
-    export OPENSRO_QA_LOCAL_NPCS="${OPENSRO_QA_LOCAL_NPCS-1}"
+    echo "qa_shot: no npcpos CSV at $NPCPOS_CSV (or no NPC table, npcs.csv, beside it) -- the server spawns no NPC; TRUESRO_QA_LOCAL_NPCS=1 places the archive's" >&2
+    export TRUESRO_QA_LOCAL_NPCS="${TRUESRO_QA_LOCAL_NPCS-1}"
   fi
   "$SERVER_BIN" "${SERVER_ARGS[@]}" >"$OUT/server.log" 2>&1 &
   SERVER_PID=$!
@@ -364,7 +364,7 @@ if [ "$SERVER" = "start" ]; then
   echo "qa_shot: in-memory server on 127.0.0.1:$SERVER_PORT (pid $SERVER_PID)" >&2
   SERVER="127.0.0.1:$SERVER_PORT"
 fi
-[ -n "$SERVER" ] && export OPENSRO_QA_SERVER="$SERVER"
+[ -n "$SERVER" ] && export TRUESRO_QA_SERVER="$SERVER"
 # --second-client (round 711): a second, headless client on the same server.
 SECOND_PID=""
 if [ -n "$SECOND" ]; then
@@ -373,14 +373,14 @@ if [ -n "$SECOND" ]; then
     exit 2
   fi
   SECOND_ENV=()
-  # Split on '|': the settings themselves may hold ';' (OPENSRO_QA_PARTY's
-  # step list, OPENSRO_QA_COMMANDS).
+  # Split on '|': the settings themselves may hold ';' (TRUESRO_QA_PARTY's
+  # step list, TRUESRO_QA_COMMANDS).
   IFS='|' read -ra SECOND_KV <<< "$SECOND"
   for kv in "${SECOND_KV[@]}"; do
     [ -n "$kv" ] && SECOND_ENV+=("$kv")
   done
-  env -u OPENSRO_QA_ACCOUNT -u OPENSRO_QA_CHARACTER -u OPENSRO_QA_PARTY -u OPENSRO_QA_COMMANDS \
-      -u OPENSRO_QA_SHOTS -u OPENSRO_QA_PANELS -u OPENSRO_QA_PANELS_IN_PLACE -u OPENSRO_QA_WORLDMAP \
+  env -u TRUESRO_QA_ACCOUNT -u TRUESRO_QA_CHARACTER -u TRUESRO_QA_PARTY -u TRUESRO_QA_COMMANDS \
+      -u TRUESRO_QA_SHOTS -u TRUESRO_QA_PANELS -u TRUESRO_QA_PANELS_IN_PLACE -u TRUESRO_QA_WORLDMAP \
       "${SECOND_ENV[@]}" "$GODOT" --headless --max-fps 30 --path . "$SCENE" >"$OUT/second.log" 2>&1 &
   SECOND_PID=$!
   # Kept for a run without its own server (--server host:port): the EXIT trap
@@ -390,27 +390,27 @@ if [ -n "$SECOND" ]; then
 fi
 # No server, no NPCs (round 708: only the server spawns them) -- an offline
 # render places the archive's own from npcpos.txt instead (QA only, OURS).
-[ -z "$SERVER" ] && export OPENSRO_QA_LOCAL_NPCS="${OPENSRO_QA_LOCAL_NPCS-1}"
-[ -n "$SAY" ] && export OPENSRO_QA_SAY="$SAY"
-[ -n "$GENDER" ] && export OPENSRO_QA_GENDER="$GENDER"
-[ -n "$ATTACK" ] && export OPENSRO_QA_ATTACK=1
-[ -n "$DEBUG" ] && export OPENSRO_QA_DEBUG=1
-[ -n "$COLUMNS" ] && export OPENSRO_QA_COLUMNS="$COLUMNS"
-[ -n "$EQUIP" ] && export OPENSRO_QA_EQUIP="$EQUIP"
+[ -z "$SERVER" ] && export TRUESRO_QA_LOCAL_NPCS="${TRUESRO_QA_LOCAL_NPCS-1}"
+[ -n "$SAY" ] && export TRUESRO_QA_SAY="$SAY"
+[ -n "$GENDER" ] && export TRUESRO_QA_GENDER="$GENDER"
+[ -n "$ATTACK" ] && export TRUESRO_QA_ATTACK=1
+[ -n "$DEBUG" ] && export TRUESRO_QA_DEBUG=1
+[ -n "$COLUMNS" ] && export TRUESRO_QA_COLUMNS="$COLUMNS"
+[ -n "$EQUIP" ] && export TRUESRO_QA_EQUIP="$EQUIP"
 if [ -n "$TELEPORT" ]; then
-  export OPENSRO_QA_TELEPORT="$TELEPORT"
-  [ -n "${OPENSRO_QA_CLICK:-}" ] || echo "qa_shot: --teleport without OPENSRO_QA_CLICK=gate -- nothing opens the gate's talk box, so no Move is pressed" >&2
+  export TRUESRO_QA_TELEPORT="$TELEPORT"
+  [ -n "${TRUESRO_QA_CLICK:-}" ] || echo "qa_shot: --teleport without TRUESRO_QA_CLICK=gate -- nothing opens the gate's talk box, so no Move is pressed" >&2
   [ -n "$SERVER" ] || echo "qa_shot: --teleport without --server -- the request has nobody to go to" >&2
 fi
 # --reconnect (round 558): both entries take the real loading-screen drain,
 # and the HUD is hidden -- see the option's note in the header.
 if [ -n "$RECONNECT" ]; then
-  export OPENSRO_QA_RECONNECT="$RECONNECT"
-  export OPENSRO_QA_FORCE_LOADING=1
-  export OPENSRO_QA_NOUI=1
+  export TRUESRO_QA_RECONNECT="$RECONNECT"
+  export TRUESRO_QA_FORCE_LOADING=1
+  export TRUESRO_QA_NOUI=1
 fi
 if [ -n "$RECONNECT_VIA_LOGIN" ]; then
-  export OPENSRO_QA_RECONNECT_VIA_LOGIN=1
+  export TRUESRO_QA_RECONNECT_VIA_LOGIN=1
   [ -n "$SERVER" ] || echo "qa_shot: --reconnect-via-login without --server -- Login has nothing to sign back in to, the run will stop on the login screen" >&2
 fi
 

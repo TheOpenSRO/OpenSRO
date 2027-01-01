@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/metrics/opcodescan"
+	"github.com/TrueSRO/TrueSRO/server/internal/metrics/opcodescan"
 )
 
 // The generated opcode table is the code's opcodes today: a new opcode
@@ -152,12 +152,12 @@ func TestServeExposesTheFamilies(t *testing.T) {
 	body, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
 	for _, want := range []string{
-		"opensro_build_info{", "go_goroutines", "process_cpu_seconds_total", "go_sched_latencies_seconds",
-		`opensro_logins_total{result="ok"}`, "opensro_world_entries_total", `opensro_move_legs_total{kind="destination"}`,
-		`opensro_teleports_total{kind="gate"}`, `opensro_combat_damage_total{source="attack",target="monster"}`,
-		`opensro_gold_total{dir="in"}`, `opensro_players_online_by_zone{zone="jangan"} 2`, "opensro_players_online 2",
-		`opensro_world_entities{kind="monster"} 7`, `opensro_sessions{state="authenticated"} 3`,
-		"opensro_loop_period_seconds", "opensro_start_time_seconds",
+		"truesro_build_info{", "go_goroutines", "process_cpu_seconds_total", "go_sched_latencies_seconds",
+		`truesro_logins_total{result="ok"}`, "truesro_world_entries_total", `truesro_move_legs_total{kind="destination"}`,
+		`truesro_teleports_total{kind="gate"}`, `truesro_combat_damage_total{source="attack",target="monster"}`,
+		`truesro_gold_total{dir="in"}`, `truesro_players_online_by_zone{zone="jangan"} 2`, "truesro_players_online 2",
+		`truesro_world_entities{kind="monster"} 7`, `truesro_sessions{state="authenticated"} 3`,
+		"truesro_loop_period_seconds", "truesro_start_time_seconds",
 	} {
 		if !strings.Contains(string(body), want) {
 			t.Errorf("/metrics lacks %s", want)

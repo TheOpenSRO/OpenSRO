@@ -7,16 +7,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // Round 894: monsters knock players down and back (monsterknock.go). Every id
 // and number here is synthetic unless the comment says which retail row it
 // mirrors.
 
-// forceKnock makes both rolls land (the QA override, OPENSRO_QA_KNOCK_PERCENT)
+// forceKnock makes both rolls land (the QA override, TRUESRO_QA_KNOCK_PERCENT)
 // for one test.
 func forceKnock(t *testing.T, percent int) {
 	t.Helper()

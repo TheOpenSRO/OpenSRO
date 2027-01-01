@@ -31,7 +31,7 @@ package session
 //     block 0x200 (0x3c32 / 0x3c33) and the chat ban's name are made; the
 //     murderer state (0x3c39, stallMurderer) and the battle arena / flag
 //     world (0x3c16, stallWorldRefuses) are hooks that answer no until
-//     OpenSRO has open-world PvP and those worlds. The title's word filter
+//     TrueSRO has open-world PvP and those worlds. The title's word filter
 //     (0x3c38), the client's alone in the original, is run here too.
 //   - The sale is one transaction (txn.For(...).Run with a ledger claim, as
 //     the exchange's): the item, both golds and the sale row commit together
@@ -45,9 +45,9 @@ package session
 //     Retail re-links its pointer by slot and DBID; the owner's bag is locked
 //     the whole time anyway (StorageOperation at INTERACTMODE 4, READ).
 //   - A seller whose gold would pass the int64 range is refused 2 (retail
-//     clamps only at 0, s:0x4e4b60; no OpenSRO character can get there).
+//     clamps only at 0, s:0x4e4b60; no TrueSRO character can get there).
 //   - The buyer's name in 0x30B7 is the character's (the job alias while a
-//     suit is worn), never "unknown": OpenSRO answers after the commit while
+//     suit is worn), never "unknown": TrueSRO answers after the commit while
 //     the buyer is still known.
 
 import (
@@ -62,22 +62,22 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/avatar"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/events"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/metrics"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/npcspawn"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/party"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/stall"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/trade"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/wiretext"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/avatar"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/events"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/metrics"
+	"github.com/TrueSRO/TrueSRO/server/internal/npcspawn"
+	"github.com/TrueSRO/TrueSRO/server/internal/party"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/settings"
+	"github.com/TrueSRO/TrueSRO/server/internal/stall"
+	"github.com/TrueSRO/TrueSRO/server/internal/trade"
+	"github.com/TrueSRO/TrueSRO/server/internal/txn"
+	"github.com/TrueSRO/TrueSRO/server/internal/wiretext"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 const (
@@ -346,7 +346,7 @@ func stallOf(characterID int64) (string, uint32, bool) {
 
 // worldBusy is FUN_00515d10 on the normal world (0x529880): not in a stall,
 // alive, INTERACTMODE 0 and GROUPMODE neither PARTY_SETUP nor
-// SOLOPARTY_SETUP -- OpenSRO's pending party invitation.
+// SOLOPARTY_SETUP -- TrueSRO's pending party invitation.
 func (d *StallDeps) worldBusy(e world.Entity) bool {
 	if e.Life != world.LifeAlive || d.Stalls.StallOf(e.CharacterID) != 0 || stallWorldRefuses(e) {
 		return true

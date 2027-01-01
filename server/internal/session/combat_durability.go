@@ -6,12 +6,12 @@ import (
 	"math/rand"
 	"os"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/durability"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/durability"
+	"github.com/TrueSRO/TrueSRO/server/internal/equipment"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/settings"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // OpDurabilityChanged is the retail 0x3052 (round 829): one item's new
@@ -49,9 +49,9 @@ func notifyDurability(characterID int64, slot int, d int) {
 }
 
 // durabilityAlwaysLose forces every wear roll to succeed. A QA accelerant
-// (OPENSRO_DURABILITY_LOSS_ALWAYS=1), never real play: at the real 2% a hit
+// (TRUESRO_DURABILITY_LOSS_ALWAYS=1), never real play: at the real 2% a hit
 // a break takes hundreds of swings, too many for one render. Read once.
-var durabilityAlwaysLose = os.Getenv("OPENSRO_DURABILITY_LOSS_ALWAYS") != ""
+var durabilityAlwaysLose = os.Getenv("TRUESRO_DURABILITY_LOSS_ALWAYS") != ""
 
 // combatRand is the wear rolls' source; a test can swap it.
 type combatRand interface{ Intn(n int) int }

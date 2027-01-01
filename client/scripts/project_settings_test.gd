@@ -69,7 +69,7 @@ func _initialize() -> void:
 	_setting_is("rendering/rendering_device/driver.windows", RendererChoice.project_default_driver("Windows"))
 
 	_setting_is("debug/file_logging/enable_file_logging", true)
-	_setting_is("debug/file_logging/log_path", "user://logs/opensro.log")
+	_setting_is("debug/file_logging/log_path", "user://logs/truesro.log")
 	_setting_is("debug/file_logging/max_log_files", 10)
 
 	# On (round 672): glyphs are rasterised at the UI scale, every scale, and

@@ -307,7 +307,7 @@ floor label is the textzonename text of its `.dof` floor key (`DH_A01_FLOOR01` "
 The cave's floor 2001 carries a text sign `STORE_DH_GATE_OUT` (the way out), the
 tomb's 2006 and 2009 room names; their texts are in `textdata_object.txt`.
 
-OpenSRO draws the signs of every map shown and, with the table present, no longer draws the
+TrueSRO draws the signs of every map shown and, with the table present, no longer draws the
 round-599 name plates on the world map (they were OURS, standing in for these icons); an archive
 without the table keeps the plates. The text signs are drawn as the next section says (round 776).
 
@@ -380,7 +380,7 @@ pressed twice (the stale flag takes the first press back, 0x616870).
 spinner is stepped to the floor shown; with it off, a value other than the floor's shows
 `0x621c60` -> `0x6143b0(id, value + 1)`: the walk 2001, 2002, ... (to the first missing id) for
 the row with the shown row's Name and that floor number, then `0x6217e0` and the arrow
-(`0x610980`). OpenSRO runs this right after the press (OURS: the client's next frame).
+(`0x610980`). TrueSRO runs this right after the press (OURS: the client's next frame).
 
 **The caption** (0x6145e0): the zone code as `"%d"` looked up in the text tables (0x8c9c30), that
 text as `"%s"` looked up again, and the caption is the second lookup followed by the first (a
@@ -441,7 +441,7 @@ the table (`0xeedf08 + 0x1ec` zero) two constants stand in (0x610c5e..0x610cab):
   draws members with the floor's dungeon id (column 16) and, for dungeon 1 (the cave), only those
   whose record height falls in the floor's band (0x610ed0: y < 70, 70..210, 210..350, 350 up --
   floats at 0xd990a8 / 0xd990a0 / 0xd9909c). Still OPEN: a floor shown with the player in the field
-  (0x61fc42..0x61fcdd places its members from a table at +0x679f0); OpenSRO marks no one there.
+  (0x61fc42..0x61fcdd places its members from a table at +0x679f0); TrueSRO marks no one there.
 - The spinner label's style (0x4774f0(5, 2) on its text).
   (The text signs' style bytes are read: round 776, above.)
 

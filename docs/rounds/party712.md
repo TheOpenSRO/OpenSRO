@@ -198,11 +198,11 @@ engine clamps it at 1.9, and the rerun after the review's fixes, below, pays 207
   OpLevelUp is sent to any receiver who levels.
 - **The other members of a gold split, and the round robin's recipient, are told nothing.**
   - Gold: retail credits each member with reason 0x17 (`0x5bc9b8`), shown as
-    UIIT_MSG_PARTYGET_GOLD; OpenSRO has no gold-change message.
+    UIIT_MSG_PARTYGET_GOLD; TrueSRO has no gold-change message.
   - Item: `0x3068` is sent, but the client does not decode it until lane C1/C2. The picker's own
     pick-up result still says "acquired" for an item that went to someone else. Its inventory
     refresh is right.
-- **The full-bag member** is told `0x1807` in retail (op result `0xb034`); OpenSRO has no message
+- **The full-bag member** is told `0x1807` in retail (op result `0xb034`); TrueSRO has no message
   for it. The picker's `0x18da` is sent; the client needs its line (`_pick_up_refusal_line`).
 
 ## OPEN
@@ -211,15 +211,15 @@ engine clamps it at 1.9, and the rerun after the review's fixes, below, pays 207
 - ~~Whether the gold split sends `0x3068`~~ READ: it does not. `FUN_005bc7f0` calls only
   `0x485dc0`, the picker's slots 2 and 5, `0x5bdb30`, `0x4745d0` and slot 91; never `0x5bdc80`
   (review). The members are credited through the gold-gain slot only.
-- **The field world's party-monster gate.** OpenSRO spawns only the field world
+- **The field world's party-monster gate.** TrueSRO spawns only the field world
   (`nest/join.go`), so the instance worlds' `PARTYMONSTER_SPAWN` gate has nothing to act on; no
   gate is applied.
 - ~~The group map's order~~ READ (heap-address order); first-hit order stays OURS.
 - **The gold event above 1000** (vtable `0x274`, `0x4ead1f`): what it does is unread; not
   modelled.
-- **Specialty goods** are excluded from the round robin in retail. OpenSRO drops none, so the
+- **Specialty goods** are excluded from the round robin in retail. TrueSRO drops none, so the
   test is not modelled.
-- **The pet pick-up** (`GObjPC::FUN_004d5510`): OpenSRO has no picking pet; not modelled.
+- **The pet pick-up** (`GObjPC::FUN_004d5510`): TrueSRO has no picking pet; not modelled.
 
 
 ## Review fixes (`docs/rounds/party712_review.md`)
@@ -332,7 +332,7 @@ The same run against MOB_WC_GUNPOWDERGHOST (L28, ExpToGive 749) with level-20 bo
 ### What players will notice
 
 **Skill points from kills drop sharply; EXP rises for anyone fighting above his level.**
-- **Before round 712**, a kill paid its own EXP again as skill EXP (OpenSRO's disclosed M = 1).
+- **Before round 712**, a kill paid its own EXP again as skill EXP (TrueSRO's disclosed M = 1).
 - **Now** it pays the engine's own skill formula: `ExpToGive x 100 / your level's EXP unit`. That
   is about **109 skill EXP for an even-level kill at any level** (0.27 skill points at 400:1),
   rising to 207 for a character whose masteries lag his level by 9 or more.

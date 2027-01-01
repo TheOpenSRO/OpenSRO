@@ -60,7 +60,7 @@ party-match rows and round 713's notes. Labels: **READ** (sro_client.exe), **MEA
     names, 200 ms ticks over 10 000 ms, closing itself at 10 s.
   The register, auto-match and joining boxes are centred on the screen (`0x798b70`, READ: screen
   w / 2 - w / 2, h / 2 - h / 2).
-- **`ui/hud/party_match_qa.gd`**: OPENSRO_QA_PARTY's matching steps (World3D's `_qa_party_do`
+- **`ui/hud/party_match_qa.gd`**: TRUESRO_QA_PARTY's matching steps (World3D's `_qa_party_do`
   hands unknown verbs to it; the QA block's doc lists them).
 - **`server/cmd/partybot`**: `-purpose`, `-min`, `-max`, `-flags`, `-title` for a `-register`
   bot, and `-silent` (leave join requests unanswered), for the renders.

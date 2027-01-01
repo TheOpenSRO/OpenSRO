@@ -1,7 +1,7 @@
 extends RefCounted
 class_name QaShotEnv
 
-## QA only (round 702, OURS): per-viewpoint settings for OPENSRO_QA_SHOTS and
+## QA only (round 702, OURS): per-viewpoint settings for TRUESRO_QA_SHOTS and
 ## a screen box for named ground patches, so one boot can measure the same
 ## patch at several zooms with each effect on and off.
 ##
@@ -22,7 +22,7 @@ class_name QaShotEnv
 ##   `bloom=0` so the frame shows the values as written.
 ## The fog is the Video tab's `fog_temporary` row.
 ##
-## OPENSRO_QA_PATCHES="name:dx,dz,half;..." names squares on the ground
+## TRUESRO_QA_PATCHES="name:dx,dz,half;..." names squares on the ground
 ## around the player (world offsets from the player's feet, `half` units each
 ## way); at every `QA SHOT` the line `QA PATCH <shot> <name> x0 y0 x1 y1
 ## dist <d>` gives each square's box on screen (the four corners projected)
@@ -94,7 +94,7 @@ static func apply(world: Node, spec: String) -> void:
 		str(fog_pass.visible) if fog_pass != null else "-", str(env.ssao_enabled) if env != null else "-",
 		str(light.shadow_enabled) if light != null else "-", blobs.shown_count() if blobs != null else -1])
 
-## OPENSRO_QA_DEPTH="name:fx,fy;..." (round 705) names screen points as
+## TRUESRO_QA_DEPTH="name:fx,fy;..." (round 705) names screen points as
 ## fractions of the view; at every `QA SHOT` the line `QA DEPTH <shot> <name>
 ## px <x> <y> hit <dist> depth <view depth> fog <amount> planes <start>..<end>
 ## <collider>` gives what a physics ray from the camera through that pixel
@@ -102,7 +102,7 @@ static func apply(world: Node, spec: String) -> void:
 ## the fog amount the planes in force give there; `QA CAMERA` gives the
 ## camera's place, near and far planes and fov.
 static func report_depth(world: Node, shot: String) -> void:
-	var spec := OS.get_environment("OPENSRO_QA_DEPTH")
+	var spec := OS.get_environment("TRUESRO_QA_DEPTH")
 	var cam: Camera3D = world.get_viewport().get_camera_3d()
 	if spec == "" or cam == null:
 		return
@@ -162,7 +162,7 @@ static func report_patches(world: Node, shot: String) -> void:
 				hi = Vector2(maxf(hi.x, sp.x), maxf(hi.y, sp.y))
 			boxes.append("%.0f,%.0f,%.0f,%.0f size %.1f" % [lo.x, lo.y, hi.x, hi.y, half * 2.0])
 		print("QA BLOBS %s shown %d%s" % [shot, boxes.size(), (": " + "; ".join(boxes)) if not boxes.is_empty() else ""])
-	var spec := OS.get_environment("OPENSRO_QA_PATCHES")
+	var spec := OS.get_environment("TRUESRO_QA_PATCHES")
 	if spec == "":
 		return
 	var feet := player.global_position
@@ -188,7 +188,7 @@ static func report_patches(world: Node, shot: String) -> void:
 		print("QA PATCH %s %s %.0f %.0f %.0f %.0f dist %.1f%s" % [shot, parts[0], lo.x, lo.y, hi.x, hi.y,
 			cam.global_position.distance_to(c), " behind" if behind else ""])
 
-## OPENSRO_QA_WATER_SORT=1 (round 780): at every `QA SHOT`, the order the
+## TRUESRO_QA_WATER_SORT=1 (round 780): at every `QA SHOT`, the order the
 ## transparent pass draws each region's terrain overlays and water in. Godot
 ## sorts its alpha list by render priority, then far to near by the distance
 ## from the camera to each instance's AABB centre, less its sorting offset
@@ -200,7 +200,7 @@ static func report_patches(world: Node, shot: String) -> void:
 ## [...]` -- each patch whose overlays share or follow the water's place in
 ## the list, i.e. paint over it where they lie under it.
 static func report_water_sort(world: Node, shot: String) -> void:
-	if OS.get_environment("OPENSRO_QA_WATER_SORT") == "":
+	if OS.get_environment("TRUESRO_QA_WATER_SORT") == "":
 		return
 	var cam: Camera3D = world.get_viewport().get_camera_3d()
 	if cam == null:

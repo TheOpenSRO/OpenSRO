@@ -21,9 +21,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/mapo"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/objidx"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/pk2"
+	"github.com/TrueSRO/TrueSRO/server/internal/mapo"
+	"github.com/TrueSRO/TrueSRO/server/internal/objidx"
+	"github.com/TrueSRO/TrueSRO/server/internal/pk2"
 )
 
 type hit struct {

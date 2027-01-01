@@ -41,7 +41,7 @@ var (
 	ErrNicknameInvalid = errors.New("guild: that grant name is not allowed")
 )
 
-// CheckNickname is FUN_005c7560's ladder with OpenSRO's self-only rule:
+// CheckNickname is FUN_005c7560's ladder with TrueSRO's self-only rule:
 // inGuild (the guild's level no longer matters, round 815), actor == target, then the name (its byte length,
 // then allowed -- the name filter; nil allows every name). A nil error means
 // the name may be stored.
@@ -62,7 +62,7 @@ func CheckNickname(inGuild bool, level int, actorID, targetID int64, nickname st
 }
 
 // NicknameCode is the engine's code for a grant-name refusal, or 0 for an
-// error that is OpenSRO's own (a database failure).
+// error that is TrueSRO's own (a database failure).
 func NicknameCode(err error) int {
 	switch {
 	case errors.Is(err, ErrNotInGuild):

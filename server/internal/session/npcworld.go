@@ -7,12 +7,12 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/npcspawn"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/worldmap"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/npcspawn"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/worldmap"
 )
 
 // The NPCs' spawn and despawn (round 708). Retail's server creates every NPC
@@ -109,7 +109,7 @@ func newNPCWorld(npcs []npcspawn.NPC, logger *slog.Logger) *npcWorld {
 		n := &npcs[i]
 		if worldmap.IsDungeonRegion(int(n.Region)) {
 			// A dungeon's NPC (round 773): filed in its dungeon's bucket at
-			// its dungeon-space point, when OpenSRO serves the dungeon
+			// its dungeon-space point, when TrueSRO serves the dungeon
 			// (InstallDungeonEntries, which cmd/server runs first). The
 			// record keeps the rid and the table's x, y, z, the wire's
 			// dungeon form.

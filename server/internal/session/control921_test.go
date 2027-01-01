@@ -14,16 +14,16 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/account"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/control"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gm"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/mall"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/account"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/control"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/gm"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/mall"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/txn"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 func TestControl921Messages(t *testing.T) {
@@ -43,12 +43,12 @@ func TestControl921Messages(t *testing.T) {
 	w.c.none(OpChatUpdate)
 
 	// By account, a whisper.
-	res, err = send(ctx, control.MessageRequest{Account: "carol", Text: "psst", As: control.AsWhisper, From: "OpenSRO"})
+	res, err = send(ctx, control.MessageRequest{Account: "carol", Text: "psst", As: control.AsWhisper, From: "TrueSRO"})
 	if err != nil || res.Character != "Cato" || res.Account != "carol" {
 		t.Fatalf("whisper: %+v %v", res, err)
 	}
 	u, err = DecodeChatUpdate(w.c.next(OpChatUpdate).Data)
-	if err != nil || u.Type != ChatWhisper || u.Sender != "OpenSRO" || u.Message != "psst" {
+	if err != nil || u.Type != ChatWhisper || u.Sender != "TrueSRO" || u.Message != "psst" {
 		t.Fatalf("Cato's whisper %+v %v", u, err)
 	}
 

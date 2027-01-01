@@ -82,7 +82,7 @@ and the magical twin is identical with Intellect and `param 51`.
 **Round 769 note:** params 58 and 59 come from the worn ARMOUR's and SHIELD's own PDStr / MDInt
 (itemdata columns 82-85, /1000), published with context 0 by Char_PublishCombatStats (READ,
 0x497ca9 / 0x497cf4) -- not from characterdata, as the paragraph below supposed for a player. With
-context 0 the last piece published wins (INFERRED); OpenSRO still models no flat absorb.
+context 0 the last piece published wins (INFERRED); TrueSRO still models no flat absorb.
 
 **RETRACTED 2026-09-18: the claim that equipment feeds `param 50`.** It rested on
 `RemoveParamKeeperItemEntry` being one of `param 59`'s two writers. Reading the *value*
@@ -118,7 +118,7 @@ values that equipment does not touch by either route in this build.
   the block `Char_BuildAggregateStats` fills, and which characterdata columns those are
   has not been traced.
 
-**What this means for OpenSRO, and why nothing was changed yet.** `defenderArmor` adds
+**What this means for TrueSRO, and why nothing was changed yet.** `defenderArmor` adds
 armour into the flat term. The engine multiplies: a Strength base scaled by an
 equipment-fed percentage. That is a different model, not a different constant, so
 changing it is a real behaviour change and it needs the two unread pieces above first --
@@ -138,4 +138,4 @@ replacing that slot's default. ParamKeeper_EvaluateParam (`0x4b3210`) sums a slo
 contributors. So **phy def = sum(PD) + Str x p50 / 100 and mag def = sum(MD) + Int x p51 / 100**,
 and the window truncates. MEASURED: a level-110 character reads 93 / 50 naked (Str 491 x 0.190,
 Int 164 x 0.305) and 3182 / 3205 in a +12 heavy set (1989.1 + 533 x 2.239, 2602.2 + 206 x 2.931).
-OpenSRO: `session.armourReinforce`, WORLD_ISSUES "Eight-hundred-and-seventy-fifth round".
+TrueSRO: `session.armourReinforce`, WORLD_ISSUES "Eight-hundred-and-seventy-fifth round".

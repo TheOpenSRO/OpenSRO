@@ -36,7 +36,7 @@ const OTHER := Color8(0x66, 0xb9, 0xff)
 
 ## The line's colour for a character of `guild_name`, with `own_guild_name`
 ## the player's guild ("" none), `allied` the union's test (Callable(name)
-## -> bool, or null) and `hostile` the war list's (the same; OpenSRO has no
+## -> bool, or null) and `hostile` the war list's (the same; TrueSRO has no
 ## guild wars, so it is null: OPEN). The own player's own line passes its
 ## own guild name and is OWN.
 static func colour_for(guild_name: String, own_guild_name: String, allied: Callable = Callable(), hostile: Callable = Callable()) -> Color:

@@ -14,14 +14,14 @@ import (
 	"sync"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/buff"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gameworld"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gm"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/skillparam"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/teleport"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/buff"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/gameworld"
+	"github.com/TrueSRO/TrueSRO/server/internal/gm"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/skillparam"
+	"github.com/TrueSRO/TrueSRO/server/internal/teleport"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // RocTime is one opening: a weekday (or every day) and a time of day.
@@ -338,7 +338,7 @@ func rocFrenzyWrites(v float64) []buff.Contribution {
 func isRocGate(p teleport.Point) bool { return p.Code == gameworld.RocGatePoint }
 
 // rocLink is link with the summit's level rule open upward: 80 to 102 in the
-// table, 80 and up here (OURS, the user's decision: OpenSRO's cap is 110).
+// table, 80 and up here (OURS, the user's decision: TrueSRO's cap is 110).
 func rocLink(link teleport.Link, dest teleport.Point) teleport.Link {
 	if !isRocGate(dest) {
 		return link

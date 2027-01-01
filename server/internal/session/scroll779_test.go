@@ -4,9 +4,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // Round 779: the return scrolls' cast -- its length per row, the stop and the
@@ -245,7 +245,7 @@ func TestRound779NPCTeleportRefusedWhileCasting(t *testing.T) {
 	}
 }
 
-// The thief-den scroll: no character of OpenSRO's is a thief (job state 2),
+// The thief-den scroll: no character of TrueSRO's is a thief (job state 2),
 // so FUN_004a0380's THIEFDEN branch refuses it 0x186a, spending nothing.
 func TestRound779ThiefDenRefused(t *testing.T) {
 	rig := newScrollRig(t, 60)

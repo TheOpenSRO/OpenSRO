@@ -17,9 +17,9 @@ import (
 	"os"
 	"strings"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/bmt"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/bsr"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/retexture"
+	"github.com/TrueSRO/TrueSRO/server/internal/bmt"
+	"github.com/TrueSRO/TrueSRO/server/internal/bsr"
+	"github.com/TrueSRO/TrueSRO/server/internal/retexture"
 )
 
 type sets []retexture.Replacement

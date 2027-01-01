@@ -249,10 +249,10 @@ multiplies the float64 bonus.
   to [0, 999999] (`0xb45f20` double, `0xb45f1c` float).
 - Its caller keeps the min and max as float32 through the roll (`0x40dcf4 fstp DWORD [esp+0x14]`,
   `0x40dd2a`-`0x40dd2e`).
-- The truncation is OpenSRO's, forced by its integer ranges.
+- The truncation is TrueSRO's, forced by its integer ranges.
 
 **Evidence: what the factor scales.** It scales the attacker's own stat, `vt+0x104` with param
-`0xd`/`0xe` plus an item bonus (`0x40db5d`-`0x40dba4`). OpenSRO applies it to whatever range the
+`0xd`/`0xe` plus an item bonus (`0x40db5d`-`0x40dba4`). TrueSRO applies it to whatever range the
 swing uses, including a drawn monster skill's `att` block (`monsterstrike.go:296`). Whether that
 is the same quantity was not shown.
 
@@ -484,7 +484,7 @@ in this GS / a u16 count / a u8 1. The notice is sent only with flags bit 1 (`0x
   is the disclosed gap.
 
 **Tests.**
-- `go test -count=1 -p 1 ./...` against `opensro_test`: 65 packages ok, none failed.
+- `go test -count=1 -p 1 ./...` against `truesro_test`: 65 packages ok, none failed.
 - `go test -race -count=1`:
   - `internal/party`, `leveldata`, `grounditem`, `combat`: ok;
   - `internal/session -run 'KillShare|ItemShare|RoundRobin|Gold|Nest660|GuildPoint|PartyMonster|AttackFactor|Combat|Unique|Status'`:

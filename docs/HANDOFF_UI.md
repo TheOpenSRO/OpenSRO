@@ -93,7 +93,7 @@ Two more practical points:
 - **Announce the seam in the commit message** so the world lane can read it.
 
 Also note `World3D.gd` carries a ~600-line **QA harness** at the bottom (`_qa_*` functions, driven
-by `OPENSRO_QA_*` env hooks). That is diagnostics for the world lane, not UI — leave it where it
+by `TRUESRO_QA_*` env hooks). That is diagnostics for the world lane, not UI — leave it where it
 is. `docs/TODO.md` lists extracting it separately.
 
 ## The real client's UI art is available, and already decodable
@@ -195,7 +195,7 @@ and `HotbarStore` (`user://quickslots.cfg`) hold what is on them, by index.
 |---|---|---|
 | 0 ("m"), 1..40 (pages F1..F4) | the bottom bar, `CNIFUnderMenuBar` | `hud_underbar.gd` |
 | 41..50 | the Additional Quick Slot (retail's `CIFExtQuickSlot`), lent by the bottom bar | `hud_ext_quick_slot.gd` (bar 0) |
-| 51..250 | OpenSRO's extra bars (OURS), 4 bars x 5 pages x 10 reserved | `hud_ext_quick_slot.gd` (bars 1..), `hud_ext_quick_slots.gd` |
+| 51..250 | TrueSRO's extra bars (OURS), 4 bars x 5 pages x 10 reserved | `hud_ext_quick_slot.gd` (bars 1..), `hud_ext_quick_slots.gd` |
 
 A window that draws another's slots calls `HudUnderbar.lend_slot(i)` and re-parents the node it
 gets; `release_slot(i)` gives it back. Never build a second node for a quick slot: every path by
@@ -223,7 +223,7 @@ texture bugs that only showed up in a live client. So caveat "verified" claims h
 "tests pass" when tests pass, and "verified in a render" only when you have looked at a picture.
 
 **To look at the UI**, `client/tools/qa_shot.sh` runs the real client and collects frames; see
-`client/tools/README.md` first. `OPENSRO_QA_NOUI` exists to hide the UI for world shots — for
+`client/tools/README.md` first. `TRUESRO_QA_NOUI` exists to hide the UI for world shots — for
 your purposes you want it *off*. Startup dominates (~65 s of loading against ~0.33 s a frame), so
 batch viewpoints with `--shots` rather than taking one picture per run.
 

@@ -69,7 +69,7 @@ remote_godot() {
   if [ -n "${GODOT_TIME_LIMIT:-}" ]; then
     limit="timeout -k 10 $GODOT_TIME_LIMIT"
   fi
-  ssh -n "$RENDER_HOST" "su - ghidra -c \"OPENSRO_LANGUAGE=${OPENSRO_LANGUAGE:-en} flock '$GODOT_LOCK' $limit $RENDER_GODOT --headless --path '$RENDER_DIR' $*\""
+  ssh -n "$RENDER_HOST" "su - ghidra -c \"TRUESRO_LANGUAGE=${TRUESRO_LANGUAGE:-en} flock '$GODOT_LOCK' $limit $RENDER_GODOT --headless --path '$RENDER_DIR' $*\""
 }
 
 import_project() {

@@ -33,7 +33,7 @@ tables at runtime.
 - **An item can inherit its glow type and particles from its OrgObjCodeName item** (READ, §1.4).
   On the box's archive this gives 480 `ITEM_EVENT_*` weapons and shields the type and the particle
   list of the item they copy (MEASURED, round 740).
-- Retail sends the plus of other players' gear in the equip-change broadcast `0x3038` (READ). OpenSRO
+- Retail sends the plus of other players' gear in the equip-change broadcast `0x3038` (READ). TrueSRO
   sends no plus for other players' gear, and does not broadcast equip changes (§5).
 
 ## 1. The tables (MEASURED; the loader READ)
@@ -252,7 +252,7 @@ reads the map's value; the append at 0xaa0ae0 is made through it). An item that 
 list at the first call therefore adds its own `itemoptionefp.txt` rows to the base's list, and the
 base's later rows reach it too. On this archive no `itemoptionefp.txt` row names such an item
 (MEASURED: 0), so here it only means that the 480 members see their base's rows from both files.
-OpenSRO replays both calls in order with one shared `Array` per base (`ItemGlowTables.inherit`).
+TrueSRO replays both calls in order with one shared `Array` per base (`ItemGlowTables.inherit`).
 
 ## 2. The mechanism (READ)
 
@@ -388,7 +388,7 @@ particle loader is called with first (READ, §1).
 | Weapons and shields only? | Yes. Only attachments of kind 1 reach `FUN_00a60a90`, and the tables list only weapons and shields (shield rows such as `ITEM_CH_SHIELD_11_*`, particles `enchantshield_a` on `Bone01`). | READ (gate), MEASURED (tables) |
 | Other players? | Yes. The same `CObjCharacter` path runs for every character, and `0x3038` delivers others' plus. | READ |
 | Character select | Retail's list carries a plus per item (`charselect.md`: u32 RefItemID, u8 plus), and the screen installs each item with it (`PSCharacterSelect::FUN_0085a580` -> `InstallEquipVisual(slot, id, plus, 0)`), so it glows. | READ (round 734) |
-| Portrait / paper doll | Glows, INFERRED (OPEN 10, below). OpenSRO draws the glow in both on a Linear-view variant of the glow shader (round 734's review, F1) | INFERRED |
+| Portrait / paper doll | Glows, INFERRED (OPEN 10, below). TrueSRO draws the glow in both on a Linear-view variant of the glow shader (round 734's review, F1) | INFERRED |
 | Sheathed or drawn | SRO has no sheathing. The weapon is always in the hand. | INFERRED |
 | Advanced elixir | Round 732 READ that the client adds the elixir's value into the item's `+0x8c` plus. **Round 735 READ: the server's `0x3038` and `0x3015` byte includes it.** `CInstanceItem::vslot_010` (`s:0x42e230`) mode 2 writes, for equipment, `(u8)(FUN_00846200's elixir sum + OptLevel at +0x2c)` (`s:0x846200` adds each attached elixir's `+0x2c`). Your own character's `CObjCharacter+0x3c+slot*0xc` byte is that sum too (round 735's review, §8 item 2). | READ (round 735) |
 | Avatar / switch models | `_SWITCHnn` items are separate RefIDs with their own rows. They are not chosen by plus. | MEASURED |
@@ -423,7 +423,7 @@ particle loader is called with first (READ, §1).
   as `0x3038`.
 - **Your own gear**: the item record (round 732) carries OptLevel at `+0x8c`.
 
-### OpenSRO today (MEASURED in the tree)
+### TrueSRO today (MEASURED in the tree)
 
 | Path | What it carries | File |
 |---|---|---|
@@ -432,7 +432,7 @@ particle loader is called with first (READ, §1).
 | Own equipment list `0x0040–0x0043` (OURS) | the item record with OptLevel and the advanced elixir (round 732) | `equipment.go`; `client/scripts/net/equipment.go` |
 | Char select list | plus per item | `charselect.md` |
 | Test plus values | `/give <id> [qty] [plus]` and `/item <slot> plus N` (GM, OURS, round 732); `/item worn <equip slot> plus N` / `adv N` on a worn item (round 735) | `server/internal/gm/gm.go` |
-| QA dress | `OPENSRO_QA_EQUIP="slot=item_id,…"`, no plus | `World3D.gd` `_parse_qa_equip` |
+| QA dress | `TRUESRO_QA_EQUIP="slot=item_id,…"`, no plus | `World3D.gd` `_parse_qa_equip` |
 
 ## 6. Options and gating
 
@@ -468,7 +468,7 @@ particle loader is called with first (READ, §1).
 1. **Seal-specific effects.** USER DECISION (2026-10-05): follow the data; no seal effects are
    invented. Three user reference pictures (Seal of Sun bow +10, an Egyptian-set glaive, a Nova
    glaive at +5) were compared qualitatively in `docs/rounds/r734.md`. **Round 740: the data has
-   them** (`itemrare.txt`, §1.5), and OpenSRO now loads it: seal weapons and shields carry their
+   them** (`itemrare.txt`, §1.5), and TrueSRO now loads it: seal weapons and shields carry their
    seal particles at every plus. Not yet compared against the user's pictures on a render (OPEN).
 2. **The effective plus: READ (round 734).** Your own gear: `CICPlayer::vslot_025` (0x9d9a80) ->
    `FUN_008ba570` hands `InstallEquipVisual` (0xa61010) the item's `+0x8c` byte, which the record
@@ -479,7 +479,7 @@ particle loader is called with first (READ, §1).
    record's +4 and +8 (`FUN_00a604f0` copies the record `FUN_00a5f4f0` builds): the `_r` and the `_l`
    model of a dual axe or dagger (TypeID4 9 or 13), the plain model and 0 for anything else.
    `FUN_00a5f3e0` runs once for each (0xa60bde, 0xa60bff) and does nothing for a 0 part, so each model
-   of a dual weapon takes the glow AND every particle row. OpenSRO glows every mesh of the item and,
+   of a dual weapon takes the glow AND every particle row. TrueSRO glows every mesh of the item and,
    from round 828, puts each particle row on every model's skeleton that has the bone
    (`EquipGlow.bone_hosts`); before, the first only, which left the left axe and dagger bare.
 5. **The particle attach: READ (round 734).** `CRTModParticle::FUN_00c816c0`: the first string
@@ -489,7 +489,7 @@ particle loader is called with first (READ, §1).
    delay in ms counted down by `FUN_00c81410`. The scale goes to +0xc0 and is handed to
    `CEFEffect::vslot_010` (the effect's uniform scale, times a factor at `*(this+4)+0x264`) on
    every placement (`FUN_00c81190`). What `*(this+4)+0x264` holds (a global setting or the effect
-   file's own value) is OPEN, and OpenSRO does not apply it. OpenSRO's particles take the row's
+   file's own value) is OPEN, and TrueSRO does not apply it. TrueSRO's particles take the row's
    scale times the host's uniform scale, the body's height factor (round 734's review, F4: as the
    per-weapon path's anchor did). A weapon within 30 units of the camera shows its effect even
    outside the view (OURS, `EquipFx.ALWAYS_NEAR`).
@@ -513,23 +513,23 @@ particle loader is called with first (READ, §1).
    `follow_bone_full`), elsewhere the shared master turned (OURS). The 64-holder budget cuts by whole weapons, all of
    a chosen weapon's effects shown together (OURS; `docs/rounds/r746.md`).
 6. **`FUN_00c43780`**: `mod+0x3c >= *(owner+8)+0x7c`, the latter a 0..1 value clamped by
-   `CCompChar::FUN_00c25620` (a virtual). Still OPEN; OpenSRO does not gate on it.
+   `CCompChar::FUN_00c25620` (a virtual). Still OPEN; TrueSRO does not gate on it.
 7. **The starting direction: READ (round 734).** The constructor (`FxModManager::FUN_00c847f0`) sets
    +0xd8 = 1, +0xd4 = 0, and `vslot_001` sets the colour to colour 1: the pulse starts at colour 1
    going to colour 2. The update runs only while the gate holds, so the pulse pauses while a character
-   fades (OURS: OpenSRO's runs on one clock, `srr_glow_clock`, all glows in step).
+   fades (OURS: TrueSRO's runs on one clock, `srr_glow_clock`, all glows in step).
 8. **The flag-word bits**: three READ (round 734's review, §2.2): `0x20000000` skips the item's
    own alpha test (`FUN_00c42a60` runs after the mod's `vslot_004` in `FUN_00bf0e20`), so a flag-0
    row draws with no test; the cleared `0x1000` keeps stage 0 from being reset to MODULATE2X;
    `0x80000000` is item 9. `0x40000000`, `0x02000000` and `0x001f0000` are still OPEN.
 9. **The stage-1 texture: READ (round 734's review).** The mod's `0x80000000` makes `FUN_00bf0e20`
-   bind the item's own texture to stage 1, `SetTexture(1, FUN_00c39f70(i))` at `0xbf10ce`. OpenSRO
+   bind the item's own texture to stage 1, `SetTexture(1, FUN_00c39f70(i))` at `0xbf10ce`. TrueSRO
    uses the item's own texture there.
 10. **The portrait and paper doll**: the character select is READ (`PSCharacterSelect::FUN_0085a580`
     calls `InstallEquipVisual(slot, id, plus, 0)`), so it glows. The equipment window's avatar (and
     the portrait that borrows it) is INFERRED to glow: the client's copy of one character's dress
     onto another (`UI_SILKMALL::FUN_00a617d0`) carries each slot's plus. The character-creation
-    screen installs plus 0 (`FUN_0080b440`). In OpenSRO all three keep the glow (round 734's review,
+    screen installs plus 0 (`FUN_0080b440`). In TrueSRO all three keep the glow (round 734's review,
     F1: before it, `PlayerPortrait._apply_materials` replaced the glow material with a plain lit one).
     The equipment window and the portrait draw it on the glow shader's Linear-view variant
     (`OBJECT_NO_PRESENT`: their SubViewports tone-map Linear), the select screen on the world's. The
@@ -544,7 +544,7 @@ particle loader is called with first (READ, §1).
     simulate in Rust: USER DECISION 2026-10-09, round 763 (4,000 standing uncapped: 2,277
     particles, the same frame as the capped GDScript). The GDScript fallback keeps it.
 12. **Item bones: MEASURED (round 734).** The item `.bsk` files carry `ai_end`, `ai_start`,
-    `Bone01`..`03`; OpenSRO's item skeleton keeps them.
+    `Bone01`..`03`; TrueSRO's item skeleton keeps them.
 
 Note on §1.3 (round 734, MEASURED): spears use `enchant_a_01` on `ai_end` (e.g. `CH_SPEAR_11_*`, 230),
 and only the `_SET_A/B_RARE_SWITCHnn` variants name `*_set_a_rare_01` / `_set_b_rare_01`; the plain
@@ -553,9 +553,9 @@ and only the `_SET_A/B_RARE_SWITCHnn` variants name `*_set_a_rare_01` / `_set_b_
 
 **Built (round 734, lane A):** `ItemGlowTables` (client/scripts/items/item_glow_tables.gd), `EquipGlow`
 (client/scripts/assets/equip_glow.gd) and the `EQUIP_GLOW` path of `object.gdshaderinc`, applied by
-`CharacterAppearance.build` to slots 6 and 7; the particles go through `EquipFx` (client/scripts/assets/equip_fx.gd), one shared simulation per (efp, scale), drawn in each bone's frame (round 741: position and rotation, READ above), nearest 64 in view within 800 units (OURS, r734.md). `OPENSRO_QA_EQUIP` takes `slot=item_id+plus`;
-`OPENSRO_QA_LINEUP_KITS` draws bodies side by side with given pluses; `OPENSRO_QA_FAKECHARS_PLUS`
-gives the select screen's QA characters a weapon plus, and `OPENSRO_QA_FAKECHARS_WEAPON=<id>`
+`CharacterAppearance.build` to slots 6 and 7; the particles go through `EquipFx` (client/scripts/assets/equip_fx.gd), one shared simulation per (efp, scale), drawn in each bone's frame (round 741: position and rotation, READ above), nearest 64 in view within 800 units (OURS, r734.md). `TRUESRO_QA_EQUIP` takes `slot=item_id+plus`;
+`TRUESRO_QA_LINEUP_KITS` draws bodies side by side with given pluses; `TRUESRO_QA_FAKECHARS_PLUS`
+gives the select screen's QA characters a weapon plus, and `TRUESRO_QA_FAKECHARS_WEAPON=<id>`
 (round 767) gives them that weapon (a seal one, for its particles); `client/tools/measure_equip_glow.gd` measures
 the drawn glow against the arithmetic. The lobby list the server sends carries plus 0
 (`server/internal/session/lobbyhandler.go`, the `LobbyItem` without `Plus`): lane B's to fill.
@@ -638,7 +638,7 @@ Steps:
    OURS container, retail value.
 3. Broadcast equip and unequip to the observers in range. Use **retail `0x3038`/`0x3039`** with the
    READ layout (u32 uid, u8 slot, u32 RefItemID, u8 OptLevel for equipment), per the standing "retail
-   opcodes" decision, if OpenSRO's unique id maps to the retail uid. Otherwise use an OURS message
+   opcodes" decision, if TrueSRO's unique id maps to the retail uid. Otherwise use an OURS message
    labelled as such.
 4. Send a plus change (an enhancement, or the GM `/item plus`) as the same broadcast.
 5. Client: store the plus beside the item id in `snap.equipped` and hand it to lane A's

@@ -74,7 +74,7 @@ class_name BotWindow
 ## line says so, and the bot's log says so at a Start.
 ##
 ## Round 922 (OURS): the window is the game's Macro window. Its title is the
-## server's name and "Macro" ("OpenSRO Macro"; with no name, the text
+## server's name and "Macro" ("TrueSRO Macro"; with no name, the text
 ## table's UIIT_STT_SRO_MACRO_TITLE), and it has three tabs, the skill
 ## window's com_tab art: **Macro**, the page it opens on, laid out as the
 ## original macro's (Auto-Potion, Auto-Skills, Auto-Hunt and Options, each
@@ -410,7 +410,7 @@ func build_bot(builder: UiBuilder, the_bot: Node) -> bool:
 	refresh()
 	return true
 
-## Round 922: the window's title, the server's name and "Macro" ("OpenSRO
+## Round 922: the window's title, the server's name and "Macro" ("TrueSRO
 ## Macro", as the game window's title and its leaving words name the
 ## server); with no name, the player's text table's (UIIT_STT_SRO_MACRO_TITLE,
 ## "SRO Macro").

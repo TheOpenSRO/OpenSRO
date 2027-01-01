@@ -28,12 +28,12 @@ import (
 	"context"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/party"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/party"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/settings"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // PartyMatchDeps is what the party-match handlers read: the party's own deps
@@ -84,13 +84,13 @@ func (d PartyMatchDeps) partyIDOf(characterID int64) uint32 {
 
 // checkCanCreateForMatch is CParty::CheckCanCreateForMatch (READ, GS
 // 0x514170), in its order:
-//   - 0x2c09 locked (OpenSRO has no lock) or not alive;
+//   - 0x2c09 locked (TrueSRO has no lock) or not alive;
 //   - 0x2c26 when chardata+0x13 is non-zero: what that byte holds is OPEN
 //     (party_protocol.md), so the check is left out;
-//   - 5 in job mode with an empty alias: OpenSRO has no job mode;
+//   - 5 in job mode with an empty alias: TrueSRO has no job mode;
 //   - 0x2c24 a state byte other than 0 or 2;
 //   - not in a party: 0x2c0a below level 5; in a party: 0x2c1d not its leader;
-//   - 0x2c28 an instance that forbids it: OpenSRO has none.
+//   - 0x2c28 an instance that forbids it: TrueSRO has none.
 //
 // Then Party_PostRequest kind 0xa's purpose rule (READ, GS 0x5bf2a0 ->
 // Party_UserMatches 0x5bf240): 0x2c23.
@@ -252,7 +252,7 @@ func handleMatchList(ctx context.Context, sess *gateway.Session, data []byte, d 
 
 // ownerOnline is what the page builder asks of an entry's owner (READ, SM
 // 0x44f640): the character name (char+0x1a8; for a trade or thief entry the
-// job alias, which OpenSRO never lists -- no job mode, and a character not in
+// job alias, which TrueSRO never lists -- no job mode, and a character not in
 // job mode cannot list under purposes 2 and 3). An owner not in the world
 // drops its entry, as the page builder does.
 func (d PartyMatchDeps) ownerOnline(owner int64) (string, bool) {
@@ -278,10 +278,10 @@ func (d PartyMatchDeps) raceOf(ctx context.Context) party.RaceOf {
 }
 
 // checkCanRequest is the GameServer's join-request check (READ, GS
-// FUN_00514300), in its order: 0x2c06 locked (OpenSRO has no lock); 3 neither
+// FUN_00514300), in its order: 0x2c06 locked (TrueSRO has no lock); 3 neither
 // alive nor dead (a character is always one of the two here, so a dead
 // character may ask); 0x2c12 in a party; then with a state byte of 0 and no
-// exclusive interaction, the instance check 0x2c28 (OpenSRO has none) and
+// exclusive interaction, the instance check 0x2c28 (TrueSRO has none) and
 // success; a state of 1 or 3 is 0x2c1f, 4 is 0x2c25, anything else 0x2c06.
 func (d PartyMatchDeps) checkCanRequest(e world.Entity) uint16 {
 	if _, in := d.Parties.Get(e.CharacterID); in {

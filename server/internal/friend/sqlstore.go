@@ -8,7 +8,7 @@ import (
 	_ "github.com/jackc/pgx/v5/stdlib" // driver registration ("pgx")
 )
 
-// friend_requests held OpenSRO's own stored requests (rounds before 834). It
+// friend_requests held TrueSRO's own stored requests (rounds before 834). It
 // is no longer written; it stays so a database that has rows in it keeps
 // its shape for the swarm cleanup (cmd/swarm) and TruncateForTest.
 const schema = `

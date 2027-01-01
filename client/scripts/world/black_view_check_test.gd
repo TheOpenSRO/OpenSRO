@@ -150,12 +150,12 @@ func _logs() -> void:
 	# The previous session's log: the newest rotated copy.
 	var dir := "user://black_view_test_logs"
 	DirAccess.make_dir_recursive_absolute(dir)
-	for f in ["opensro.log", "opensro2026-12-15T10.00.00.log", "opensro2026-12-16T09.00.00.log", "other2026-12-17T00.00.00.log", "opensro2026-12-16T08.59.59.txt"]:
+	for f in ["truesro.log", "truesro2026-12-15T10.00.00.log", "truesro2026-12-16T09.00.00.log", "other2026-12-17T00.00.00.log", "truesro2026-12-16T08.59.59.txt"]:
 		var fa := FileAccess.open(dir.path_join(f), FileAccess.WRITE)
 		fa.store_string("x " + f + "\n" + removed)
 		fa.close()
 	var prev := BlackViewCheck.previous_log_path(dir)
-	_check(prev.get_file() == "opensro2026-12-16T09.00.00.log", "the newest opensro<date>.log, never the current one (got %s)" % prev)
+	_check(prev.get_file() == "truesro2026-12-16T09.00.00.log", "the newest truesro<date>.log, never the current one (got %s)" % prev)
 	_check(BlackViewCheck.read_tail(prev).contains("887a0005"), "its tail is read")
 	_check(BlackViewCheck.read_tail(prev, 10).length() == 10, "only the tail asked for")
 	_check(BlackViewCheck.previous_log_path("user://no_such_dir_933") == "", "no folder: none")
@@ -197,7 +197,7 @@ func _record() -> void:
 	_check(RendererChoice.choose(RendererChoice.FORWARD_PLUS, p) == OK and RendererChoice.chosen(p) == "" and not FileAccess.file_exists(p),
 		"Forward+ chosen back: the key and the file are gone")
 	var bad := BlackViewCheck.record_compatibility("/proc/no/such/dir/override.cfg")
-	_check(bad.contains("could not record") and bad.contains("opensro-compatibility"), "a folder it cannot write: says so and names the launcher")
+	_check(bad.contains("could not record") and bad.contains("truesro-compatibility"), "a folder it cannot write: says so and names the launcher")
 
 func _box() -> void:
 	var builder := MsgBoxFixture.builder()

@@ -103,7 +103,7 @@ Every draw path of `CObjRendererVS` -- `FUN_00bf0e20` (0xbf0fa0), `FUN_00bf1250`
   D3DRS_FOGVERTEXMODE (0x8c) NONE and D3DRS_FOGTABLEMODE (0x23) LINEAR: per-pixel table fog,
   which ignores the vertex shader's oFog. So a night-lit layer is fogged as any object in the
   field. In a dungeon (bit 15 set) the order is reversed -- vertex fog LINEAR, table fog NONE --
-  and the shader's `NO` leaves night-lit layers unfogged; OpenSRO draws no dungeon fog (WorldFog),
+  and the shader's `NO` leaves night-lit layers unfogged; TrueSRO draws no dungeon fog (WorldFog),
   so there is nothing to exempt.
 - The bit is tested on the flag word after the object's mods have edited it (`FUN_00c451e0`); an
   MTRL mod only ORs `0x10000000` in, so the light mode holds with one.
@@ -373,7 +373,7 @@ buildings at all:
 - `mob\china\yeoha_muhan` (layer `Yeoha`, 0x349) -- a monster;
 - `cos\t_horse2_2011` (layer `t_horse`, 0x349) -- a transport's horse.
 
-## What OpenSRO does (round 806)
+## What TrueSRO does (round 806)
 
 - **The flag** (`GameClock.is_night_phase`): the READ test on the same float phase the sky uses;
   `World3D._night_tick` evaluates it every frame -- in the field, in dungeons and on the front end
@@ -394,7 +394,7 @@ buildings at all:
   (READ above). OURS Night Darkness does not reach them: they ignore the light it scales.
 - The world's ambient effects are not decided or built while a loading drain runs (OURS; behind
   the loading screen nothing is seen), so the night's builds start with the first frame of play.
-- QA: `OPENSRO_QA_NIGHT=on|off` forces the flag; `OPENSRO_QA_WORLD_FX_DETAIL=1` prints each
+- QA: `TRUESRO_QA_NIGHT=on|off` forces the flag; `TRUESRO_QA_WORLD_FX_DETAIL=1` prints each
   effect's `night-only` flag.
 
 ## Range, fog and walls (round 807, OURS)
@@ -428,8 +428,8 @@ departure from the original, on purpose:
   round 1301 each pixel of a glow is measured against the scene's depth there
   (`EfpDisplayPass.GLOW_SEEN`): what stands further before it than the original's bias covers that
   part of it, at once, and no more.
-- QA: `OPENSRO_QA_GLOW=open`: nothing covers a glow;
-  `OPENSRO_QA_FX_FOG=off` draws the pass's effects unfogged.
+- QA: `TRUESRO_QA_GLOW=open`: nothing covers a glow;
+  `TRUESRO_QA_FX_FOG=off` draws the pass's effects unfogged.
 
 Not reproduced: the MTRL-mod shader's night lighting (no night-lit layer reaches it, MEASURED); the
 far crowd's GPU twins (a far other player's parts; no worn item carries the bit, MEASURED).

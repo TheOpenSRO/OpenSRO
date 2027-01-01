@@ -27,7 +27,7 @@ package session
 //     FUN_00654790) sets pc+0x21d4 to the booth; closing the stall
 //     (FUN_00472cf0) clears it. Not spent, not broadcast, Param1 untouched.
 //
-// OPEN, the gap: OpenSRO has no player stall (no 0x70B1 open, no 0x30B8, no
+// OPEN, the gap: TrueSRO has no player stall (no 0x70B1 open, no 0x30B8, no
 // stall window), so nothing yet shows the decoration in the world; the state
 // is kept for the stall to read (StallDecorationOf), and the client's model
 // choice is built (StallBooth). The BFI1 grant is kept in memory until its
@@ -40,11 +40,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
 )
 
 // stallDecorationKind is DoJob's TypeID3 3 case 4.
@@ -115,7 +115,7 @@ func useStallDecoration(ctx context.Context, sess *gateway.Session, chars charac
 	characterID int64, it *refdata.Item, held inventory.Slot, have int) error {
 	refuse := func(reason string) error {
 		// FUN_004a3f10's 0 is the use's 2, which category 1 shows nothing
-		// for; the words are OpenSRO's.
+		// for; the words are TrueSRO's.
 		return sess.Send(&proto.Packet{Opcode: OpUseItemResult, Data: (&UseItemResult{Error: reason, Code: ScrollErrUnknownOption}).Encode()})
 	}
 	ds, ok := chars.(character.StallDecorationStore)

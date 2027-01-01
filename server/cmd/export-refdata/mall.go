@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/mall"
+	"github.com/TrueSRO/TrueSRO/server/internal/mall"
 )
 
 // mallTables are the textdata files -mode mall reads, by their file names

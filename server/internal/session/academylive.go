@@ -12,16 +12,16 @@ import (
 	"strings"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/academy"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/buff"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gm"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/pcspawn"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/academy"
+	"github.com/TrueSRO/TrueSRO/server/internal/buff"
+	"github.com/TrueSRO/TrueSRO/server/internal/gm"
+	"github.com/TrueSRO/TrueSRO/server/internal/pcspawn"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // academyPlaceOf is e's location group: the open world's id (MEASURED 0x00010001;
-// OURS for a dungeon, whose world id OpenSRO does not model), the region and
+// OURS for a dungeon, whose world id TrueSRO does not model), the region and
 // the region-local x, y, z truncated as the party record's (partyPosition,
 // READ s:0x5dcde0: ftol of pc+0x88..0x90).
 func academyPlaceOf(e world.Entity) (academy.Live, bool) {
@@ -167,7 +167,7 @@ func academyArrived(ctx context.Context, e world.Entity) {
 
 // sendDonatedBuffs is vslot_391's 0xB483 {01, u8 n, n x {u32 minutes left,
 // u32 donor, u32 points}} for the member's BuffType-4 rows with a donor (READ
-// s:0x4dfd15..0x4dfe2c: minutes left 1440 - elapsed, clamped at 0). OpenSRO
+// s:0x4dfd15..0x4dfe2c: minutes left 1440 - elapsed, clamped at 0). TrueSRO
 // never writes such a row (the transfer is OPEN), so this sends nothing yet.
 func (rt *academyRuntime) sendDonatedBuffs(ctx context.Context, e world.Entity) {
 	rows, err := rt.Store.BuffRows(ctx, e.CharacterID)
@@ -225,7 +225,7 @@ func academyLeftWorld(characterID int64) {
 
 // academyUpdateInterval is how often the members' places are sampled for
 // 0x3C80 0d. OURS: the original sends at each change event (the party
-// position's trigger, CGObjPC::vslot_323 bit 1), as OpenSRO's party sampler
+// position's trigger, CGObjPC::vslot_323 bit 1), as TrueSRO's party sampler
 // does each second (party.go partyUpdateInterval).
 const academyUpdateInterval = time.Second
 
@@ -477,7 +477,7 @@ func HonorBuffsFor(rank int) []string {
 // engageHonorBuffs is s:0x5dd8b0: the guardian's honor buffs cancelled
 // (s:0x5dd8f0: GObjPC::FUN_0059f0c0 for each of the table's skills), then
 // engaged by rank (s:0x5dd9b0: FUN_0059b8d0 for each). What each does is its
-// skill row's own params (OPEN here: OpenSRO's skill data). Round 873: the
+// skill row's own params (OPEN here: TrueSRO's skill data). Round 873: the
 // cancel and the engage under one buffLock, both told to honorAudience.
 func (rt *academyRuntime) engageHonorBuffs(ctx context.Context, characterID int64, rank int) {
 	if rt.Skills == nil {
@@ -559,11 +559,11 @@ func academyTimeCommand(line string) (gm.Result, bool) {
 // s:0x46cd5e, in the resurrection's answer trs_wait_response::vslot_002
 // s:0x46cb30, and the resurrection scroll's s:0x49ff20: each calls
 // s:0x5dd8b0 after GObjPC::Revive(1)). Round 873: not while its arrival
-// holds it -- the return point, which OpenSRO revives after the move. READ:
+// holds it -- the return point, which TrueSRO revives after the move. READ:
 // the 0x3053 handler (s:0x50fee0) takes option 1 with GObjPC::Revive(0) and
 // calls no s:0x5dd8b0; the re-entry's CGObjPC::vslot_391 (s:0x4df9e0)
 // engages them, academyArrived at the client's 0x3012. One engage, as the
-// original, where OpenSRO made two (the first one unheard, honorAudience).
+// original, where TrueSRO made two (the first one unheard, honorAudience).
 func academyRevived(ctx context.Context, characterID int64) {
 	rt := academyRT.Load()
 	if rt == nil {

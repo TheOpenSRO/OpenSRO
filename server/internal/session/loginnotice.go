@@ -1,7 +1,7 @@
 package session
 
 // Login notices (round 837, OURS; the user's request): a large notice shown
-// to one account when it enters the world. OPENSRO_LOGIN_NOTICES lists them
+// to one account when it enters the world. TRUESRO_LOGIN_NOTICES lists them
 // as "account=text;account=text" (account names match case-insensitively).
 // The client draws it as a big centred banner (HudBigNotice).
 //
@@ -11,9 +11,9 @@ import (
 	"strings"
 	"sync/atomic"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/settings"
 )
 
 // OpBigNotice is the OURS big-notice message.
@@ -21,7 +21,7 @@ const OpBigNotice uint16 = 0x00D8
 
 var loginNotices atomic.Pointer[map[string]string]
 
-// SetLoginNotices installs the notices from OPENSRO_LOGIN_NOTICES' format.
+// SetLoginNotices installs the notices from TRUESRO_LOGIN_NOTICES' format.
 func SetLoginNotices(spec string) int {
 	m := ParseLoginNotices(spec)
 	loginNotices.Store(&m)
@@ -71,7 +71,7 @@ func loginNoticeAfterEnter(sess *gateway.Session, charName string) {
 
 // sendWelcome sends the registry's welcome to one arriving character (round
 // 906, OURS: the original's game server greets no one; its only login-time
-// notice is the gateway's board, 0xA104, which OpenSRO answers empty).
+// notice is the gateway's board, 0xA104, which TrueSRO answers empty).
 // "notice" is chat type 7 to that character alone -- the line and the
 // banner a GM notice makes (READ, docs/protocol/chat.md, "Notices") --
 // "banner" the big notice above (0x00D8). {name} becomes the character's

@@ -56,7 +56,7 @@ every item there is TypeID 3/1. That is false.
   `FUN_0042fe10` / `0042fe50` / `0042fdc0`, so only its u32 goes out.
 - The client reads the u8 only when `(w&2)==0 && (w&0x1c)==0xc && (w&0x60)==0x20`, i.e. 3/1 (`0x9de370..0x9de385`).
 
-**OpenSRO's two sides disagree.** OpenSRO's own client follows retail: `client/scripts/net/user_spawn.gd:73-77`
+**TrueSRO's two sides disagree.** TrueSRO's own client follows retail: `client/scripts/net/user_spawn.gd:73-77`
 `has_plus` is true for 3/1 only. So the server writes one byte the client does not read.
 
 **What players see.**
@@ -287,8 +287,8 @@ session.
 
 - `pc_spawn.md` row 8 and its note: the "every item is 3/1" rule is wrong (F1).
 - `pc_spawn.md:101`: 0x3015 also carries a u32 (`obj+0x154`) after the spawn type **when the type is 5 or 6**
-  (`0x533fe1..0x534009`, READ). It is harmless at OpenSRO's 4, but not recorded.
-- `pc_spawn.md:106` says "OpenSRO's client does not read" the spawn type. `user_spawn.gd:222` reads it, and only does
+  (`0x533fe1..0x534009`, READ). It is harmless at TrueSRO's 4, but not recorded.
+- `pc_spawn.md:106` says "TrueSRO's client does not read" the spawn type. `user_spawn.gd:222` reads it, and only does
   not use it.
 - `pcspawn.Record.JobState`'s zero value is 0, not `JobStateNone` (4). A record built without setting it drops the guild
   block while the client reads one. The only builder sets it today.
@@ -313,7 +313,7 @@ session.
 - **The storage size:** CONFIRMED. The server writes the count only when the capacity is non-zero
   (`CGPCInventoryOP::FUN_004ba720`). The client always reads it (`0x9de325..0x9de33c`).
 - **The item list with pluses:** CONFIRMED for 3/1. **WRONG for ammunition** (F1).
-- **The avatar list:** CONFIRMED. Avatar items 3/1/13 and 3/1/14 also carry a plus. OpenSRO sends 0 of them.
+- **The avatar list:** CONFIRMED. Avatar items 3/1/13 and 3/1/14 also carry a plus. TrueSRO sends 0 of them.
 - **The framing:** CONFIRMED.
   - **4,052 bytes:** `FUN_00430a20` cuts at `[msg+0x104c] - [msg+0x103e] - 0x20`. `FUN_00471500` sets the header to 6 in
     a 0x1000 buffer, and `AllocMsgForPeer` → `FUN_00937800` writes the `0x2209 {u32, u16}` envelope. That the
@@ -324,10 +324,10 @@ session.
     block's three lists.
   - **The `0x8abfa0` assert:** "FindObjList(wSvr) == NULL", NetProcessInObject.cpp, on a second 0x3017 before the
     0x3018.
-  - **OpenSRO:** both its NPC groups (`npcworld.go` `frames`) and its player groups go out in one batch each, so groups
+  - **TrueSRO:** both its NPC groups (`npcworld.go` `frames`) and its player groups go out in one batch each, so groups
     never interleave in the queue.
   - **Kind 2:** u32 ids. **Count:** u16.
-- **Mixed groups are valid retail.** `0x8a6d20` dispatches every record on its RefObjID (`FUN_009c1fa0`). OpenSRO's
+- **Mixed groups are valid retail.** `0x8a6d20` dispatches every record on its RefObjID (`FUN_009c1fa0`). TrueSRO's
   separate NPC and player groups are the disclosed departure, and are legal.
 
 ### 2. Regressions (the consumer audit)
@@ -564,11 +564,11 @@ N3 to N6 are LOW and can follow.
 | F3 entry / zone-change race | **FIXED** (but see N1, N4) | `closePlayerView` runs before `hub.Enter` (`world.go:1487`) and right after `hub.ChangeZone` (`:1624`). A closed view is skipped by every spawn, despawn and `sendIfKnown` path. `arrivePlayer` opens the view, then reads the window from the hub (`othersInView`). The arrival-number dedup records `world.Entity.Arrival`, which the hub sets afresh on every `Enter` and `ChangeZone` (`world.go:164`, `:294`). A no-view session gets no spawn or despawn. The reviewer's probe (now `TestEntryRaceSpawnsWhoWalkedInDuringTheEntry`) and `TestZoneChangeRaceSpawnsWhoWalkedInDuringTheChange` pass (MEASURED). |
 | F4 writer slices | **FIXED** | `TestTheQueueLimitBoundsAGrowingQueueNotOneBatch`, `-race -count=50`: **50 / 50 ok**. Measured while the session `-race` run loaded the machine; the review's head failed 14 / 20. Details are below the table. |
 | F5 seated snapshot | **FIXED** | `EntitySnapshot.seated` comes from the record's motion byte. `_on_entity_entered` draws through `_spawn_result_others([snap], seated)`, which also does `_note_other_pluses`, as the old path did. `_replace_others_for_arrival` folds the load's sitters into `seated`. The separate SIT state change is gone. `user_spawn_test.gd` checks "enters seated, no SIT" (box, passes). |
-| F5 0x00B7 zone notice | **FIXED** (but see N5, N6) | It is sent ahead of a real arrival (world entry, zone change) and a real leave (zone change, logout). World3D logs only those. Per-player prints sit behind `OPENSRO_QA_SPAWN_LOG`. **Collision check** (grep of every `Op… = 0x….` in `server/internal` and every `OP_… = 0x….` in `client/scripts`): `0x00b7` appears only in `playerview.go:594` and `net_client.gd:201`, and in no `docs/protocol/*.tsv` retail table. **Convention:** it follows the only precedent, OpNpcFacingUnknown `0x00B6` (round 708): a low, un-negotiated OpenSRO opcode next to the retail ones. The negotiated extension range in `PROTOCOL_DECISION.md` is still a proposal (OPEN), so nothing stricter applies yet. |
+| F5 0x00B7 zone notice | **FIXED** (but see N5, N6) | It is sent ahead of a real arrival (world entry, zone change) and a real leave (zone change, logout). World3D logs only those. Per-player prints sit behind `TRUESRO_QA_SPAWN_LOG`. **Collision check** (grep of every `Op… = 0x….` in `server/internal` and every `OP_… = 0x….` in `client/scripts`): `0x00b7` appears only in `playerview.go:594` and `net_client.gd:201`, and in no `docs/protocol/*.tsv` retail table. **Convention:** it follows the only precedent, OpNpcFacingUnknown `0x00B6` (round 708): a low, un-negotiated TrueSRO opcode next to the retail ones. The negotiated extension range in `PROTOCOL_DECISION.md` is still a proposal (OPEN), so nothing stricter applies yet. |
 | F5 abnormal-state replay | **FIXED** | `buildPlayerSpawn` appends `characterStatusFrame` to `after`. A character's `broadcastStatus` now goes to the window through `sendAboutOwner`, the owner included. NetClient keeps `character_states`: cleared at `_start_user_view`, dropped per uid at `_user_left`, and replayed by World3D at `_ready` and after a load clears `_abnormal_states`. `TestASpawnCarriesTheAbnormalStates` passes. |
 | F6 no linger | **FIXED** | `SendCoalesce` and the sleep are gone from `writeLoop`. The CPU cost is disclosed in `r737.md` and `crowd_scale.md` (C2 at 1000 is now -26% / -47%, against -73% / -86% with the linger). |
 | F6 records outside the lock | **FIXED** | `spawnPlayersTo` collects what it wants under the lock, builds the records with the lock released, then re-checks `open`, the view's identity, `held`, `Sees` and the state version under the lock. `spawnPlayerToOthersAs` builds once before any recipient's lock. |
-| F6 look cache | **PARTIAL**: see N2 | Every path that changes what is worn invalidates the cache. That is equip, unequip and the GM's `/item worn` (`broadcastWorn` / `broadcastUnworn`, which invalidate **first**, even for slots past `BroadcastSlotMax` or with no observer), plus each world entry (`world.go:1488`), each leave (`:1342`) and a new item table. Paths that need nothing: job suits go through `Equip` → `broadcastWorn`. OpenSRO has no avatar slots, and its record sends 0 avatars. A body (RefObjID, scale) cannot change in the world. Durability is not in the look, since `EffectivePlus` is OptLevel + AdvElixir only. Ammunition is never spent (`skill.go:992`, NOT MODELLED). A reconnect is a world entry. **But** an invalidation can be undone by a read that started before it (N2). |
+| F6 look cache | **PARTIAL**: see N2 | Every path that changes what is worn invalidates the cache. That is equip, unequip and the GM's `/item worn` (`broadcastWorn` / `broadcastUnworn`, which invalidate **first**, even for slots past `BroadcastSlotMax` or with no observer), plus each world entry (`world.go:1488`), each leave (`:1342`) and a new item table. Paths that need nothing: job suits go through `Equip` → `broadcastWorn`. TrueSRO has no avatar slots, and its record sends 0 avatars. A body (RefObjID, scale) cannot change in the world. Durability is not in the look, since `EffectivePlus` is OptLevel + AdvElixir only. Ammunition is never spent (`skill.go:992`, NOT MODELLED). A reconnect is a world entry. **But** an invalidation can be undone by a read that started before it (N2). |
 | F6 atomic `bumpPlayerState` | **FIXED** | A `sync.Map` of `*atomic.Uint64`, with `LoadOrStore` on first use. |
 | F6 window-scoped buffs and status | **FIXED** | `skill.go:1399`, `buffs.go:616`, `status.go:664` and `status.go:795` (characters) now use `zoneOf` / `ViewOfCharacter`. The `EntitiesInZone` calls that remain are for monsters, ground items, chat and safe zones, none of them a buff or status path. |
 | F7 late leave | **FIXED** | `departPlayer` returns when `EntityByCharacterID` names another session. `forgetPlayerView` compares the session (`CompareAndDelete`). `TestALateLeaveOfAStaleSessionKeepsTheLiveBody` passes. |
@@ -778,7 +778,7 @@ recover that bug would end the process.
 | N4 `storeViewIfLive` | **FIXED** | Load, then `liveOn`, then CAS, in a loop. A newer session's `closePlayerView` (before its `hub.Enter`) makes the CAS fail. A stale session can then re-store its view only while it is still live, and the newer session's `arrivePlayer` replaces it after `Enter`. The stale `warpTo` branch returns before motion, berserk, `rememberPlace`, `savePosition`, depart and arrive. |
 | N4 hub `ChangeZone` | **FIXED** | `stale := byChar[id] != e`, taken before `removeLocked`. With a live entity, `byChar` and `byName` are restored to it. With none (the live one already left), the stale entity stays out of both, as it was before the change. `byChar` and `byName` cannot disagree, because `Enter`, `removeLocked` and `ChangeZone` are their only writers (`world.go:166,302-313,492-520`). Name and character lookups after a reconnect therefore stay on the live session, including after a later zone change of the live session. `insertLocked` has no other caller. `TestAStaleSessionsZoneChangeLeavesTheCharacterLive` passes (MEASURED). |
 | N5 notice with its spawn or despawn | **FIXED** | The notice is sent under the same lock and the same condition as the 0x3015 / 0x3016, only on the arrival path (`again`), never on a crossing. The F3 dedup case and the reconnect's late leave now send neither. `playerZoneNotice` is gone (grep). The notice and the spawn are two `SendFrames` calls, so another goroutine's frame can land between them. The client keys its note by uid until that uid's spawn or despawn, so this is harmless. |
-| N6 docs | **FIXED** | `pc_spawn.md` "OpenSRO's additions" and `PROTOCOL_DECISION.md`. |
+| N6 docs | **FIXED** | `pc_spawn.md` "TrueSRO's additions" and `PROTOCOL_DECISION.md`. |
 
 ### Follow-ups
 
@@ -821,7 +821,7 @@ too. Before the recover, the same panic was a crash.
 
 ### Tests (MEASURED)
 
-The tests ran against a private test DB (`opensro_test_r737n`, dropped afterwards). Another lane held the shared lock.
+The tests ran against a private test DB (`truesro_test_r737n`, dropped afterwards). Another lane held the shared lock.
 
 - `go build ./...` and `go vet` on the three packages: clean.
 - `go test -count=1 -p 1 ./internal/session/ ./internal/world/ ./internal/gateway/ ./internal/pcspawn/`:

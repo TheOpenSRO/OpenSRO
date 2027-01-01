@@ -390,7 +390,7 @@ func _headings() -> void:
 ## Optional real-archive check. A flight can report a hit and finish
 ## normally even if the projectile itself never built a mesh.
 func _check_arrow() -> void:
-	var source := OS.get_environment("OPENSRO_PK2_PATH")
+	var source := OS.get_environment("TRUESRO_PK2_PATH")
 	if source.is_empty():
 		return
 	var data := Pk2Reader.open(source)

@@ -110,7 +110,7 @@ const BUILD_BUDGET_USEC := 2000
 ## the camera does not start empty when it is turned to.
 const WARM_MS := 1500
 ## The meta a host's node carries once its effects are built here.
-const META_BUILT := "opensro_world_fx"
+const META_BUILT := "truesro_world_fx"
 ## World3D._attach_gate_effects' mark (its META_GATE_EFFECTS).
 const META_GATE := "gate_effects"
 
@@ -157,12 +157,12 @@ class Sector:
 	## Every host off as of the last decision.
 	var quiet := true
 
-## OPENSRO_QA_WORLD_FX=1: each effect's place as it is built.
-static var qa_log := OS.get_environment("OPENSRO_QA_WORLD_FX") == "1"
-## OPENSRO_QA_WORLD_FX_BLEND=linear (QA A/B only): the world's effects keep
+## TRUESRO_QA_WORLD_FX=1: each effect's place as it is built.
+static var qa_log := OS.get_environment("TRUESRO_QA_WORLD_FX") == "1"
+## TRUESRO_QA_WORLD_FX_BLEND=linear (QA A/B only): the world's effects keep
 ## their linear blend, without round 722's display-value twins (whose screen
 ## read is a copy of the frame).
-static var qa_linear := OS.get_environment("OPENSRO_QA_WORLD_FX_BLEND") == "linear"
+static var qa_linear := OS.get_environment("TRUESRO_QA_WORLD_FX_BLEND") == "linear"
 
 ## Where the effects come from, and the glow pass they join.
 var particles: Pk2Reader = null
@@ -558,8 +558,8 @@ func _step(delta: float) -> void:
 	if qa_log:
 		for fx_v in list:
 			var fx := fx_v as EfpEffect
-			if is_instance_valid(fx) and not fx.has_meta("opensro_qa_placed") and fx.get_parent() is Node3D:
-				fx.set_meta("opensro_qa_placed", true)
+			if is_instance_valid(fx) and not fx.has_meta("truesro_qa_placed") and fx.get_parent() is Node3D:
+				fx.set_meta("truesro_qa_placed", true)
 				var host := fx.get_parent() as Node3D
 				print("QA WORLDFX placed %s %s: %s in the object's frame, world %s (object at %s, yaw %.3f)" % [host.name,
 					fx.path.get_file(), str(host.global_transform.affine_inverse() * fx.placed_at()), str(fx.placed_at()),
@@ -591,11 +591,11 @@ func hosts() -> Array:
 func stepping() -> Array:
 	return _stepping
 
-## OPENSRO_QA_WORLD_FX_DETAIL=1 (round 786): one line per built effect of a
+## TRUESRO_QA_WORLD_FX_DETAIL=1 (round 786): one line per built effect of a
 ## host in range -- where it is, whether it is shown and stepping, how many
 ## particles it draws, and the world box of their centres -- after the QA
 ## line. A QA aid only.
-static var qa_detail := OS.get_environment("OPENSRO_QA_WORLD_FX_DETAIL") == "1"
+static var qa_detail := OS.get_environment("TRUESRO_QA_WORLD_FX_DETAIL") == "1"
 
 func detail(eye: Vector3) -> String:
 	var lines: Array[String] = ["QA WORLDFX eye %s" % str(eye.round())]

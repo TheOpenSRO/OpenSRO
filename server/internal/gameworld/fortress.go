@@ -4,8 +4,8 @@ import (
 	"cmp"
 	"slices"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/reftable"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/siege"
+	"github.com/TrueSRO/TrueSRO/server/internal/reftable"
+	"github.com/TrueSRO/TrueSRO/server/internal/siege"
 )
 
 // TableFortressStructures is the export's file of the characterdata rows of

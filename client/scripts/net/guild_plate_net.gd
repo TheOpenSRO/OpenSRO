@@ -18,7 +18,7 @@ class_name GuildPlateNet
 ##   name, three u32 and two bytes (FUN_0088a420). An empty name: OURS, the
 ##   line goes (the original's client changes nothing then; how it drops a
 ##   line is OPEN).
-## Strings are u16 length + bytes, as every name OpenSRO sends.
+## Strings are u16 length + bytes, as every name TrueSRO sends.
 
 const OP_GRANT_NAME := 0x7256
 const OP_GRANT_NAME_RESULT := 0xB256

@@ -7,7 +7,7 @@ class_name NpcFacing
 ## its nest's wInitialDir (NpcSpawnNet, docs/protocol/npc_spawn.md), and the
 ## client turns it by that. This walk faces only the NPCs the server names in
 ## OpNpcFacingUnknown -- an npcpos row its database has no nest for, or a
-## server with no database -- and the QA-only OPENSRO_QA_LOCAL_NPCS records.
+## server with no database -- and the QA-only TRUESRO_QA_LOCAL_NPCS records.
 ## The history below is why it was written.
 ##
 ## The game's own answer is data this project does not have. The server

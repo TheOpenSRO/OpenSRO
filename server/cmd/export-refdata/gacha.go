@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gacha"
+	"github.com/TrueSRO/TrueSRO/server/internal/gacha"
 )
 
 // exportGacha writes the Magic POP tables (round 838, internal/gacha):

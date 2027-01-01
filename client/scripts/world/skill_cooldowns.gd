@@ -14,7 +14,7 @@ class_name SkillCooldowns
 ## Action_ReuseDelay (column 14) and the group is Action_Overlap (column 18)
 ## >> 24. MEASURED: player skills' column 15 (CoolTime) is 0 on every row;
 ## each skill line's levels share one group (SWORD_SMASH_A_xx group 2, _B 3).
-## HERE armed when this client's own cast is ACCEPTED (OpenSRO's answer to its
+## HERE armed when this client's own cast is ACCEPTED (TrueSRO's answer to its
 ## OpUseSkill), its 0xB070.
 ##
 ## REFUSED (READ): the skill use FUN_0081ba10 asks

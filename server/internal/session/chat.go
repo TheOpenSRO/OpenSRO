@@ -7,19 +7,19 @@ import (
 	"strings"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gm"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/guild"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/party"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/wiretext"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/gm"
+	"github.com/TrueSRO/TrueSRO/server/internal/guild"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/party"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/settings"
+	"github.com/TrueSRO/TrueSRO/server/internal/wiretext"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
-// Chat (round 634). The opcodes and their framing are OpenSRO's own; what
+// Chat (round 634). The opcodes and their framing are TrueSRO's own; what
 // they carry is the retail client's, READ from sro_client.exe and written up
 // in docs/protocol/chat.md:
 //
@@ -67,7 +67,7 @@ const (
 	ChatErrGuildUnionLimit uint16 = 0x200e // UIIT_MSG_GUILD_UNION_CHAT_LIMIT
 	// OURS: the retail client refuses these two itself before it sends
 	// (0x7ad400 asks 0x9870e0 / 0x987140 and shows UIIT_MSG_GUILD_NON_EXISTING
-	// / UIIT_MSG_TC_ERROR_NOT_POSITION); OpenSRO's client does not hold the
+	// / UIIT_MSG_TC_ERROR_NOT_POSITION); TrueSRO's client does not hold the
 	// guild or academy state, so the server answers and the client shows the
 	// same two strings. The values are outside every code 0x877340 reads.
 	ChatErrNoGuild   uint16 = 0xf001
@@ -81,7 +81,7 @@ const (
 	// Round 904: a global below the operator's level minimum
 	// (settings.GlobalChatMinLevel, OURS rule). A global is an item use, and
 	// the original refuses an item for the user's level with 0x186c
-	// UIIT_MSG_STRGERR_HIGHER_LEVEL_REQUIRED_TO_USE_THISITEM; OpenSRO's global
+	// UIIT_MSG_STRGERR_HIGHER_LEVEL_REQUIRED_TO_USE_THISITEM; TrueSRO's global
 	// answers on OpChatResult, so it is this code, which the client shows
 	// with that text.
 	ChatErrLevelTooLow uint16 = 0xf005
@@ -124,7 +124,7 @@ func DecodeChatSendRequest(data []byte) (*ChatSendRequest, error) {
 
 // ChatUpdate is OpChatUpdate: one line for the receiver's chat. Sender is ""
 // for a notice. Retail's 0x3026 carries a unique id instead of a name for
-// types 1, 3 and 0xd (0x877810 resolves it); OpenSRO sends the name (OURS).
+// types 1, 3 and 0xd (0x877810 resolves it); TrueSRO sends the name (OURS).
 type ChatUpdate struct {
 	Type    byte
 	Sender  string
@@ -494,7 +494,7 @@ func handleChatGlobal(ctx context.Context, sess *gateway.Session, p *proto.Packe
 	}
 	// Round 840: the global chatting item under a chat ban: 0x3405 {0, end},
 	// nothing used (CGItemExpendable::vslot_307 case 5, s:0x49c0f2; retail's
-	// item-use answer 2 has no counterpart on OpenSRO's global opcode).
+	// item-use answer 2 has no counterpart on TrueSRO's global opcode).
 	if restricted(ctx, sess, RestrictChat, restrictedGlobalChat, sender.Name) {
 		return nil
 	}

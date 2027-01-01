@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/assetfs"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/quest"
+	"github.com/TrueSRO/TrueSRO/server/internal/assetfs"
+	"github.com/TrueSRO/TrueSRO/server/internal/quest"
 )
 
 func TestIndexedMultilineFields(t *testing.T) {

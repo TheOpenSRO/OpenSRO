@@ -54,9 +54,9 @@ package session
 //
 //   - (Round 779 settled what round 778 left OPEN, the delay's unit: it is
 //     READ now, below -- Param1 / 1000 whole seconds.)
-//   - OpenSRO has one game world and no quest blocks or fortresses, so
+//   - TrueSRO has one game world and no quest blocks or fortresses, so
 //     the world, quest and fortress refusals have nothing to refuse (the
-//     cart's, round 801, and the murderer's, round 897, do); a destination OpenSRO cannot place (another
+//     cart's, round 801, and the murderer's, round 897, do); a destination TrueSRO cannot place (another
 //     world, a dungeon it does not serve) is refused with 0x18f5, the world
 //     test's own code.
 //   - A cast whose character died, left the world or came back on another
@@ -111,7 +111,7 @@ package session
 //     logout (FUN_0050eff0 answers 0x802; that the client's text for it is
 //     UIIT_MSG_LOGOUT_ERR_CANT_LOGOUT_WHILE_TELEPORT_WORKING is INFERRED),
 //     a guild summon, a thief's pick-up of a special
-//     good (0x186e) and some quest scripts. OpenSRO models the scroll, the
+//     good (0x186e) and some quest scripts. TrueSRO models the scroll, the
 //     NPC teleport and the walk-in refusals; it has no pets, logout, guild
 //     summon or thieves.
 //   - Round 860 corrects round 779 here: the handlers above are not the
@@ -131,20 +131,20 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/berserk"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/jobs"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/party"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/pvp"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/teleport"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/worldmap"
+	"github.com/TrueSRO/TrueSRO/server/internal/berserk"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/equipment"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/jobs"
+	"github.com/TrueSRO/TrueSRO/server/internal/party"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/pvp"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/settings"
+	"github.com/TrueSRO/TrueSRO/server/internal/teleport"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/worldmap"
 )
 
 // The scroll family: TypeID 3/3/3 (DoJob's case 3), and its two kinds.
@@ -174,7 +174,7 @@ const (
 )
 
 // The add-on's own refusal texts (MEASURED, textuisystem: the server side's
-// REVERSE_INVALID_TARGET_AREA_ERROR), and OpenSRO's words for the others.
+// REVERSE_INVALID_TARGET_AREA_ERROR), and TrueSRO's words for the others.
 const (
 	reverseInvalidTargetArea = "Invalid target area."
 	reverseNoPartyMember     = "That character is not in your party."
@@ -484,7 +484,7 @@ func (s *ScrollCaster) Casting(characterID int64) bool {
 // with bit 15) lands in its dungeon at its own height -- a dungeon's floors
 // stack -- and a field point in teleportZoneFor's zone at its frame (the
 // field's height is the client's to find, as for a gate). ok is false for a
-// point OpenSRO cannot place: another game world, a dungeon it does not
+// point TrueSRO cannot place: another game world, a dungeon it does not
 // serve, a region of 0.
 func placeArrival(region int, x, y, z float64, worldID int) (zone, bucket string, pos world.Position, frame string, ok bool) {
 	if region == 0 {
@@ -504,7 +504,7 @@ func placeArrival(region int, x, y, z float64, worldID int) (zone, bucket string
 
 // placeRegion is placeArrival's placing: a dungeon region at its own height,
 // a field region in teleportZoneFor's zone at its frame. instance marks a
-// point of an instanced world: a dungeon OpenSRO does not serve in the open
+// point of an instanced world: a dungeon TrueSRO does not serve in the open
 // world still places (round 869), and a field region keeps its zone's own
 // frame and bucket under -single-frame too (round 871). The one frame is the
 // open world's, so that a walk between towns keeps everyone's coordinates; a
@@ -656,7 +656,7 @@ func (s *ScrollCaster) begin(ctx context.Context, sess *gateway.Session, charact
 		// building Desc128_4 names (STORE_TD_GATE -> GATE_TD, FUN_00426760
 		// and its +400), none -> 2; no cart test on this branch. The engine
 		// asks the scroll-state, murderer, siege and world refusals first;
-		// OpenSRO has none of those but the scroll state (below), so the job
+		// TrueSRO has none of those but the scroll state (below), so the job
 		// test stays first (OURS: order).
 		if jobStateNow(ctx, characterID) != byte(jobs.KindThief) {
 			return refuse(ScrollErrOnlyRobber)
@@ -862,7 +862,7 @@ func (s *ScrollCaster) complete(characterID int64, cast *scrollCast) {
 	// 0xb: vslot 0x378, then FUN_004e0b50(0, ...), READ) and is broadcast
 	// where the character now stands. OURS: also when the stored point has
 	// gone meanwhile -- the job's `return 0` there leaves the state set until
-	// a cancel, which OpenSRO does not copy.
+	// a cancel, which TrueSRO does not copy.
 	defer func() { broadcastScrollState(s.hubFor(cast.sess), characterID, 0) }()
 	if cast.option == 0 {
 		_, _ = warpHome(ctx, cast.sess, s.eq, s.chars, hub, s.zerk, "return scroll")

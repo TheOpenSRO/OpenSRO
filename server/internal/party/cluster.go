@@ -18,7 +18,7 @@ package party
 // target in view, so in the same world).
 
 import (
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
 )
 
 // SnapMember is a member in a Snapshot.

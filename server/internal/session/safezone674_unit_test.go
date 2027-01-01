@@ -3,7 +3,7 @@ package session
 import (
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/worldmap"
+	"github.com/TrueSRO/TrueSRO/server/internal/worldmap"
 )
 
 // Which region a monster stands in is its hub bucket's frame's (round 674):

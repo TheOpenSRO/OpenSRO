@@ -181,7 +181,7 @@ bolts available, a basic attack at 1/47 durability fires normally. At 0/47
 the weapon stays visible and both a double click and Auto Attack produce
 `UIIT_SKILL_USE_FAIL_BROKEN_WEAPON` (0x300f). Unequipping it permits the
 punch. The default skill lookup alone cannot establish whether an attack
-may start. OpenSRO checks slot 6 before starting an approach, and the
+may start. TrueSRO checks slot 6 before starting an approach, and the
 server checks at selection and on every repeat and timed release. Skills
 retain their own equipment requirements.
 
@@ -233,8 +233,8 @@ unless the row's `+0x574` is non-zero. The only writer is the row's own
 = DAT_00c826bc + 1`). So in the engine the CH swings and the EU staff and wand
 swings are scaled at stage 1 by the caster's level in the row's mastery
 (`ReqCommon_Mastery1`, e.g. 257 for the CH sword, 514 for the staff), and the
-punch and the other EU swings are not. OpenSRO does not export MAAT, so every plain swing takes
-mastery 0 (see "What OpenSRO does with it").
+punch and the other EU swings are not. TrueSRO does not export MAAT, so every plain swing takes
+mastery 0 (see "What TrueSRO does with it").
 
 ## The cooldown test the keep-up waits on
 
@@ -249,7 +249,7 @@ per-id map and, for a non-zero `+0x8f`, in the group map too. The `+0x2c` map is
 also the one `ItemCooldowns::IsReady` (`0x64c040`) reads for item cooltime
 groups: skills and items share it (round 504).
 
-## How OpenSRO handles automatic attacks
+## How TrueSRO handles automatic attacks
 
 The server checks the base attack for the current weapon on every swing.
 An accepted type-1 skill against a living hostile target resumes plain
@@ -272,7 +272,7 @@ caster and victim about the hit. The server sends both clients the
 link's SkillCast start and act under a new cast ID. Only the head
 receives an AttackResult.
 
-**Instant attacks (round 1015).** OpenSRO records the next deadline at
+**Instant attacks (round 1015).** TrueSRO records the next deadline at
 the same time it reserves the swing. Both the first click and later
 repeats count work such as writing the reservation and resolving damage
 toward the interval. This matches the existing timing of attacks with a
@@ -298,7 +298,7 @@ wrote a literal `"0"` into both `AutoAttackType` and `Basic_ChainCode`, so every
 real export carried 0 and `skillHandsOff` never saw a 1. The exporter now reads
 column 19 and column 9 (the `CopyFixedColumns` offsets above). The wait is also
 corrected: phase 3 waits `+0x74 + +0x78`, and `+0x74` has `PreparingTime`
-(`+0x70`) added at load, but OpenSRO's refdata keeps both columns raw, so the
+(`+0x70`) added at load, but TrueSRO's refdata keeps both columns raw, so the
 server sums all three. The `+0x2c` term is the chain carry described under
 phase 2. The release zeroes it, phase 0 zeroes it again, and only a chain
 link's bookkeeping adds to it. A standalone row never reaches that bookkeeping,
@@ -323,7 +323,7 @@ share one timer. The group tracker is the item cooltime tracker itself
 (`session/itemcooldown.go`), because the engine has one map at `+0x2c`. Two
 kinds of row take no part in a group:
 
-- a row with no `ReuseDelay`, which `IsReady` never holds. OpenSRO does not
+- a row with no `ReuseDelay`, which `IsReady` never holds. TrueSRO does not
   arm the group for it, and on the real rows neither does the engine (round
   507, corrected): the arm `FUN_0064c700` is called by the action-kind
   handlers in the table at `.data 0xc63c7c`, and the kind-0 handler
@@ -383,9 +383,9 @@ store that cannot look skills up, or a weapon type the table does not list. A
 base row with no percentage (an export predating the damage columns) adds
 nothing, and a row whose mask names no damage half stays physical.
 
-## OpenSRO's cast and buff messages (round 617, the client half)
+## TrueSRO's cast and buff messages (round 617, the client half)
 
-OpenSRO does not speak 0x7074. The skills epic's shared contract (rounds
+TrueSRO does not speak 0x7074. The skills epic's shared contract (rounds
 616-619; OURS, with the retail analogues named) extends `OpUseSkill` and adds
 four messages. The client half is `client/scripts/net/skill.gd` (codec) and
 `net_client.gd` (signals `buff_started`, `buff_ended`, `skill_moved`, and

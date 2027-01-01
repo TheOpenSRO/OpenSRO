@@ -21,9 +21,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/metrics"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proxyproto"
+	"github.com/TrueSRO/TrueSRO/server/internal/metrics"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/proxyproto"
 )
 
 // Handler processes one decoded packet from a session. Returning an error
@@ -45,9 +45,9 @@ func Chain(handlers ...Handler) Handler {
 	}
 }
 
-// Codec frames one session's packets on a wire other than OpenSRO's own
+// Codec frames one session's packets on a wire other than TrueSRO's own
 // (round 788: the retail listeners, retailgw.ServerCodec). A Server with no
-// Codec uses OpenSRO's framing (proto.Read / proto.Write) exactly as before;
+// Codec uses TrueSRO's framing (proto.Read / proto.Write) exactly as before;
 // handlers see the same *Session and proto.Packet either way, so the lobby,
 // the login service and the disconnect bookkeeping run unchanged on both.
 type Codec interface {
@@ -75,7 +75,7 @@ type Session struct {
 
 	id   uint64
 	conn net.Conn
-	// codec is the wire's framing when it is not OpenSRO's own (nil).
+	// codec is the wire's framing when it is not TrueSRO's own (nil).
 	codec Codec
 	// sink is a remote session's (remote.go): its Sends go there.
 	sink RemoteSink
@@ -980,7 +980,7 @@ type Server struct {
 	OnDisconnect func(sess *Session)
 
 	// Codec, if set, makes one codec per connection: the session speaks that
-	// wire instead of OpenSRO's own framing (round 788's retail listeners).
+	// wire instead of TrueSRO's own framing (round 788's retail listeners).
 	Codec func() Codec
 
 	// Quiet, if set, names the opcodes that make a session quiet when they
@@ -1027,7 +1027,7 @@ var ProxyHeaderTimeout = proxyproto.DefaultTimeout
 
 // nextSessionID numbers sessions across every Server in the process (round
 // 788): the world hub and the session-keyed state key on Session.ID, and the
-// retail agent's sessions share them with OpenSRO's own listener.
+// retail agent's sessions share them with TrueSRO's own listener.
 var nextSessionID atomic.Uint64
 
 // ListenAndServe binds Addr and serves connections until ctx is canceled or
@@ -1196,7 +1196,7 @@ func (s *Server) serveConn(ctx context.Context, conn net.Conn, logger *slog.Logg
 	}
 	sess.lastRead.Store(time.Now().UnixNano())
 	metrics.ConnOpened()
-	// Why the session ended, for opensro_gateway_disconnects_total.
+	// Why the session ended, for truesro_gateway_disconnects_total.
 	reason := metrics.DisconnectShutdown
 	if s.Codec != nil {
 		sess.codec = s.Codec()
@@ -1337,7 +1337,7 @@ func (s *Server) serveConn(ctx context.Context, conn net.Conn, logger *slog.Logg
 }
 
 // countingReader counts the bytes a session reads off its socket
-// (opensro_gateway_bytes_total{dir="in"}): one atomic add per read syscall.
+// (truesro_gateway_bytes_total{dir="in"}): one atomic add per read syscall.
 type countingReader struct{ r io.Reader }
 
 func (c countingReader) Read(p []byte) (int, error) {

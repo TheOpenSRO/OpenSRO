@@ -5,7 +5,7 @@ class_name DebugPanel
 ## otherwise have to be asked for, on one screen, with a Copy button.
 ##
 ## **Developer-only (round 848).** It is built only where DevTools.enabled()
-## (every build by default from round 849; OPENSRO_DEV=0 or `[dev]
+## (every build by default from round 849; TRUESRO_DEV=0 or `[dev]
 ## tools=false` turns it off, and then Shift+F3 is retail's F3). Its widgets are Godot's own on
 ## purpose -- a developer's tool, not the game's interface -- and the native
 ## GUI guard (native_gui848_test.gd) allows them for that reason only. What
@@ -196,7 +196,7 @@ func _build_town_row() -> HBoxContainer:
 		var go := _button(town[0], func() -> void:
 			_world.travel_to_zone(target)
 			_world._log_system("Travelling to %s (%s)" % [town[0], target]))
-		# Round 854: named, so a QA run clicks it (OPENSRO_QA_INPUT node:);
+		# Round 854: named, so a QA run clicks it (TRUESRO_QA_INPUT node:);
 		# the travel is a GM account's only (OpChangeZone, the server's gate).
 		go.name = "DebugGo%s" % town[0]
 		row.add_child(go)
@@ -309,7 +309,7 @@ static func diagnostics_for(world: Node3D, build_line: String = "") -> String:
 	lines.append(NativeAssets.status.trim_prefix("NativeAssets: ") if NativeAssets.status != "" else "native readers: not checked yet")
 	# Round 763: the effect masters' simulation (Rust or GDScript) and its threads.
 	lines.append(EfpSimNative.status.trim_prefix("EfpSimNative: ") if EfpSimNative.status != "" else "native effect simulation: not checked yet")
-	lines.append("log %s" % ProjectSettings.globalize_path("user://logs/opensro.log"))
+	lines.append("log %s" % ProjectSettings.globalize_path("user://logs/truesro.log"))
 	lines.append("settings %s" % ProjectSettings.globalize_path(ClientSettings.PATH))
 
 	lines.append("== server")
@@ -395,7 +395,7 @@ static func diagnostics_for(world: Node3D, build_line: String = "") -> String:
 		lines.append("%s %s (%s)" % [entry[0], path if path != "" else "(not set)", _archive_size(path)])
 	# Round 789: the archive set -- the source mode, the base archives, the
 	# packs over them (highest first) and custom/. Which layer serves a path:
-	# OPENSRO_QA_WHICH or client/tools/which_layer.gd (docs/DEBUG_TOOLS.md).
+	# TRUESRO_QA_WHICH or client/tools/which_layer.gd (docs/DEBUG_TOOLS.md).
 	for line in AssetArchives.current().describe():
 		lines.append("  " + line)
 	lines.append("species by code %d, by name %d" % [world._monster_models_by_code.size(), world._monster_models_by_name.size()])
@@ -440,10 +440,10 @@ static func diagnostics_for(world: Node3D, build_line: String = "") -> String:
 
 	return "\n".join(lines)
 
-## The last `n` lines of the session log (user://logs/opensro.log), or empty
+## The last `n` lines of the session log (user://logs/truesro.log), or empty
 ## if it cannot be read -- for the Copy payload above.
 static func _tail_log_lines(n: int) -> PackedStringArray:
-	return tail_lines("user://logs/opensro.log", n)
+	return tail_lines("user://logs/truesro.log", n)
 
 ## The last `n` non-empty lines of the file at `path`, or empty if it cannot be
 ## read. Only the file's end is read (round 1201): the panel refreshes twice a

@@ -70,7 +70,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/charmsg"
+	"github.com/TrueSRO/TrueSRO/server/internal/charmsg"
 	"net"
 	"os"
 	"strconv"
@@ -78,14 +78,14 @@ import (
 	"sync"
 	"time"
 
-	botdecl "github.com/TheOpenSRO/OpenSRO/server/internal/bot"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/device"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/guild"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/npcspawn"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/party"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/pcspawn"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/session"
+	botdecl "github.com/TrueSRO/TrueSRO/server/internal/bot"
+	"github.com/TrueSRO/TrueSRO/server/internal/device"
+	"github.com/TrueSRO/TrueSRO/server/internal/guild"
+	"github.com/TrueSRO/TrueSRO/server/internal/npcspawn"
+	"github.com/TrueSRO/TrueSRO/server/internal/party"
+	"github.com/TrueSRO/TrueSRO/server/internal/pcspawn"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/session"
 )
 
 type bot struct {
@@ -310,7 +310,7 @@ func (b *bot) note(p *proto.Packet) {
 }
 
 // saw files a spawned player's name under its uid (the character id's low
-// 32 bits, as OpenSRO names players on retail messages).
+// 32 bits, as TrueSRO names players on retail messages).
 func (b *bot) saw(rec pcspawn.Record) {
 	b.mu.Lock()
 	b.seen[rec.Name] = int64(rec.UID)

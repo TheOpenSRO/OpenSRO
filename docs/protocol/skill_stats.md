@@ -17,7 +17,7 @@ Each write is an entry keyed by the buff record (so the record's end removes it)
   unwritten multiplier param (174..181) evaluates to `1 - v/100`;
 - S3 compounding from 100.
 
-OpenSRO's stat functions compute the gear's value (its slot-0 entries) and pass it through
+TrueSRO's stat functions compute the gear's value (its slot-0 entries) and pass it through
 `(gear + buffFlat) x (1 + buffPct/100) x buffMult` (`buff.Totals.Apply`).
 
 ## The writes (READ; vN is value[N] of the run)
@@ -58,7 +58,7 @@ periodic effect.
 **skillparam.Contributions is superseded for these codes**: its proximity join carried `hr` -> p9,
 `defr` -> p7/8, `dcri` -> 136..139 and lacked `cr` (round 785's read).
 
-## Where OpenSRO reads them (round 785)
+## Where TrueSRO reads them (round 785)
 
 | param | function |
 |---|---|

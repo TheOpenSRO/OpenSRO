@@ -51,14 +51,14 @@ class_name ClothDriver
 ## READ): every host's cloth is made again, its particles at the bind pose
 ## (FUN_00c1af60); off, every mesh draws its own skin.
 
-const GROUP := &"opensro_cloth"
+const GROUP := &"truesro_cloth"
 ## On a MeshInstance3D drawing its cloth mesh: [the mesh, the skin, the
 ## skeleton path] it had.
-const ORIGINAL_META := &"opensro_cloth_original"
+const ORIGINAL_META := &"truesro_cloth_original"
 ## On a character host: true when its LOD is always 0 (the own player, a unique).
-const ALWAYS_NEAR_META := &"opensro_cloth_always_near"
+const ALWAYS_NEAR_META := &"truesro_cloth_always_near"
 ## On a placed object's root: LOD 0, no view test, p 0.
-const OBJECT_META := &"opensro_cloth_object"
+const OBJECT_META := &"truesro_cloth_object"
 ## READ (`c33230`): the step and the count's cap, in ms.
 const STEP_MS := 50
 const CAP_MS := 200
@@ -74,7 +74,7 @@ static var option_on := true
 ## Bumped by set_option: every host's cloth is made again.
 static var _generation := 0
 static var _option_read := false
-static var _qa_log := OS.get_environment("OPENSRO_QA_CLOTH") != ""
+static var _qa_log := OS.get_environment("TRUESRO_QA_CLOTH") != ""
 
 static func set_option(on: bool) -> void:
 	_option_read = true
@@ -117,13 +117,13 @@ var camera: Camera3D = null
 var steps_run := 0
 var hosts_near := 0
 var last_usec := 0
-## OPENSRO_QA_CLOTH=<frames> (QA): the driver's line and each host's cloth
+## TRUESRO_QA_CLOTH=<frames> (QA): the driver's line and each host's cloth
 ## meshes every that many frames.
-var _qa_every := int(OS.get_environment("OPENSRO_QA_CLOTH")) if OS.get_environment("OPENSRO_QA_CLOTH").is_valid_int() else 0
+var _qa_every := int(OS.get_environment("TRUESRO_QA_CLOTH")) if OS.get_environment("TRUESRO_QA_CLOTH").is_valid_int() else 0
 var _qa_frames := 0
 
 static func driver_for(viewport: Viewport) -> ClothDriver:
-	const META := &"opensro_cloth_driver"
+	const META := &"truesro_cloth_driver"
 	if viewport.has_meta(META):
 		var d = viewport.get_meta(META)
 		if is_instance_valid(d):

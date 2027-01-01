@@ -63,7 +63,7 @@ Four things are wrong or missing:
   - `VideoOptions.PRESETS` (READ, 0x5015a0) has Light Effect 0 in Low and War, 1 in Middle and High.
   - The lane searched for direct calls of `0xbc1230`. This is the thunk trap the memory notes warn
     about.
-- **Effect:** under Low or War, or with Light Effect Off, OpenSRO still runs the occlusion pass and
+- **Effect:** under Low or War, or with Light Effect Off, TrueSRO still runs the occlusion pass and
   draws every glow through walls. The original draws them as plain particles.
 - **Fix:**
   - Gate the glow behaviour on `video_options().value(VideoOptions.LIGHT_EFFECT) == 1`.
@@ -92,9 +92,9 @@ Four things are wrong or missing:
   - So when `byte − 1` exceeds the eye's distance from the effect, the point lies behind the eye.
     The query then counts 0 pixels and the glow fades out.
 - **Effect:**
-  - OpenSRO's camera arm runs 20..90 units (`CAMERA_ZOOM_MIN`/`MAX`).
+  - TrueSRO's camera arm runs 20..90 units (`CAMERA_ZOOM_MIN`/`MAX`).
   - Constantinople's `euro_constan_center` has byte 95. The original hides it whenever the camera is
-    within 94 units, so it appears only from afar. OpenSRO's ray, cast from the eye to a point
+    within 94 units, so it appears only from afar. TrueSRO's ray, cast from the eye to a point
     behind it, meets nothing and keeps it at 255.
   - Jangan's (25 / 13) and Donwhang's (41 / 49) do the same at close zoom.
   - The lane's frames do not show it, because every viewpoint was 350+ units out (Constantinople's
@@ -214,7 +214,7 @@ Four things are wrong or missing:
     found (`0xc2c820` returns 0 at `0xc81908`), the call returns 0.
   - `CRTModParticle::vslot_001` then frees that effect and **returns at once** (`0xc77b9f..0xc77bc4`).
     No later entry of the mod is built.
-  - OpenSRO's `SkillEffects.attach` falls back to the host's origin, and keeps going.
+  - TrueSRO's `SkillEffects.attach` falls back to the host's origin, and keeps going.
   - Mode 0 also uses the bone's full matrix (`0xc811c5..0xc811e0`, `[bone+0x80]+0x40` × world).
     `EfpEffect._place` uses only the bone's origin.
   - The `+0x51` bit 0 gate: manager `+0x1a8` is written by `0xbc0fe0` through the thunk `0xbbdbf0`
@@ -312,7 +312,7 @@ The effects are mostly the palace and street lamps (`cj_pal_lamp_orange` ×45, `
   42 ms, the first lamp 162 ms).
 
 Perf gate, one build both ways (`--base 099d8915 --head 099d8915 --base-env
-OPENSRO_R720REV_ALL=1 --sites jangan --frames 12000`; base = every ambient set, head = the lane's
+TRUESRO_R720REV_ALL=1 --sites jangan --frames 12000`; base = every ambient set, head = the lane's
 gates only):
 
 | number | every ambient set (3 runs) | gates only (3 runs) | median diff |

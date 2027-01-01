@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/account"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/retailgw"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/session"
+	"github.com/TrueSRO/TrueSRO/server/internal/account"
+	"github.com/TrueSRO/TrueSRO/server/internal/retailgw"
+	"github.com/TrueSRO/TrueSRO/server/internal/session"
 )
 
 func TestRetailPathLoginRules(t *testing.T) {

@@ -51,7 +51,7 @@ monsters. This lane read the rules and formulas out of `SR_GameServer.exe` and
   - two eligible members of an EXP-share party arm the nest; the next normal hatch rolls 50/101;
     none below level 10 (round 660's reading, confirmed);
   - HP ×10, **damage ×1.2** and **EXP/SP ×7.5**, the last two found this round;
-  - OpenSRO's nest log says `party=0` because `ArmParty` has no caller.
+  - TrueSRO's nest log says `party=0` because `ArmParty` has no caller.
 - **Party matching:**
   - listing numbers come from a monotonic counter;
   - pages of **23** in number order, with the requester's own listing added to every page;

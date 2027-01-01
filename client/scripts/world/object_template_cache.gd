@@ -64,8 +64,8 @@ var _users := {} # path key -> {region_key: true}
 var _order: Array[String] = [] # path keys, oldest first, for the cap
 var _plain := {} # path key -> is_plain(its template)
 
-## OPENSRO_QA_DUPLICATE=1 (QA): every copy by duplicate(), the before half of an A/B.
-static var _qa_duplicate := OS.get_environment("OPENSRO_QA_DUPLICATE") == "1"
+## TRUESRO_QA_DUPLICATE=1 (QA): every copy by duplicate(), the before half of an A/B.
+static var _qa_duplicate := OS.get_environment("TRUESRO_QA_DUPLICATE") == "1"
 
 ## Counters for the load print and the QA ENTRY line: loader calls that
 ## returned a template, placements served from an existing one, templates

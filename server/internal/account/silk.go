@@ -6,7 +6,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
+	"github.com/TrueSRO/TrueSRO/server/internal/txn"
 )
 
 // Silk is an account's three silk balances (round 837): own silk, gift silk
@@ -15,7 +15,7 @@ import (
 //
 // OURS, the storage: retail's GameServer reads them over HTTP from a billing
 // web server (billing_silkdatacall.asp, s:0x6a1750) which reads the account
-// database (SRO_VT_ACCOUNT, not in any backup here). OpenSRO keeps them on its
+// database (SRO_VT_ACCOUNT, not in any backup here). TrueSRO keeps them on its
 // own accounts row: silk_own, silk_gift and silk_point. They belong to the
 // ACCOUNT, as retail's JID-keyed balances do: every character on it shares
 // them.
@@ -51,7 +51,7 @@ type SilkStore interface {
 }
 
 // silkSchema adds the balances to the accounts table. silk_seeded marks an
-// account the starting grant (OPENSRO_STARTING_SILK) was given to.
+// account the starting grant (TRUESRO_STARTING_SILK) was given to.
 const silkSchema = `
 ALTER TABLE accounts ADD COLUMN IF NOT EXISTS silk_own BIGINT NOT NULL DEFAULT 0;
 ALTER TABLE accounts ADD COLUMN IF NOT EXISTS silk_gift BIGINT NOT NULL DEFAULT 0;
@@ -64,7 +64,7 @@ var silkColumns = [...]string{SilkOwn: "silk_own", SilkGift: "silk_gift", SilkPo
 func (k SilkKind) valid() bool { return k >= SilkOwn && k <= SilkPoint }
 
 // SetStartingSilk sets the own silk an account is given the first time its
-// balances are read (OURS, OPENSRO_STARTING_SILK; 0, the default, gives none
+// balances are read (OURS, TRUESRO_STARTING_SILK; 0, the default, gives none
 // and marks nothing, so turning it on later still gives every account it once).
 func (s *SQLStore) SetStartingSilk(n int64) { s.startingSilk = max(n, 0) }
 

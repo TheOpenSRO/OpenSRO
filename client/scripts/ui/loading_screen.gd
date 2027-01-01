@@ -323,9 +323,9 @@ func paint(fraction: float, force: bool = false) -> bool:
 		print("QA PAINT %d at %.3f unix %.3f%s" % [paints, progress, Time.get_unix_time_from_system(), " (forced)" if force else ""])
 	return true
 
-## OPENSRO_QA_FRAMELOG=1 (round 785, World3D's per-frame line): each repaint
+## TRUESRO_QA_FRAMELOG=1 (round 785, World3D's per-frame line): each repaint
 ## `paint` makes is logged too, on the same clock.
-static var _qa_framelog := OS.get_environment("OPENSRO_QA_FRAMELOG") != ""
+static var _qa_framelog := OS.get_environment("TRUESRO_QA_FRAMELOG") != ""
 
 ## Kept for callers: the client's screen has no caption text (its "NOW
 ## LOADING" is nowloading.ddj's art, READ above), so this only logs.

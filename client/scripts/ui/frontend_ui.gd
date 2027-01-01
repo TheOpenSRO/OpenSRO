@@ -117,7 +117,7 @@ static func apply_font(root: Control, font: Font) -> void:
 ## Every text node a player can see under `root`: one line each with its
 ## class, its text, the size it draws at and where that size comes from
 ## ("own" an override on the node, "theme" a default it inherits), its
-## colour and rect. MEASURED from the live tree (QA, OPENSRO_QA_FONT_CENSUS).
+## colour and rect. MEASURED from the live tree (QA, TRUESRO_QA_FONT_CENSUS).
 static func font_census(root: Node) -> PackedStringArray:
 	var out := PackedStringArray()
 	if root == null:
@@ -153,11 +153,11 @@ static func _shown_alpha(ci: CanvasItem) -> float:
 		n = n.get_parent()
 	return a
 
-## OPENSRO_QA_FONT_CENSUS=<s>[,<s>...] (QA only, OURS): `font_census(root)`
+## TRUESRO_QA_FONT_CENSUS=<s>[,<s>...] (QA only, OURS): `font_census(root)`
 ## printed as `QA FONT <root> <t>s: ...` lines that many seconds after the
 ## screen took the client's font.
 static func qa_font_census(root: Control) -> void:
-	var spec := OS.get_environment("OPENSRO_QA_FONT_CENSUS")
+	var spec := OS.get_environment("TRUESRO_QA_FONT_CENSUS")
 	if spec == "" or root == null:
 		return
 	var run := func() -> void:

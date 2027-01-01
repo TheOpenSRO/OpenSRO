@@ -131,7 +131,7 @@ golden fixtures.
 | an answer outside 0..2 | ends the job, no reply | SM `0x44fbe0` asserts and returns |
 | an entry moved to a new leader before the answer | the accept is refused `0x2c1c` | the engine keeps the job's original leader (`+0x10`) and would act on that character's party state |
 | the requester's two masteries | `topMasteries` (S1's choice) | the engine's pick, GS `0x5a1890`, is OPEN |
-| refusals that cannot happen here | the lock (`0x2c06`/`0x2c09`), job mode with an empty alias (5), instances (`0x2c28`), `0x2c26` | OpenSRO has none of those states. `0x2c26` reads `chardata+0x13`, which is OPEN (spec) |
+| refusals that cannot happen here | the lock (`0x2c06`/`0x2c09`), job mode with an empty alias (5), instances (`0x2c28`), `0x2c26` | TrueSRO has none of those states. `0x2c26` reads `chardata+0x13`, which is OPEN (spec) |
 
 ## Corrections to existing records
 
@@ -198,7 +198,7 @@ No disagreement was found with the round-709 tables beyond the corrections above
 
 ## Acceptance
 
-**Go** (`go test -count=1 -p 1 ./...` against the local `opensro_test`; the result is at the end of
+**Go** (`go test -count=1 -p 1 ./...` against the local `truesro_test`; the result is at the end of
 this file):
 - **`internal/party/match_test.go`**, 11 tests:
   - numbering, and no reuse;

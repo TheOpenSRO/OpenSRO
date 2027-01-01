@@ -5,11 +5,11 @@ import (
 	"encoding/binary"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/cos"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/npctalk"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/cos"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/npctalk"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // The return scroll's hold (round 860, lane S): while a character's scroll
@@ -53,20 +53,20 @@ import (
 //     answer. The retail client walks only on its move's echo, so nothing
 //     moves.
 //
-// OpenSRO (OURS where marked):
+// TrueSRO (OURS where marked):
 //
 //   - Held here: the click and heading moves (0x7021, a rider's 0x70C5
 //     command 1), the arrow keys' stop and turn (0x7023 / 0x7024, a rider's
 //     commands 3 / 4), OpMove's walked positions and stops (OURS' position
 //     stream; a relocation -- a placement the server named -- still passes),
-//     0x7074, and OpenSRO's own attack and skill requests (OpAttack 0x0060,
+//     0x7074, and TrueSRO's own attack and skill requests (OpAttack 0x0060,
 //     OpUseSkill 0x0072, which stand for retail's 0x7074).
 //   - OURS: a held move is answered with a 0xB023 to the mover alone at the
-//     position the server has it, where retail answers nothing: OpenSRO's
+//     position the server has it, where retail answers nothing: TrueSRO's
 //     client walks its click at once (destmove.go), so one that sent a move
 //     anyway is put back. Its own client does not send one (World3D
 //     _scroll_hold). An attack or a skill gets the silent end
-//     (silentRefusal), the 0x4004's equivalent on OpenSRO's own result.
+//     (silentRefusal), the 0x4004's equivalent on TrueSRO's own result.
 //   - The hold ends with the state: the cast's end (before its warp), the
 //     cancel 0x705B, a death -- ScrollCaster removes the cast in each.
 //
@@ -99,19 +99,19 @@ import (
 //     and the system line, "Cannot choose another teleport method because
 //     you are now being teleported."). None of them cancels the cast: it
 //     ends on time and warps. Only the cancel button (0x705B) ends it early.
-//   - OpenSRO: the gate refuses, while scrollHolds, every retail request
+//   - TrueSRO: the gate refuses, while scrollHolds, every retail request
 //     (0x7000..0x7FFF) outside the allow list with retail's answer above, and
 //     the emote 0x3091. The moves, 0x7074 and the rider's 0x70C5 commands 1,
 //     3 and 4 still reach their handlers, which hold them (round 860, with
-//     its OURS 0xB023 answer). OpenSRO's own requests that stand for a
+//     its OURS 0xB023 answer). TrueSRO's own requests that stand for a
 //     refused retail one get the same silence in their own reply: the bag
 //     move OpInventoryMove and the equip / unequip OpEquip / OpUnequip (all
 //     retail 0x7034) an error the client shows nowhere, the pick-up OpPickUp
 //     (retail 0x7074 kind 2) OpPickUpResult 0x4004, which the client shows
 //     nowhere either.
 //   - Left alone (unsure; the original refuses them too): the stall
-//     network's 0x7461..0x7463 (OpenSRO's own way in, round 840) and
-//     OpenSRO's own requests with no retail twin above (the GM console, the
+//     network's 0x7461..0x7463 (TrueSRO's own way in, round 840) and
+//     TrueSRO's own requests with no retail twin above (the GM console, the
 //     guild, party and storage ones, alchemy's OpAlchemy). OPEN.
 
 // ScrollHoldValue is the scroll state's value retail's filter holds (group 11's
@@ -240,7 +240,7 @@ func scrollHoldRefuses(sess *gateway.Session, p *proto.Packet) (bool, error) {
 	return false, nil
 }
 
-// scrollHoldBusy is the wording of OpenSRO's own text replies (OURS; the
+// scrollHoldBusy is the wording of TrueSRO's own text replies (OURS; the
 // client shows these nowhere, as retail's client shows 0x181d nowhere).
 const scrollHoldBusy = "held by a return scroll's cast"
 

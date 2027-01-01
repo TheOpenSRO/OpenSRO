@@ -46,7 +46,7 @@ def extend(tables, mall):
     require(good["PackageID"] == one(packages, 3, PACKAGE)[2], "package mismatch")
     for offset, (degree, ordinal) in enumerate(DEGREES.items(), 1):
         tool = f"ITEM_MODEL_{degree}"
-        key = f"SN_OPENSRO_MODEL_{degree}"
+        key = f"SN_TRUESRO_MODEL_{degree}"
         package = "PACKAGE_MODELS_" + tool
         ident = str(1900000 + degree)
         slot = str(int(tab[4]) + offset)
@@ -79,7 +79,7 @@ def extend(tables, mall):
         # old name intact and point only the selected model rows to a new key.
         if degree == 21:
             tip = one(labels, 1, "SN_ITEM_SWITCH17_TT_DESC")
-            tip[1] = "SN_OPENSRO_SWITCH21_TT_DESC"
+            tip[1] = "SN_TRUESRO_SWITCH21_TT_DESC"
             tip[9] = tip[9].replace("Degree 17", "Degree 21")
             labels.append(tip)
             for row in items:

@@ -18,7 +18,7 @@ const NODE_NAME := "LabelPeek"
 const PEEK_NAME := "PeekFull"
 const CUT_NAME := "PeekCut"
 ## Marks a label whose whole text opens to the left (Style 0x80).
-const LEFT_META := "opensro_peek_left"
+const LEFT_META := "truesro_peek_left"
 const STYLE_RIGHT := 0x80
 ## The black box: 8 px beside the text, 26 px high (MEASURED on one label).
 const BOX_SIDE := 8.0

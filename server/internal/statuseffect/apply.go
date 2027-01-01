@@ -165,7 +165,7 @@ type Target struct {
 // accumulator; resist.go, "A chance of zero or less").
 type Roller func(chance, kind int) bool
 
-// Record is one state on an object: OpenSRO's version of the engine's
+// Record is one state on an object: TrueSRO's version of the engine's
 // 0x70-byte record (see the field table in docs/protocol/status_effects.md).
 type Record struct {
 	Code string

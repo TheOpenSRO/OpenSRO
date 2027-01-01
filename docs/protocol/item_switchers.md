@@ -3,9 +3,9 @@
 Round 838, lane 2. The item mall sells 34 rows of TypeID 3/3/13/8: the retail gender switch
 tool (`ITEM_MALL_EQUIP_TRANSGENDER_4`) and 33 tools of the private server whose archive the
 player has (Pandora / vPlus): three gender switchers, fourteen weapon type switchers and sixteen
-model switchers. This page is what each does in OpenSRO, and where each fact comes from. Labels:
+model switchers. This page is what each does in TrueSRO, and where each fact comes from. Labels:
 **READ** (the decompiled `sro_client.exe` / `SR_GameServer.exe`), **MEASURED** (the archive's
-tables on the RE box), **OURS** (OpenSRO's design where the original has nothing), **INFERRED**,
+tables on the RE box), **OURS** (TrueSRO's design where the original has nothing), **INFERRED**,
 **OPEN**.
 
 Code: `server/internal/session/switcher.go`, `client/scripts/ui/hud/item_target_pick.gd` and
@@ -23,11 +23,11 @@ Code: `server/internal/session/switcher.go`, `client/scripts/ui/hud/item_target_
 
 The CanUse byte is 129 (0x81) on every 3/3/13/8 row of the archive (MEASURED).
 
-**OpenSRO.** The pick is lane 4's use-on mode (`HudPanels._begin_use_on` / `_use_on_target` /
+**TrueSRO.** The pick is lane 4's use-on mode (`HudPanels._begin_use_on` / `_use_on_target` /
 `use_on_check`, round 838), the one target pick of the client for 3/3/13/{8,12,15,16} and 3/3/1/6.
 Lane 2 adds to it, for 3/3/13/8 (`ItemTargetPick`): a worn slot takes the target click and the
 box's OK refuses it with 0x1882; retail's gender tool on a bag item that is not armour is refused
-with 0x1884; the use goes with the target's wire slot (bag index + 13) in OpenSRO's use request's
+with 0x1884; the use goes with the target's wire slot (bag index + 13) in TrueSRO's use request's
 Option byte (OpUseItem 0x008a), as the Nasrun extension's (round 789). The private server's tools
 skip retail's client-side armour test (their descriptions name other targets); the server
 decides. Lane 4's box is its own centred OK / Cancel panel; the title and text are READ.
@@ -56,7 +56,7 @@ armour of the archive the OrgObjCodeName is the opposite-gender twin (MEASURED: 
 5,914 armour rows name an existing row, two name a missing one; e.g. `ITEM_CH_M_HEAVY_01_BA_A_DEF`
 -> `ITEM_CH_W_HEAVY_01_BA_A_DEF`).
 
-OpenSRO: refdata.Item.OrgCodeName (export column 96), `inventory.Mutator` (the row keeps its slot
+TrueSRO: refdata.Item.OrgCodeName (export column 96), `inventory.Mutator` (the row keeps its slot
 and serial), the same codes, 0x3040 mask 1.
 
 ## 3. The private server's tools (OURS, to each description)
@@ -86,7 +86,7 @@ spirit keeps its expiry).
 Restriction: "This scroll works ONLY on Egy A weapons!". The Egy A weapons are the degree-11
 Egyptian set A rows: the archive gives `ITEM_<race>_<type>_11_SET_A_RARE` the description key
 `SN_ITEM_EGYA_TT_DESC` (MEASURED: exactly those 16 rows, 14 weapons and 2 shields), and
-`_11_SET_A` is the unsealed copy. OpenSRO takes a weapon (3/1/6) whose code is
+`_11_SET_A` is the unsealed copy. TrueSRO takes a weapon (3/1/6) whose code is
 `ITEM_(CH|EU)_<type>_11_SET_A[_RARE]` and makes it `ITEM_<tool's race>_<tool's type>_11_SET_A`
 with the same seal, which must exist as 3/1/6/<the type> of the same ItemClass. Kept: the plus,
 the blue options, the variance, the advanced elixir; the durability keeps its share of the new
@@ -120,7 +120,7 @@ targets. But they are not the same item: their prices are 15 x the base's (250,0
 their CanDrop differs and the Egyptian shields' defences are doubled -- so becoming one would
 change the item's stats and price, which the description forbids.
 
-**OpenSRO (OURS): a per-instance model.** The item keeps its own row and every stat; its instance
+**TrueSRO (OURS): a per-instance model.** The item keeps its own row and every stat; its instance
 carries `Model` -- the ref id of its `_SWITCHnn` row -- which is what is drawn:
 
 - stored with the instance (`inventory_slots`, `account_storage_slots` and every other bag-store
@@ -183,7 +183,7 @@ per mesh: the twins of one model -- plain, locked and the two sets, which draw t
 the 240 plain twins. The plain and the unlocked base rows share it on all 22 bases. The
 twins' own description reads "Model Switched Item / Model: Degree N / **Glow: Default**".
 
-**OpenSRO (OURS where the original has nothing).** `CharacterAppearance.glow_sources`:
+**TrueSRO (OURS where the original has nothing).** `CharacterAppearance.glow_sources`:
 - a drawn row the tables give any row keeps its own (the plain and the Egyptian twins, as the
   archive draws them: the glow stays, its scroll axis the model's; the set's seal stays at the
   scale the archive gives that model);
@@ -199,7 +199,7 @@ the item mall's preview and the skin-change preview: both built from `_player_eq
 the item's own ids, so they showed the item's own model (the mall's preview is a copy of the
 Equipment window's dress, READ `0xa617d0` mode 0 in `item_mall.md` §4a, plus included, so it
 shows what the window shows: the model, its glow and its effects). Other players: the record and
-the 0x3038 name the model's row (round 838); OpenSRO's server adds, OURS:
+the 0x3038 name the model's row (round 838); TrueSRO's server adds, OURS:
 
 - **0x3038 `Own`**: after the plus byte, a u32 -- the item's own RefItemID -- when the RefItemID
   is a model switcher's row (`EquipBroadcast.Own`, `switchedOwn`). Every other 0x3038 is retail's
@@ -226,7 +226,7 @@ whose loaded resource gets the glow and the seal's effects from that id and plus
 So the select screen shows whatever row the record names, glowing as that row glows. The record
 has no room for an item's own id.
 
-**The cause (MEASURED in code).** OpenSRO's list builder (`lobbyhandler.go` `record`) named each
+**The cause (MEASURED in code).** TrueSRO's list builder (`lobbyhandler.go` `record`) named each
 worn item's own row (`w.ItemID`): a switched item was drawn as its original model, where the
 world, the doll and the previews drew the model (rounds 838 and 843).
 

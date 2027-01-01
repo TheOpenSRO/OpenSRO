@@ -312,8 +312,8 @@ Review-only scripts, kept out of the repo: `r748rev_stress.gd`, `stress_vk.sh` a
   `global_transform` without an `is_inside_tree` check. It was not compared with the base. OPEN,
   QA-only.
 - **Not done:** a zone change or reconnect in the middle of an arrival in the world. No QA hook
-  fires during the lineup's arrival: `OPENSRO_QA_ZONE` fires at the first region, and
-  `OPENSRO_QA_RECONNECT=<tick>` cannot be aimed at the arrival. The harness covers the same code
+  fires during the lineup's arrival: `TRUESRO_QA_ZONE` fires at the first region, and
+  `TRUESRO_QA_RECONNECT=<tick>` cannot be aimed at the arrival. The harness covers the same code
   (`wait_prepared(false)` with tasks in flight: 36-51 teardowns and 19-24 relogs a run, with no
   hang or crash once F1 was removed).
 

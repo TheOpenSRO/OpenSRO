@@ -4,7 +4,7 @@ import (
 	"encoding/binary"
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/cos"
+	"github.com/TrueSRO/TrueSRO/server/internal/cos"
 )
 
 // TestRound1170PetCharm: 0x70C5 command 0x0b answers with the emote message

@@ -36,7 +36,7 @@ class_name ItemUseEffect
 ##       3/3/2/7 the pet's pill        "STATUS_CURE_COS"
 ##     (the ids' names: the client's table at 0x00ec73f8, READ);
 ##  3. 3/3/6 (the fireworks): FUN_00ba36d0 makes a firework object -- not an
-##     effect on the body (OPEN here: OpenSRO's server does not use fireworks);
+##     effect on the body (OPEN here: TrueSRO's server does not use fireworks);
 ##  4. otherwise, when step 2 started nothing: the item's own code name as an
 ##     effect id (FUN_00a950a0(code)) -- the hwan potions' and scrolls' rows.
 ## A name the effect table does not hold starts nothing.

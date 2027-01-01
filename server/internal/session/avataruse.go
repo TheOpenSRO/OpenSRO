@@ -1,24 +1,24 @@
 package session
 
 // A devil's spirit's awakening and the Nasrun extension (round 789), on
-// OpenSRO's use-item request (OpUseItem 0x008a). READ: the awakening is
+// TrueSRO's use-item request (OpUseItem 0x008a). READ: the awakening is
 // CGItemEquip::vslot_325 (s:0x498060), the extension
 // CGItemExpendable::UseByKind case 0x10 (s:0x49c2b0); which use path reaches
 // vslot 325 is OPEN (AVATAR_RESEARCH.md 7.2) -- OURS: using the devil's
 // spirit in the bag, the only use a CanUse 3/1/14 row (column 24, MEASURED 1
 // on all 26) has here. Its expiry is kept where retail keeps it, the
-// instance's Data word (OpenSRO's Durability; internal/avatar).
+// instance's Data word (TrueSRO's Durability; internal/avatar).
 
 import (
 	"context"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/avatar"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
+	"github.com/TrueSRO/TrueSRO/server/internal/avatar"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/txn"
 )
 
 // The awakening's and the extension's codes (READ).

@@ -9,7 +9,7 @@ extends SceneTree
 ## order-dependent, so those quads are where the overlays' draw order shows.
 ##
 ## ```
-## OPENSRO_MAP_PK2_PATH=Map.pk2 CENSUS_REGIONS="96,168;97,168" \
+## TRUESRO_MAP_PK2_PATH=Map.pk2 CENSUS_REGIONS="96,168;97,168" \
 ##   godot4 --headless --path client --script res://tools/ground_overlap_census.gd
 ## ```
 ##
@@ -36,7 +36,7 @@ func _texinfo(region: MapmReader.ParsedRegion, c: int, r: int) -> int:
 	return (extra.decode_u16(0) & 0x3ff) if extra.size() >= 2 else -1
 
 func _initialize() -> void:
-	var map := Pk2Reader.open(OS.get_environment("OPENSRO_MAP_PK2_PATH"))
+	var map := Pk2Reader.open(OS.get_environment("TRUESRO_MAP_PK2_PATH"))
 	var spec := OS.get_environment("CENSUS_REGIONS")
 	if OS.get_environment("CENSUS_ALL") == "1":
 		var all := PackedStringArray()

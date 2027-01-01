@@ -11,8 +11,8 @@ package main
 // starting kit; needs the server's -chargen-csv), asks for the list (0x7007
 // action 2) -lists times, then, with -start, starts that character (0x7001)
 // and leaves. Prints each round trip; the server's own side is
-// opensro_gateway_handler_seconds{group="lobby"} and
-// opensro_db_queries_total{pool="refdata"}.
+// truesro_gateway_handler_seconds{group="lobby"} and
+// truesro_db_queries_total{pool="refdata"}.
 
 import (
 	"bufio"
@@ -22,8 +22,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/session"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/session"
 )
 
 var (

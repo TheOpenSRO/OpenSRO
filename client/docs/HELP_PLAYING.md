@@ -277,7 +277,7 @@ folder the world is silent and the log says so.
 
 ## Bot programs (the bot bridge)
 
-OpenSRO lets a bot program run beside the client and play your character through it. It is off
+TrueSRO lets a bot program run beside the client and play your character through it. It is off
 unless you turn it on.
 
 - **Turn it on:** Escape -> System -> **Option** -> **Extra Settings** -> tick **Let a bot
@@ -302,10 +302,10 @@ unless you turn it on.
 - **Log out** is the system menu's **Restart** (Escape), as in the original.
 - **Shift+F3** — the debug panel (build, position, entities, loading,
   performance, zone travel), in a developer build only: a run from source, or
-  a release build started with `OPENSRO_DEV=1` or with `tools=true` under
+  a release build started with `TRUESRO_DEV=1` or with `tools=true` under
   `[dev]` in `settings.cfg`. In a player's build Shift+F3 is F3. (Shift+F1's
   zone box and Log Out and Shift+F2's debug tabs were the first prototype's;
   the original's windows replaced them.)
 
-Your session writes a log to `user://logs/opensro.log`; type `/log` to see
+Your session writes a log to `user://logs/truesro.log`; type `/log` to see
 exactly where, or to open the folder on desktop.

@@ -15,7 +15,7 @@ extends RefCounted
 ## with no navigation cells -- grass, flowers, a bush, a lamp -- is never
 ## tested, so a click through it lands on the ground behind.
 ##
-## OpenSRO: the terrain by its physics body (TERRAIN_ONLY mask, the terrain
+## TrueSRO: the terrain by its physics body (TERRAIN_ONLY mask, the terrain
 ## alone), the placed objects by their walkable cells in each loaded
 ## NavGraph (a dungeon's rooms included), and the regions' drawn still water
 ## surfaces (still_water_hit). READ: only PlaneType 1 with a non-zero WaveID

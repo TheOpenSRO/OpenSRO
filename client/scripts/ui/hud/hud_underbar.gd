@@ -278,7 +278,7 @@ func _init(builder: UiBuilder = null, media_pk2: Pk2Reader = null, text_table: U
 func _ready() -> void:
 	set_process(false)
 	setup()
-	if OS.get_environment("OPENSRO_QA_SLOTS") != "":
+	if OS.get_environment("TRUESRO_QA_SLOTS") != "":
 		add_to_group("qa_slots")
 
 ## Builds the bar. `file` is a parsed `.2dt` (or its bytes) for a caller that
@@ -1145,7 +1145,7 @@ func activate_slot(slot_index: int) -> void:
 ## Set on a slot node whose pick-up is off: the Additional Quick Slot's Lock
 ## Slots (READ: 0x65f390 sets each proxy's +0x64 through 0xb9daf0, and the
 ## left-button release 0x6525b1 picks up only while it is set).
-const PICK_LOCK_META := "opensro_pick_locked"
+const PICK_LOCK_META := "truesro_pick_locked"
 
 ## Hands quick slot `index`'s node to another window to draw (the caller
 ## re-parents it), or null. 41..50 are the bar's own hidden slots (the
@@ -1275,7 +1275,7 @@ func slot_icon_rect(slot_index: int) -> TextureRect:
 		return null
 	return (_slot_nodes[slot_index] as Control).get_node_or_null(ICON_NODE) as TextureRect
 
-## QA only (OPENSRO_QA_SLOTS, F11 -- HudPanels): where the shown quick slots
+## QA only (TRUESRO_QA_SLOTS, F11 -- HudPanels): where the shown quick slots
 ## are, for a live run's xdotool clicks.
 func qa_print_slots() -> void:
 	for i in _slot_nodes:

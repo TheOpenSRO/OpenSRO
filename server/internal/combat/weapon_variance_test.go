@@ -3,8 +3,8 @@ package combat
 import (
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/durability"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/durability"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
 )
 
 func displayBounds(item *refdata.Item, inst Instance, str, intel int, atk AttackType) (min, max int) {

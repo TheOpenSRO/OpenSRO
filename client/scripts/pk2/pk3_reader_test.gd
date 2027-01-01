@@ -23,7 +23,7 @@ func _check(cond: bool, msg: String) -> void:
 func _filler(n: int) -> PackedByteArray:
 	var b := PackedByteArray()
 	b.resize(n)
-	var src := "OpenSRO pack test ".to_ascii_buffer()
+	var src := "TrueSRO pack test ".to_ascii_buffer()
 	for i in range(n):
 		b[i] = src[i % src.size()]
 	return b

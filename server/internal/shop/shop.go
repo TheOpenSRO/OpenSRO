@@ -22,10 +22,10 @@ import (
 	"math"
 	"sync"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/txn"
 )
 
 // ErrItemNotFound is returned by Service.Buy when itemID isn't in the
@@ -61,7 +61,7 @@ var ErrNothingToSell = errors.New("shop: quantity must be positive")
 // goods record.
 //
 // This is a bound on the slot INDEX, not a statement that a tab holds 240
-// items -- the real shop tables are far sparser. OpenSRO does not model shop
+// items -- the real shop tables are far sparser. TrueSRO does not model shop
 // tabs at all yet, so nothing enforces it; it is recorded for when it does.
 const MaxItemsPerShopTab = 240
 

@@ -10,8 +10,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/device"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/events"
+	"github.com/TrueSRO/TrueSRO/server/internal/device"
+	"github.com/TrueSRO/TrueSRO/server/internal/events"
 )
 
 // DeviceControl is the console's view of the devices logged in (the session

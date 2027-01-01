@@ -219,7 +219,7 @@ func TestAHeadingRunFacesItsHeading(t *testing.T) {
 		t.Fatalf("%v %+v", st, r.Entity)
 	}
 	c.add(2 * time.Second)
-	// Heading pi/2 faces +x in OpenSRO's frame (heading.go).
+	// Heading pi/2 faces +x in TrueSRO's frame (heading.go).
 	if e := mustBySession(t, h, a); !closeTo(e.Pos.X, 100) || math.Abs(e.Pos.Z) > 1e-9 {
 		t.Fatalf("two seconds of the run: %+v", e.Pos)
 	}

@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"sort"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
+	"github.com/TrueSRO/TrueSRO/server/internal/txn"
 )
 
 // QuickSlot is one quick slot of a character's bar (round 1151).

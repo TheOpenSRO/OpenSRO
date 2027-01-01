@@ -261,7 +261,7 @@ mesh +0x1f8 (`0xc1b697`). A file without the optional word keeps that default.
 The camera ray (`0x78def0`) tests scenery through `SWorld::vslot_030`.
 MEASURED. Both words on `tre_maple03` are zero. The trunk can pass between
 the viewer and the player without pulling the eye forward. Other trees
-have mixed flags. OpenSRO keeps every piece on the ordinary scenery layer
+have mixed flags. TrueSRO keeps every piece on the ordinary scenery layer
 and adds layer 11 only for a camera blocker. The camera also tests layer 4
 for terrain. A repeated mesh path shares one collider and blocks if any of
 its entries allows a hit. The fallback path scan keeps the default.
@@ -570,7 +570,7 @@ type. **The union across `sword` and `default` is 99 distinct types**, running
 **This settles how a cast animation is selected, and it is not by filename.**
 The decompiled client contains **zero** references to the `.ban` extension: it
 never builds a clip path in code, it looks an entry up in this table by action
-type and follows the index into the animation list. OpenSRO's client derives
+type and follows the index into the animation list. TrueSRO's client derives
 `Prim\Ani\Char\China\<gender>\<basic_code>.ban` instead, which is why only
 **59 of 338** skills find anything (`docs/protocol/skill_fields.md`) -- it is
 the wrong mechanism, not a broken path.
@@ -606,7 +606,7 @@ required mastery level. The action type is not in skilldata.
 | in the BSR but not on disk | **0** |
 
 The entries point at exactly that directory (`prim\ani\char\china\man\...`),
-so OpenSRO's path construction was never wrong, and switching to the BSR
+so TrueSRO's path construction was never wrong, and switching to the BSR
 lookup would find **two fewer** clips rather than more.
 
 **What this leaves.** The body carries 217 distinct clips against 338 skills, so
@@ -659,7 +659,7 @@ puts the visual array at base `0x38` with stride `0xc` and WEAPON at `0x80`, and
 `(0x80 - 0x38) / 0xc = 6`.
 
 So the group is a function of **the held weapon's TypeID4 and the race byte**,
-and of nothing per-skill. That is exactly what OpenSRO's client already does
+and of nothing per-skill. That is exactly what TrueSRO's client already does
 (`_weapon_group_for`), which is now confirmed rather than assumed — and it means
 the skill -> **action type** link, still unfound after four routes
 (`skill_fields.md`), cannot be hiding in the group selection either.
@@ -812,7 +812,7 @@ files of object type 0 or 1:
 
 ### Which set plays (INFERRED)
 
-The runtime lookup of a list-2 set was not found in the decompile. OpenSRO plays the set keyed
+The runtime lookup of a list-2 set was not found in the decompile. TrueSRO plays the set keyed
 by **the entry the clip was found as**: the action type and the group
 `ParsedObject.animation_group_for` finds it in (the weapon group, or `default` when the weapon
 group has no entry of that type). Measured over the same files, for the basic types
@@ -856,7 +856,7 @@ models 146 carry more than one material, and every one has slot 0; the commonest
 `ishade_champ.bmt` -- so MOB_KK_ISHADE_CLON (Hashade, column 93 = 1) is the clone skin, and a
 champion of either the champion skin. Before round 809 every body drew the list's first material.
 
-OpenSRO: `BsrReader.material_words` / `ParsedObject.material_by_word` / `material_for_slot`,
+TrueSRO: `BsrReader.material_words` / `ParsedObject.material_by_word` / `material_for_slot`,
 `NpcTableReader.parse_texture_types` / `texture_slot`, `SkinnedBsrAssembler.assemble_from_archive(...,
 material_slot)`, the monster and COS templates keyed by model and slot (`MonsterDraw.template_key`).
 Tools: `client/tools/census_bsr_materials.gd`, `probe_monster_parts.gd`.
@@ -890,7 +890,7 @@ with mods, 83 with an ambient set (234 entries), 446 by-type entries (361 with a
 run 38, attack2 38, walk 33, attack1 30, ...); Res\npc 6 ambient; Res\COS 6; Res\pet2 9. Of the
 264 ambient entries on character bodies 249 are mode 0 (a bone), 15 mode 1 (an offset).
 
-OpenSRO (`client/scripts/world/body_fx.gd`, `BodyFx`): the ambient set's mode-0 entries as EquipFx
+TrueSRO (`client/scripts/world/body_fx.gd`, `BodyFx`): the ambient set's mode-0 entries as EquipFx
 rows on the body's skeleton (EquipFx's shared masters and its 720-unit range); the by-type sets
 through `AnimSounds.clip_fx` (`BsrReader.ParsedObject.particle_entries_for`), fired at their keys,
 stopped by a restart; monsters and COS. OURS: clip keys are read where the body's sounds are (the

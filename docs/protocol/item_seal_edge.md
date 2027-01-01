@@ -182,7 +182,7 @@ the item itself, besides kind-bound overlays. Every fact READ unless marked;
 - **None read the plus.** No test in `0x67cfb0` or SetItem reads OptLevel: there is no plus glow on an
   icon. One sheet serves every seal (Rarity 2 or 6): Star, Moon, Sun and Nova draw the same star.
 - **Rentals:** a rent object (`+0x168`, `+0xc` set and `+0x10` 0 or 2) draws a half-black wash
-  (`0x654d10(0x80000000)`) in the overlay pass. OpenSRO has no rentals (the server's rent word is 0),
+  (`0x654d10(0x80000000)`) in the overlay pass. TrueSRO has no rentals (the server's rent word is 0),
   so it is not built.
 - **In this client.** `HudPanels._set_item_slot_fx(icon, id, inst)` puts the star and these on a slot
   from its ItemInstance (`cos_state`, the spirit's period word in `durability`); an emptied slot loses

@@ -9,7 +9,7 @@
 #
 # usage: run.sh DSN DIR N PARTIES [FIGHT]
 #   DSN      the throwaway database (its tables are created on first start)
-#   DIR      a work dir holding bin/opensro-server, bin/partybot and load/
+#   DIR      a work dir holding bin/truesro-server, bin/partybot and load/
 #            (cmd/loadworld -out DIR/load)
 #   N        instance hosts (1..3 on the lane's ports)
 #   PARTIES  parties of 4
@@ -23,14 +23,14 @@ rm -rf "$RUN"; mkdir -p "$RUN"
 L=$DIR/load
 PREFIX=ld$N$(printf %03d $P)
 GMS=$(for p in $(seq 0 $((P-1))); do for c in a b c d; do printf '%s%03d%s,' "$PREFIX" $p $c; done; done)
-export OPENSRO_RELAY_SECRET=load-test-secret OPENSRO_PG_MAX_CONNS=10
-export OPENSRO_MONSTER_AI=1 OPENSRO_MONSTER_STRIKE_PUSH=1 OPENSRO_MONSTER_SPAWN_PUSH=1 OPENSRO_MONSTER_BATTLE=1 OPENSRO_MONSTER_AGGRO=1
+export TRUESRO_RELAY_SECRET=load-test-secret TRUESRO_PG_MAX_CONNS=10
+export TRUESRO_MONSTER_AI=1 TRUESRO_MONSTER_STRIKE_PUSH=1 TRUESRO_MONSTER_SPAWN_PUSH=1 TRUESRO_MONSTER_BATTLE=1 TRUESRO_MONSTER_AGGRO=1
 psql "$DSN" -qc "TRUNCATE world_hosts, world_instances, world_instance_members, world_presence, world_returns" 2>/dev/null
 COMMON="-postgres-dsn $DSN -gameworld-dir $L/gw -nest-db-dir $L/nest -monsters-csv $L/monsters.csv -chargen-csv $L/chargen.csv
  -leveldata-csv $L/leveldata.csv -gm-accounts $GMS -trust-client-positions -metrics-addr 127.0.0.1:0 -load-report 10s"
 start() { # name args...
   local name=$1; shift
-  nohup "$DIR/bin/opensro-server" $COMMON "$@" > "$RUN/$name.log" 2>&1 &
+  nohup "$DIR/bin/truesro-server" $COMMON "$@" > "$RUN/$name.log" 2>&1 &
   echo $! > "$RUN/$name.pid"
 }
 wait_log() { # name text

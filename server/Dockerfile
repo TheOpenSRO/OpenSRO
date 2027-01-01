@@ -9,11 +9,11 @@ WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
-RUN CGO_ENABLED=0 go build -o /out/opensro-server ./cmd/server
+RUN CGO_ENABLED=0 go build -o /out/truesro-server ./cmd/server
 RUN CGO_ENABLED=0 go build -o /out/import-refdata ./cmd/import-refdata
 
 FROM gcr.io/distroless/static-debian12:nonroot
-COPY --from=build /out/opensro-server /usr/local/bin/opensro-server
+COPY --from=build /out/truesro-server /usr/local/bin/truesro-server
 COPY --from=build /out/import-refdata /usr/local/bin/import-refdata
 EXPOSE 15779
-ENTRYPOINT ["/usr/local/bin/opensro-server"]
+ENTRYPOINT ["/usr/local/bin/truesro-server"]

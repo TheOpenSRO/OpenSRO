@@ -4,18 +4,18 @@ import (
 	"context"
 	"sync/atomic"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/guild"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/guild"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // The retail guild block (round 821): what the client's guild window, its
 // member rows, level, member count, GP and notice are drawn from
 // (guild.EncodeBlock, READ CharacterDependentData::FUN_009965e0). The
 // original's server sends it at world entry and to a member who joins
-// (s:0x5c8d40); OpenSRO does both, and sends it again to every online member
+// (s:0x5c8d40); TrueSRO does both, and sends it again to every online member
 // after a change it has no finer message for yet.
 
 // guildBlockDeps is what a block needs besides the guild: the character store

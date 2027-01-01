@@ -6,8 +6,8 @@ import (
 	"encoding/binary"
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/guild"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/guild"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
 )
 
 // Round 824 (crest.go): the four crest items -- itemdata 9268..9271, TypeID
@@ -128,7 +128,7 @@ func TestRound824CrestUse(t *testing.T) {
 	if rev, _, _ := guilds.Crest(ctx, g.ID); rev != 0 {
 		t.Fatalf("rev after delete %d", rev)
 	}
-	// Level 5: a union's goes on to the union test -- OpenSRO forms none.
+	// Level 5: a union's goes on to the union test -- TrueSRO forms none.
 	if _, err := guilds.LevelUp(ctx, h.char, true, 1<<40, func(int64) error { return nil }); err != nil {
 		t.Fatal(err)
 	}

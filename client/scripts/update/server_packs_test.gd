@@ -105,9 +105,9 @@ func _test_layer_opts() -> void:
 	_check(o["packs"] == PackedStringArray([server_pack]), "mode pk2: the server's .pk3 is layered all the same")
 
 func _test_switch() -> void:
-	OS.set_environment("OPENSRO_PK2_PATH", base)
-	OS.set_environment("OPENSRO_PACK_DIR", local)
-	OS.set_environment("OPENSRO_CUSTOM_DIR", custom)
+	OS.set_environment("TRUESRO_PK2_PATH", base)
+	OS.set_environment("TRUESRO_PACK_DIR", local)
+	OS.set_environment("TRUESRO_CUSTOM_DIR", custom)
 	ServerPacks.set_selection(null)
 	AssetArchives.reopen()
 	var g0 := AssetArchives.current_generation()

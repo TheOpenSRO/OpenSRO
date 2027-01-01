@@ -1,6 +1,6 @@
 package specialty
 
-import "github.com/TheOpenSRO/OpenSRO/server/internal/jobs"
+import "github.com/TrueSRO/TrueSRO/server/internal/jobs"
 
 // The trade scale and the transport's bag (READ, SR_GameServer.exe).
 
@@ -30,7 +30,7 @@ const (
 
 // RarityFactor is FUN_004d2da0 (s:0x4d2da0): 40 for a COS of rarity 1, 30 for
 // rarity 2, 0 (with an assert) for anything else; the callers then take the
-// ref's word at +0xe6, which no column OpenSRO exports is known to be
+// ref's word at +0xe6, which no column TrueSRO exports is known to be
 // (OPEN). Every serviced transport row has rarity 1 or 2 (MEASURED), so
 // fallback (OURS: 40) is never reached with retail data.
 func RarityFactor(rarity int) int {
@@ -115,7 +115,7 @@ func (t Thresholds) Scale(amount uint32) byte {
 // characterdata and on the same rows of the private server's own
 // _RefObjChar (only its COS_T_SCORPION* 50..177 and COS_T_TEMP* 99, absent
 // from the client archive, are larger), so min(cap, 1) is 1 at every level:
-// retail gives these transports one slot, and so does OpenSRO.
+// retail gives these transports one slot, and so does TrueSRO.
 func BagSize(invSize int, goldMin int64, rarity int, cash bool) int {
 	if invSize <= 0 {
 		return 0

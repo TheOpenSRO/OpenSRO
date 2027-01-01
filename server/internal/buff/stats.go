@@ -18,7 +18,7 @@ package buff
 import (
 	"slices"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/skillparam"
+	"github.com/TrueSRO/TrueSRO/server/internal/skillparam"
 )
 
 // Param ids the stat writes and their readers use (param_registry.md).

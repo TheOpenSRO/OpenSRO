@@ -1,10 +1,10 @@
 extends RefCounted
 class_name QaAlchemy
 
-## OPENSRO_QA_ALCHEMY="<target id>:<stuff id>[:<powder id>][:<attempts>]"
+## TRUESRO_QA_ALCHEMY="<target id>:<stuff id>[:<powder id>][:<attempts>]"
 ## (round 768): an end-to-end run of the alchemy window against a real
 ## server. QA only, never real play. The QA account must be a GM (the server's
-## -gm-accounts / OPENSRO_GM_ACCOUNTS), because the items come from /give:
+## -gm-accounts / TRUESRO_GM_ACCOUNTS), because the items come from /give:
 ## one target, twenty of the stuff, twenty powders. Then the window opens, the
 ## items go in the way Alt+click puts them in (HudPanels._alchemy_offer), the
 ## action is pressed, and each reply is logged as
@@ -38,7 +38,7 @@ static func _list(tree: SceneTree, who: String) -> void:
 static func run(tree: SceneTree, panels: HudPanels, spec: String) -> void:
 	var p := parse(spec)
 	if p.is_empty():
-		printerr("QA ALCHEMY: OPENSRO_QA_ALCHEMY '%s' is not <target>:<stuff>[:<powder>][:<attempts>]" % spec)
+		printerr("QA ALCHEMY: TRUESRO_QA_ALCHEMY '%s' is not <target>:<stuff>[:<powder>][:<attempts>]" % spec)
 		return
 	var who := NetClient.current_character_name
 	var gives: Array = ["give %d 1" % p["target"], "give %d 20" % p["stuff"]]

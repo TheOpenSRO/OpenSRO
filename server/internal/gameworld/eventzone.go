@@ -7,7 +7,7 @@ import (
 	"strings"
 	"sync/atomic"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/trigger"
+	"github.com/TrueSRO/TrueSRO/server/internal/trigger"
 )
 
 // The event-zone states (READ s:0x683d90, game_worlds.md 8): a trigger's

@@ -4,9 +4,9 @@ extends RefCounted
 ## The folder a player's own files sit in: `pk2`, `setting`, `custom`, the
 ## crest bitmaps, sro_client.exe. On Windows and Linux that is the folder the
 ## executable is in. On macOS the executable is inside the application bundle
-## (`OpenSRO.app/Contents/MacOS/OpenSRO`), which a player does not open and
+## (`TrueSRO.app/Contents/MacOS/TrueSRO`), which a player does not open and
 ## whose signature covers its contents, so there it is the folder that holds
-## `OpenSRO.app` (OURS: the same "next to the game" a player sees in Finder).
+## `TrueSRO.app` (OURS: the same "next to the game" a player sees in Finder).
 ##
 ## Not for what the ENGINE reads beside the executable itself: override.cfg
 ## (RendererChoice.override_path) and the native libraries

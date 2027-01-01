@@ -2,7 +2,7 @@ package skill
 
 import (
 	"context"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/leveldata"
+	"github.com/TrueSRO/TrueSRO/server/internal/leveldata"
 	"sort"
 	"sync"
 	"time"

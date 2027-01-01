@@ -4,7 +4,7 @@ package stall
 // job (AQ_ItemXChanger::DoWork s:0x43fb20, kind 1): `_STRG_MOVEITEM_NEW`
 // (0x26, 0, giver, receiver, from slot, to slot, 0, count, 0) and an UPDATE
 // of each side's RemainGold, with item log events 0x4b / 0x4d -- the item
-// table and the character rows are the sale. OpenSRO's sale moves the item
+// table and the character rows are the sale. TrueSRO's sale moves the item
 // and both golds in one transaction over the inventory and character stores
 // (session/stall.go) and adds this row in the same transaction: the item
 // log's place, so a sale can be audited and a lost answer told from a sale
@@ -18,7 +18,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
+	"github.com/TrueSRO/TrueSRO/server/internal/txn"
 )
 
 // Sale is one item bought out of a stall.

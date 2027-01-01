@@ -8,7 +8,7 @@ package session
 import (
 	"context"
 	"errors"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
+	"github.com/TrueSRO/TrueSRO/server/internal/settings"
 	"log/slog"
 	"math/rand"
 	"sort"
@@ -16,19 +16,19 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/guild"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/mana"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/metrics"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/namefilter"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/skill"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/worldmap"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/equipment"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/guild"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/mana"
+	"github.com/TrueSRO/TrueSRO/server/internal/metrics"
+	"github.com/TrueSRO/TrueSRO/server/internal/namefilter"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/skill"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/worldmap"
 )
 
 // LobbyStores is the character store the lobby needs: Store plus the lobby's
@@ -273,7 +273,7 @@ var StartSpawns = map[int][3]StartSpawn{
 
 // startZones is the zone label a race's spawns are named in: the town whose
 // frame they lie in, so the character shares the town's hub bucket with
-// everyone already there (OURS: the label is OpenSRO's; the spawns are
+// everyone already there (OURS: the label is TrueSRO's; the spawns are
 // region-local in retail).
 var startZones = map[int]string{
 	character.RaceChina:  "jangan",
@@ -487,7 +487,7 @@ func ammoQuantity(maxStack int) int {
 // the race's shield, worn.
 //
 // The ammunition is AmmoStartQuantity (round 692; see there), and goes into
-// the bag, not worn (OURS): OpenSRO's equipment slot carries no quantity and
+// the bag, not worn (OURS): TrueSRO's equipment slot carries no quantity and
 // ammunition is not modelled (session/skill.go). The durability byte the
 // server writes for each item is the inventory's own fresh roll here (the
 // procedure writes each item's `_RefObjItem.Dur_L`).
@@ -659,11 +659,11 @@ func (d *LobbyDeps) list(ctx context.Context, sess *gateway.Session, accountID i
 //
 //   - Level is a u8 and Exp the current-level progress (ExpOffset) the row
 //     keeps; Str, Int and the unspent stat points are the row's.
-//   - MP: OpenSRO does not persist current MP (character/schema.go's
+//   - MP: TrueSRO does not persist current MP (character/schema.go's
 //     EngineOnlyColumns "MP"), so a character not in the world reports the
 //     mana tracker's value, which is its maximum when it has none (OURS).
 //   - Items: the worn items in slots 0..8, the nine the record holds (INFERRED:
-//     the nine non-accessory slots, which is OpenSRO's WearableSlots), each
+//     the nine non-accessory slots, which is TrueSRO's WearableSlots), each
 //     named by the row it is drawn as (round 847: a model switcher's row,
 //     displayRef, as the spawn record and 0x3038 name it; its own id in the
 //     list's trailer, LobbyItem.Own), each
@@ -675,7 +675,7 @@ func (d *LobbyDeps) list(ctx context.Context, sess *gateway.Session, accountID i
 //     carry (READ); whether retail's list builder adds the elixir too was
 //     not read.
 //   - Avatars (round 789): the avatar inventory in storage order, at most
-//     5, each u32 RefItemID and the u8 the client discards; OpenSRO writes
+//     5, each u32 RefItemID and the u8 the client discards; TrueSRO writes
 //     the OptLevel there (INFERRED: what the ShardManager writes into it is
 //     not read, AVATAR_RESEARCH.md 4.2).
 //   - Academy (round 865): 2 the guardian, 1 an assistant guardian or an

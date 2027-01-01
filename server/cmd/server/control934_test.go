@@ -21,9 +21,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/session"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/session"
+	"github.com/TrueSRO/TrueSRO/server/internal/settings"
 )
 
 func TestScoped934RulesFileFlag(t *testing.T) {
@@ -84,7 +84,7 @@ func TestScoped934RealServer(t *testing.T) {
 	if err := os.WriteFile(rules, []byte(`[{"id":"boot-rule","what":{"actions":["stall"]},"where":{"town":true}}]`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	s := startServer906(t, dir, "OPENSRO_RULES_FILE="+rules)
+	s := startServer906(t, dir, "TRUESRO_RULES_FILE="+rules)
 	ruleIDs := func(m map[string]any) []string {
 		var ids []string
 		fields, _ := m["settings"].(map[string]any)
@@ -167,7 +167,7 @@ func TestScoped934RealServer(t *testing.T) {
 	a.conn.Close()
 	b.conn.Close()
 	s.stop()
-	s = startServer906(t, dir, "OPENSRO_RULES_FILE="+rules)
+	s = startServer906(t, dir, "TRUESRO_RULES_FILE="+rules)
 	if got := ruleIDs(s.must("GET", "/v1/settings", "")); strings.Join(got, ",") != "kept" {
 		t.Fatalf("after the restart %v", got)
 	}

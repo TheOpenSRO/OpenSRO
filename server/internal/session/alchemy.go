@@ -27,7 +27,7 @@ package session
 // the roll). A cancel before the run answers `u8 1, u8 1`; with nothing
 // pending, nothing.
 //
-// OURS: the opcodes. OpenSRO's requests carry no retail opcode, so one
+// OURS: the opcodes. TrueSRO's requests carry no retail opcode, so one
 // request (0x0113) carries 0x7150's body for every operation, and the two
 // replies keep retail's split: 0x0114 carries 0xB150's body, 0x0115
 // 0xB151's. 0x0113..0x0115 were free on 2026-10-11 (the highest ops in
@@ -36,13 +36,13 @@ package session
 //
 // OURS, each disclosed where it is made: the 4 s wait (no per-character
 // 1-second job here; the top of the READ window); params 172 and 173, the
-// stone and reinforce bonuses, are 0 (OpenSRO has no source of either); the
+// stone and reinforce bonuses, are 0 (TrueSRO has no source of either); the
 // magic cube is refused as not this operation's
 // stuff; a slot whose item changed while the operation waited cancels it; a
 // second start while one waits is dropped unanswered (the client never sends
 // one); an operation whose character left the world in the wait is dropped
 // with nothing spent; FUN_00502910's expiry test (0x5410 for an expired
-// item) is not made -- OpenSRO has no rentals. FUN_00507fe0's 0x540f test (a
+// item) is not made -- TrueSRO has no rentals. FUN_00507fe0's 0x540f test (a
 // devil's spirit needs ref Param2 == 1) is made since round 789, and op 7
 // answers retail's dead end (avatar.go).
 
@@ -54,17 +54,17 @@ import (
 	"sync"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/alchemy"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/durability"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/events"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/magicopt"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/alchemy"
+	"github.com/TrueSRO/TrueSRO/server/internal/durability"
+	"github.com/TrueSRO/TrueSRO/server/internal/events"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/magicopt"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/settings"
+	"github.com/TrueSRO/TrueSRO/server/internal/txn"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 const (

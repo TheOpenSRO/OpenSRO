@@ -13,7 +13,7 @@ class_name CharSelectRename
 ## the renamed one selected (`name_changed`). A refusal shows its words and asks
 ## again.
 ##
-## OPENSRO_QA_RENAME=<name> (QA only, OURS): when the box opens, types the
+## TRUESRO_QA_RENAME=<name> (QA only, OURS): when the box opens, types the
 ## name into its edit as key presses and presses Enter, as a player would,
 ## then starts the renamed character once the list is back.
 
@@ -25,7 +25,7 @@ var _builder: UiBuilder = null
 var _media = null
 var _say: Callable
 var _char := ""
-var _qa_name := OS.get_environment("OPENSRO_QA_RENAME")
+var _qa_name := OS.get_environment("TRUESRO_QA_RENAME")
 var _qa_typed := false
 
 ## `say(text)` shows a line on the screen (its message line).

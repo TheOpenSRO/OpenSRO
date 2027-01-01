@@ -52,9 +52,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/metrics"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/metrics"
 )
 
 // PickRange is how close a player must stand to pick an item up, in world
@@ -329,7 +329,7 @@ const ownerOnlyExemptName = "ITEM_QNO_RM_ARCHEMY"
 // of the combined itemdata have codenames made of those alone, so they agree
 // on every retail codename.
 //
-// An empty codename answers false. That is OpenSRO's own rule, not the
+// An empty codename answers false. That is TrueSRO's own rule, not the
 // engine's (whose items always have one): an export older than the CodeName
 // column cannot tell the ITEM_QNO_RM_ARCHEMY items from the rest, and such a
 // deployment keeps the party allowance for every item, as it had before
@@ -422,7 +422,7 @@ func (h *Hub) InCells(cells ...combat.Cell) []Item {
 	return out
 }
 
-// Count is how many stacks lie on the ground now (opensro_world_entities).
+// Count is how many stacks lie on the ground now (truesro_world_entities).
 func (h *Hub) Count() int {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -495,7 +495,7 @@ func (h *Hub) Where(keep func(*Item) bool) []Item {
 // Two engine tests in that sequence have nothing to act on here. Between
 // CanPick and the range, an item whose slot 46 (IGObj::IsQuest_n_EventItem)
 // answers yes has the picker's quest state asked, refusing 0x1874
-// UIIT_MSG_STRGERR_CANNOT_BE_PICKED_AT_QUEST_ACHIEVE_CONDITION; OpenSRO
+// UIIT_MSG_STRGERR_CANNOT_BE_PICKED_AT_QUEST_ACHIEVE_CONDITION; TrueSRO
 // has no quest-achieve condition to ask. Between the range and the busy
 // flag, a life state other than 2 answers 3; every item in the hub is on the
 // ground, which this project INFERS is life state 2 -- slot 62 in the item

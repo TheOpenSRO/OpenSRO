@@ -180,7 +180,7 @@ A buff with no `reqi` list is not looked at by the equipment re-check (`s:0x59f0
 record whose skill has an empty list), so Holy Word, cast with the rod, outlives the swap back to
 another weapon (READ).
 
-## 5. What OpenSRO does
+## 5. What TrueSRO does
 
 - `statuseffect.Target` carries the records (`Resist`), the elemental params and the disease;
   `Resolve` applies sections 1 and 2; the session's `statusRoller` rolls through
@@ -215,4 +215,4 @@ OURS / OPEN:
   caster path remains open until these objects can cast skills. Ordinary
   casters keep their level-based fallback.
 - Whether the engine lowers a pool that stands above a max a panic has just cut is not read;
-  OpenSRO lowers the HP to the new max.
+  TrueSRO lowers the HP to the new max.

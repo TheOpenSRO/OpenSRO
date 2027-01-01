@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/testdb"
+	"github.com/TrueSRO/TrueSRO/server/internal/testdb"
 	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
@@ -53,9 +53,9 @@ func TestStores(t *testing.T) {
 	}
 	t.Run("mem", func(t *testing.T) { check(t, NewMemStore()) })
 	t.Run("sql", func(t *testing.T) {
-		dsn := os.Getenv("OPENSRO_TEST_POSTGRES_DSN")
+		dsn := os.Getenv("TRUESRO_TEST_POSTGRES_DSN")
 		if dsn == "" {
-			dsn = "postgres://postgres:postgres@localhost:5432/opensro_test?sslmode=disable"
+			dsn = "postgres://postgres:postgres@localhost:5432/truesro_test?sslmode=disable"
 		}
 		release := testdb.Lock(dsn)
 		defer release()

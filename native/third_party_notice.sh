@@ -25,9 +25,9 @@ cargo="${CARGO:-cargo}"
 command -v "$cargo" >/dev/null || cargo="$HOME/.cargo/bin/cargo"
 
 case "$target" in
-  *windows*) lib="opensro_native.dll"; obot_lib="obot_godot.dll" ;;
-  *apple*) lib="libopensro_native.dylib"; obot_lib="libobot_godot.dylib"; where="inside OpenSRO.app (Contents/Frameworks)" ;;
-  *) lib="libopensro_native.so"; obot_lib="libobot_godot.so" ;;
+  *windows*) lib="truesro_native.dll"; obot_lib="obot_godot.dll" ;;
+  *apple*) lib="libtruesro_native.dylib"; obot_lib="libobot_godot.dylib"; where="inside TrueSRO.app (Contents/Frameworks)" ;;
+  *) lib="libtruesro_native.so"; obot_lib="libobot_godot.so" ;;
 esac
 [ -n "${where:-}" ] || where="next to the game's executable"
 obot="${OBOT_NOTICE:-}"
@@ -44,8 +44,8 @@ rows=$("$cargo" tree --locked --manifest-path "$here/Cargo.toml" -e normal,build
 cat <<EOF
 THIRD-PARTY NOTICES
 
-$lib, $where, is OpenSRO's native asset reader (the source is
-the OpenSRO repository's native/ folder, MIT licence). It is built from the Rust crates
+$lib, $where, is TrueSRO's native asset reader (the source is
+the TrueSRO repository's native/ folder, MIT licence). It is built from the Rust crates
 below. Each line gives the crate, its licence, and where its exact source can be
 downloaded; https://crates.io/crates/<name>/<version> shows the same.
 
@@ -67,8 +67,8 @@ while IFS='|' read -r pkg licence repo; do
   version="${rest%% *}"
   note=""
   case "$pkg" in *"(proc-macro)"*) note=" (build time only)" ;; esac
-  if [ "$name" = opensro_native ]; then
-    echo "  opensro_native $version  $licence  (this project, native/)"
+  if [ "$name" = truesro_native ]; then
+    echo "  truesro_native $version  $licence  (this project, native/)"
     continue
   fi
   echo "  $name $version  $licence$note"
@@ -145,10 +145,10 @@ EOF
     note=""
     case "$pkg" in *"(proc-macro)"*) note=" (build time only)" ;; esac
     case "$pkg" in
-      "opensro_native "*"("*)
+      "truesro_native "*"("*)
         # oBot reads the game files with this project's own readers, at a revision it names.
         rev="$(sed -n 's/.*[?&]rev=\([0-9a-f]*\).*/\1/p' <<< "$pkg")"
-        echo "  opensro_native $version  $licence  (this project, native/${rev:+, at revision $rev})"
+        echo "  truesro_native $version  $licence  (this project, native/${rev:+, at revision $rev})"
         continue ;;
       *"($obot_src/"*)
         crate_dir="${pkg##*"($obot_src/"}"
@@ -189,7 +189,7 @@ done
 
 if [ -n "$godot_licenses" ]; then
   printf '\n\n================================================================================\n'
-  printf 'OpenSRO.exe / OpenSRO.x86_64 is the Godot Engine export template:\n\n'
+  printf 'TrueSRO.exe / TrueSRO.x86_64 is the Godot Engine export template:\n\n'
   cat "$godot_licenses"
 fi
 

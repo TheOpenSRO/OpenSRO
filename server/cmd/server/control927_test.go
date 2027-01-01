@@ -12,7 +12,7 @@ import (
 )
 
 func TestControl927RealServer(t *testing.T) {
-	s := startServer906(t, t.TempDir(), "OPENSRO_FULL_MAP=1", "OPENSRO_PERSIST_POSITION=1")
+	s := startServer906(t, t.TempDir(), "TRUESRO_FULL_MAP=1", "TRUESRO_PERSIST_POSITION=1")
 	a := dial906(t, s.gw, "Aria927")
 	a.enter("aria927", true)
 	b := dial906(t, s.gw, "Bram927")

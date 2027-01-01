@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gameworld"
+	"github.com/TrueSRO/TrueSRO/server/internal/gameworld"
 )
 
 // ID is a temple that keeps a reputation. Selkis' keeps none (no job of its

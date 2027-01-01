@@ -59,7 +59,7 @@ type Filter struct {
 // Default is the filter without a word list. READ: retail's loader, on a
 // missing file, leaves the bitmap zeroed and never inverts it (the inversion
 // is inside `if (hFile != INVALID_HANDLE_VALUE)`, 0x6dfa00), so it refuses no
-// character at all. OURS (the coordinator's default, round 788): OpenSRO
+// character at all. OURS (the coordinator's default, round 788): TrueSRO
 // refuses every byte outside [0-9A-Za-z_] instead -- group 4's
 // #ALLOW_ID_TABLE rows, which is also exactly what group 5's rows leave under
 // the DBCS reading (its 0xC0..0xFF codes are below 0x100, and a byte >= 0x80
@@ -133,7 +133,7 @@ func (f *Filter) StallTitleOK(title string) bool {
 
 // SQLHit is 0x527390's verdict (READ; returns 1 on a hit): the name
 // lower-cased by 0x6df010, then a `'` or `"` byte below 0x80 (the scan steps
-// with CharNextA, which on OpenSRO's Windows-1252 model -- OURS, see Load --
+// with CharNextA, which on TrueSRO's Windows-1252 model -- OURS, see Load --
 // is one byte), then each of SQLWords found by std::string::find (0x418540:
 // memchr + memcmp, case-sensitive).
 func SQLHit(name string) bool {

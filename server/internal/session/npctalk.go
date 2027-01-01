@@ -7,15 +7,15 @@ import (
 	"sort"
 	"sync"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/npcspawn"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/npctalk"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/siege"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/testnpc"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/trade"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/trigger"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/npcspawn"
+	"github.com/TrueSRO/TrueSRO/server/internal/npctalk"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/siege"
+	"github.com/TrueSRO/TrueSRO/server/internal/testnpc"
+	"github.com/TrueSRO/TrueSRO/server/internal/trade"
+	"github.com/TrueSRO/TrueSRO/server/internal/trigger"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // The retail NPC interaction (round 727): select 0x7045 -> 0xB045 with the
@@ -27,11 +27,11 @@ import (
 // flag +0x728 and the per-select set +0x1c78 (PublishAvailableInteractions
 // 0x4a95a0), the open sets INTERACTMODE at chardata+6 (GObjPC_HandleShopMsg_046's
 // jump table), and the end clears it (GObjPC::EndInteraction 0x5107c0).
-// OpenSRO keeps the same per session here.
+// TrueSRO keeps the same per session here.
 //
 // OURS:
 //   - The store's and warehouse's own messages are not yet keyed to this state
-//     (their buy, sell and move requests are OpenSRO's placeholders, lane 728's
+//     (their buy, sell and move requests are TrueSRO's placeholders, lane 728's
 //     side); an open interaction is what the client's windows follow, and
 //     tradebusy.go's per-operation trade test stays.
 //   - The trade side of the engine's mutual exclusion is the trade hub's Busy:
@@ -43,15 +43,15 @@ import (
 //
 // Not modelled, labelled (round 727's review, finding 7):
 //   - The select lets INTERACTMODE 1 through when +0x1cc0 (param_1[0x730]) is
-//     set (0x50faf0's first test); OpenSRO has no mode 1 and refuses a trading
+//     set (0x50faf0's first test); TrueSRO has no mode 1 and refuses a trading
 //     character.
 //   - The open refuses 0x1C0B also when the player's slot 0x5a0 answers
 //     non-zero (0x5102bc..0x5102e2); what that slot tests is not read.
 //   - The open's range check passes the type filter 0x146 (0x510336), whose
-//     mismatch is code 3; OpenSRO resolves only NPCs, so it cannot mismatch.
+//     mismatch is code 3; TrueSRO resolves only NPCs, so it cannot mismatch.
 //   - Id 1 at NPC_SD_MERCHANT_CHANGER (0xaf6c04) and
 //     NPC_SD_THIEF_AGENT_CHANGER (0xaeedd8) is refused 0x1C26 by the player's
-//     job state (0x510431..0x510480); OpenSRO keeps no job record, so the
+//     job state (0x510431..0x510480); TrueSRO keeps no job record, so the
 //     store opens there.
 
 // npcInteractRange is IsWithinInteractionRange's radius for an NPC (READ,
@@ -144,12 +144,12 @@ func storageInteractionRefusal(hub *world.Hub, sess *gateway.Session, npc uint32
 }
 
 // interactionInReach is storageInteractionRefusal as a bool, for the
-// OpenSRO-only shop and storage messages whose packets carry no NPC id.
+// TrueSRO-only shop and storage messages whose packets carry no NPC id.
 func interactionInReach(hub *world.Hub, sess *gateway.Session, service byte) bool {
 	return storageInteractionRefusal(hub, sess, 0, service) == 0
 }
 
-// NPCTalkHandler answers 0x7045, 0x7046 and 0x704B, and OpenSRO's own
+// NPCTalkHandler answers 0x7045, 0x7046 and 0x704B, and TrueSRO's own
 // OpNpcAction (round 872, fgwreset.go).
 func NPCTalkHandler(hub *world.Hub, trades *trade.Hub) gateway.Handler {
 	return func(ctx context.Context, sess *gateway.Session, p *proto.Packet) error {
@@ -279,7 +279,7 @@ func handleNPCSelect(sess *gateway.Session, data []byte, hub *world.Hub, trades 
 	st.selected = true
 	st.ids = ids
 	npcInteractions.mu.Unlock()
-	// An NPC of OpenSRO's own (round 783): its store lines and tabs first,
+	// An NPC of TrueSRO's own (round 783): its store lines and tabs first,
 	// so the talk window the reply opens has them (OpNpcShopDef, OURS).
 	sendNPCShopDef(sess, entity, pl.npc.Code)
 	taxed, rate := fortressRate(context.Background(), siege.IDByCode(pl.npc.Fortress), e.CharacterID)
@@ -378,7 +378,7 @@ func handleNPCOpen(sess *gateway.Session, data []byte, hub *world.Hub, trades *t
 		// CGObjPC::ShowFirstTalkMenu (0x4f05d0), sends ShowMenu's 0x30D4
 		// (0x4ec930) with the player's enabled talk items, which the client
 		// answers with 0x70D4 (GObjPC_HandleTalkMenuSelectMsg_0d4 0x516670:
-		// a u8 choice, then EndInteraction). OpenSRO registers no talk item
+		// a u8 choice, then EndInteraction). TrueSRO registers no talk item
 		// (no quest progress), so it takes the first branch: nothing more.
 		// 0x30D4's payload is not read (OPEN).
 		st.mode = 5

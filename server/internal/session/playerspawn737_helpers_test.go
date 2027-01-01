@@ -2,15 +2,15 @@ package session
 
 import (
 	"bufio"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/guild"
+	"github.com/TrueSRO/TrueSRO/server/internal/guild"
 	"net"
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/npcspawn"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/pcspawn"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/npcspawn"
+	"github.com/TrueSRO/TrueSRO/server/internal/pcspawn"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
 )
 
 // Test helpers for round 737's player spawns (playerview.go): the players in

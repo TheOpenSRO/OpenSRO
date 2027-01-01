@@ -1,9 +1,9 @@
 # The device id (round 905, OURS)
 
-A current OpenSRO client sends the server an opaque, stable id for the PC it runs on, just before
+A current TrueSRO client sends the server an opaque, stable id for the PC it runs on, just before
 it logs in. The server uses it, natively, for two operator settings -- a limit on how many accounts
 may be logged in from one PC, and a list of banned PCs -- and a filter in front of the server
-(OpenFilter) can read it for the same purposes. Everything here is OpenSRO's own design: the
+(OpenFilter) can read it for the same purposes. Everything here is TrueSRO's own design: the
 original game sends nothing of the kind (its login, 0x6102, is `u8 content id, ID, password, u16
 shard id` and no more, READ 0x4c9290; `opcodes/login.md`).
 
@@ -16,7 +16,7 @@ ban; it does not prevent either. It is a first step, and is described to operato
 
 | | |
 |---|---|
-| Opcode | `0x000B` (`session.OpDeviceHello`, `DeviceId.OP_HELLO`), client -> server, OpenSRO's own framing |
+| Opcode | `0x000B` (`session.OpDeviceHello`, `DeviceId.OP_HELLO`), client -> server, TrueSRO's own framing |
 | Payload | `u8 version` (1), then the id: 32 bytes. Exactly 33 bytes. |
 | Reply | none |
 | When | on the connection that logs in, immediately before each login request (`0x6102`, or the older `0x0001`) -- in practice in the same TCP write burst. Not on the short connections the client opens for the server list's status, the theme or the pack list. |
@@ -86,11 +86,11 @@ Three settings, all off by default, so a server that sets none of them behaves a
 
 | Flag | Env | Default | What |
 |---|---|---|---|
-| `-max-accounts-per-device` | `OPENSRO_MAX_ACCOUNTS_PER_DEVICE` | 0 (off) | accounts logged in with one id at once. The next login from it is refused `[2,8]` and the connection closed |
-| `-require-device-id` | `OPENSRO_REQUIRE_DEVICE_ID` | off | refuse a login without an id `[2,6]` and close the connection: older clients, and the original client on the retail listener |
+| `-max-accounts-per-device` | `TRUESRO_MAX_ACCOUNTS_PER_DEVICE` | 0 (off) | accounts logged in with one id at once. The next login from it is refused `[2,8]` and the connection closed |
+| `-require-device-id` | `TRUESRO_REQUIRE_DEVICE_ID` | off | refuse a login without an id `[2,6]` and close the connection: older clients, and the original client on the retail listener |
 | the ban list | -- | empty | `device_bans`, set from the GM console (below). A banned id's login is refused `[2,2,1, reason, end]` and the connection closed |
 
-Where they sit in a login (`session.LoginService`, `opcodes/login.md`, "What OpenSRO does"):
+Where they sit in a login (`session.LoginService`, `opcodes/login.md`, "What TrueSRO does"):
 
 1. A connection already logged in: `[2,3]`, as before.
 2. **The device rules, before the password is checked**: no id under `-require-device-id`, then a
@@ -115,11 +115,11 @@ say it is the PC (the GM console's default reason is "This PC is blocked by a ga
 
 Every login line carries the tag, after the result (round 907 adds `bot=<kind>` after it): `msg=login account=<name> ip=<address> result=<r> device=<tag>`,
 with the results `device_banned`, `device_limit` and `device_required` for the three refusals
-(also the labels of `opensro_logins_total`). Only the tag is logged, never the whole id.
+(also the labels of `truesro_logins_total`). Only the tag is logged, never the whole id.
 
 The per-device count is of the logged-in table (`session.OnlineAccounts`), as the per-IP count is:
 an account counts from its login until its connection ends, wherever its character is. A limit on
-connections per device is not offered: on OpenSRO one connection carries one login, and the hello
+connections per device is not offered: on TrueSRO one connection carries one login, and the hello
 is sent only on that connection, so it would count the same thing; a filter that wants to count
 raw connections counts them itself.
 

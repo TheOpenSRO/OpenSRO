@@ -8,11 +8,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/cos"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/cos"
+	"github.com/TrueSRO/TrueSRO/server/internal/equipment"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
 )
 
 // The pet composite (round 838): a 3/3/13/15 item, whose Param2 carries
@@ -51,7 +51,7 @@ import (
 //     to the pet's share E (the reward after its multiplier, before the rate
 //     term): +100 %, the pet's EXP doubled.
 //
-// OURS: OpenSRO's use request carries the target as UseOptionCOSTarget with
+// OURS: TrueSRO's use request carries the target as UseOptionCOSTarget with
 // the summon item's bag index (as the clock and the revival, cosuse.go). The
 // buff is kept per COS record in memory: it survives the pet being put away
 // and called again (retail persists the job per pet, CTimedJob::

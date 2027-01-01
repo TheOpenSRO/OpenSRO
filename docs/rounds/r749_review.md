@@ -108,18 +108,18 @@ taken now or filed.
   - For the crossing correction: after `_apply_own_correction`, send a stop at P, which is on
     the in-flight leg at along 0 and so admitted.
 
-### F4. DEPARTURE: READ gates OpenSRO has the state for, still not applied
+### F4. DEPARTURE: READ gates TrueSRO has the state for, still not applied
 
 - **Where**: `destmove.go:222-264`.
 - **Evidence (READ)**, from `GObjPC::FUN_004b0ea0` (re-read this review) and `movement.md`'s list:
   - **stun, freeze, sleep or root** (abnormal bits `0xc1 | 0x4000`, `test al,0xc1` at `0x4b0fa6`).
-    OpenSRO holds players' states (`status.go` `pcs`; `statuseffect.Holder.CanMove`, whose own
+    TrueSRO holds players' states (`status.go` `pcs`; `statuseffect.Holder.CanMove`, whose own
     comment cites this handler), but the handler only consults a monster's. A stunned or frozen
     player walks.
-  - **an accepted trade** (interaction state 2). OpenSRO has it (`trade.go`).
+  - **an accepted trade** (interaction state 2). TrueSRO has it (`trade.go`).
 
-  Retail also stops a mover when a state lands (vslot `0x570`, sending 0xB023), and OpenSRO's
-  server leg runs on through a stun. The notes say the handler applies "the READ gates OpenSRO has
+  Retail also stops a mover when a state lands (vslot `0x570`, sending 0xB023), and TrueSRO's
+  server leg runs on through a stun. The notes say the handler applies "the READ gates TrueSRO has
   the state for". These two exist, so that sentence is wrong.
 - **Fix**: refuse on `!pcs[id].CanMove()` and in an accepted trade. Halt a running leg when a
   stopping state lands on a player (`haltForSit` already does the window's half).
@@ -258,7 +258,7 @@ The decompiles were re-read on the box this review.
   - applies only while slot `0x4c0` (moving) answers.
 
   `StartMove` matches. One difference: retail compares raw region-local ints *ignoring the region
-  word*, where OpenSRO compares world points. That only differs across a region line, so it is
+  word*, where TrueSRO compares world points. That only differs across a region line, so it is
   immaterial.
 - **0xB021**: per the handler, the layout is uid, the movement, flag, then source region,
   x * 10 u16, y f32, z * 10 u16. The handler sends it through `FUN_00484d90` (the 3 x 3, the mover
@@ -371,7 +371,7 @@ in `server/internal/session/destmove749v_test.go` (separate commit), all run **w
   16365-16382): it snaps to the correction's (x, z), takes the terrain's height there
   (`_terrain_hit_height`, the terrain-only ray), and **sends a stop from it**.
 
-The `TestR749vFP*` tests log the false positive and fail only under `OPENSRO_R749V_FP=1`, so the
+The `TestR749vFP*` tests log the false positive and fail only under `TRUESRO_R749V_FP=1`, so the
 suite stays green until the fixes land. Once they do, drop the gate.
 
 ### Verdict
@@ -561,7 +561,7 @@ the spot the player was stuck in** (`TestR749vFP6UnstuckAfterGrace`).
 
 - **The client does not gate its own clicks** on states it knows: a stun from OpObjectStatus, or
   an established trade.
-  - The server refuses such a click silently, as retail does, but OpenSRO's client walks it for
+  - The server refuses such a click silently, as retail does, but TrueSRO's client walks it for
     1.5 s and reports. A click more than 59 away snaps back.
   - Aside on the exploit side: `handleMove` (claims) checks neither `characterCanMove` nor the
     trade, so a stunned or trading client can still move up to 9 plus its allowance by stop
@@ -594,7 +594,7 @@ the spot the player was stuck in** (`TestR749vFP6UnstuckAfterGrace`).
 ### Gates (this verification, on `1d06b4ab` + the test commit)
 
 - `go vet ./internal/session/`: clean.
-- `go test -count=1 -run TestR749v ./internal/session/`: **ok**. With `OPENSRO_R749V_FP=1`, the
+- `go test -count=1 -run TestR749v ./internal/session/`: **ok**. With `TRUESRO_R749V_FP=1`, the
   six FP tests fail as recorded above (MEASURED).
 - **Terrain measurements:** scratch Go tools over `/opt/sro-files/client/Map.pk2` on the box
   (built from this tree's `mapm` and `pk2` readers, not committed):

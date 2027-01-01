@@ -25,7 +25,7 @@ package session
 // MEASURED (round 869, the master inside at the pillar, the member in
 // Jangan):
 //   - the list came 113 ms after 0x7519 -- no 15 s wait: the job's 15 s is
-//     its limit (gameworld.RecallJobTimeout); OpenSRO answers at once;
+//     its limit (gameworld.RecallJobTimeout); TrueSRO answers at once;
 //   - its per-member u8 is the member's LEVEL (65), the state 2 (possible),
 //     the minutes 0;
 //   - the summon sent nothing back to the master; the member got {u32 0x1F5,
@@ -41,7 +41,7 @@ package session
 // as the member's own re-entry limit in minutes (MEASURED 0 for a member with
 // none); the request's life as the client's 20 s (gameworld.SummonWait); the
 // member's checks at the summon in the category-0x23 codes' order; the
-// first u32 of the push as the master's uid (OpenSRO's uid is the character
+// first u32 of the push as the master's uid (TrueSRO's uid is the character
 // id's low 32 bits, round 710, so it equals the second). OPEN: what a No
 // sends the master (none here), and its text.
 
@@ -52,12 +52,12 @@ import (
 	"sync"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gameworld"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/party"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/gameworld"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/party"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/settings"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // summonReq is one open summon: the master's request to a member.

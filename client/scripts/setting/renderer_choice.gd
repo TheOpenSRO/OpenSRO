@@ -22,7 +22,7 @@ class_name RendererChoice
 ##   unless the start already fell back (below).
 ## - a start that is RUNNING Compatibility while nothing is recorded and the
 ##   project's default is Forward+ (OURS): it got there through the native
-##   Vulkan fallback, the Compatibility launcher (`opensro-compatibility.bat`
+##   Vulkan fallback, the Compatibility launcher (`truesro-compatibility.bat`
 ##   / `.sh`, `--rendering-driver opengl3`) or a hand-typed flag, and the
 ##   choice is written so that plain starts, and the auto-updater's relaunch
 ##   (which passes no arguments), start on Compatibility directly. The
@@ -41,13 +41,13 @@ class_name RendererChoice
 ## vk_fallback.rs, round 693's review): at its Core initialisation, before
 ## Main reads the renderer, it asks the system's Vulkan loader for an
 ## instance and a physical device, and if there is none it starts the game
-## again with `--rendering-driver opengl3` (OPENSRO_VK_PROBE carries what it
+## again with `--rendering-driver opengl3` (TRUESRO_VK_PROBE carries what it
 ## found, and Boot logs it). Without the library (a player who deleted the
 ## DLL) there is no automatic fall back: the launcher is the way in.
 ##
 ## A source run (the editor binary, the render box) reads `override.cfg` from
 ## the project folder instead, so nothing here writes outside an exported
-## build; OPENSRO_OVERRIDE_CFG names a file to use instead (tests, QA).
+## build; TRUESRO_OVERRIDE_CFG names a file to use instead (tests, QA).
 ##
 ## **Round 889: the graphics API (the RenderingDevice driver), OURS.** Forward+
 ## draws through a RenderingDevice, and Godot 4.8 has one per graphics API:
@@ -85,9 +85,9 @@ class_name RendererChoice
 ## and puts the driver in the running ProjectSettings before Main reads it, so
 ## the first start already draws on Vulkan (native/src/gpu_choice.rs has the
 ## chip list and the source lines). It leaves what it found in the
-## environment: OPENSRO_GPU_DRIVER (this machine's default driver, read by
-## default_driver), OPENSRO_GPU_ADAPTER, OPENSRO_GPU_PROFILE and
-## OPENSRO_GPU_DECISION (for Boot's line, the debug panel and the Option
+## environment: TRUESRO_GPU_DRIVER (this machine's default driver, read by
+## default_driver), TRUESRO_GPU_ADAPTER, TRUESRO_GPU_PROFILE and
+## TRUESRO_GPU_DECISION (for Boot's line, the debug panel and the Option
 ## window). Linux sets none: nothing changes there.
 ##
 ## **The stored state (round 891).** The key in override.cfg is the player's
@@ -116,7 +116,7 @@ const THREAD_SAFE := 1
 ## The project.godot default (client/project.godot, round 693).
 const PROJECT_DEFAULT := FORWARD_PLUS
 
-const HEADER := "; Written by OpenSRO (round 693): the renderer this install starts with.\n; Delete this file to start with the defaults (Forward+; on Windows, DirectX 12, or Vulkan on Intel HD/UHD Graphics 5xx-6xx).\n"
+const HEADER := "; Written by TrueSRO (round 693): the renderer this install starts with.\n; Delete this file to start with the defaults (Forward+; on Windows, DirectX 12, or Vulkan on Intel HD/UHD Graphics 5xx-6xx).\n"
 
 # --- Round 889: the graphics API (the RenderingDevice driver) ---------------------
 
@@ -147,10 +147,10 @@ static func offered_drivers(os_name: String = OS.get_name()) -> Array:
 	return (DRIVERS.get(os_name, []) as Array).duplicate()
 
 ## Round 891: what the native library leaves in the environment (gpu_choice.rs).
-const GPU_ENV_DRIVER := "OPENSRO_GPU_DRIVER"
-const GPU_ENV_ADAPTER := "OPENSRO_GPU_ADAPTER"
-const GPU_ENV_PROFILE := "OPENSRO_GPU_PROFILE"
-const GPU_ENV_DECISION := "OPENSRO_GPU_DECISION"
+const GPU_ENV_DRIVER := "TRUESRO_GPU_DRIVER"
+const GPU_ENV_ADAPTER := "TRUESRO_GPU_ADAPTER"
+const GPU_ENV_PROFILE := "TRUESRO_GPU_PROFILE"
+const GPU_ENV_DECISION := "TRUESRO_GPU_DECISION"
 
 ## The driver project.godot starts `os_name` with; "" where nothing is offered.
 static func project_default_driver(os_name: String = OS.get_name()) -> String:
@@ -159,7 +159,7 @@ static func project_default_driver(os_name: String = OS.get_name()) -> String:
 
 ## The driver `os_name` starts with when nothing is recorded -- this machine's
 ## default: the graphics chip's (`chip_driver`, the native library's
-## OPENSRO_GPU_DRIVER) when it is one offered here (round 891), else the
+## TRUESRO_GPU_DRIVER) when it is one offered here (round 891), else the
 ## project's; "" where nothing is offered.
 static func default_driver(os_name: String = OS.get_name(), chip_driver: String = OS.get_environment(GPU_ENV_DRIVER)) -> String:
 	var o := offered_drivers(os_name)
@@ -237,7 +237,7 @@ static func running_driver() -> String:
 ## Why `running_drv` is the one drawing, for Boot's line and the debug panel.
 ## `wanted` is the driver this start asked for ("" on an OS with no choice),
 ## `recorded_driver` / `recorded_method` what override.cfg holds, `probe` the
-## native library's OPENSRO_VK_PROBE, `chip_reason` chip_default_reason(wanted)
+## native library's TRUESRO_VK_PROBE, `chip_reason` chip_default_reason(wanted)
 ## (round 891: "" unless the graphics chip made `wanted` the default). Pure.
 static func driver_reason(running_drv: String, wanted: String, recorded_driver: String, recorded_method: String, probe: String, chip_reason: String = "") -> String:
 	if running_drv.begins_with("opengl3"):
@@ -273,7 +273,7 @@ static func driver_summary() -> String:
 	var wanted := rec_driver if rec_driver != "" else default_driver()
 	var drv := running_driver()
 	var line := "renderer %s | driver %s (%s)" % [running(), drv,
-		driver_reason(drv, wanted, rec_driver, rec_method, OS.get_environment("OPENSRO_VK_PROBE"), chip_default_reason(wanted))]
+		driver_reason(drv, wanted, rec_driver, rec_method, OS.get_environment("TRUESRO_VK_PROBE"), chip_default_reason(wanted))]
 	# Round 891: the graphics chip the native library looked at, when it did.
 	var adapter := OS.get_environment(GPU_ENV_ADAPTER)
 	if adapter != "":
@@ -282,7 +282,7 @@ static func driver_summary() -> String:
 	return line
 
 static func override_path() -> String:
-	var env := OS.get_environment("OPENSRO_OVERRIDE_CFG")
+	var env := OS.get_environment("TRUESRO_OVERRIDE_CFG")
 	if env != "":
 		return env
 	return OS.get_executable_path().get_base_dir().path_join("override.cfg")
@@ -290,7 +290,7 @@ static func override_path() -> String:
 ## Whether this build reads override_path() at all: an exported game does;
 ## a run from source does not (it reads the project folder's).
 static func applies_here() -> bool:
-	return OS.get_environment("OPENSRO_OVERRIDE_CFG") != "" or OS.has_feature("template")
+	return OS.get_environment("TRUESRO_OVERRIDE_CFG") != "" or OS.has_feature("template")
 
 ## The renderer actually running. Godot 4.2.2 binds no call that names it;
 ## a RenderingDevice exists under Forward+ and Mobile, never under
@@ -386,7 +386,7 @@ static func apply_at_boot(config_word: String, driver_word: String = "") -> Stri
 	# What the native library's Vulkan probe found (vk_fallback.rs): "ok ...",
 	# "fallback to OpenGL: <why>" (Linux) or "no Vulkan: <why>" (Windows,
 	# Vulkan chosen); unset when it did not run.
-	var probe := OS.get_environment("OPENSRO_VK_PROBE")
+	var probe := OS.get_environment("TRUESRO_VK_PROBE")
 	var drv := running_driver()
 	var line := "RENDERER: running=%s driver=%s (%s) wanted_driver=%s adapter=\"%s\" api=\"%s\" project_default=%s" % [
 		running(), drv, driver_reason(drv, wanted_driver, current_driver, current, probe, chip_default_reason(wanted_driver)),
@@ -447,7 +447,7 @@ static func apply_at_boot(config_word: String, driver_word: String = "") -> Stri
 
 ## Round 760's review, F1: the marker a restart onto the default render thread
 ## leaves in the environment (the restarted process inherits it).
-const GL_RESTART_ENV := "OPENSRO_GL_SAFE_RESTART"
+const GL_RESTART_ENV := "TRUESRO_GL_SAFE_RESTART"
 ## Set when apply_at_boot has asked for that restart: Boot goes no further.
 static var restarting := false
 

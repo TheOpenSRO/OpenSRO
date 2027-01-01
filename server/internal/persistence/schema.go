@@ -1016,7 +1016,7 @@ func ColumnAt(table string, offset int) (string, bool) {
 	return "", false
 }
 
-// AcademySchema is OpenSRO's PostgreSQL schema for the academy (round 865,
+// AcademySchema is TrueSRO's PostgreSQL schema for the academy (round 865,
 // internal/academy's SQLStore): the four runtime tables with the columns
 // BoundColumns names for them (docs/protocol/academy.md section 3), the honor
 // bank (a character's points that outlive a membership) and the date of the

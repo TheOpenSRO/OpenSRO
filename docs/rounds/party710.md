@@ -48,7 +48,7 @@ rewrites the client side at the same time, against the same golden fixtures.
   - logout: reason 1 to the rest;
   - **kind 6 member updates**: level, HP/MP, position, guild, masteries, name and model, sent to
     every member but the one updated, each only when it changed.
-  - OpenSRO's `0x0080`-`0x0089` party messages are retired.
+  - TrueSRO's `0x0080`-`0x0089` party messages are retired.
 - **Party chat**: delivered to every member, the sender included, and nobody else (GS `0x5bef50`
   excludes no one).
 - **`cmd/partybot`**: characters on the real wire against a running server. `-mode scenario` is
@@ -56,14 +56,14 @@ rewrites the client side at the same time, against the same golden fixtures.
   client test.
 - **Callers converted** from the removed `Create`/`Join` to `Form`/`Add`: chat, friendlycast,
   round666, nest660, uniquenotice, monsterai and partyexp tests; `uniquenotice.go` (the party id
-  is now u32). Test behaviour is unchanged: every converted party is exp-shared, as OpenSRO's
+  is now u32). Test behaviour is unchanged: every converted party is exp-shared, as TrueSRO's
   parties were.
 
 ## Choices of ours (OURS), each labelled in the code
 
 | what | choice | why |
 |---|---|---|
-| **JID and world id** | `uint32(characterID)` for both | It is already the u32 object id OpenSRO sends for a player (`motion.go`'s `0x30BF`). A client maps a party JID to the spawned player whose 64-bit `CharacterID` has those low 32 bits, and learns its own from `OpSelfID` (0x00F9). Monster ids overlap character ids, so a party target is resolved among players only; an NPC uid (>= `0x7f000000`) answers 3; anything else that names no player answers 0. **Consequence:** a monster id sent as a target names the player with that character id, and if that player is in the same zone within 600 units, that player is invited; retail answers 3 there (the `0x26` TypeID filter, `gs:0x4a8eb2`). The client must send player ids only |
+| **JID and world id** | `uint32(characterID)` for both | It is already the u32 object id TrueSRO sends for a player (`motion.go`'s `0x30BF`). A client maps a party JID to the spawned player whose 64-bit `CharacterID` has those low 32 bits, and learns its own from `OpSelfID` (0x00F9). Monster ids overlap character ids, so a party target is resolved among players only; an NPC uid (>= `0x7f000000`) answers 3; anything else that names no player answers 0. **Consequence:** a monster id sent as a target names the player with that character id, and if that player is in the same zone within 600 units, that player is invited; retail answers 3 there (the `0x26` TypeID filter, `gs:0x4a8eb2`). The client must send player ids only |
 | world id in the record | 1 | `_RefGame_World` `INS_DEFAULT` (EXTERNAL); one field world |
 | masteries shown | the two highest-levelled above level 0, lower id first on a tie, 0 when empty | The engine's pick `GS 0x5a1890` is OPEN. A new character shows none, as screenshot 08 does |
 | member-update cadence | a 1 s sampler (`partyUpdateInterval`) | Retail raises an event at each change (`vslot_323`), and how often position fires is OPEN. Each field still goes out only when it changed. HP/MP is evaluated only when a raw HP/MP/max moved since the last sample, standing in for the HP event. Without that, a full record's HP 10 would turn into the update formula's 11 with nothing having happened |
@@ -75,7 +75,7 @@ rewrites the client side at the same time, against the same golden fixtures.
 | a race past the ladder | a second invitation slipping past `CheckTargetAvailable` is refused `0x2c1f` | what the single-threaded engine's ladder would have said |
 | guild and masteries in the sampler | re-read every 10 s (`partySlowRefresh`); a join reads them fresh | the engine announces them on their events (0x10, 0x20); two store reads per member per second saved |
 | a zone with no region frame | the record carries no position (mask without `0x20`) | rather than region 0 with world coordinates cut to u16; no zone hits it today |
-| refusals that cannot happen here | the slot-0x244 test (`0x2c19`), the character lock (`0x2c06`/`0x2c09`), arena opponents (`0x2c28`) | OpenSRO has none of those states. The exclusive interaction (INTERACTMODE) is `trade.Hub.Busy` |
+| refusals that cannot happen here | the slot-0x244 test (`0x2c19`), the character lock (`0x2c06`/`0x2c09`), arena opponents (`0x2c28`) | TrueSRO has none of those states. The exclusive interaction (INTERACTMODE) is `trade.Hub.Busy` |
 | state byte | derived, not stored | It agrees with the writers' table for every single invitation |
 
 ## Acceptance
@@ -107,7 +107,7 @@ rewrites the client side at the same time, against the same golden fixtures.
   - the answer after the inviter left, `0x2c0e`;
   - kind-6 updates (position only; nothing to the member itself; nothing when unchanged);
   - party chat to members including the sender, not to others.
-- `go test -count=1 -p 1 ./...` against local `opensro_test`: green (every package `ok`).
+- `go test -count=1 -p 1 ./...` against local `truesro_test`: green (every package `ok`).
 
 **Live, the real server binary** (in memory, `-chargen-csv`, `-leveldata-csv`, the bots in
 `-gm-accounts`), `partybot -mode scenario`: all ten steps passed. The trace, with the login lines
@@ -155,14 +155,14 @@ cut:
 --- all steps passed
 ```
 
-- **Job mismatch** could not be run live: OpenSRO has no job mode, so every character is a 4. The
+- **Job mismatch** could not be run live: TrueSRO has no job mode, so every character is a 4. The
   unit tests cover the whole table and both refusal paths (Form, Add).
 - **No perf gate**: this round is server-only.
 
 ## What C1 must know
 
 - **The client's party messages are dead from this round on.** `client/scripts/net/party.gd`'s
-  `0x0080`-`0x0089` get no answer, so World3D's debug party panel and `OPENSRO_QA_PARTY` do
+  `0x0080`-`0x0089` get no answer, so World3D's debug party panel and `TRUESRO_QA_PARTY` do
   nothing until C1 lands. Merge S1 and C1 together (the plan releases them as a pair).
 - **Party chat now echoes to the sender.** The client must drop a type-4 line carrying its own
   name, as retail's `c:Chat_OnChatUpdate 0x877810` case 4 does. Today `World3D._on_chat_update`

@@ -14,10 +14,10 @@ import (
 // processes' buses (round 869 lane W2, game_worlds.md 12.7: "bus messages per
 // second and their delay"): publishers on one, a subscriber on the other,
 // 200-byte messages (a delivery batch of a few packets). Run with
-// OPENSRO_TEST_BUS_BENCH=1; it logs the rate and the delay percentiles.
+// TRUESRO_TEST_BUS_BENCH=1; it logs the rate and the delay percentiles.
 func TestPostgresBusThroughput(t *testing.T) {
-	if os.Getenv("OPENSRO_TEST_BUS_BENCH") == "" {
-		t.Skip("OPENSRO_TEST_BUS_BENCH is not set")
+	if os.Getenv("TRUESRO_TEST_BUS_BENCH") == "" {
+		t.Skip("TRUESRO_TEST_BUS_BENCH is not set")
 	}
 	a, b := openPG(t)
 	const n, publishers = 20000, 8

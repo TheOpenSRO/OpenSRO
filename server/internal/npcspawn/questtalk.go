@@ -28,7 +28,7 @@ package npcspawn
 // The census is every `*(param_1[0xc4] + n) = "NPC_..."` store in the server
 // decompile (184 setup functions, 86 codenames), plus the direct pushes'
 // literals. A quest registers when it is set up. That every listed quest is
-// set up (in service) in the original's _REFQUEST is INFERRED: OpenSRO loads
+// set up (in service) in the original's _REFQUEST is INFERRED: TrueSRO loads
 // no quest table, so it lists them all.
 //
 // The id goes into the NPC's own set (+0x130) through AddAvailableInteraction,
@@ -42,7 +42,7 @@ package npcspawn
 // IsFirstTalkMenuEnable (0x4f0730: +0x2280 == 1.0 and +0x219c != 0) holds --
 // the player's list of talk items the quests registered with id 2
 // (FUN_00926ed0's slots 0x280 / 0x284, copied to the player's +0x2198 at
-// 0x4a9711). OpenSRO has no quest progress and no talk items, so this
+// 0x4a9711). TrueSRO has no quest progress and no talk items, so this
 // static set is a STAND-IN (OURS) for that per-player result: the line shows
 // at every listed NPC for every player.
 var questTalkNPCs = map[string]bool{

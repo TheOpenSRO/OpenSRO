@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/avatar"
+	"github.com/TrueSRO/TrueSRO/server/internal/avatar"
 )
 
 // Round 839: -mode itemoptlevel over made-up rows in both sources' layouts.

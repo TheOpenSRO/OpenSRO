@@ -5,7 +5,7 @@ class_name ClothNative
 ## cloth.rs through native/src/gd_cloth.rs) when the library has it, ClothSim
 ## (GDScript, the same rules) otherwise. Both answer setup, last_error, reset,
 ## skin, step, vertex_data, positions and bounds. The class is looked up by
-## name, so the client compiles without the library. OPENSRO_CLOTH_NATIVE=0
+## name, so the client compiles without the library. TRUESRO_CLOTH_NATIVE=0
 ## keeps GDScript (QA, an A/B).
 
 const CLASS := "SrCloth"
@@ -20,8 +20,8 @@ static func available() -> bool:
 	if not _checked:
 		_checked = true
 		var why := ""
-		if OS.get_environment("OPENSRO_CLOTH_NATIVE") == "0":
-			why = "forced off by OPENSRO_CLOTH_NATIVE=0"
+		if OS.get_environment("TRUESRO_CLOTH_NATIVE") == "0":
+			why = "forced off by TRUESRO_CLOTH_NATIVE=0"
 		elif not NativeAssets.available():
 			why = "native readers off"
 		elif not ClassDB.class_exists(CLASS):

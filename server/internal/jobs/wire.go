@@ -4,7 +4,7 @@ import (
 	"encoding/binary"
 	"errors"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/wiretext"
+	"github.com/TrueSRO/TrueSRO/server/internal/wiretext"
 )
 
 // The job guild's messages (READ both sides; docs/protocol/jobs.md "The job
@@ -27,7 +27,7 @@ const (
 )
 
 // OpJobInfo is OURS (round 799): the job section of retail's 0x3013 (the
-// character's own data, which OpenSRO's server does not send), READ
+// character's own data, which TrueSRO's server does not send), READ
 // CGObjPC::vslot_293 mode 1 (s:0x4e5b00) and the client's reader
 // (c:0x9ddc40): the alias, then u8 kind, u8 level, u32 exp, u32
 // contribution, u32 reward. Sent at world entry and after a reconnect.

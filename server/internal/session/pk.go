@@ -8,15 +8,15 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/charmsg"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/jobs"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/party"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/pvp"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/skill"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/charmsg"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/jobs"
+	"github.com/TrueSRO/TrueSRO/server/internal/party"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/pvp"
+	"github.com/TrueSRO/TrueSRO/server/internal/skill"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // Murder (PK), round 897 (docs/protocol/pvp.md 3; the rules are
@@ -200,7 +200,7 @@ func pkArrived(ctx context.Context, chars character.Store, hub *world.Hub, e wor
 	c, state := r.c, r.state
 	pks.mu.Unlock()
 	// OURS: the original carries the counters in its own-character data,
-	// which OpenSRO's is not; the ones not 0 are told here (a client starts
+	// which TrueSRO's is not; the ones not 0 are told here (a client starts
 	// them at 0).
 	sendPKCounters(e.Session, c, pvp.Changed{Penalty: c.Penalty != 0, Daily: c.Daily != 0, Total: c.Total != 0})
 	if state != pvp.StateNeutral {

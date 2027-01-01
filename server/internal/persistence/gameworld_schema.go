@@ -1,6 +1,6 @@
 package persistence
 
-// CharInstanceWorldSchema is OpenSRO's PostgreSQL table for a character's
+// CharInstanceWorldSchema is TrueSRO's PostgreSQL table for a character's
 // place in an instance (round 869, internal/gameworld's SQLCharStore): the
 // columns of _CharInstanceWorldData (MEASURED: CharID, DungeonKeyID, WorldID,
 // LayerID, OpenedTime, RegionID, PosX/Y/Z (int), IsActivated, EnterCount,

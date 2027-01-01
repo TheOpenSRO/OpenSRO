@@ -21,13 +21,13 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/skillparam"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/skillparam"
 )
 
 func main() {
-	path := flag.String("skills-csv", os.Getenv("OPENSRO_SKILLS_CSV"), "an export-refdata -mode skills CSV with the Params column")
+	path := flag.String("skills-csv", os.Getenv("TRUESRO_SKILLS_CSV"), "an export-refdata -mode skills CSV with the Params column")
 	code := flag.String("code", "", "list the player rows carrying this code (id, code name, values)")
 	flag.Parse()
 	f, err := os.Open(*path)

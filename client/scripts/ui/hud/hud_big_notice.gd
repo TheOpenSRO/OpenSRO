@@ -3,7 +3,7 @@ class_name HudBigNotice
 
 ## Round 837 (OURS; the user's request): a very large notice across the
 ## middle of the screen -- the server's 0x00D8 {u16 len, text}, sent to an
-## account OPENSRO_LOGIN_NOTICES names when it enters the world. Not retail:
+## account TRUESRO_LOGIN_NOTICES names when it enters the world. Not retail:
 ## the client's own notices (HudNotice) are one line of UI text. Built in UI
 ## units, so it scales with the UI.
 

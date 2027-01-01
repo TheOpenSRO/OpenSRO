@@ -17,7 +17,7 @@ class_name ItemInstance
 ##   nSlot, u64: low u32 nOptID | nOptLvl<<16, high u32 the value)] -- type 1
 ##   sockets, type 2 the advanced elixir, whose value's low byte adds to the
 ##   plus (a u8 add, c:0x8bb070).
-## The CONTAINER is OpenSRO's own (OURS): a trailing block, u16 count, then
+## The CONTAINER is TrueSRO's own (OURS): a trailing block, u16 count, then
 ## per entry a u32 container slot and the record. Only equipment is listed.
 ## Round 838 (OURS): the models block may follow the entries -- u16 count,
 ## then per entry a u32 slot and the u32 ref id of the row the item there is
@@ -89,7 +89,7 @@ static var cos_kind_of: Callable
 ## The plus every stat and "(+x%)" uses: the client adds the advanced
 ## elixir onto OptLevel as it reads the record (c:0x8bb070) and the line
 ## builder adds the byte at item +0x70 (FUN_008ba4d0), whose writer is OPEN
-## -- OpenSRO has nothing there, so it is 0.
+## -- TrueSRO has nothing there, so it is 0.
 func effective_plus() -> int:
 	return opt_level + adv_elixir
 

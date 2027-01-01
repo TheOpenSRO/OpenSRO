@@ -7,7 +7,7 @@ says so), **MEASURED** (counted on the box), **INFERRED**, **OURS** (this projec
 **OPEN**. `docs/protocol/reverse_return_scroll.md` has the reverse scroll's box, map and
 destinations (round 778); this file is the cast every return scroll shares.
 
-OpenSRO's implementation: `server/internal/session/scroll.go` (the cast, its state, the cancel),
+TrueSRO's implementation: `server/internal/session/scroll.go` (the cast, its state, the cancel),
 `teleport.go` / `walkin.go` (the refusals), `monsterstrike.go` (a death's cancel);
 `client/scripts/ui/hud/delay_info_bar.gd` (the bar), `hud_panels.gd` (open/close),
 `World3D.gd` (`_on_use_item_result`, `_on_teleport_state`, `_on_cast_cancel_requested`).
@@ -180,7 +180,7 @@ return scroll's bar -- it sends the click and the keys as ever. **The server ref
   chardata +0xf) or answers **0x186a** `UIIT_MSG_STRGERR_ONLY_ROBBER_CAN_USE_THIS_ITEM`, then takes a
   record by Param4's descriptor and uses option 1.
 
-## 5. OpenSRO (OURS where it differs)
+## 5. TrueSRO (OURS where it differs)
 
 - Durations, the stop, the 0x30BF kind 0xb (start 1/2, end and cancel 0), the 0x705B / 0xB05B
   cancel, the death's cancel, the spawn record's field 26, the NPC teleport's 0x1c14 and the
@@ -194,9 +194,9 @@ return scroll's bar -- it sends the click and the keys as ever. **The server ref
 - Not modelled (nothing to refuse): pets, logout, guild summon, thieves' goods, quests.
 - Round 860, the hold (`session/scrollhold.go`, READ above): while the state is 1 the server refuses
   0x7021 (and a rider's 0x70C5 move), 0x7023, 0x7024, OpMove's walked positions and stops (OURS'
-  stream; a relocation passes), 0x7074 ({3, 0x4004}) and OpenSRO's own OpAttack / OpUseSkill (the
+  stream; a relocation passes), 0x7074 ({3, 0x4004}) and TrueSRO's own OpAttack / OpUseSkill (the
   silent end). OURS: a refused move is answered with 0xB023 to the mover at the server's position
-  (retail answers nothing; OpenSRO's client walks a click at once). The client (`ScrollHold`,
+  (retail answers nothing; TrueSRO's client walks a click at once). The client (`ScrollHold`,
   `World3D._scroll_hold`) sends none of them while its own state is 1: no click walk, sky run, arrow
   key, walk into reach, attack or skill.
 - Round 862, the rest (`ScrollHoldGate`, in front of every handler): every retail request
@@ -205,12 +205,12 @@ return scroll's bar -- it sends the click and the keys as ever. **The server ref
   on the request's reply): 0x7034 -> 0xB034 {2, 0x181d}; 0x7045 -> 0xB045 {2, 0x6006}; 0x7046 ->
   0xB046 {2, 0x1c0b}; 0x70C5 command 2 -> 0xB0C5 {2, 2, u16 0x3009, u32 cos}, command 8 -> {2, 8,
   u16 0x4414, u32 cos, u32 item}, any other command nothing; 0x7155 -> 0xB155 {2, 0x5814} unless its
-  byte is 1 (not built: OpenSRO's alchemy is OpAlchemy); 0x7158 runs as if allowed
+  byte is 1 (not built: TrueSRO's alchemy is OpAlchemy); 0x7158 runs as if allowed
   (`GObjPC::FUN_00518c20`); the rest -- 0x704F (sit), 0x70B1 / 0x70BA (stall), 0x7081 (exchange),
   0x706C (party match) -- get nothing. The emote 0x3091 too. The client shows none of these codes
   (0xB0C5's handler c:0x872590 sends 0x3009 under category 4 and 0x4414 under category 0xc of the
   error dispatcher c:0x7b8b40, neither of which has a case for them; 0x181d and 0x6006 the same).
-  OpenSRO's own twins get the same silent refusal: OpInventoryMove, OpEquip / OpUnequip (an error
+  TrueSRO's own twins get the same silent refusal: OpInventoryMove, OpEquip / OpUnequip (an error
   text the client logs and shows nowhere) and OpPickUp (OpPickUpResult 0x4004, shown nowhere).
   **MEASURED** during a return scroll's cast: a bag move and taking the weapon off -> {2, 0x181d}, the
   item stays, nothing shown; a click on an NPC in reach -> {2, 0x6006}, no window, nothing shown; a
@@ -223,8 +223,8 @@ return scroll's bar -- it sends the click and the keys as ever. **The server ref
   holds the same way (MEASURED: state 1, a ground click unanswered, a bag move {2, 0x181d}); the
   reverse return scroll's recall point sets the same state 1 (MEASURED, 0x30BF kind 0xb value 1) but
   its 1 s cast warped before a request could be tried.
-- Left alone (unsure; the original refuses them too): the stall network's 0x7461..0x7463 (OpenSRO's
-  own way in) and OpenSRO's own requests with no retail twin (the GM console, guild, party, storage
+- Left alone (unsure; the original refuses them too): the stall network's 0x7461..0x7463 (TrueSRO's
+  own way in) and TrueSRO's own requests with no retail twin (the GM console, guild, party, storage
   and alchemy messages).
 
 ## 6. Verification

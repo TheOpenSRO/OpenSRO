@@ -42,7 +42,7 @@ future bug, not a live crash, so it is Medium. The rest is Low or Info.
 - **Evidence (PROBE):** a 16-sim batch, 3 helpers, sim 15 given an out-of-range child index
   (built directly, bypassing `unpack`):
   ```
-  thread 'opensro-efp-2' panicked at src/core/efp_sim.rs:821:28
+  thread 'truesro-efp-2' panicked at src/core/efp_sim.rs:821:28
   trial 0: caller still waiting after 3 s
   REVIEW PROBE: hung 1, caller panics (caught) 0
   ```
@@ -68,7 +68,7 @@ future bug, not a live crash, so it is Medium. The rest is Low or Info.
   1. The thread stepping i holds that sim's mutex and waits in `admit` for j.
   2. The thread that claimed j is blocked on the same mutex.
   3. The main thread then waits forever.
-- **When:** only when a spawn is undecided, which means a binding limit (`OPENSRO_QA_EFP_CAP`).
+- **When:** only when a spawn is undecided, which means a binding limit (`TRUESRO_QA_EFP_CAP`).
   EquipFx lists each master once (one per `_kinds` key, `equip_fx.gd:653-659`), so this does not
   happen today.
 - **Fix:** in `SrEfpBatch.run`, reject or deduplicate repeated sims (`Arc::ptr_eq`) and return
@@ -94,7 +94,7 @@ future bug, not a live crash, so it is Medium. The rest is Low or Info.
   ms on 1 thread against 0.48-0.53 on 4 (r763 section 3.2: "One core is enough").
 - **Fix (a judgement call):** default `DEFAULT_THREADS` to 2, or to 1 (the main thread alone).
   Alternatively, run inline when `n` is small or the previous batch took under about 0.3 ms.
-  `OPENSRO_EFP_THREADS` stays as the knob.
+  `TRUESRO_EFP_THREADS` stays as the knob.
 
 ### L3 (Low): malformed `.efp` emission counts can stall a step for seconds, but do not crash
 
@@ -237,7 +237,7 @@ future bug, not a live crash, so it is Medium. The rest is Low or Info.
 
 ### I6 (Info): threads and shutdown
 
-- **One thread:** a single core, or `OPENSRO_EFP_THREADS=1`, gives `threads` = 1 and
+- **One thread:** a single core, or `TRUESRO_EFP_THREADS=1`, gives `threads` = 1 and
   `helpers` = 0. No pool thread is started and the batch runs inline.
 - **Limits:** the thread count is clamped to the cores, and `set_helpers` clamps to 0..256.
 - **Shutdown:** the deinit join runs from `Main::cleanup`, not from `DllMain`, so Windows has

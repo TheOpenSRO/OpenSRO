@@ -12,7 +12,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/control"
+	"github.com/TrueSRO/TrueSRO/server/internal/control"
 )
 
 // jobSuitOf is characterID's job state as the game reads it (jobStateNow:

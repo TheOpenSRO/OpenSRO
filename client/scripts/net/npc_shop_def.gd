@@ -3,7 +3,7 @@ class_name NpcShopDefNet
 
 ## OpNpcShopDef 0x00BA (round 783, OURS; server/internal/testnpc): the store
 ## lines, tabs and goods of an NPC the player's archives do not describe --
-## OpenSRO's own Test Items NPC. A retail NPC's lines and tabs come from the
+## TrueSRO's own Test Items NPC. A retail NPC's lines and tabs come from the
 ## client's own Media.pk2 (ShopReader: refshopgroup .. refshopgoods); this
 ## NPC is in no archive, so the server sends them just before its 0xB045
 ## select reply. docs/protocol/test_items_npc.md has the layout:

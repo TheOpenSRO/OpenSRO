@@ -5,8 +5,8 @@
 #   flock /var/tmp/godot-lock/lock crowd_run.sh <client dir> <log> <n> <steps> [VAR=value ...]
 #
 # Run it ON THE BOX, under the box lock, from a shipped client (remote_godot.sh check first).
-# <steps> is OPENSRO_QA_CROWD_STEPS (QaCrowdProbe's header); extra VAR=value pairs override the
-# recipe (OPENSRO_QA_VIDEO=shadow_detail=2, OPENSRO_QA_LINEUP_SPACING=30,30, ...). It prints
+# <steps> is TRUESRO_QA_CROWD_STEPS (QaCrowdProbe's header); extra VAR=value pairs override the
+# recipe (TRUESRO_QA_VIDEO=shadow_detail=2, TRUESRO_QA_LINEUP_SPACING=30,30, ...). It prints
 # `== <log> n=<n> overlap: <max other Godots seen>` -- a boot with overlap above 0 shared the CPU
 # with another lane and is to be repeated -- then the renderer banner and the probe's lines
 # (LINEUP, QA CROWD arrival / census / step / net, the pump's drain line). Logs go where <log>
@@ -17,19 +17,19 @@
 DIR="$1"; LOG="$2"; N="$3"; STEPS="$4"; shift 4
 PK2_DIR="${PK2_DIR:-/opt/sro-files/client}"
 GODOT="${GODOT_BIN:-${GODOT:-/opt/godot-bin/Godot_v4.8-stable_linux.x86_64}}"   # GODOT_BIN: round 754; 4.8 unless set (round 888; 4.7.2 from round 760)
-export OPENSRO_PK2_PATH=$PK2_DIR/Data.pk2 OPENSRO_MAP_PK2_PATH=$PK2_DIR/Map.pk2 OPENSRO_MEDIA_PK2_PATH=$PK2_DIR/Media.pk2
-export OPENSRO_PARTICLES_PK2_PATH=$PK2_DIR/Particles.pk2 OPENSRO_MUSIC_PK2_PATH=$PK2_DIR/Music.pk2
-export OPENSRO_MAPM_PATH='97\168.m' OPENSRO_QA_AT=1002,1020 OPENSRO_QA_YAW=0 OPENSRO_QA_LOCAL_NPCS=1
-export OPENSRO_QA_LINEUP=all OPENSRO_QA_LINEUP_COUNT=$N OPENSRO_QA_LINEUP_PLUS=13 OPENSRO_QA_LINEUP_COLUMNS=40
-export OPENSRO_QA_LINEUP_SPACING=8,10 OPENSRO_QA_LINEUP_PHASE=100000 OPENSRO_QA_DIST=90 OPENSRO_QA_PITCH=-15
-export OPENSRO_QA_CROWD_STEPS="$STEPS" OPENSRO_QA_CROWD_SECONDS=6 OPENSRO_QA_CROWD_QUIT=1
+export TRUESRO_PK2_PATH=$PK2_DIR/Data.pk2 TRUESRO_MAP_PK2_PATH=$PK2_DIR/Map.pk2 TRUESRO_MEDIA_PK2_PATH=$PK2_DIR/Media.pk2
+export TRUESRO_PARTICLES_PK2_PATH=$PK2_DIR/Particles.pk2 TRUESRO_MUSIC_PK2_PATH=$PK2_DIR/Music.pk2
+export TRUESRO_MAPM_PATH='97\168.m' TRUESRO_QA_AT=1002,1020 TRUESRO_QA_YAW=0 TRUESRO_QA_LOCAL_NPCS=1
+export TRUESRO_QA_LINEUP=all TRUESRO_QA_LINEUP_COUNT=$N TRUESRO_QA_LINEUP_PLUS=13 TRUESRO_QA_LINEUP_COLUMNS=40
+export TRUESRO_QA_LINEUP_SPACING=8,10 TRUESRO_QA_LINEUP_PHASE=100000 TRUESRO_QA_DIST=90 TRUESRO_QA_PITCH=-15
+export TRUESRO_QA_CROWD_STEPS="$STEPS" TRUESRO_QA_CROWD_SECONDS=6 TRUESRO_QA_CROWD_QUIT=1
 # Round 759: CROWD_LIVE=<host:port> signs in to a running server instead of the lineup
-# (OPENSRO_QA_LINEUP=none: the probe measures the server's crowd, QaCrowdProbe.live), with
-# OPENSRO_QA_ACCOUNT / OPENSRO_QA_CHARACTER from the caller (never a GM account). No QA_AT and
+# (TRUESRO_QA_LINEUP=none: the probe measures the server's crowd, QaCrowdProbe.live), with
+# TRUESRO_QA_ACCOUNT / TRUESRO_QA_CHARACTER from the caller (never a GM account). No QA_AT and
 # no local NPCs: the player stands where the server put it, the server's NPCs. <n> is ignored.
 if [ -n "${CROWD_LIVE:-}" ]; then
-  export OPENSRO_QA_SERVER="$CROWD_LIVE" OPENSRO_QA_LINEUP=none
-  unset OPENSRO_QA_AT OPENSRO_QA_LOCAL_NPCS OPENSRO_QA_LINEUP_COUNT
+  export TRUESRO_QA_SERVER="$CROWD_LIVE" TRUESRO_QA_LINEUP=none
+  unset TRUESRO_QA_AT TRUESRO_QA_LOCAL_NPCS TRUESRO_QA_LINEUP_COUNT
 fi
 for kv in "$@"; do export "$kv"; done
 # Round 756: any lane's Godot (the 4.7.2 spike's binary too) or xvfb-run counts, not only this

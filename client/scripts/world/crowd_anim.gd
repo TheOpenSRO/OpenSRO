@@ -95,12 +95,12 @@ const PLAYER_INFO_SIZE := 6
 
 ## Meta on another player's skeleton once the cull cache has seen it:
 ## MonsterCrowd.pose_at then poses it from its clip's baked frames (A3, pose_cached).
-const META_CACHED := "opensro_crowd_cached"
+const META_CACHED := "truesro_crowd_cached"
 ## Meta on a skeleton pose_cached posed: the Frames it last took, so a body
 ## that stays on a clip is given only the channels the clip moves.
-const META_LAST := "opensro_crowd_last"
+const META_LAST := "truesro_crowd_last"
 ## Meta on a clip: its baked frames, by skeleton layout.
-const META_FRAMES := "opensro_crowd_frames"
+const META_FRAMES := "truesro_crowd_frames"
 
 ## Whether `skeleton` is another player's body: its holder is the node
 ## World3D._spawn_or_update_other makes, which carries the player's

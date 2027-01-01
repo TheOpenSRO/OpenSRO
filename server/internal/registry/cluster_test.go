@@ -12,20 +12,20 @@ import (
 
 	_ "github.com/jackc/pgx/v5/stdlib"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/testdb"
+	"github.com/TrueSRO/TrueSRO/server/internal/testdb"
 )
 
-// testDSN is the PostgreSQL the cluster tests run on: OPENSRO_TEST_CLUSTER_DSN,
+// testDSN is the PostgreSQL the cluster tests run on: TRUESRO_TEST_CLUSTER_DSN,
 // else the suite's shared test database. The tables are the registry's own
 // (world_*), emptied by each test.
 func testDSN() string {
-	if v := os.Getenv("OPENSRO_TEST_CLUSTER_DSN"); v != "" {
+	if v := os.Getenv("TRUESRO_TEST_CLUSTER_DSN"); v != "" {
 		return v
 	}
-	if v := os.Getenv("OPENSRO_TEST_POSTGRES_DSN"); v != "" {
+	if v := os.Getenv("TRUESRO_TEST_POSTGRES_DSN"); v != "" {
 		return v
 	}
-	return "postgres://postgres:postgres@localhost:5432/opensro_test?sslmode=disable"
+	return "postgres://postgres:postgres@localhost:5432/truesro_test?sslmode=disable"
 }
 
 func TestMain(m *testing.M) {

@@ -8,10 +8,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
+	"github.com/TrueSRO/TrueSRO/server/internal/txn"
 )
 
-// Round 838: the character's timed jobs OpenSRO keeps across a restart --
+// Round 838: the character's timed jobs TrueSRO keeps across a restart --
 // retail's _TIMEDJOB rows (_ADDTIMEDJOB above). OURS: the table's names and
 // columns; what a row holds is each kind's own (session/goldtime.go,
 // session/composite.go).

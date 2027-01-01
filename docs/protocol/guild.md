@@ -3,7 +3,7 @@
 What the engine enforces about guilds, recovered from `SR_GameServer.exe`.
 Implemented in `server/internal/guild`.
 
-OpenSRO already had a guild system — persistent membership, create/join/leave —
+TrueSRO already had a guild system — persistent membership, create/join/leave —
 and parts of it were grounded earlier: the per-level member capacity and the
 permission bitmask. This page is that plus what a second pass, using the
 error-code table, added.
@@ -28,8 +28,8 @@ was fixed by a bounds assert in the fullness predicate; the cap of 5 comes from
 a different function entirely. Two independent readings landing on the same
 number is what makes either one safe to rely on.
 
-The name length corrects a value OpenSRO had as own design (`32`). The
-**minimum** matters more than the maximum: OpenSRO used to enforce none, so a
+The name length corrects a value TrueSRO had as own design (`32`). The
+**minimum** matters more than the maximum: TrueSRO used to enforce none, so a
 one-character guild name was legal here and is not in the engine.
 
 **Enforced since round 481.** Both stores' `Create` (`MemStore`, `SQLStore`)
@@ -47,7 +47,7 @@ covers.
 One divergence remains, in the unit: the engine's name is a narrow
 `std::string` (initialised with capacity `0xf`, the MSVC small-string buffer of
 a `char` string), so it counts bytes in the client's codepage; Go's `len()`
-counts UTF-8 bytes, which is what OpenSRO's client sends. ASCII names agree;
+counts UTF-8 bytes, which is what TrueSRO's client sends. ASCII names agree;
 a non-ASCII name can be refused here that the engine would accept.
 
 ## Founding a guild — `FUN_00514b20` (round 487)
@@ -57,14 +57,14 @@ it reads the name, and goes on to the length test only when it answers 1.
 `in_EAX` is the founder's `GObjPC`. The whole function is seven tests, and the
 create job's reply adds an eighth step, the payment:
 
-| step | engine test | refusal | OpenSRO |
+| step | engine test | refusal | TrueSRO |
 |---|---|---|---|
-| 1 | `*(char *)(in_EAX[0xc] + 4) == 1`, the character lock | `0x4c09`, not in the client's message table | not modelled: no lock to hold (`char_lock.md`, "For OpenSRO") |
+| 1 | `*(char *)(in_EAX[0xc] + 4) == 1`, the character lock | `0x4c09`, not in the client's message table | not modelled: no lock to hold (`char_lock.md`, "For TrueSRO") |
 | 2 | vtable `+0xf8` `IGObj::GetLifeState` `!= 1` | `0x4c07` `GUILDERR_IM_DEAD` | **enforced**: the world hub's life state since round 550 (`handleGuildCreate`, `deadBySession` -- a monster's kill under `-player-dead-state`), with HP ≤ 0 the stand-in for a character the hub does not hold |
 | 3 | vtable `+0x124` `IGObj::GetLevel` `< 0x14` | `0x4c0a` `GUILDERR_TOO_LOW_CREATOR_LEVEL` | **enforced**: `guild.MinCreatorLevel` = 20 |
 | 4 | 64-bit gold at `in_EAX[0xd] + 0x78/+0x7c` `< 500000` | `0x4c0c` `GUILDERR_NOT_ENOUGH_GOLD` | **enforced**: `guild.CreateGoldRequired` = 500,000 |
-| 5 | vtable `+0x11c` `IGObj::GetJobState` `!= 4` | `0x4c57` `UIIT_CTL_GUILD_CREATE_JOB_ERROR` | not modelled: OpenSRO has no job state |
-| 6 | `GObjPC::FindTimedJob(2,1)` finds one | `0x4c3c` `GUILDWARERR_GUILD_CREATE_PENALTY` | not modelled: OpenSRO has no penalty timer |
+| 5 | vtable `+0x11c` `IGObj::GetJobState` `!= 4` | `0x4c57` `UIIT_CTL_GUILD_CREATE_JOB_ERROR` | not modelled: TrueSRO has no job state |
+| 6 | `GObjPC::FindTimedJob(2,1)` finds one | `0x4c3c` `GUILDWARERR_GUILD_CREATE_PENALTY` | not modelled: TrueSRO has no penalty timer |
 | 7 | `in_EAX[0x72f] != 0`, already in a guild | `0x4c17` `GUILDERR_MEMBER_OF_ANOTHER_GUILD` | **enforced** already: the stores' `ErrAlreadyInGuild` |
 | 8 | the create job's reply spends 500,000 | none | **enforced**: `DeductGold` after `Create` |
 
@@ -109,7 +109,7 @@ The other 500,000 in the guild module is `FUN_005d0e00`'s. It belongs to
 `FUN_005c7900`, which refuses a guild below level 4 (`0x4c52`) before calling it.
 That is a guild service, not founding.
 
-**What OpenSRO does.** `session.handleGuildCreate` reads the founder and calls
+**What TrueSRO does.** `session.handleGuildCreate` reads the founder and calls
 `guild.CheckCreator(HP > 0, Level, Gold)` before `guilds.Create`. That call covers
 steps 2 to 4, in the engine's order. `guilds.Create` then covers step 7 and the
 length test. After `Create` succeeds, the handler takes
@@ -118,8 +118,8 @@ length test. After `Create` succeeds, the handler takes
 `a guild founder must be at least level 20` and
 `founding a guild requires 500000 gold`.
 
-**OpenSRO's own handling, not the engine's: the rollback.** The engine's
-`OffsetGold` has no refusal path. OpenSRO's `DeductGold` does: it fails if the
+**TrueSRO's own handling, not the engine's: the rollback.** The engine's
+`OffsetGold` has no refusal path. TrueSRO's `DeductGold` does: it fails if the
 gold was spent between the check and the deduction. A guild left standing then
 would have been founded for free. So the handler calls `guilds.Leave` for the
 founder, which disbands a guild once its last member leaves, in both stores. It
@@ -222,7 +222,7 @@ this binary.**
   That dispatcher case 9 answers job 9 is a match of numbers and fields, not a
   traced path.
 
-**OpenSRO spends the checked guild points, as a disclosed stand-in.** Two
+**TrueSRO spends the checked guild points, as a disclosed stand-in.** Two
 readings point that way, and neither proves it:
 
 1. The other guild purchase gated on `GatheredSP`, `FUN_005c7900` (the
@@ -247,7 +247,7 @@ and hands it to the error dispatcher with category `0x10` (`0x881c53 push
 repair refusal"): `0x4c07`, `0x4c1e`, `0x4c21`, `0x4c31` and `0x4c32` each have a
 message, and `0x4c0d` goes to the default, which shows nothing.
 
-### What OpenSRO does (round 528)
+### What TrueSRO does (round 528)
 
 - **The level.** `guild.Guild.Level` is `_GUILD.Lvl`, stored in both stores
   (`lvl INTEGER NOT NULL DEFAULT 1` in Postgres, added with `ADD COLUMN IF NOT
@@ -287,7 +287,7 @@ message, and `0x4c0d` goes to the default, which shows nothing.
 - **Wire.** A placeholder pair in `session/guild.go`: `OpGuildLevel`
   (`0x009A`) carries a name and one byte (1 to level up, 0 only to report), and
   `OpGuildLevelResult` (`0x009B`) carries the error string, a `u16` engine code
-  (0 for OpenSRO's own failures), then on success the guild id, the level, a
+  (0 for TrueSRO's own failures), then on success the guild id, the level, a
   levelled-up byte, the member cap and the next level's gold and guild points
   (both 0 at level 5). `0x009A`/`0x009B` were unused in `server/internal` and
   `client/scripts` when claimed.
@@ -301,9 +301,9 @@ message, and `0x4c0d` goes to the default, which shows nothing.
   the server pushes neither.
 - **Not modelled.** The real client offers the level-up at the guild NPC, the
   master's item `0x17` (`UIIT_MSG_GUILD_LEVEL_UP`,
-  `docs/protocol/character_state.md`); OpenSRO's master still gets the
+  `docs/protocol/character_state.md`); TrueSRO's master still gets the
   "Guild" placeholder there. The engine broadcasts the new level to the
-  guild's members (`0x38F5` type 5); OpenSRO's other members see it on their
+  guild's members (`0x38F5` type 5); TrueSRO's other members see it on their
   next guild reply.
 
 ### A third purchase gated on `GatheredSP`: the guild store's goods (round 530)
@@ -320,7 +320,7 @@ amount at `+0x20` (round 531). For these goods `GObjPC::CheckCurrencyRequirement
 (`0x617360`) tests that flag (`0x61787d` `test bl,0x8`), after the gold flag.
 It refuses `0x18c4` `UIIT_MSG_GUILD_STORE_BUY_LIMIT` when `pc+0x1cbc` is 0 or
 `CGuild::IsGuildMaster` answers 0. It refuses `0x18c5` `UIIT_MSG_GUILD_LACK_GP`
-when `guild + 0x3c` is below the amount at `+0x20`. OpenSRO models none of
+when `guild + 0x3c` is below the amount at `+0x20`. TrueSRO models none of
 this yet. See `docs/protocol/character_state.md`, "What the server checks at a
 guild store (round 530)".
 
@@ -407,13 +407,13 @@ is left, one to nine, when they leave the world. Both callers zero the
 accumulator once the count is handed over, without testing the request's
 result.
 
-### What OpenSRO does (round 525)
+### What TrueSRO does (round 525)
 
 - **Storage.** `guild.Guild.GatheredSP` and `guild.Member.GPDonation`, in both
   stores (`gathered_sp` / `gp_donation` in Postgres). `Store.AddPoints(guild,
   member, points)` raises both or neither: `ErrGuildNotFound` for a missing
   guild, `ErrNotInGuild` for a character outside it, and a count of zero or
-  less does nothing. The engine's fields are dwords; OpenSRO stores 64-bit.
+  less does nothing. The engine's fields are dwords; TrueSRO stores 64-bit.
 - **Crediting.** `session.NewGuildPointSkills` wraps the skill store that
   `cmd/server` hands the combat and skill-use handlers, the only callers of
   `AddSkillExp`. After a conversion that yields points, a guild member's points
@@ -430,7 +430,7 @@ result.
   character no longer in a guild has its count dropped, as the engine's PC
   object does. The gateway does not run `OnDisconnect` for sessions still open
   when the process stops, so `cmd/server` calls `FlushAllPending` once the
-  listener returns. That shutdown flush is OpenSRO's own handling: the engine's
+  listener returns. That shutdown flush is TrueSRO's own handling: the engine's
   clean-shutdown path has not been read, and its all-users-out path that has
   (the ShardManager drop, above) flushes every PC. A session that enters the
   world as a second character without disconnecting keeps the first one's count
@@ -449,19 +449,19 @@ result.
     gateway that tracks, closes and waits for its connections, and keep-up
     loops stopped first.
   - **A membership lookup error.** The engine tests `pc[0x72f]` in memory;
-    OpenSRO asks the store (`GuildIDOf`). If that fails with a database error
+    TrueSRO asks the store (`GuildIDOf`). If that fails with a database error
     (not `ErrNotInGuild`), the conversion's points are logged and not booked,
     and a logout flush drops its count. Disclosed in `AddSkillExp`'s and
     `FlushPending`'s comments.
 - **The request's life test** (`GetLifeState == 1`, else `0x4c07`) uses the
   stand-in the founder check uses for the same engine test (step 2 of the
   founder-check table above, enforced in `session.handleGuildCreate`): alive is
-  HP above 0. OpenSRO stores no life state, and 0 HP is what
+  HP above 0. TrueSRO stores no life state, and 0 HP is what
   `character.Store.ApplyDamage` reports as died. A dead earner's batch, or a
   dead character's logout flush, is dropped and the count zeroed, as in the
   engine.
-- **Not modelled.** The level test cannot fail: OpenSRO's guilds have had a
-  level since round 528, and it stops at 5. There is no `0x38F5` push: the client asks with OpenSRO's placeholder
+- **Not modelled.** The level test cannot fail: TrueSRO's guilds have had a
+  level since round 528, and it stops at 5. There is no `0x38F5` push: the client asks with TrueSRO's placeholder
   `OpGuildPoints` (`0x0098`), and `OpGuildPointsResult` (`0x0099`) answers with
   the guild's id, its `GatheredSP` and every member's name and `GPDonation`. The
   client asks after each successful guild reply (world entry, create or join,
@@ -469,11 +469,11 @@ result.
   **the numbers shown do not update live** while members earn: they are as of
   the last guild reply.
 - **The rate inherits a disclosed choice.** How much skill experience a kill is
-  worth is not recovered; OpenSRO takes it 1:1 from the kill's experience
+  worth is not recovered; TrueSRO takes it 1:1 from the kill's experience
   (the comment above `AddSkillExp` in `session/combat.go`), so guild points
   from kills grow at that disclosed rate.
 - **Still open** until round 528: a guild level, and spending `GatheredSP` on a
-  level-up. Both are built now (see "Levelling up" above, "What OpenSRO does
+  level-up. Both are built now (see "Levelling up" above, "What TrueSRO does
   (round 528)").
 
 ## Permissions
@@ -661,9 +661,9 @@ will have to be undone.
   known; the limit's value is not.~~ READ in round 844 (lane H): level 2, sizes 30 / 60 / 90 /
   120, one member at a time, the messages and the moves -- [guild_storage.md](guild_storage.md).
 - ~~**Guild points: where they come from.**~~ READ in round 272 -- see "Where guild
-  points come from" above; credited in OpenSRO since round 525.
+  points come from" above; credited in TrueSRO since round 525.
 - **What a level-up spends in guild points.** The ShardManager decides it, and
-  it is not in `SR_GameServer.exe`; OpenSRO spends the checked cost as a
+  it is not in `SR_GameServer.exe`; TrueSRO spends the checked cost as a
   disclosed stand-in ("What a level-up spends (round 528)" above).
 
 ## The guild line and the grant name (round 814)
@@ -671,7 +671,7 @@ will have to be undone.
 A member's guild over their name -- `[Guild * Grant]` -- and the grant name (the member's nickname,
 `_GUILDMEMBER.Nickname`) have their own page: [guild_plate.md](guild_plate.md). In short: the original's
 request 0x7256 lets only the master name a member (`FUN_005c7560`: in a guild, guild level 4, the
-master, under 13 bytes and the name filter); OpenSRO lets each member name only themselves, at any guild level
+master, under 13 bytes and the name filter); TrueSRO lets each member name only themselves, at any guild level
 (OURS, the user's requests, rounds 814 and 815), keeping the rest.
 
 ## The guild block and the guild window (round 821)
@@ -686,7 +686,7 @@ The window's data is the original's guild record, which the server sends as a bl
   joining member (`s:0x5c8d40`).
 - **Layout** (`FUN_009965e0`): u32 guild id, str name, u8 level, u32 GP, str notice title, str
   notice body, u32 crest revision, u8 soldier flags, u8 n x member, u8 n x {u32, u8, u32}
-  (`FUN_0099d7e0`; OpenSRO sends 0). A member (stored by `UI_FORT::FUN_009961a0`): u32 character
+  (`FUN_0099d7e0`; TrueSRO sends 0). A member (stored by `UI_FORT::FUN_009961a0`): u32 character
   id, str name, u8 class (0 master, 5 staff, 10 member), u8 level, u32 GP donated, u32 permission,
   u32 contribution, u32 war kills, u32 war deaths, str grant name, u32 RefObjID, u8 siege role,
   u8 offline (record +0x26: 0 draws `gil_contact_on`, 1 `gil_contact_off`, `0x5b6b40`).
@@ -704,7 +704,7 @@ The window's data is the original's guild record, which the server sends as a bl
   state 5): the master 0xffffb541, the rest white; an offline member's row is put in the disabled
   state (0x475dd0(3)): 0xffa17233 / 0xff808080. Sorted by the window's mode +0x7a0 (0 the default:
   by name; 1-3 the column headers', OPEN).
-- **OpenSRO** sends the block at world entry, after a create, a join, a level-up, a grant name and
+- **TrueSRO** sends the block at world entry, after a create, a join, a level-up, a grant name and
   a GP credit (to the members in the world), and again to the others when a member comes or goes
   (OURS until 0x38F5's member update is built). New columns: `guild_members.permission` (the master
   0xffffffff, a member 0 -- both INFERRED: the stored procedures' defaults are not read),
@@ -739,22 +739,22 @@ and the GameServer; OURS where marked).
   GDR_WARNING_WND, 0x40 soldier flags); type 6 member fields by mask (0x01 level, 0x02 offline with
   `_JOIN_RESULT` for the member just added, else `_CONNECT` / `_DISCONNECT`, and `_CONNECT_NOTICE`
   for the player's own; 0x04 class, 0x08 GP, 0x10 permission, 0x20 the character's name, 0x40 the
-  siege role). OpenSRO now sends type 2 + 6 on a join, type 3 on a leave or expel, type 1 on a
+  siege role). TrueSRO now sends type 2 + 6 on a join, type 3 on a leave or expel, type 1 on a
   disband, type 6 on log-on / log-off and a level, and type 5 on GP and level changes.
 - **Penalty.** Leaving, being expelled or disbanding starts a 72 h penalty (timed job (2, 1),
   0x3f480 s): it refuses an invitation (0x4c3d) and a founding (0x4c3c + the seconds left).
-  OpenSRO keeps it in `guild_penalties`.
+  TrueSRO keeps it in `guild_penalties`.
 - **The window's buttons** (`0x5b5150`, READ): the player's own permission enables 37 for bit 0x01,
   39 for 0x02, 40 for 0x04, 38 for 0x10000000, the notice edit for 0x10; in a guild 38 reads
   `UIIT_CTL_GUILD_UNION_CHAT_GRANT` (master) or `_CONFIRM`, and the master's 40 follows level >= 4
-  with 41 enabled. OpenSRO enables 37 and 39 by their bits; 38, 41 and the notice edit have no
+  with 41 enabled. TrueSRO enables 37 and 39 by their bits; 38, 41 and the notice edit have no
   server yet; 40 keeps round 814's rule. A left press on a row selects its member (`0x5b8790 ->
   0x5b86c0`): that row's bar becomes `com_bar01select_` (`0x5b7090`).
 - **Boxes** (`UI_SILKMALL::FUN_00644c90`): 0x0F agreement, 308x148; 0x12 confirm, 440x144, lines and
   buttons moved 0x42 right, `UIIT_MSG_GUILD_QUESTION_CREATE` + `_CREATE_CONFIRM`; 0x13 agreement,
   `UIIT_MSG_GUILD_BREAK_CONFIRM`; 0x14 confirm, `UIIT_MSG_GUILD_SECESSION_CONFIRM`; the ban question
   MsgBoxSimple 280x144, Yes / No, `UIIT_MSG_GUILD_QUESTION_EXPULSION_ANYONE`. OPEN: where box 0x12 is
-  opened from (it is centred here), and the window the original names a guild in (OpenSRO keeps
+  opened from (it is centred here), and the window the original names a guild in (TrueSRO keeps
   round 521's own name prompt before box 0x12).
 
 ## Crests (round 824)
@@ -764,7 +764,7 @@ the full notes are round 824's in docs/WORLD_ISSUES.md).
 
 - **The items.** ITEM_ETC_GUILD_CREST_USER (9268), _DELETE (9269), ITEM_ETC_UNION_CREST_USER (9270),
   _DELETE (9271): TypeID 3/3/12/2, Param1 (ref +0x2a0) 1 guild / 2 union, Param2 (+0x2c0) 1 register / 2
-  delete (MEASURED in the export: OpenSRO's RestoreHP / RestoreHPPct).
+  delete (MEASURED in the export: TrueSRO's RestoreHP / RestoreHPPct).
 - **The client's boxes** (IFSlotWithHelp 0x676dcb, by code name; texts in UI_SILKMALL 0x644c90): 0x15 /
   0x18 the register questions (460 x 210, four lines at (50, 51 / 68 / 85 / 122), OK and Cancel +80, +60),
   0x16 / 0x19 the delete questions (308 x 148), 0x1a / 0x1b the register's success (five lines, one
@@ -775,10 +775,10 @@ the full notes are round 824's in docs/WORLD_ISSUES.md).
   _REGISTER_ERROR (no file: _REGISTER_FAIL); each pixel the nearest silk.dat entry by |dR|+|dG|+|dB|, ties
   to the higher index, bottom row first. OURS: the install path is the folder Media.pk2 is read from,
   else the executable's.
-- **The use.** Retail's 0x704C carries the 256 bytes after the slot and type word; OURS: OpenSRO's use
+- **The use.** Retail's 0x704C carries the 256 bytes after the slot and type word; OURS: TrueSRO's use
   request (0x008A) with option 0xC6 and the bytes. GS 0x5c7600 / 0x5c7690: not in a guild 0x4c0d, guild
   level < 4 0x4c4a (union: < 5), not the master 0x4c1e, a crest already 0x4c4e / none 0x4c4f; a union's
-  also 0x4c2f with no union (OpenSRO forms none). Retail shows these through category 1, which has no row
+  also 0x4c2f with no union (TrueSRO forms none). Retail shows these through category 1, which has no row
   for them: nothing. OURS: the reply's own words.
 - **The revision.** One past the guild's last (`guilds.crest_last_rev`; INFERRED from the ShardManager's
   LastCrestRev / CurCrestRev), 0 on a delete. 0x3257 {u8 1, u32 guild, str name, u32 rev} goes to every
@@ -807,7 +807,7 @@ selected member's row art to `com_bar01select_Left.ddj` and every other row's to
 Media.pk2), which is the "yellow highlight". Hover changes nothing. A refill re-marks the rows
 from the kept id (c:0x5b8580). The friend rows do the same (c:0x5a8700).
 
-OpenSRO had added the select bar under the row's own opaque bar, so it never showed. Since 844,
+TrueSRO had added the select bar under the row's own opaque bar, so it never showed. Since 844,
 `GuildWindow._mark_row` swaps the row's art.
 
 **The list.**
@@ -837,7 +837,7 @@ OpenSRO had added the select bar under the row's own opaque bar, so it never sho
   - For the master, 40 follows guild level >= 4, and 41 is enabled.
   - For the others, 40 is disabled.
 
-OpenSRO keeps two rules of its own:
+TrueSRO keeps two rules of its own:
 - 40 keeps round 814's rule (OURS): any member names themselves.
 - 41 (the fortress positions) stays disabled.
 
@@ -861,7 +861,7 @@ The server (s:0x516ea0 -> 0x5c6480) checks, in order:
 7. the body 1..0x800 bytes, else 0x4c23.
 
 Then B0F9 {1} (`_COMMON_KNOW_REMIND_UPDATE`) goes to the writer, and 0x38F5 type 5 mask 0x10
-(INFERRED mask) to the members. OpenSRO counts the bytes of the UTF-8 string, not of the ANSI one.
+(INFERRED mask) to the members. TrueSRO counts the bytes of the UTF-8 string, not of the ANSI one.
 
 **The permissions** (button 38 -> CNIFGuildGrantPow 47 -> 1000; c:0x5ad320, 0x5ac150, 0x5ace60):
 - The pane lists every member but the master, by name. Its checks 105..109 are the bits 0x01
@@ -910,7 +910,7 @@ settles round 821's INFERRED defaults.
   little SP, 0x4c32.
 - On success the SP is spent and B258 {1, u32} goes back (`UIIT_MSG_GUILD_GP_SUBSCRIPION_RESULT`).
 - The GP goes through CGuild::AddPoints, with type 5 / 6 mask 8 to the members.
-- The SP:GP rate is the ShardManager's and is OPEN. OpenSRO uses 1:1, INFERRED from the earned
+- The SP:GP rate is the ShardManager's and is OPEN. TrueSRO uses 1:1, INFERRED from the earned
   points' rate.
 
 **The level-up from the guild manager** (line 0x17 -> CIFGuildLevelUp, 360 x 220; 0x70FA
@@ -958,11 +958,11 @@ and the procedures `_Guild_Master_Election_Available` and `_Guild_Is_Master_Cand
   1. a vote already running: 0x4c37;
   2. the master online: 0x4c33;
   3. the master's last logout less than **45 days** ago: 0x4c33. The days are
-     `convert(int, getdate()) - convert(int, LastLogout)`. OpenSRO counts calendar days in UTC
+     `convert(int, getdate()) - convert(int, LastLogout)`. TrueSRO counts calendar days in UTC
      (INFERRED).
 - **The list.** Every member but the master who is online, or whose last logout was **7 days
   ago or less** (the procedure's `@minus <= 7`, READ). The client's
-  `UIIT_MSG_MRELEASEERR_NOTVOTING` says three days. OpenSRO follows the procedure; which value
+  `UIIT_MSG_MRELEASEERR_NOTVOTING` says three days. TrueSRO follows the procedure; which value
   retail ran is OPEN.
 - **The vote lasts 600,000 ms** (`push 0x927c0`). The ShardManager checks it every 10 s. After
   the first minute it broadcasts the time left (kind 5).
@@ -979,7 +979,7 @@ and the procedures `_Guild_Master_Election_Available` and `_Guild_Is_Master_Cand
   - the voter is not listed: 0x5008;
   - the index is out of range: 2 (OURS).
 
-**What OpenSRO adds** (OURS):
+**What TrueSRO adds** (OURS):
 - Each member's last logout is kept on `guild_members.last_logout`, a column the schema code adds.
   The original keeps it as `_CHAR.LastLogout`.
 - The vote itself lives in memory, as the ShardManager's does. A server stop ends it without a
@@ -1002,7 +1002,7 @@ and the procedures `_Guild_Master_Election_Available` and `_Guild_Is_Master_Cand
     is kind 6 (s:0x4e9bce).
   - It loads `TOP 100 ... UsedTime >= GETDATE() - 30 ORDER BY ID DESC` and drops the oldest past
     100 entries.
-- **OpenSRO** keeps the history in `guild_gp_history`, a table the schema code creates (OURS),
+- **TrueSRO** keeps the history in `guild_gp_history`, a table the schema code creates (OURS),
   under the same 100-entry and 30-day limits.
 
 ### The guild recall (0x7030 / 0x7031 / B031; itemdata 9267)
@@ -1024,7 +1024,7 @@ and the procedures `_Guild_Master_Election_Available` and `_Guild_Is_Master_Cand
 - **The question.** The ShardManager (sm:0x434f90 / 0x437e70) asks every online member but the
   master: 0x7030 {u32 job, u32 caster, u32 seconds = Param2 / 1000}. The job lives 180 s.
 - **The member's box.** CIFGuildSummonReq is 360 x 160, with Yes / No and its own 180 s timer
-  (c:0x660220). The archive's English `UIIT_MSG_GUILD_RECALL_ANSWER` is empty, so OpenSRO shows
+  (c:0x660220). The archive's English `UIIT_MSG_GUILD_RECALL_ANSWER` is empty, so TrueSRO shows
   the Korean row's meaning in its place (OURS).
 - **The answer** (s:0x4ee1d0, READ): 0x7031 {u32 job, u32 caster, u8 yes}.
   - A dead, teleporting, trading or talking member gets {2, 0x18c1}.
@@ -1054,7 +1054,7 @@ and the procedures `_Guild_Master_Election_Available` and `_Guild_Is_Master_Cand
 
   The payment takes the gold, then the GP (the donation totals stay). The members get type 5
   mask 8, and the history logs kind 6.
-- **OpenSRO** reads the GP prices from the mall catalogue's new "npcgp" rows. Production must
+- **TrueSRO** reads the GP prices from the mall catalogue's new "npcgp" rows. Production must
   re-export `-mall-csv` (`export-refdata -mode mall`) for the goods to cost GP.
 
 ### Union chat follows the permission

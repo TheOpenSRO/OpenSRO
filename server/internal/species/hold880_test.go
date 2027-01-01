@@ -3,7 +3,7 @@ package species
 import (
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
 )
 
 // Round 880: a skill row's hold base and blow count as the monster AI reads

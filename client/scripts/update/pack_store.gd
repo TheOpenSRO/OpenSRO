@@ -9,7 +9,7 @@ class_name PackStore
 ## (server_key), so two servers in the list that ship different packs of the
 ## same name never overwrite each other's. The pack folder is the one the
 ## client reads its packs from (Pk2Config.pack_dir: the pk2/ folder beside the
-## executable, or OPENSRO_PACK_DIR); the readers never look into subfolders,
+## executable, or TRUESRO_PACK_DIR); the readers never look into subfolders,
 ## so a server's packs are read only while that server is the one connected
 ## (ServerPacks).
 ##

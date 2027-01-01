@@ -7,12 +7,12 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/cos"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/jobs"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/cos"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/jobs"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // An attack pet in PvP (round 899; docs/protocol/pvp.md "Pets in PvP").
@@ -37,7 +37,7 @@ import (
 // cause: s:0x4e6590 takes a COS killer's owner).
 //
 // OURS, disclosed: 0x70C5's fifth byte names the target's kind (3 a
-// character, 4 a COS; OpAttack's kind), since OpenSRO's monster and
+// character, 4 a COS; OpAttack's kind), since TrueSRO's monster and
 // character ids share one range; the refusal adds the pet's uid after the
 // code (the original's body after the code is not read); the blow is the
 // pet's skill damage (as on a monster, cosStrike) against the player's

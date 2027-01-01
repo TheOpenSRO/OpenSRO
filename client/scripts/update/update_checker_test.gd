@@ -14,7 +14,7 @@ func _check(cond: bool, msg: String) -> void:
 		_failures += 1
 
 func _init() -> void:
-	var key := "opensro/updates/managed"
+	var key := "truesro/updates/managed"
 	var previous: Variant = ProjectSettings.get_setting(key, null)
 	ProjectSettings.set_setting(key, null)
 	_check(not AutoUpdater.managed_install(), "normal installs check public releases")
@@ -45,32 +45,37 @@ func _init() -> void:
 	_check(not UpdateChecker.is_newer_version("v1.0.0", "not-a-version"), "unparseable latest tag never claims an update")
 	_check(not UpdateChecker.is_newer_version("not-a-version", "v1.0.0"), "unparseable current tag never claims an update")
 
-	_check(UpdateChecker.asset_name_for_os("Windows") == "opensro-windows.zip", "real Windows asset name (got %s)" % UpdateChecker.asset_name_for_os("Windows"))
-	_check(UpdateChecker.asset_name_for_os("Linux") == "opensro-linux.zip", "real Linux asset name (got %s)" % UpdateChecker.asset_name_for_os("Linux"))
-	_check(UpdateChecker.asset_name_for_os("macOS") == "opensro-macos.zip", "real macOS asset name (got %s)" % UpdateChecker.asset_name_for_os("macOS"))
+	_check(UpdateChecker.asset_name_for_os("Windows") == "truesro-windows.zip", "real Windows asset name (got %s)" % UpdateChecker.asset_name_for_os("Windows"))
+	_check(UpdateChecker.asset_name_for_os("Linux") == "truesro-linux.zip", "real Linux asset name (got %s)" % UpdateChecker.asset_name_for_os("Linux"))
+	_check(UpdateChecker.asset_name_for_os("macOS") == "truesro-macos.zip", "real macOS asset name (got %s)" % UpdateChecker.asset_name_for_os("macOS"))
+	_check(UpdateChecker.asset_name_for_os("Windows", "C:/Games/SRO/OpenSRO.exe") == "opensro-windows.zip", "an install from before the rename keeps its program's name (Windows)")
+	_check(UpdateChecker.asset_name_for_os("Linux", "/g/OpenSRO.x86_64") == "opensro-linux.zip", "(Linux)")
+	_check(UpdateChecker.asset_name_for_os("macOS", "/Applications/OpenSRO.app/Contents/MacOS/OpenSRO") == "opensro-macos.zip", "(macOS)")
+	_check(UpdateChecker.asset_name_for_os("macOS", "/Applications/OpenSRO.app/Contents/MacOS/TrueSRO") == "truesro-macos.zip", "the program counts, not the bundle")
+	_check(UpdateChecker.asset_name_for_os("Windows", "C:/opensro/TrueSRO.exe") == "truesro-windows.zip", "nor the folder")
 	_check(UpdateChecker.asset_name_for_os("Android") == "", "no real asset name for a platform this project doesn't build for")
 
 	# macOS: the game is an .app; the update goes into the bundle, its own
 	# files (the zip, the staging folder, the summary) beside it.
-	var mac_exe := "/Users/p/Games/OpenSRO/OpenSRO.app/Contents/MacOS/OpenSRO"
-	_check(AutoUpdater.bundle_of(mac_exe, "macOS") == "/Users/p/Games/OpenSRO/OpenSRO.app", "macOS: the bundle of the executable (got %s)" % AutoUpdater.bundle_of(mac_exe, "macOS"))
+	var mac_exe := "/Users/p/Games/TrueSRO/TrueSRO.app/Contents/MacOS/TrueSRO"
+	_check(AutoUpdater.bundle_of(mac_exe, "macOS") == "/Users/p/Games/TrueSRO/TrueSRO.app", "macOS: the bundle of the executable (got %s)" % AutoUpdater.bundle_of(mac_exe, "macOS"))
 	_check(AutoUpdater.bundle_of(mac_exe, "Linux") == "", "a path that looks like a bundle is not one on Linux")
-	_check(AutoUpdater.bundle_of("/Users/p/build/OpenSRO", "macOS") == "", "macOS: a bare executable has no bundle")
-	_check(AutoUpdater.bundle_of("/Users/p/x.app/Contents/Helpers/OpenSRO", "macOS") == "", "macOS: only Contents/MacOS is the bundle's executable folder")
-	_check(AutoUpdater.install_dir_for(mac_exe, "macOS") == "/Users/p/Games/OpenSRO/OpenSRO.app", "macOS: the update is installed into the bundle")
-	_check(AutoUpdater.work_dir_for(mac_exe, "macOS") == "/Users/p/Games/OpenSRO", "macOS: the update's own files go beside the bundle")
-	_check(AutoUpdater.install_dir_for("/opt/opensro/OpenSRO.x86_64", "Linux") == "/opt/opensro", "Linux: installed beside the executable")
-	_check(AutoUpdater.work_dir_for("/opt/opensro/OpenSRO.x86_64", "Linux") == "/opt/opensro", "Linux: the update's own files beside the executable")
-	_check(AutoUpdater.install_dir_for("C:/Games/OpenSRO/OpenSRO.exe", "Windows") == "C:/Games/OpenSRO", "Windows: installed beside the executable")
-	_check(AutoUpdater.exe_rel_for(mac_exe, "macOS") == "Contents/MacOS/OpenSRO", "macOS: the executable's path inside the bundle")
-	_check(AutoUpdater.exe_rel_for("/opt/opensro/OpenSRO.x86_64", "Linux") == "OpenSRO.x86_64", "Linux: the executable's own name")
-	_check(AutoUpdater.staged_app(PackedStringArray(["pk2", "OpenSRO.app"])) == "OpenSRO.app", "the one .app of an unpacked update")
+	_check(AutoUpdater.bundle_of("/Users/p/build/TrueSRO", "macOS") == "", "macOS: a bare executable has no bundle")
+	_check(AutoUpdater.bundle_of("/Users/p/x.app/Contents/Helpers/TrueSRO", "macOS") == "", "macOS: only Contents/MacOS is the bundle's executable folder")
+	_check(AutoUpdater.install_dir_for(mac_exe, "macOS") == "/Users/p/Games/TrueSRO/TrueSRO.app", "macOS: the update is installed into the bundle")
+	_check(AutoUpdater.work_dir_for(mac_exe, "macOS") == "/Users/p/Games/TrueSRO", "macOS: the update's own files go beside the bundle")
+	_check(AutoUpdater.install_dir_for("/opt/opensro/TrueSRO.x86_64", "Linux") == "/opt/opensro", "Linux: installed beside the executable")
+	_check(AutoUpdater.work_dir_for("/opt/opensro/TrueSRO.x86_64", "Linux") == "/opt/opensro", "Linux: the update's own files beside the executable")
+	_check(AutoUpdater.install_dir_for("C:/Games/TrueSRO/TrueSRO.exe", "Windows") == "C:/Games/TrueSRO", "Windows: installed beside the executable")
+	_check(AutoUpdater.exe_rel_for(mac_exe, "macOS") == "Contents/MacOS/TrueSRO", "macOS: the executable's path inside the bundle")
+	_check(AutoUpdater.exe_rel_for("/opt/opensro/TrueSRO.x86_64", "Linux") == "TrueSRO.x86_64", "Linux: the executable's own name")
+	_check(AutoUpdater.staged_app(PackedStringArray(["pk2", "TrueSRO.app"])) == "TrueSRO.app", "the one .app of an unpacked update")
 	_check(AutoUpdater.staged_app(PackedStringArray(["pk2"])) == "", "an unpacked update without an .app")
 	_check(AutoUpdater.staged_app(PackedStringArray(["A.app", "B.app"])) == "", "two .app folders: not guessed")
-	var mac_args := AutoUpdater.macos_relaunch_args(4242, "/Users/p/Games/Open SRO/OpenSRO.app")
-	_check(mac_args.size() == 5 and mac_args[3] == "4242" and mac_args[4] == "/Users/p/Games/Open SRO/OpenSRO.app", "macOS relaunch: the pid and the bundle are positional parameters")
+	var mac_args := AutoUpdater.macos_relaunch_args(4242, "/Users/p/Games/Open SRO/TrueSRO.app")
+	_check(mac_args.size() == 5 and mac_args[3] == "4242" and mac_args[4] == "/Users/p/Games/Open SRO/TrueSRO.app", "macOS relaunch: the pid and the bundle are positional parameters")
 	_check(mac_args[1].contains("/usr/bin/open -n \"$2\"") and not mac_args[1].contains("Open SRO"), "macOS relaunch: opens the bundle, no path spliced into the script")
-	_check(UpdateInstaller.is_native_library("Contents/Frameworks/libopensro_native.dylib"), "the macOS readers' library is a native library to the installer")
+	_check(UpdateInstaller.is_native_library("Contents/Frameworks/libtruesro_native.dylib"), "the macOS readers' library is a native library to the installer")
 	# Round 1319: every installed client asks this address for good, whatever
 	# the project or its repository is called one day.
 	_check(AutoUpdater.RELEASES_URL == "https://opensro.org/updates/client.json",
@@ -85,20 +90,20 @@ func _init() -> void:
 	_check(not Array(AutoUpdater.request_headers(false)).any(func(h): return String(h).begins_with("Authorization")),
 		"no Authorization header once the token is dropped")
 	_check(UpdateChecker.GITHUB_TOKEN == "", "the source carries no update token")
-	_check(AutoUpdater.windows_relaunch_script(1, "C:/G/jogo-a\u00e7\u00e3o.exe").contains("%~dp0OpenSRO.exe"),
-		"a non-ASCII executable name falls back to OpenSRO.exe, release.yml's name")
+	_check(AutoUpdater.windows_relaunch_script(1, "C:/G/jogo-a\u00e7\u00e3o.exe").contains("%~dp0TrueSRO.exe"),
+		"a non-ASCII executable name falls back to TrueSRO.exe, release.yml's name")
 
 	var assets := [
-		{"name": "opensro-windows.zip", "browser_download_url": "https://example.com/windows.zip", "url": "https://api.example.com/assets/1"},
-		{"name": "opensro-linux.zip", "browser_download_url": "https://example.com/linux.zip", "url": "https://api.example.com/assets/2"},
+		{"name": "truesro-windows.zip", "browser_download_url": "https://example.com/windows.zip", "url": "https://api.example.com/assets/1"},
+		{"name": "truesro-linux.zip", "browser_download_url": "https://example.com/linux.zip", "url": "https://api.example.com/assets/2"},
 	]
-	_check(UpdateChecker.find_asset_url(assets, "opensro-windows.zip") == "https://example.com/windows.zip", "finds the real matching asset's URL")
-	_check(UpdateChecker.find_asset_url(assets, "opensro-macos.zip") == "", "no real URL for an asset that isn't present")
+	_check(UpdateChecker.find_asset_url(assets, "truesro-windows.zip") == "https://example.com/windows.zip", "finds the real matching asset's URL")
+	_check(UpdateChecker.find_asset_url(assets, "truesro-macos.zip") == "", "no real URL for an asset that isn't present")
 	_check(UpdateChecker.find_asset_url(assets, "") == "", "empty asset name never matches")
-	_check(UpdateChecker.find_asset_url([], "opensro-windows.zip") == "", "no real assets at all -> no URL")
+	_check(UpdateChecker.find_asset_url([], "truesro-windows.zip") == "", "no real assets at all -> no URL")
 
-	_check(UpdateChecker.find_asset_api_url(assets, "opensro-windows.zip") == "https://api.example.com/assets/1", "finds the real matching asset's API url")
-	_check(UpdateChecker.find_asset_api_url(assets, "opensro-macos.zip") == "", "no real API url for an asset that isn't present")
+	_check(UpdateChecker.find_asset_api_url(assets, "truesro-windows.zip") == "https://api.example.com/assets/1", "finds the real matching asset's API url")
+	_check(UpdateChecker.find_asset_api_url(assets, "truesro-macos.zip") == "", "no real API url for an asset that isn't present")
 	_check(UpdateChecker.find_asset_api_url(assets, "") == "", "empty asset name never matches (API url)")
 
 	if _failures == 0:

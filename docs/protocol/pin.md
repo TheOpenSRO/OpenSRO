@@ -9,13 +9,13 @@ nothing of it is used here. What this server and client do is modelled on a scre
 showed of another private server's addon: a window titled "Character Lock" over the select screen,
 an entry box, a message box ("Enter your pin code. Only 4 digits allowed."), a Remove Pin button, a
 3x4 keypad `1 2 3 / 4 5 6 / 7 8 9 / C 0 <`, and a "Remember this PC and don't ask for pin" box.
-That addon's wire, storage and rules were not seen; everything below is OpenSRO's own design.
+That addon's wire, storage and rules were not seen; everything below is TrueSRO's own design.
 
 ## The rules (the user's decisions, 2026-10-15)
 
 - **Per account, at character select.** Asked once per login (connection), the first time the
   player starts, deletes or restores a character. Set up and removed from the select screen.
-- **Optional**; the operator can require one (`-require-pin`, env `OPENSRO_REQUIRE_PIN`). Required
+- **Optional**; the operator can require one (`-require-pin`, env `TRUESRO_REQUIRE_PIN`). Required
   and none set: the player must create one before starting, deleting or restoring.
 - **4 digits** (`charlock.PinLength`).
 - **Lockout**: the 5th wrong entry in a row (`MaxFailures`) locks the PIN for every login, kept in
@@ -65,7 +65,7 @@ PIN, 0 left, 1800 s" is `02 02 09 00 08 07 00 00`.
 the lobby sees them it refuses, unless the session passes:
 
 - Start, **0x7001**: `0xB001 {2, 0x40e}`;
-- the older OpenSRO **OpEnterWorld 0x0020** (the same way into the world): its result with the
+- the older TrueSRO **OpEnterWorld 0x0020** (the same way into the world): its result with the
   reason "the character lock is not open: enter the PIN first";
 - **0x7007** delete (action 3) and restore (action 5): `0xB007 {action, 2, 0x40e}`.
 
@@ -83,10 +83,10 @@ first.
 PIN window. On an account with **no** PIN, on a server that does not require one, nothing changes.
 On an account **with** a PIN it can log in, list its characters, check a name and create a
 character, but Start, Delete and Restore each answer "Failed to connect to server." -- the player
-must enter the PIN once with OpenSRO's client, or remove it there. Under `-require-pin` a retail
+must enter the PIN once with TrueSRO's client, or remove it there. Under `-require-pin` a retail
 client can start no character at all.
 
-**The operator's decision (OURS, settled).** The PIN is an OpenSRO-only feature and retail has no
+**The operator's decision (OURS, settled).** The PIN is an TrueSRO-only feature and retail has no
 window to ask for one, so there is nothing to build for a PIN account on a retail client. An
 operator who wants retail clients to play should leave the PIN off (the default) or remove it
 per account with `/unpin`; this is documented here rather than worked around in the gate, because
@@ -145,7 +145,7 @@ character_lock_devices (account_id BIGINT, token_hash BYTEA, added_at TIMESTAMPT
 - `client/scripts/frontend/charselect_lock.gd` (`CharSelectLock`): the select screen's side. The
   screen asks it before Start and before the delete/restore confirm (`hold`); it asks for the
   status when the screen opens and opens the window when needed, running the held action again on
-  success. A server that does not answer the status within 3 s (an OpenSRO server from before
+  success. A server that does not answer the status within 3 s (an TrueSRO server from before
   round 788) is taken to have no PIN. The **Pin Code** button (OURS placement) stands in the bottom
   band one column (0x68) left of Start, where the retail layout has nothing: set up a PIN, or
   verify with Remove Pin offered.

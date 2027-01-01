@@ -66,8 +66,8 @@ const VISIBLE_BUDGET := 64
 ## 200 Sun spears, headless): 4 own weapons cost 3.7 ms a frame of script
 ## (place, simulate, redraw and rebuild the pipes every frame as the hand
 ## moves), and the 200-spear gate went 21.9 -> 28.4 ms with 4.
-## OPENSRO_QA_EQUIPFX_OWN=<n> (QA, round 746) sets it, for a gate's A/B.
-static var OWN_BUDGET := int(OS.get_environment("OPENSRO_QA_EQUIPFX_OWN")) if OS.get_environment("OPENSRO_QA_EQUIPFX_OWN").is_valid_int() else 1
+## TRUESRO_QA_EQUIPFX_OWN=<n> (QA, round 746) sets it, for a gate's A/B.
+static var OWN_BUDGET := int(OS.get_environment("TRUESRO_QA_EQUIPFX_OWN")) if OS.get_environment("TRUESRO_QA_EQUIPFX_OWN").is_valid_int() else 1
 const RESELECT_FRAMES := 10
 ## A weapon this close to the camera shows its effect even outside the view
 ## (OURS: so an effect larger than its host does not drop when the host's
@@ -76,7 +76,7 @@ const ALWAYS_NEAR := 30.0
 ## How long a master with no weapon showing it is kept before it is freed.
 const IDLE_FRAMES := 600
 
-const DRIVER_META := "opensro_equip_fx_driver"
+const DRIVER_META := "truesro_equip_fx_driver"
 ## The driver's process_priority (round 748's review, F6, OURS): after the
 ## world's _process at 0.
 const PROCESS_PRIORITY := 100
@@ -843,7 +843,7 @@ static func place(g: Transform3D, pose: Transform3D, row_scale: float) -> Transf
 	var b := at.basis.orthonormalized()
 	return Transform3D(b * (row_scale * _uniform_scale(g.basis)), at.origin)
 
-## OPENSRO_QA_EQUIPFX_LOG=<frames> (round 741): every that many frames, one
+## TRUESRO_QA_EQUIPFX_LOG=<frames> (round 741): every that many frames, one
 ## line per shown host measuring where its drawn particles are against its
 ## weapon's own bones -- the measurement, not a picture:
 ##   QA EQUIPFX <efp> bone <b> heading <deg> at (x,y,z) particles <n>
@@ -855,7 +855,7 @@ static func place(g: Transform3D, pose: Transform3D, row_scale: float) -> Transf
 ## ai_end and back; Bone03 for Bone01 and back), in world units; `was` is the
 ## same measure for round 734's placement (the bone's position, the effect's
 ## axes along the world's).
-static var _qa_log_every := int(OS.get_environment("OPENSRO_QA_EQUIPFX_LOG")) if OS.get_environment("OPENSRO_QA_EQUIPFX_LOG").is_valid_int() else 0
+static var _qa_log_every := int(OS.get_environment("TRUESRO_QA_EQUIPFX_LOG")) if OS.get_environment("TRUESRO_QA_EQUIPFX_LOG").is_valid_int() else 0
 
 func _qa_log(cam: Camera3D) -> void:
 	for h in _shown:

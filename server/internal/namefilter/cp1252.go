@@ -1,6 +1,6 @@
 package namefilter
 
-// OpenSRO's stand-in for the server's ANSI code page (OURS, round 788):
+// TrueSRO's stand-in for the server's ANSI code page (OURS, round 788):
 // Windows-1252. SR_ShardManager converts AbuseFilter.txt with
 // WideCharToMultiByte(CP_ACP) (READ 0x6dfa00); a Go server has no system code
 // page, and the retail English and Vietnamese groups' words are all

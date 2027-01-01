@@ -5,7 +5,7 @@ class_name PartyNet
 ## lane C1 of the party epic). Every layout below is the one recorded in
 ## docs/protocol/party_protocol.md, read from the client (`c:`) and the
 ## server package (`gs:` GameServer, `sm:` ShardManager); the citations are
-## that page's. OpenSRO's own 0x0080..0x0089 party messages are retired.
+## that page's. TrueSRO's own 0x0080..0x0089 party messages are retired.
 ##
 ## Every message has an encoder and a decoder, both directions, so the tests
 ## can prove each one byte for byte against the shared golden fixtures
@@ -13,7 +13,7 @@ class_name PartyNet
 ##
 ## Strings are the client's narrow strings: a u16 byte length, then the bytes
 ## (READ, `c:0x883620`'s reads). The text itself is carried as UTF-8 here, as
-## every other OpenSRO string is (OURS: the retail client's code page is not
+## every other TrueSRO string is (OURS: the retail client's code page is not
 ## reproduced).
 
 # --- Opcodes (party_protocol.md, "Opcode table") ---------------------------

@@ -4,7 +4,7 @@
   `main` and let CI go green first.
 - `dev` = default branch, integration target for day-to-day work and feature branches.
 - Feature branches: branch off `dev`, PR back into `dev`.
-- Repo admins (`OpenSRO`, `opensro`) can push/force-push directly if genuinely needed
+- Repo admins (`TrueSRO`, `truesro`) can push/force-push directly if genuinely needed
   (hotfix, fixing a bad merge) — everyone else goes through a PR.
 
 ## Pull requests
@@ -37,13 +37,13 @@ linked to your GitHub account. The `noreply` address on
     git config user.name "Your name"
     git config user.email "ID+login@users.noreply.github.com"
 
-- **Never commit as `OpenSRO` or `contact@opensro.org`.** That is the project's own name. The
+- **Never commit as `TrueSRO` or `contact@truesro.com`.** That is the project's own name. The
   "Pull request rules" check fails a pull request from a fork that does.
 - **Working with an AI tool?** You are still the author. Check the name it commits under, and
   list the tool in a `Co-authored-by:` line if you like.
 - **Already committed under another name?** Set the two values above, then in your branch:
 
-      git fetch https://github.com/TheOpenSRO/OpenSRO.git dev
+      git fetch https://github.com/TrueSRO/TrueSRO.git dev
       git rebase FETCH_HEAD --exec 'git commit --amend --no-edit --reset-author'
       git push --force-with-lease
 

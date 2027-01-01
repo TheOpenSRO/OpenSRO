@@ -143,7 +143,7 @@ func TestReadRefusals(t *testing.T) {
 		want error
 	}{
 		{"bad signature", badSig, ErrSignature},
-		{"an OpenSRO frame instead", []byte{0x02, 0x00, 0x01, 0x00, 0x00, 0x00, 'h', 'i', 0, 0, 0, 0, 0, 0, 0, 0}, ErrSignature},
+		{"an TrueSRO frame instead", []byte{0x02, 0x00, 0x01, 0x00, 0x00, 0x00, 'h', 'i', 0, 0, 0, 0, 0, 0, 0, 0}, ErrSignature},
 		{"version 1 text, TCP4", []byte("PROXY TCP4 203.0.113.7 198.51.100.1 51000 15779\r\n"), ErrVersion1},
 		{"version 1 text, the shortest", []byte("PROXY UNKNOWN\r\n"), ErrVersion1},
 		{"version 3", header(0x31, FamilyTCP4, good, -1), ErrVersion},

@@ -3,7 +3,7 @@ package equipment
 import (
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
 )
 
 // packTypeWord builds the 16-bit packed TypeID the client and server both use

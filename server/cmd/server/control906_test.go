@@ -27,9 +27,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/session"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/session"
 )
 
 // A synthetic token.
@@ -51,7 +51,7 @@ func runServer906(t *testing.T, args string, env ...string) *server906 {
 	t.Helper()
 	cmd := exec.Command(os.Args[0])
 	for _, kv := range os.Environ() {
-		if !strings.HasPrefix(kv, "OPENSRO_") {
+		if !strings.HasPrefix(kv, "TRUESRO_") {
 			cmd.Env = append(cmd.Env, kv)
 		}
 	}
@@ -292,7 +292,7 @@ func (c *client906) whisper(to, text string) {
 
 func TestControl906RealServer(t *testing.T) {
 	dir := t.TempDir()
-	s := startServer906(t, dir, "OPENSRO_WELCOME_TEXT=Welcome, {name}!")
+	s := startServer906(t, dir, "TRUESRO_WELCOME_TEXT=Welcome, {name}!")
 
 	a := dial906(t, s.gw, "Aria906")
 	a.enter("aria906", true)

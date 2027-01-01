@@ -74,7 +74,7 @@ const (
 	ErrWarBreakWar = 0x4c46
 )
 
-// CanDeclareWar reproduces FUN_005c6b60's ladder for the part OpenSRO can
+// CanDeclareWar reproduces FUN_005c6b60's ladder for the part TrueSRO can
 // express. It has no distance, no guild-master enforcement and no arena, so
 // what survives is the target's existence, the two caps and the two
 // exclusions -- in the engine's order, because a validator returning the right

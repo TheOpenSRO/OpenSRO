@@ -31,9 +31,9 @@ class_name SkillHits
 ## - The hit display (FUN_00a47720): critical (flags & 2) is kind 1, a block
 ##   kind 2.
 ##
-## OpenSRO's framing (OURS, the server lane's): u8 0xAB, then the retail tail
+## TrueSRO's framing (OURS, the server lane's): u8 0xAB, then the retail tail
 ## above (u32 target, u8 flags, [damage block], [move]), then targetCount x
-## u8 target kind (0 character, 1 monster: OpenSRO's ids overlap between the
+## u8 target kind (0 character, 1 monster: TrueSRO's ids overlap between the
 ## two) and a u8 kind for the leading target. On OpAttackResult it follows the
 ## round-640 wall suffix, which is then always present (payload offset 72
 ## past the error string); on OpSkillCast it follows the 43 bytes (the act

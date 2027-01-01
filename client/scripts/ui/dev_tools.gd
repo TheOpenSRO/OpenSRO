@@ -10,12 +10,12 @@ class_name DevTools
 ## Round 849: on by default in every build, release downloads included --
 ## every build is a developer's build for now (the user's call). Off when
 ## either of these holds (OURS):
-##   - OPENSRO_DEV is "0" (any other value forces them on);
+##   - TRUESRO_DEV is "0" (any other value forces them on);
 ##   - the settings file has `[dev] tools=false` (ClientSettings).
 ## When the game ships to players, flip DEFAULT_ON to false (a release
-## build then has none unless OPENSRO_DEV or `[dev] tools=true` asks).
+## build then has none unless TRUESRO_DEV or `[dev] tools=true` asks).
 
-## The default when neither OPENSRO_DEV nor the settings key says (round 849).
+## The default when neither TRUESRO_DEV nor the settings key says (round 849).
 const DEFAULT_ON := true
 
 const SECTION := "dev"
@@ -27,7 +27,7 @@ static var override := -1
 static func enabled() -> bool:
 	if override >= 0:
 		return override == 1
-	var env := OS.get_environment("OPENSRO_DEV")
+	var env := OS.get_environment("TRUESRO_DEV")
 	if env != "":
 		return env != "0"
 	return bool(ClientSettings.get_value(SECTION, KEY_TOOLS, DEFAULT_ON))

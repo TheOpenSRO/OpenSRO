@@ -15,11 +15,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/account"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/events"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/account"
+	"github.com/TrueSRO/TrueSRO/server/internal/events"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 var login788T0 = time.Date(2026, 10, 15, 12, 0, 0, 0, time.UTC)
@@ -373,7 +373,7 @@ func TestLogin788GatewayWire(t *testing.T) {
 	if got := send(c2, r2, "alice", "pw"); got != wantBlock {
 		t.Fatalf("blocked: %s\nwant      %s", got, wantBlock)
 	}
-	// Still open: bob logs in on it (success on OpenSRO's connection: token
+	// Still open: bob logs in on it (success on TrueSRO's connection: token
 	// 0, no agent host, port 0).
 	if got := send(c2, r2, "bob", "pw"); got != "01"+"00000000"+"0000"+"0000" {
 		t.Fatalf("bob on the blocked one's connection: %s", got)

@@ -147,7 +147,7 @@ position every frame. OURS: `World3D._refresh_minimap` refreshes every physics f
   zoom: in a dungeon both are the dungeon's own space (the record's is, server
   `party.partyPosition`; the player's is, `_refresh_dungeon_minimap`). INFERRED that `0x9ecfd0`'s
   dungeon origin is the one the player's position is in (both are the same dungeon, by the test
-  above). OpenSRO (`World3D._refresh_dungeon_minimap`, `_fill_party_marks`) builds this; until
+  above). TrueSRO (`World3D._refresh_dungeon_minimap`, `_fill_party_marks`) builds this; until
   round 786 the dungeon step never placed the party's marks, so the field's last ones stayed frozen
   over the dungeon's minimap (MEASURED, `party_map_dungeon_test.gd` on the base).
 - OPEN: the animal sign (`+0x3c8`) is drawn for a CICCos, a pet, horse or transport (the class

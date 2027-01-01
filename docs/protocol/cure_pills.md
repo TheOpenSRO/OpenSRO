@@ -50,7 +50,7 @@ The function walks only the 32 abnormal-state records (`holder+0xc`, stride 0x70
 
 ## The census (MEASURED, 18 rows of TypeID 3/3/2)
 
-| rows | TypeID4 | Params | what slot 308 does | OpenSRO |
+| rows | TypeID4 | Params | what slot 308 does | TrueSRO |
 |---|---|---|---|---|
 | ITEM_ETC_CURE_ALL_01..05 (55-59), _05_EVENT (57821) | 6 | 36 / 68 / 108 / 172 / 228 / 228, all six equal | universal: each elemental state wound back by Param x its unit (freeze 97 ms, frostbite 250, burn and zombie 750, shock 500, poison 1000); no level cap; lock 0x40, 1.1 s | used |
 | ITEM_ETC_CURE_RANDOM_01..04 (10374-10377), _04_EVENT (57822) | 1 | mask 0x17fafc0, cap 3 / 6 / 9 / 12 / 12, chance 100; COOLTIME group 0xC8, 20000 ms | purification: one random held state of the mask ended -- sleep, root, slow, fear, myopia, bleeding, dark, disease, confusion, decay, weakness, powerless, dissociation, panic, combustion, incubation (bits 6-11, 13, 15-22, 24; not stun 14, nor the elemental six) -- at 100 %, or 100 / (level - cap) above the cap | used |
@@ -58,16 +58,16 @@ The function walks only the 32 abnormal-state records (`holder+0xc`, stride 0x70
 | ITEM_COS_P_CURE_ALL_01..02 (9226-9227) | 7 | 36 / 68 | slot 327, the pet's states | refused, OPEN (no pet states) |
 | ITEM_MALL_CURE_SUPERSET_1..4_BAG (29414-29417) | 8 | all -1 | DoJob sends it to slot 308's universal branch; whether Item_HandleUseItem opens a bag first was not read | refused, OPEN |
 
-`TestRound786EveryCurePillRow` (`OPENSRO_ITEMS_CSV=<export>`) runs every row through the handler
+`TestRound786EveryCurePillRow` (`TRUESRO_ITEMS_CSV=<export>`) runs every row through the handler
 against a character holding all six elemental states and five others: 6 universal, 6
 purification, 6 refused, all as the table says.
 
-## OpenSRO
+## TrueSRO
 
 - The universal pill's sixth Param (`+0x340`, itemdata column 128) is exported since this round
   (`refdata.Item.Param6`, CSV column 88, `items.param6`): **an older export or database cures no
   zombie** until it is re-exported and re-imported.
 - The client shows the icons clearing from the OpObjectStatus the cure sends, and the count from
   the use's reply (`Remaining`, the bag relisted).
-- OPEN: the chance-memory dice for the curl roll (`0x5a1a20` with key `0x1a000000`); OpenSRO rolls
+- OPEN: the chance-memory dice for the curl roll (`0x5a1a20` with key `0x1a000000`); TrueSRO rolls
   the plain dice -- moot for every real pill, whose chance is 100.

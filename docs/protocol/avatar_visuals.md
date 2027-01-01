@@ -73,7 +73,7 @@ default wears), 1 with it, on all four bodies.
 How retail removes the base hair is OPEN (nothing but the arbitration reads +0x174). The hat's Slot
 holds the hair bit 0x0800 outside its OverlapSlot, so a drawn avatar whose Slot takes 0x0800 hides
 the body's hair piece (attachable key 0) through a stand-in block
-(`CharacterAppearance.hide_hair_by_mask`, QA `OPENSRO_QA_AVATAR_HAIR=0` turns it off). MEASURED
+(`CharacterAppearance.hide_hair_by_mask`, QA `TRUESRO_QA_AVATAR_HAIR=0` turns it off). MEASURED
 (`avatar_probe.gd --hats=40`): 36 of the first 40 men's hats that have a row already hide the hair
 by their own `.bsr` attachable block; the rule changes the other 4.
 

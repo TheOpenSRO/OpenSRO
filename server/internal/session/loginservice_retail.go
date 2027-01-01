@@ -4,14 +4,14 @@ package session
 // the login is decided on one connection -- the gateway's 0x6102, through
 // LoginService.Login with no session -- and played on another: the client
 // closes the gateway connection and presents a token on the agent's 0x6103
-// (docs/protocol/opcodes/gateway.md, "OpenSRO's retail listeners"). Kept in
+// (docs/protocol/opcodes/gateway.md, "TrueSRO's retail listeners"). Kept in
 // its own file because loginservice.go belongs to the login-rules lane.
 
 import (
 	"errors"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/account"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/account"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
 )
 
 // The late refusals AdmitSession can give.
@@ -26,7 +26,7 @@ var (
 
 // AdmitSession marks sess as logged in to acc for a login Login already
 // decided (the retail agent, once the token checks out): the same session
-// keys a login on OpenSRO's own connection sets, so the lobby handler sees
+// keys a login on TrueSRO's own connection sets, so the lobby handler sees
 // AuthenticatedAccountID, and the account enters the logged-in table on sess
 // (round 788, lane S), which the gateway's OnDisconnect releases.
 //

@@ -90,7 +90,7 @@ func (f Fighter) caravanProtected() bool {
 // With murder off (AttackCode) a pair that is not job-opposed, at war or
 // cape enemies is refused with 0x3025, the code the engine gives when its
 // PK-off byte is set (OURS, disclosed: the engine's byte also forbids job
-// PvP; OpenSRO's flag keeps job PvP).
+// PvP; TrueSRO's flag keeps job PvP).
 //
 // Round 844 (lane V; READ s:0x5293a0): hostile is the guild-war branch --
 // after the town, party, cape and caravan rules, two players whose guilds are
@@ -234,7 +234,7 @@ func JobDeathByMonster(victimJob byte, mobKind int) bool {
 // JobDeathExpLoss is the cause-1 handler's character exp loss
 // (s:0x4e6820): 6 x leveldata's exp unit (column 6) at min(victim, killer)
 // level, less the premium reduction trunc(param 0x101 / 100.0 x base) when
-// it is positive. OpenSRO has no premium: reductionPct 0.
+// it is positive. TrueSRO has no premium: reductionPct 0.
 func JobDeathExpLoss(expUnit int64, reductionPct int) int64 {
 	base := 6 * expUnit
 	red := int64(float64(reductionPct) / 100.0 * float64(base))

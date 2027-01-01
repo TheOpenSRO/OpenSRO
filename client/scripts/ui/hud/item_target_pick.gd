@@ -11,7 +11,7 @@ class_name ItemTargetPick
 ## (UIIT_MSG_STRGERR_CANT_MUTATE_EQUIPED_ITEM, the client posting itself
 ## 0xB04C {2, code}); a bag target that is not armour (FUN_0056fa30) with
 ## 0x1884; any other window sends nothing; otherwise 0x704C {u8 slot + 13,
-## u16 type word, u8 target + 13}. OpenSRO's request carries the target's wire
+## u16 type word, u8 target + 13}. TrueSRO's request carries the target's wire
 ## slot in its Option byte (World3D._on_use_on_requested).
 ##
 ## OURS: the private server's tools (the avatar, devil's spirit and flag

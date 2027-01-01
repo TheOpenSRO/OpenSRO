@@ -6,14 +6,14 @@ import (
 	"sync"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/cos"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/pcspawn"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/cos"
+	"github.com/TrueSRO/TrueSRO/server/internal/equipment"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/pcspawn"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // Job suits and job mode (round 800; docs/protocol/jobs.md "The job suit").
@@ -45,7 +45,7 @@ import (
 //
 // OURS (disclosed): the stall network's 0x18cd and vslot_302's 0x18a3 (the
 // fortress team test FUN_004959d0, not the PvP cape: round 897 READ) are
-// not tested (OpenSRO has neither); the siege world's blanket 0x18a2 is not
+// not tested (TrueSRO has neither); the siege world's blanket 0x18a2 is not
 // modelled; with no town table (-regions-csv unset) every place counts as a
 // town; the 10-second clocks are wall-clock timers where the engine ticks at
 // 1 Hz.
@@ -77,7 +77,7 @@ const (
 )
 
 // suitErrKeys are the client's messages for the suit's codes: the error's
-// text is the key, which OpenSRO's client resolves (OpEquipmentResult has no
+// text is the key, which TrueSRO's client resolves (OpEquipmentResult has no
 // code field; OURS).
 var suitErrKeys = map[uint16]string{
 	suitErrInvFull:     "UIIT_MSG_STRGERR_INVENTORY_FULL",

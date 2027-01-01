@@ -18,7 +18,7 @@ extends SceneTree
 ## ```
 ## tools/xwl_run.sh -s 640x360 godot --rendering-method forward_plus \
 ##   --rendering-driver vulkan --path client --script res://tools/overlay_sort_probe.gd
-## OPENSRO_QA_OVERLAY_ORDER=tie ...   # the overlays at one priority, as before round 786
+## TRUESRO_QA_OVERLAY_ORDER=tie ...   # the overlays at one priority, as before round 786
 ## ```
 ##
 ## Lines:
@@ -107,7 +107,7 @@ func _initialize() -> void:
 	RenderingServer.frame_post_draw.connect(_after_draw)
 
 func _mode() -> String:
-	return "tie" if OS.get_environment("OPENSRO_QA_OVERLAY_ORDER") == "tie" else "ranked"
+	return "tie" if OS.get_environment("TRUESRO_QA_OVERLAY_ORDER") == "tie" else "ranked"
 
 func _process(_delta: float) -> bool:
 	# A few of the churn leave the view or come back each frame.

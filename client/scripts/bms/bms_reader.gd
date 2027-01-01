@@ -928,7 +928,7 @@ static func to_array_mesh(mesh: ParsedMesh, keep: bool = false) -> ArrayMesh:
 
 ## Round 794: a cloth mesh's data, on the ArrayMesh drawn from it, for
 ## ClothDriver (ClothSim.setup's keys, less what the arrays give).
-const CLOTH_META := &"opensro_cloth"
+const CLOTH_META := &"truesro_cloth"
 
 static func tag_cloth(am: ArrayMesh, mesh: ParsedMesh) -> void:
 	if am == null or not mesh.is_cloth():
@@ -936,7 +936,7 @@ static func tag_cloth(am: ArrayMesh, mesh: ParsedMesh) -> void:
 	am.set_meta(CLOTH_META, {"amount": mesh.vertex_motion, "pinned": mesh.vertex_pinned, "links": mesh.vertex_links,
 		"rest": mesh.vertex_link_lengths, "order": mesh.vertex_link_order, "params": mesh.cloth_params})
 
-const KEPT_ARRAYS_META := &"opensro_arrays"
+const KEPT_ARRAYS_META := &"truesro_arrays"
 
 ## The one surface to_array_mesh uploads, as the Mesh.ARRAY_MAX-sized arrays
 ## `ArrayMesh.add_surface_from_arrays` takes (round 566). Plain data -- packed

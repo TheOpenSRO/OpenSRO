@@ -37,7 +37,7 @@ the database volume**, including saved accounts and characters.
 
 ### PostgreSQL without Docker
 
-Create an `opensro` database on your local PostgreSQL instance. With the default development
+Create an `truesro` database on your local PostgreSQL instance. With the default development
 user and password (both `postgres`) on `localhost:5432`, run the following.
 
 ```sh
@@ -73,20 +73,20 @@ For a normal game session, the `pk2` folder is enough. To test a particular arch
 the corresponding environment variable before launching the client. Each path overrides
 the matching archive in the folder.
 
-- `OPENSRO_PK2_PATH` for `Data.pk2`
-- `OPENSRO_MAP_PK2_PATH` for `Map.pk2`
-- `OPENSRO_MEDIA_PK2_PATH` for `Media.pk2`
-- `OPENSRO_PARTICLES_PK2_PATH` for `Particles.pk2`
-- `OPENSRO_MUSIC_PK2_PATH` for `Music.pk2`
+- `TRUESRO_PK2_PATH` for `Data.pk2`
+- `TRUESRO_MAP_PK2_PATH` for `Map.pk2`
+- `TRUESRO_MEDIA_PK2_PATH` for `Media.pk2`
+- `TRUESRO_PARTICLES_PK2_PATH` for `Particles.pk2`
+- `TRUESRO_MUSIC_PK2_PATH` for `Music.pk2`
 
 For pack priority and overlays, see [asset packs](protocol/asset_packs.md).
 [World3D](../client/scripts/World3D.gd) also accepts these paths for focused loading tests.
 
-- **A scenery model** — `OPENSRO_BSR_PATH` for a `.bsr` inside the data archive
-- **An animated skeleton** — `OPENSRO_BSK_PATH` and `OPENSRO_BAN_PATH` for the skeleton and animation
-- **Region terrain** — `OPENSRO_MAPM_PATH` for a `.m` in the map archive
-- **A minimap image** — `OPENSRO_MAPM_TEXTURE_PATH` for the matching `.ddj` in the media archive
-- **Placed objects** — `OPENSRO_MAPO_PATH` for a region's `.o` in the map archive, with models in the data archive
+- **A scenery model** — `TRUESRO_BSR_PATH` for a `.bsr` inside the data archive
+- **An animated skeleton** — `TRUESRO_BSK_PATH` and `TRUESRO_BAN_PATH` for the skeleton and animation
+- **Region terrain** — `TRUESRO_MAPM_PATH` for a `.m` in the map archive
+- **A minimap image** — `TRUESRO_MAPM_TEXTURE_PATH` for the matching `.ddj` in the media archive
+- **Placed objects** — `TRUESRO_MAPO_PATH` for a region's `.o` in the map archive, with models in the data archive
 
 ### Check an archive without starting the client
 
@@ -117,8 +117,8 @@ Keep all game files and generated data out of commits.
 
 ## Test a change
 
-- **Server.** From `server/`, run `go test -p 1 ./...`. Use a separate `opensro_test` database
-  for PostgreSQL tests. See `OPENSRO_TEST_POSTGRES_DSN` in [CI](../.github/workflows/ci.yml).
+- **Server.** From `server/`, run `go test -p 1 ./...`. Use a separate `truesro_test` database
+  for PostgreSQL tests. See `TRUESRO_TEST_POSTGRES_DSN` in [CI](../.github/workflows/ci.yml).
 - **Client.** See [client tools](../client/tools/README.md) for individual scripts and the
   [CI workflow](../.github/workflows/ci.yml) for the complete suite.
 - **Native readers.** See the [Rust build and test instructions](../native/README.md).

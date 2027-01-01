@@ -29,14 +29,14 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/npcspawn"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/npcspawn"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
 )
 
 //go:embed test_items.json
 var builtin []byte
 
-// OpNpcShopDef is OpenSRO's own message (OURS, server -> client): an NPC's
+// OpNpcShopDef is TrueSRO's own message (OURS, server -> client): an NPC's
 // store lines, tabs and goods, for an NPC the client's archives do not
 // describe. Sent just before the 0xB045 select reply of such an NPC, so the
 // talk window the reply opens has its lines. 0x00BA was free in server/ and
@@ -51,7 +51,7 @@ var builtin []byte
 //	    u16 goods, goods x u32 item id
 const OpNpcShopDef uint16 = 0x00ba
 
-// OpNpcShopGoods is OpenSRO's own message too (OURS, server -> client, round
+// OpNpcShopGoods is TrueSRO's own message too (OURS, server -> client, round
 // 786): the item instance each of an NPC's goods is listed as -- the Test
 // Items NPC's +12, full-variance, full-blue equipment -- so the store's slot
 // and tooltip show the item exactly as it will be bought. Sent right after
@@ -87,8 +87,8 @@ const OpNpcShopDef uint16 = 0x00ba
 // white stats"). docs/protocol/test_items_npc.md.
 const OpNpcShopGoods uint16 = 0x00bb
 
-// OpNpcActionDef is OpenSRO's own message too (OURS, server -> client, round
-// 872): the talk lines of an NPC of OpenSRO's own that DO something at once
+// OpNpcActionDef is TrueSRO's own message too (OURS, server -> client, round
+// 872): the talk lines of an NPC of TrueSRO's own that DO something at once
 // instead of opening a store -- the Test Items NPC's "Reset Forgotten World
 // Timers". Sent right after the NPC's OpNpcShopDef and OpNpcShopGoods, before
 // the 0xB045 select reply. 0x00BD was free in server/ and client/scripts

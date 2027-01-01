@@ -1,6 +1,6 @@
 package main
 
-// The debug listener (OURS, off by default): -pprof-addr / OPENSRO_PPROF_ADDR
+// The debug listener (OURS, off by default): -pprof-addr / TRUESRO_PPROF_ADDR
 // serves net/http/pprof on its own address, and while it is on a runtime
 // stats line is logged every 30 s -- GC, heap, goroutines and the scheduler's
 // latency -- so a lag report can be lined up against the collector and the

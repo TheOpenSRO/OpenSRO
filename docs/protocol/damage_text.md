@@ -1,7 +1,7 @@
 # The combat numbers: retail's CIDamageText (round 786)
 
 What the original client draws over a body when a hit lands -- the digits, the critical, the
-block and the resist words -- and how OpenSRO's client (`client/scripts/effects/damage_text.gd`,
+block and the resist words -- and how TrueSRO's client (`client/scripts/effects/damage_text.gd`,
 `DamageText`) reproduces it.
 
 Labels: **READ** (address given; `sro_client.exe` dump `/var/tmp/decomp_client`, objdump
@@ -117,7 +117,7 @@ Round 909 used height / 1200 for both axes, which left widescreen digits too nar
   255 while it is >= 1, else `round(a * 255)`: **opaque for 0.5 s, then a linear fade to nothing
   at 1.0 s**.
 - **Scale:** constant (1.0, or 2.0 for the block and resist words): no pop, no bounce.
-- **Life:** the object goes after 3000 ms (`+0x3c < 0xbb9`); OpenSRO frees it at 1.0 s, when it
+- **Life:** the object goes after 3000 ms (`+0x3c < 0xbb9`); TrueSRO frees it at 1.0 s, when it
   is already invisible (OURS).
 - **Stacking:** none. Each hit is its own object at its own target's anchor; a multi-hit skill
   separates its numbers only by the times its hits land.
@@ -126,7 +126,7 @@ The local player's own blows also shake the camera (`UI_SILKMALL::FUN_0078db50(0
 500, 20 or 25)` at 0xa49602; a camera shake, INFERRED from its arguments: a critical always (200/25 under the player's `+0x2c2 == 1`, else 50/20), a plain hit only under `+0x2c2 == 1` (50/20))
 -- READ, not implemented (OPEN).
 
-## OpenSRO
+## TrueSRO
 
 - `DamageText` (OURS: a Node2D under the OverlayView CanvasLayer -- over the bloomed frame, under
   the windows, as retail draws its billboards before the UI) carries every READ value above; the
@@ -140,7 +140,7 @@ The local player's own blows also shake the camera (`UI_SILKMALL::FUN_0078db50(0
 - **The server (round 786):** a debuff cast's entry carries 0x10 only when the cast itself rolls
   states (a row with state runs, not linked); before, every debuff entry carried it, so the client
   would have drawn "Resist" over a linked debuff whose states land with its pulses.
-- **OPEN:** another player's **plain swing** on a monster draws no number -- OpenSRO tells
+- **OPEN:** another player's **plain swing** on a monster draws no number -- TrueSRO tells
   watchers only `OpMonsterDamaged` (a total, no hit kinds or crit), which is also sent for skills
   whose numbers come from the act's block; drawing it would double them. The imbue's extra
   targets of this player's own plain swing (role 1 entries) draw none either. The colour of a wall

@@ -1,9 +1,9 @@
-# The gateway: the server list (round 681), logging in (round 788) and OpenSRO's retail listeners (round 788)
+# The gateway: the server list (round 681), logging in (round 788) and TrueSRO's retail listeners (round 788)
 
 The original protocol's exchange between a client and a GatewayServer, from the TCP connect to
 the shard list, as the retail client and server run it; then the login on it, the image code, the
 hand-off to the AgentServer and the character list there ("Logging in (round 788)": our client's
-side), and the same exchange served by OpenSRO's own server to the ORIGINAL client ("OpenSRO's
+side), and the same exchange served by TrueSRO's own server to the ORIGINAL client ("TrueSRO's
 retail listeners (round 788)"). The payloads of 0x6102 / 0xA102 and every error code are in
 `login.md`. Plain descriptions only (docs/LEGAL.md policy #2); the security bytes and the
 key exchange are in `handshake.md`, "The client's side, READ (round 681)".
@@ -131,7 +131,7 @@ while u8 == 1:   u16 shard id, string name, u16 current, u16 capacity, u8 state[
   server's rule for the client's content id first, the other layout if that does not parse
   exactly (OURS). **Round 788:** the same word gates the client's 0x6106 (0x86c691, READ), and the
   real client MEASURED on the render box sent 0x6106 three seconds after its 0xA100 -- so the word
-  is 1 at run time and this client reads the farm byte (INFERRED from the two); it showed OpenSRO's
+  is 1 at run time and this client reads the farm byte (INFERRED from the two); it showed TrueSRO's
   one-shard list, sent with the farm byte, as one row.
 - **What the server hides and rewrites:** a shard whose entry flag (+0x1c of its record) is 2 is
   left out unless the caller asked for all (an argument the 0x6101 handler passes as 0); a shard
@@ -145,12 +145,12 @@ while u8 == 1:   u16 shard id, string name, u16 current, u16 capacity, u8 state[
 connection and closes right after 0xA101. Limits: 4 s for the whole question, up to 3 connections
 (a session whose checksum table cannot be built, handshake.md, is ended before anything is sent
 and tried again), 64 KiB read per connection, frames of at most 4096 bytes, 64 frames. Every
-failure is the row's "Closed" with a `SERVERLIST:` log line naming why. `type: opensro` keeps
+failure is the row's "Closed" with a `SERVERLIST:` log line naming why. `type: truesro` keeps
 round 679's 0x0007 question. Details: server_list.md, "Legacy servers".
 
-## OpenSRO's retail listeners (round 788)
+## TrueSRO's retail listeners (round 788)
 
-OpenSRO's server can open two more listeners that speak this wire, so the original client
+TrueSRO's server can open two more listeners that speak this wire, so the original client
 (sro_client.exe, vSRO 1.188) logs in to it and reaches its character list: a **gateway**
 (`-retail-gateway-addr`) and an **agent** (`-retail-agent-addr`, named to the client by
 `-retail-agent-public-host`). Both off unless the gateway address is set; flags in
@@ -170,7 +170,7 @@ round-681 fake gateway's own code, now shared), checks the client's count and ch
 and hands the handlers an ordinary `proto.Packet` on an ordinary `*gateway.Session` -- so
 `session.LobbyHandler`, `session.LoginService` and the main server's `OnDisconnect` run unchanged.
 A server picks its crc seed, so it only picks one of the 218 tables it can build (handshake.md).
-Session ids are now unique across listeners (the world hub keys on them). OpenSRO's own listener
+Session ids are now unique across listeners (the world hub keys on them). TrueSRO's own listener
 is unchanged (no Codec).
 
 ### What each server sends (READ unless marked)
@@ -178,18 +178,18 @@ is unchanged (no Codec).
 | Step | Server sends | Notes |
 |---|---|---|
 | hello | 0x5000 flags **0x0E** (both servers: engine option bytes gateway 3, agent 2; the hello writer adds 8, 0x46eab0) | key exchange required; the agent takes 0x9000 only after it |
-| client 0x2001 "SR_Client" | 0x2001 `[string name, u8 0]` plain (shared net library 0x43f5a0 / agent 0x42c180) | a server sends no 0x2001 first; it answers the client's. Retail then also sends massive **0x2005** `[01 00 01, u16, u32 state 5, 02]` and **0x6005** `[03 00 02 00 02]`: **not sent by OpenSRO (OURS)** -- the client has no handler for either (dispatch table above) and the u16's meaning is INFERRED |
+| client 0x2001 "SR_Client" | 0x2001 `[string name, u8 0]` plain (shared net library 0x43f5a0 / agent 0x42c180) | a server sends no 0x2001 first; it answers the client's. Retail then also sends massive **0x2005** `[01 00 01, u16, u32 state 5, 02]` and **0x6005** `[03 00 02 00 02]`: **not sent by TrueSRO (OURS)** -- the client has no handler for either (dispatch table above) and the u16's meaning is INFERRED |
 | 0x6100 | massive 0xA100 (0x4051a0, writer 0x41f580..0x41f7d0, frames plain) | "0x6100's answers" below |
-| 0x6106 | 0xA106 plain `u8 count, {u8 farm id, u32 IPv4}` (0x405740; the request is not read) | OpenSRO: `[0]`. MEASURED: the real client sends 0x6106 after 0xA100 |
-| 0x6101 | 0xA101 plain | OpenSRO: one farm (id 1) and one shard: `-retail-shard-id` / `-retail-shard-name`, current = players in the world, capacity `-max-players`, state 0 "Check" under `-inspection` else 1, farm byte by `FarmByteFor` (OURS: the values) |
-| 0x6104 | massive 0xA104 `u8 count, {string subject, string article, 16-byte date}` (0x406380, 0x4013e0) | OpenSRO: `[0]`. The client sends 0x6104 only in net modes 1 and 3; the launcher's mode 2 never does (0x4cf0c0) |
+| 0x6106 | 0xA106 plain `u8 count, {u8 farm id, u32 IPv4}` (0x405740; the request is not read) | TrueSRO: `[0]`. MEASURED: the real client sends 0x6106 after 0xA100 |
+| 0x6101 | 0xA101 plain | TrueSRO: one farm (id 1) and one shard: `-retail-shard-id` / `-retail-shard-name`, current = players in the world, capacity `-max-players`, state 0 "Check" under `-inspection` else 1, farm byte by `FarmByteFor` (OURS: the values) |
+| 0x6104 | massive 0xA104 `u8 count, {string subject, string article, 16-byte date}` (0x406380, 0x4013e0) | TrueSRO: `[0]`. The client sends 0x6104 only in net modes 1 and 3; the launcher's mode 2 never does (0x4cf0c0) |
 | 0x6102 | 0xA102: a success **encrypted** (alloc(1), 0x405e7d), the 0x6102 handler's refusals plain | below |
 | (agent) 0x6103 | 0xA103 **encrypted** on every path, never massive (0x40226a..0x40312f) | below |
 | 0x2002 keep-alive | nothing (0x4405c0 / agent 0x42d2a0 discard it) | the client sends it, plain, after 5 s without a send (timer 1666 ms, 0x4cf990), on both connections |
 | (agent) 0x7007 / 0x7001 | the shard's 0xB007 / 0xB001, relayed plain (0x2209 stripped, 0x403348) | before 0x6103, dropped unanswered ("unhandled msg received", 0x4315d0) |
 
 Retail's idle limit: sessions swept every 10 s (body+0x54 = 10000), closed past 60 s idle (the
-default 0xea60 at 0x43eda0; no override found -- INFERRED). OpenSRO's listeners keep no idle
+default 0xea60 at 0x43eda0; no override found -- INFERRED). TrueSRO's listeners keep no idle
 limit (OURS, OPEN to add).
 
 ### 0x6100's answers (READ, 0x4051a0; the client's reading, jump table 0x4cf308, index code-1)
@@ -204,16 +204,16 @@ limit (OURS, OPEN to add).
 | module's own minimum (0x404f30) not met | `[2, 5]` | nothing shown |
 
 The content id is logged, not checked (0x405508); the gateway never disconnects after a refusal
-(the client quits). **OpenSRO:** `[1]` for `-retail-version`; above it or 0 `[2, 1]`; below it
+(the client quits). **TrueSRO:** `[1]` for `-retail-version`; above it or 0 `[2, 1]`; below it
 `[2, 3]` (it has no patch server, so `[2, 2]` is never sent); a refused client is not given the list.
 
 ### 0x6102 -> 0xA102 on the retail gateway
 
-`session.LoginService.Login` decides (the same service OpenSRO's own 0x6102 uses; lane S owns its
+`session.LoginService.Login` decides (the same service TrueSRO's own 0x6102 uses; lane S owns its
 rules), with no session: the session that plays is the agent's. A shard id other than
 `-retail-shard-id` is `[2, 4]` (READ, 0x40d710). On success the gateway queues the login under a
 token -- the account and the ID and password the 0x6102 carried -- and answers
-`[1, u32 token, string agent host, u16 agent port]`; the client closes the gateway itself (OpenSRO
+`[1, u32 token, string agent host, u16 agent port]`; the client closes the gateway itself (TrueSRO
 does not, so as not to race its read). Token: a random non-zero u32, usable once (OURS; retail's
 AgentServer hands out small sequential ids, 0x409a40 / 0x40a510), valid **10 s** (READ: "Token
 Timeout!" past 10000 ms, 0x409fc9, swept every 3 s).
@@ -221,7 +221,7 @@ Timeout!" past 10000 ms, 0x409fc9, swept every 3 s).
 **IBUV skipped (OURS):** retail always sends the 0x2322 image after a right password and answers
 0xA102 only after a right code. The client's 0xA102 reader checks only the result byte (READ
 0x4cf500: token to net+0x38, host +0x3c, port +0x58, close, connect; no IBUV state is read), so
-OpenSRO answers 0xA102 straight away. (The image's blob is READ since -- a zlib stream of a 1-bit
+TrueSRO answers 0xA102 straight away. (The image's blob is READ since -- a zlib stream of a 1-bit
 picture, "Logging in (round 788)" below -- so the step could be added; it was not, OURS.)
 
 ### 0x6103 -> 0xA103 on the retail agent (READ, AgentServer 0x402120)
@@ -231,12 +231,12 @@ A content id other than `-retail-content-id`: no reply, disconnect (0x402225..0x
 unknown, spent or expired: `[2, 3]`. ID or password not those of the queued login: `[2, 1]` (the
 ID compared without case -- the 0x6102 carried it as typed; how AgentServer compares them was not
 read, INFERRED). Each refusal ends the connection (0x402608). Success: `[1]` -- retail sends it
-only after the shard (0xA201) and the game server (0xA204) accept; OpenSRO is both and answers at
+only after the shard (0xA201) and the game server (0xA204) accept; TrueSRO is both and answers at
 once -- and `LoginService.AdmitSession` marks the session as the account's (the keys
 `AuthenticatedAccountID` reads) and enters it in the logged-in table (round 788, lane S: an
 account that came online elsewhere since the gateway admitted it, or an address past
 `-max-users-per-ip`, is refused `[2, 2]` and the connection closed -- INFERRED the nearest code,
-docs/protocol/opcodes/login.md "What OpenSRO does"). The client shows `(C9)` for 1, `(C10)` for 2 and 3 (jump table
+docs/protocol/opcodes/login.md "What TrueSRO does"). The client shows `(C9)` for 1, `(C10)` for 2 and 3 (jump table
 0x4cf874).
 
 ### After 0xA103 (READ, sro_client)
@@ -244,7 +244,7 @@ docs/protocol/opcodes/login.md "What OpenSRO does"). The client shows `(C9)` for
 `[1]` posts WM 0x13f3 (0x4cf7b4); the title (0x86c0ac -> 0x865b10) saves RECENTSERVER, animates, and
 switches to `CPSCharacterSelect` (0x865210 -> 0xeed914). Its OnCreate (0x85eb10 -> 0x8560e0) sends
 **0x7007 [2]**, plain (only 0x704C is encrypted, 0x841590). Nothing else is needed: the select
-screen reacts only to 0xB007, 0xB001, 0xB450 and 0x0FFC. OpenSRO answers 0x7007 with
+screen reacts only to 0xB007, 0xB001, 0xB450 and 0x0FFC. TrueSRO answers 0x7007 with
 `session.LobbyHandler`, unchanged.
 
 ### Start refused
@@ -262,16 +262,16 @@ not (0x85fd03..0x85fd1d). MEASURED with the real client: after a bare refusal no
 (a second Start, Delete, Cancel: no message, no change). With the list sent after the refusal the
 screen stays usable (MEASURED: Start pressed again sent 0x7001; Cancel left the zoomed view).
 
-### MEASURED: the original client against OpenSRO (render box, 2026-10-15)
+### MEASURED: the original client against TrueSRO (render box, 2026-10-15)
 
 sro_client_NODLL.exe from a COPY of the box's vSRO 1.188 install, under Wine 10.0 (32-bit,
 `wine32:i386`, a virtual desktop on Xvfb, llvmpipe), started as `"Z:\...\sro_client_NODLL.exe" 0
 /22 0 0` (the launcher's `"%s %s /%d %d %d"`: the exe path first -- without it the client's net
 init fails with "connection failed (17)", an empty directory string, 0x4c9190). The archive names
 its gateway `bhs1.vsroplus.com:31729` (DIVISIONINFO.TXT / GATEPORT.TXT); a private mount namespace
-with its own /etc/hosts sent that name to 127.0.0.1, where OpenSRO's retail gateway listened on
+with its own /etc/hosts sent that name to 127.0.0.1, where TrueSRO's retail gateway listened on
 31729 (the archives untouched). The client binds 15779 for its single-instance guard (0xb3eb30), so
-OpenSRO's own listener ran elsewhere. The copy needed two DLLs the box's install lacks:
+TrueSRO's own listener ran elsewhere. The copy needed two DLLs the box's install lacks:
 `GFXFileManager.dll` (the pk2 reader; the server package's copy) and `MaxiGuard.dll` (the
 private server's guard, which the exe's injected stub only LoadLibrary's -- a 1 KB stand-in that
 returns TRUE). The run, from the server's packet log:
@@ -282,7 +282,7 @@ gateway  send 0x2001 0d00 "GatewayServer" 00
 gateway  recv 0x6100 16 0900 "SR_Client" e8030000       content id 22, version 1000
 gateway  send 0xa100 01                                  (massive)
 gateway  recv 0x6106 (empty)  -> send 0xa106 00
-gateway  recv 0x6101 every 5 s -> send 0xa101 (one farm, one shard "OpenSRO", 0/1000, state 1)
+gateway  recv 0x6101 every 5 s -> send 0xa101 (one farm, one shard "TrueSRO", 0/1000, state 1)
 gateway  recv 0x6102 (password withheld)
 gateway  send 0xa102 01 <token> 0900 "127.0.0.1" f27b    agent 127.0.0.1:31730 (encrypted)
 agent    recv 0x2001 "SR_Client" -> send 0x2001 "AgentServer"
@@ -291,11 +291,11 @@ agent    recv 0x7007 02 -> send 0xb007 020101 <OpenHero's record>
 agent    recv 0x7001 0800 "OpenHero" -> send 0xb001 02 0f04, then 0xb007 (the list)
 ```
 
-The server list showed "OpenSRO  Easy"; a wrong password showed "You have entered the incorrect
+The server list showed "TrueSRO  Easy"; a wrong password showed "You have entered the incorrect
 password! ... Out of a maximum of 0 attempts, you have used 0 attempt(s)." in the title's message
 line (the base LoginService counted nothing yet; lane S's counter fills max and used since the
 merge, `TestRetailPathLoginRules`); the right one went to the character select
-screen with the account's character (made on OpenSRO's own wire) standing in its chosen armour,
+screen with the account's character (made on TrueSRO's own wire) standing in its chosen armour,
 its info panel reading Level 1, EXP 0.00 %; Start showed the 0x40F text above. Screenshots
 (game art, kept off the repository): `/var/tmp/r788r-proof/` on the box.
 
@@ -389,7 +389,7 @@ GlobalManager's are from `/var/tmp/retailgw681/gw.asm`, `/var/tmp/acct788/agent.
 
 ### What our client does (round 788)
 
-- **OpenSRO's server** is sent 0x6102 on this project's framing (`NetClient.gateway_login`,
+- **TrueSRO's server** is sent 0x6102 on this project's framing (`NetClient.gateway_login`,
   `LoginAckNet`, the golden twin of `server/internal/session/loginack.go`) instead of OpLogin
   0x0001, and answered 0xA102 there; success has an empty agent host and port 0, "stay on this
   connection" (OURS). The **content id** is the archive's (DIVISIONINFO.TXT, `RetailClientInfo`)
@@ -411,7 +411,7 @@ GlobalManager's are from `/var/tmp/retailgw681/gw.asm`, `/var/tmp/acct788/agent.
 - **The title** (`Login.gd`): READ as above -- the silent checks, the 3.0 s lock, the input off
   while a login is answered, window 500 with its READ place, colour, `snd_error` and 15 s, every
   0xA102 / 0xA103 / 0xA323 text from the player's textuisystem (`LoginMessages`), the drop box
-  (`NetOffBox`) whose Confirm quits. OURS: a failed connect to OpenSRO's server or a legacy gateway
+  (`NetOffBox`) whose Confirm quits. OURS: a failed connect to TrueSRO's server or a legacy gateway
   shows `UIO_MSG_ERROR_SEVER_CONNECT` with no "(C<n>)"; the punishment's date is Windows' en-US
   default long date and time (Godot has no `GetDateFormatA`), whatever the player's locale; the
   '#' rule cuts where the code means to, and the "[Block Detail]" button is not built; the image
@@ -433,7 +433,7 @@ GlobalManager's are from `/var/tmp/retailgw681/gw.asm`, `/var/tmp/acct788/agent.
       from the MEASURED 0x6106).
 - [ ] Whether a GatewayServer accepts 0x6101 before 0x6100 (OPEN; the client never does it).
 - [x] The refusal codes of 0xA100 (READ, round 788: "0x6100's answers" below).
-- [x] OpenSRO's server speaks the retail gateway and agent: the original client logs in to its
+- [x] TrueSRO's server speaks the retail gateway and agent: the original client logs in to its
       character list (round 788, MEASURED under wine; below).
 - [ ] Tested against a real private server: the user's (OPEN).
 - [ ] A proxy or emulator that uses a FIXED crc seed whose table index is one of the 37 unknown ones

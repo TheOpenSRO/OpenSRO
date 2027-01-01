@@ -354,8 +354,8 @@ mall message is §1); and no shard table could hold it. The one way retail puts 
 anywhere else is the web shop's `_ADD_ITEM_EXTERN_CHEST(_FAST)` procedure (account name, code name,
 data, plus), which writes **into the account warehouse `_Chest`** at its first empty slot, refusing
 "chest Full" (MEASURED, procedure text); the game learns of it only by loading the warehouse. So
-the Chest window is a private server's addition. If OpenSRO builds one, it is OURS: new messages
-under OpenSRO's own range (list, take one, take all, the take log), the purchase choosing the chest
+the Chest window is a private server's addition. If TrueSRO builds one, it is OURS: new messages
+under TrueSRO's own range (list, take one, take all, the take log), the purchase choosing the chest
 only when the bag is short.
 
 ## 5. The silk history (`0x711a` / `0xB11A`)
@@ -389,9 +389,9 @@ only when the bag is short.
   store) instead (`c:0x7e88c7`-`0x7e88f6`). What that request looks like and whether the server
   accepts it without an NPC is OPEN.
 
-## 7. OpenSRO today (OURS)
+## 7. TrueSRO today (OURS)
 
-OpenSRO's server has no mall: no silk balances, no `0x3153`, and NPC purchases ride OpenSRO's own
+TrueSRO's server has no mall: no silk balances, no `0x3153`, and NPC purchases ride TrueSRO's own
 messages (`itemop.go`: only types 0, 2, 9, 0x22, 0x23, 0x24 are on the retail wire; any other type is
 refused `0x1811`). To serve the retail client the server needs: the three balances per account
 (OURS storage: retail keeps them in the account database behind a billing page), `0x3153` at world
@@ -415,12 +415,12 @@ its own. The DB-failure logout is retail's; an in-process store can simply refus
 8. Where retail starts a mall item's period (time-limited goods); `_RefRentItem` is empty here.
 9. `CPackageItem::FUN_00865df0` (the per-currency cost × quantity) is INFERRED, not read inside.
 
-## OpenSRO (round 837)
+## TrueSRO (round 837)
 
 What the server builds from this spec (`server/internal/mall`, `server/internal/session/mall.go`,
 `server/internal/account/silk.go`, `server/internal/gm/silk.go`). Labels as above.
 
-**The catalogue** (`mall.Build`, `export-refdata -mode mall` → `-mall-csv` / `OPENSRO_MALL_CSV`).
+**The catalogue** (`mall.Build`, `export-refdata -mode mall` → `-mall-csv` / `TRUESRO_MALL_CSV`).
 Every shop group whose NPC column is `xxx` is registered (`s:0x411b30`, U6), keyed by its ID; its
 shops are `refmappingshopgroup`'s rows in file order (the client's `c:0x9379c0` list; the server's
 SQL load order is OPEN, U12). A shop's tabs are its **first** tab group's `refshoptab` rows in file
@@ -437,7 +437,7 @@ On the player's archive (Media.pk2, MEASURED 2026-10-27, outputs in `/var/tmp/r8
 220 goods; `GROUP_STORE_SD_ACCESSORY` 2630 is registered too (3 tabs, 13 goods), as retail would.
 
 **The buy** (`mall.Check`, `session.mallBuy`): §3.2 in its corrected order. StorageOperation: the
-established exchange (INTERACTMODE 2) → `0x1834`; OpenSRO has no mode 4 or 7, and an open NPC talk is
+established exchange (INTERACTMODE 2) → `0x1834`; TrueSRO has no mode 4 or 7, and an open NPC talk is
 mode 5/6, which op `0x18` passes. Then the shop (2), the tab (`0x1806`), the quantity as an i16 (2),
 the good (`0x1809`), the code name (`0x18ab`), the one-stack rule (W5 b: 2), the slots `n` (`0x4de170`),
 the currencies (gold `0x180f`; any token bit 2; honour `0x18d4`; silk `0x1880` / 2; guild points last,
@@ -447,14 +447,14 @@ refused 2; honour and guild-point prices are refused (no such balances are wired
 refused 2 instead of the logout. The purchase is one transaction: the checks on fresh balances, the
 gold, the silk (`SpendSilk`, gift first then own, points as asked), the items, the purchase log.
 Items: per scrap row (outer) `n` times (inner), each in the next empty bag slot from index 0, stack =
-Data, or the quantity for Data 0, or 1 for a non-stackable (`s:0x6190c0`); the instance is OpenSRO's
+Data, or the quantity for Data 0, or 1 for a non-stackable (`s:0x6190c0`); the instance is TrueSRO's
 fresh one with the row's plus and blue options (OURS: the row's Variance replaces the roll when not 0,
 a non-stackable's Data replaces the durability word when not 0). Reply: `0x3153` (the balances after),
 then `0xB034 {1, 0x18, group, shop, tab, slot, n, n × slot+13, qty, n × u32 0}`.
 
 **Silk** (OURS storage): `accounts.silk_own`, `silk_gift`, `silk_point` (and `silk_seeded`), per
 account. `0x3153` at world entry (after the friend list) and after each silk-priced purchase.
-`-starting-silk` / `OPENSRO_STARTING_SILK` (default 0): own silk given once per account at its first
+`-starting-silk` / `TRUESRO_STARTING_SILK` (default 0): own silk given once per account at its first
 balance read. GM `/silk <amount> [own|gift|point]` (floor 0) sends `0x3154 {reason, cashType,
 offset}` then `0x3153`; reason 2 (`SILK_BUY_RECEIVE`) for an addition, 1 (`SILK_BUY_CANCLE`) for a
 subtraction (OURS), offset = the amount that moved.
@@ -467,11 +467,11 @@ own + gift + points), kinds 2 and 3 answer `n = 0`, kind ≥ 4 or a period outsi
 (OURS), period `0xff` no reply. Period 1 = 24 h, 2 = 7 days, 3 = one month, 4 = three months
 (INFERRED, `_GetSilkHistory`). **The date word is READ** (closes OPEN 2): the row drawer `c:0x7ea310`
 prints `"%4d/%02d/%02d %02d:%02d"` (`c:0xdcbf78`) from bits 0..5 year − 2000, 6..9 month, 10..14
-day, 15..19 hour, 20..25 minute; bits 26..31 are not read and are written 0; OpenSRO writes local
+day, 15..19 hour, 20..25 minute; bits 26..31 are not read and are written 0; TrueSRO writes local
 time (OURS). Contradiction noted, not resolved: `_GetSilkHistory`'s kind 1 selects `Silk_Type 0` with
 `Silk_Reason` 0 or 1, the reasons the client names `SILK_BUY_RESULT` / `SILK_BUY_CANCLE`, so retail's
 Buying list is probably the silk the account **bought** (top-ups), not item purchases (INFERRED).
-OpenSRO has no silk purchase and lists its item purchases there (OURS).
+TrueSRO has no silk purchase and lists its item purchases there (OURS).
 
 ### The item chest (OURS)
 

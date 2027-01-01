@@ -2,7 +2,7 @@
 // party/duel/trade -- a friendship survives a relog or a server restart)
 // mutual friendships. Round 834 put the request on retail's wire and rules
 // (session/friend.go, docs/protocol/friends.md); before it the request
-// was OpenSRO's own, stored until answered.
+// was TrueSRO's own, stored until answered.
 //
 // CORRECTED 2026-09-16: this said "Entirely own design; no real friends-list
 // data to RE." The second half was an unchecked claim. The server has a friend

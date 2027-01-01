@@ -9,15 +9,15 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/berserk"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/mana"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/metrics"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/worldmap"
+	"github.com/TrueSRO/TrueSRO/server/internal/berserk"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/equipment"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/mana"
+	"github.com/TrueSRO/TrueSRO/server/internal/metrics"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/worldmap"
 )
 
 // The player's dead state, the server half (round 549; the client half is
@@ -25,7 +25,7 @@ import (
 // half"). Until this round a monster's killing blow put the player back on
 // its feet in the same call (monsterStrike's RespawnHP), so no player was ever
 // dead on the wire. Behind cmd/server's -player-dead-state
-// (OPENSRO_PLAYER_DEAD_STATE), OFF by default, a monster's kill now leaves the
+// (TRUESRO_PLAYER_DEAD_STATE), OFF by default, a monster's kill now leaves the
 // character in life state 2 (world.LifeDead) at HP 0, with its potion queue
 // emptied and its keep-up cancelled; while dead its moves are neither stored
 // nor relayed and its attacks, casts, items, pick-ups, duel blows, trade
@@ -103,7 +103,7 @@ import (
 //     GetLifeState (0x510c9c; `cmp al,0x1` at 0x510ca6) and answers 0x1889
 //     (0x510cd0) unless the state is 1 -- or 2 for one exempt TID class
 //     (`(tid & 0xf800) == 0x3000` under FUN_004929c0, `cmp al,0x2` at
-//     0x510cb6), which OpenSRO does not model.
+//     0x510cb6), which TrueSRO does not model.
 //   - A dead player may not ask for a trade: GObjPC_HandleTradeMsg_081
 //     (0x5154e0) asks the REQUESTER's GetLifeState (0x515607; `cmp al,0x1` at
 //     0x515611) and answers 0x181d otherwise.
@@ -136,10 +136,10 @@ import (
 //     byte 1 (0x797f06..0x797f4a) and any other sends NOTHING (0x797efd `jne
 //     0x798a61`). So the request is 0x3053 {u8 option}, the handler's one
 //     byte; "0x7053" in earlier rounds was the project's 0x7000|op
-//     precedent, not a read. OpenSRO keeps its placeholder OpRevive.
+//     precedent, not a read. TrueSRO keeps its placeholder OpRevive.
 //   - The server answers with no message of its own: the handler's paths
 //     end in Revive and ApplyHPMPDelta, whose state and pool changes are
-//     what the client hears. OpenSRO's OpReviveResult stands for them.
+//     what the client hears. TrueSRO's OpReviveResult stands for them.
 //   - No timed revive in the open world. GObjPC::Revive has THIRTEEN call
 //     sites (`call 0x4df290` in srv.asm: 0x406181, 0x4158de, 0x46ccd0,
 //     0x49ff54, 0x4f2c95, 0x5100e7, 0x51018b, 0x510210, 0x51e5af, 0x51e67b,
@@ -192,7 +192,7 @@ import (
 //     for GetMaxLevel (+0x128). Until round 874 it read Level, equal then;
 //     since a death can take a level away (levelloss.go) the two differ.
 //   - The revived MP. Retail ADDS trunc(0.4 x MaxMP) to the MP the character
-//     died with (ApplyHPMPDelta above); OpenSRO SETS the tracker to
+//     died with (ApplyHPMPDelta above); TrueSRO SETS the tracker to
 //     character.RespawnMP, a stand-in. (Corrected round 607: this used to
 //     say mana.Tracker regenerates by wall clock while dead. It regenerates
 //     nothing now, and the regen tick's first test is the life state --
@@ -206,7 +206,7 @@ import (
 //     what an older client's tests pin, and the compression of a death and
 //     a revive into one call is the stand-in there, not the number.
 //   - The empty request. Round 548's client sends OpRevive with no payload;
-//     retail's request carries the u8 option, and since round 665 OpenSRO's
+//     retail's request carries the u8 option, and since round 665 TrueSRO's
 //     does too (the option's first byte). An empty request -- a client from
 //     before round 665 with its one Revive button -- is read as option 2 at
 //     level 10 or under and option 1 above it: the one choice retail offers
@@ -215,7 +215,7 @@ import (
 //     (reviveRefusedLevel). Retail's handler does nothing at all (the
 //     `bVar3 < 0xb` test at 0x51017f falls out of the handler), and its
 //     client never sends it (FUN_00797d90 sends nothing for that button above
-//     level 10); OpenSRO answers so a stray request does not hang.
+//     level 10); TrueSRO answers so a stray request does not hang.
 //   - The protection after a revive is modelled since round 786
 //     (arrival.go): Revive(1) sets body mode 2 for 6.0 s (0xb45b78; 11.0 s,
 //     0xb45bb8, in a siege world) -- ReviveHandler's startProtection in
@@ -291,7 +291,7 @@ func ReviveOption(data []byte, level int) byte {
 }
 
 // deadRefusal is the error string a request refused for being dead carries.
-// OpenSRO's own wording; the engine answers a code (0x1889 for an item,
+// TrueSRO's own wording; the engine answers a code (0x1889 for an item,
 // 0x181d for a trade request, GUILDERR_IM_DEAD for guild work).
 const deadRefusal = "you are dead"
 

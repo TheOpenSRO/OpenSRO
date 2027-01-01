@@ -7,8 +7,8 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/pcspawn"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/pcspawn"
 )
 
 // avatarGoldenPath is the vector file the client's avatar net tests read too

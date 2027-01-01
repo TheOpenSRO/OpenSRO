@@ -277,7 +277,7 @@ el mundo es silencioso y el registro lo dice.
 
 ## Programas de bot (bot bridge)
 
-OpenSRO permite que un programa de bot funcione junto al cliente y juegue con tu personaje a través de él. Está desactivado
+TrueSRO permite que un programa de bot funcione junto al cliente y juegue con tu personaje a través de él. Está desactivado
 mientras tú no lo actives.
 
 - **Activarlo:** Escape -> Sistema -> **Opción** -> **Ajustes extra** -> marca **Permitir programa
@@ -301,10 +301,10 @@ mientras tú no lo actives.
 - **Para cerrar sesión**, elige **Reiniciar** en el menú Sistema (Escape), como en el original.
 - **Mayús+F3**: el panel de depuración (versión, posición, entidades, carga,
   rendimiento, viaje entre zonas), solo en una versión de desarrollo: iniciada desde el código fuente, o
-  con `OPENSRO_DEV=1` o con `tools=true` bajo
+  con `TRUESRO_DEV=1` o con `tools=true` bajo
   `[dev]` en `settings.cfg`. En la versión de los jugadores, Mayús+F3 es F3. (El cuadro de
   zona y el cierre de sesión de Mayús+F1 y las pestañas de depuración de Mayús+F2 eran del primer
   prototipo; las ventanas del original los sustituyeron.)
 
-Tu sesión escribe un registro en `user://logs/opensro.log`; escribe `/log` para ver
+Tu sesión escribe un registro en `user://logs/truesro.log`; escribe `/log` para ver
 dónde está exactamente, o para abrir la carpeta en el escritorio.

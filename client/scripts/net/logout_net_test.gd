@@ -68,7 +68,7 @@ func _initialize() -> void:
 		and l.unanswered(99999) == 0, "no answer: the client leaves once, by itself")
 	_check(LogoutNet.remain_line(LogoutNet.REMAIN_TEXT, 4) == "It will take 4 seconds to close the game.", "the remaining-time line")
 	_check(LogoutNet.exit_line(5, "OldSRO") == "It will take 5 seconds to exit OldSRO.", "the exit line names the server")
-	_check(LogoutNet.exit_line(1, "  ") == "It will take 1 second to exit OpenSRO.", "no server name: the project's name, as the window title")
+	_check(LogoutNet.exit_line(1, "  ") == "It will take 1 second to exit TrueSRO.", "no server name: the project's name, as the window title")
 	_check(not LogoutNet.exit_line(3, "X").contains("exist") and not LogoutNet.exit_line(3, "").contains("Silkroad"), "neither the archive's typo nor the game's name")
 	l.reset()
 	_check(not l.counting() and l.unanswered(99999) == 0, "reset")

@@ -5,7 +5,7 @@ package control
 // them across restarts.
 //
 // Precedence, highest first: an override (set through PATCH /v1/settings,
-// kept in the state file), then the flag, then its OPENSRO_* variable, then
+// kept in the state file), then the flag, then its TRUESRO_* variable, then
 // the default. The server fills the registry from its flags first; the
 // state file's overrides are applied over that at boot. A PATCH with null
 // for a name drops its override and puts the boot value back.
@@ -21,8 +21,8 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/announce"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
+	"github.com/TrueSRO/TrueSRO/server/internal/announce"
+	"github.com/TrueSRO/TrueSRO/server/internal/settings"
 )
 
 // StateVersion is the state file's format.

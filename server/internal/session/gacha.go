@@ -15,7 +15,7 @@ package session
 //     0x11 (else 0x1c0f); the slot is inside the bag (else 0x1806); the NPC
 //     is in the gacha map (else 0x1c0f); the slot holds an item (else
 //     0x1809); it is a Magic POP card, TypeID 3/3/14/1 (s:0x488e70, else
-//     0x1806); it has not expired (0x183d -- not modelled: OpenSRO has no
+//     0x1806); it has not expired (0x183d -- not modelled: TrueSRO has no
 //     rental items); then the draw (gacha.Table.Draw, missing rows 2).
 //   - The card becomes its coupon IN PLACE (s:0x4edd20): Param2's
 //     descriptor (ITEM_MALL_GACHA_CARD_WIN) on a win, Param1's
@@ -35,7 +35,7 @@ package session
 // OURS, disclosed:
 //
 //   - Retail tells the client about each changed slot with 0x3040 (the item
-//     update); OpenSRO sends no 0x3040 here -- its client re-lists its bag
+//     update); TrueSRO sends no 0x3040 here -- its client re-lists its bag
 //     after 0xB118 and after sending 0x7119 (the session's messages are
 //     handled in order, so the list carries the exchange), and writes
 //     retail's UIIT_MSG_GACHA_EXCHANGE line for each coupon slot that changed.
@@ -43,7 +43,7 @@ package session
 //     new item does; the archive's [BIIV] free params of the flag rows (the
 //     'V'/'M'/'O'/'D' stats retail writes at the exchange) are not applied
 //     (OPEN).
-//   - A slot below 13 (an equipment slot) is refused 0x1806: OpenSRO's bag
+//   - A slot below 13 (an equipment slot) is refused 0x1806: TrueSRO's bag
 //     indexes start after the worn slots.
 
 import (
@@ -54,15 +54,15 @@ import (
 	"math/rand"
 	"sync"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gacha"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/metrics"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/equipment"
+	"github.com/TrueSRO/TrueSRO/server/internal/gacha"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/metrics"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/txn"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // Magic POP's messages, retail's opcodes.

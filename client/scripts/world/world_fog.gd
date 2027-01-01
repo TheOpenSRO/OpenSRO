@@ -92,7 +92,7 @@ const UNDER_PASS_PRIORITY := -3
 ## mid-height centre sits above the water's plane, so from any camera higher
 ## than halfway between them the lake bed's overlays were drawn over the
 ## water: the blocky patches through the Lake Forest pond (MEASURED,
-## OPENSRO_QA_WATER_SORT).
+## TRUESRO_QA_WATER_SORT).
 ##
 ## **One priority per overlay, in the region's pass order (round 786, the
 ## ground flicker).** A region's overlays are surfaces of ONE mesh, so Godot

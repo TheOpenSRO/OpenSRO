@@ -114,7 +114,7 @@ func (p *Postgres) Stats() (published, received int64) {
 // pgChannel is a bus channel's PostgreSQL channel name.
 func pgChannel(channel string) string {
 	var b strings.Builder
-	b.WriteString("opensro_")
+	b.WriteString("truesro_")
 	for _, r := range channel {
 		switch {
 		case r >= 'a' && r <= 'z', r >= '0' && r <= '9', r == '_':

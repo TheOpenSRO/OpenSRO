@@ -58,18 +58,18 @@ import (
 	"sort"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/customnpc"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gameworld"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/testnpc"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/wiretext"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/customnpc"
+	"github.com/TrueSRO/TrueSRO/server/internal/gameworld"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/testnpc"
+	"github.com/TrueSRO/TrueSRO/server/internal/wiretext"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
-// OpTimersReset is OpenSRO's own message (OURS, server -> client, round
+// OpTimersReset is TrueSRO's own message (OURS, server -> client, round
 // 872): the answer to a Forgotten World timer reset and what the client
 // drops. 0x00BF was free in server/ and client/scripts (grep, 2026-11-09).
 // Layout:
@@ -290,7 +290,7 @@ func runFGWReset(ctx context.Context, sess *gateway.Session, characterID int64, 
 }
 
 // handleNPCAction is OpNpcAction (round 872, OURS): an action line of an NPC
-// of OpenSRO's own, in reach.
+// of TrueSRO's own, in reach.
 func handleNPCAction(ctx context.Context, sess *gateway.Session, data []byte, hub *world.Hub) {
 	uid, id, err := testnpc.DecodeAction(data)
 	if err != nil {

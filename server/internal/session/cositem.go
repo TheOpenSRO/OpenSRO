@@ -6,9 +6,9 @@ import (
 	"errors"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/cos"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/cos"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
 )
 
 // The retail item record's branches past the RefItemID (round 795), READ
@@ -30,7 +30,7 @@ import (
 //	           sent in these records (OURS)
 
 // cosItemTail is a pet summon item's tail: its pet as the record holds it.
-// The instance's Data word (OpenSRO's Durability, as for a devil's spirit:
+// The instance's Data word (TrueSRO's Durability, as for a devil's spirit:
 // avatar.Awake) is the COS record's id, 0 or -1 before the first summon
 // (READ item +0x38).
 func cosItemTail(ctx context.Context, inst inventory.Instance, now time.Time) []byte {

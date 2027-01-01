@@ -104,7 +104,7 @@ func DecodeGatewayLoginRequest(data []byte) (*GatewayLoginRequest, error) {
 // LoginAck is a 0xA102 payload.
 //
 // Success: [1, u32 token, string agent host, u16 agent port] (READ). On
-// OpenSRO's own connection the session is already logged in when this
+// TrueSRO's own connection the session is already logged in when this
 // arrives, and the agent fields are empty and 0, meaning "stay on this
 // connection" (OURS); the retail listener names its agent listener there.
 //

@@ -36,7 +36,7 @@ class_name UiScaleChoices
 const PERCENTS := [100, 125, 150, 175, 200, 225, 250, 300, 350, 400, 450, 500]
 const DEFAULT_PERCENT := 100
 ## Set on a window whose scale follows the saved choice (apply_saved): only
-## then does a resize re-fit it, so a QA run's OPENSRO_QA_UI_SCALE, which
+## then does a resize re-fit it, so a QA run's TRUESRO_QA_UI_SCALE, which
 ## saves nothing, is left alone.
 const MANAGED_META := &"ui_scale_managed"
 const WATCH_META := &"ui_scale_watch"

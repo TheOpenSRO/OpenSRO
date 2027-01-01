@@ -174,7 +174,7 @@ func node(control_name: String) -> Control:
 
 func _wire_buttons() -> void:
 	# iSRO stacks two store switches in the same lower-left spot.
-	# OpenSRO has a single mall. Keep the separate Buy silk control.
+	# TrueSRO has a single mall. Keep the separate Buy silk control.
 	for id in ["GDR_RENEWAL_ITEM_SILKMALL_BTN", "GDR_RENEWAL_ITEM_PREMIUMMALL_BTN"]:
 		var switcher := node(id)
 		if switcher != null:

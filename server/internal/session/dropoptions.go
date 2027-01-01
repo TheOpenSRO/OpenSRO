@@ -3,7 +3,7 @@ package session
 // Round 770: a monster's equipment drop gets its blue options the way
 // SR_GameServer.exe's _AddMagicOptions (0x7276a0) gives them
 // (magicopt.RollDrop; docs/protocol/magic_options.md, "Drops"). The server
-// rolls them when it creates the dropped item; OpenSRO creates a fresh
+// rolls them when it creates the dropped item; TrueSRO creates a fresh
 // drop's instance when it is picked up (the ground item carries none), so the
 // roll is made there, once per item, before the pick-up's transaction (OURS:
 // the moment; the rule is the server's). Only a monster's drop reaches this:
@@ -18,8 +18,8 @@ import (
 	"context"
 	"sync"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/magicopt"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/magicopt"
 )
 
 var dropOptions struct {

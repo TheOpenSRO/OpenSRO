@@ -4,8 +4,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gameworld"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/reftable"
+	"github.com/TrueSRO/TrueSRO/server/internal/gameworld"
+	"github.com/TrueSRO/TrueSRO/server/internal/reftable"
 )
 
 // A structure's row and its upgrades come out as the server reads them.

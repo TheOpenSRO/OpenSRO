@@ -279,7 +279,7 @@ jangan  hitches    base 5  head 4  (-1.0)  SAME
 **The look, base against head** (`qa_shot.sh`, shared lock; Forward+ on the RX 7600, banner checked;
 1280x720). Each build ran one boot of the same lineup:
 
-- Bodies: `OPENSRO_QA_LINEUP=all`, `_COUNT=104` (105 animated with the player, so A4's
+- Bodies: `TRUESRO_QA_LINEUP=all`, `_COUNT=104` (105 animated with the player, so A4's
   100-character rule is live), `_COLUMNS=26`, `_SPACING=8,10`.
 - Phases: `_ACTIONS=stand,run`, `_PHASE=4`, `_SHOTS`.
 - Camera: the Jangan spawn, pitch -15, distance 90.

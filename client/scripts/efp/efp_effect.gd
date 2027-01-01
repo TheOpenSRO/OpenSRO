@@ -221,9 +221,9 @@ const DRAW_AABB := AABB(Vector3(-200, -200, -200), Vector3(400, 400, 400))
 ## for nodes that keep emitting at different times this static order is an
 ## approximation (OPEN).
 const DRAW_ORDER_STEP := 0.001
-## OPENSRO_QA_FX_NODE_ORDER=off (QA A/B only): no fixed node order, as before
+## TRUESRO_QA_FX_NODE_ORDER=off (QA A/B only): no fixed node order, as before
 ## round 843 (Godot's pass and EfpDisplayPass both).
-static var qa_no_node_order := OS.get_environment("OPENSRO_QA_FX_NODE_ORDER") == "off"
+static var qa_no_node_order := OS.get_environment("TRUESRO_QA_FX_NODE_ORDER") == "off"
 
 ## The sorting offset of the draw of template node `index` (DRAW_ORDER_STEP).
 static func draw_order_offset(index: int) -> float:
@@ -368,7 +368,7 @@ static func from_template(t: EfpSim.Template, load_texture: Callable, load_mesh:
 	return fx
 
 ## The blend class a template shader was built for (_shader).
-const BLEND_CLASS_META := "opensro_efp_blend_class"
+const BLEND_CLASS_META := "truesro_efp_blend_class"
 
 ## Draws this effect's nodes blended in display values (round 722): each node
 ## gets its own copy of its material on display_shader. Call before
@@ -549,9 +549,9 @@ var _display_materials: Array[ShaderMaterial] = []
 ## (84,100,194); 8 (102,129,219) / (156,187,244); Compatibility
 ## (94,128,247) / (161,207,255); and the hall's lamps 516 -> 602 warm
 ## pixels a frame (Compatibility 856) at the same brightness. 0 or 1 turns
-## it off. QA: OPENSRO_QA_FX_STACK=<n>.
+## it off. QA: TRUESRO_QA_FX_STACK=<n>.
 const DISPLAY_STACK_DEFAULT := 8
-static var display_stack_max := int(OS.get_environment("OPENSRO_QA_FX_STACK")) if OS.get_environment("OPENSRO_QA_FX_STACK").is_valid_int() else DISPLAY_STACK_DEFAULT
+static var display_stack_max := int(OS.get_environment("TRUESRO_QA_FX_STACK")) if OS.get_environment("TRUESRO_QA_FX_STACK").is_valid_int() else DISPLAY_STACK_DEFAULT
 
 ## A template shader that blends as Direct3D 9 does, in the framebuffer's
 ## display values (round 722). The original sets no D3DRS_SRGBWRITEENABLE
@@ -1286,7 +1286,7 @@ func _place(step_due: bool = false) -> bool:
 		top_level = true
 	var e := _anchor.affine_inverse() * placed
 	if before_786 and e.origin.length() > ANCHOR_JUMP and sim != null:
-		# QA only (OPENSRO_QA_FX_BEFORE786): rounds 621-785's jump, a move of
+		# QA only (TRUESRO_QA_FX_BEFORE786): rounds 621-785's jump, a move of
 		# more than ANCHOR_JUMP in one frame carried the whole effect along.
 		sim.shift(sim.origin())
 		_anchor.origin = placed.origin
@@ -1352,12 +1352,12 @@ func _place(step_due: bool = false) -> bool:
 ## (FUN_00c865a0) reaches only the particles in the nodes' lists.
 
 ## Rounds 621-785's carry of a large one-frame move (QA before-renders only,
-## OPENSRO_QA_FX_BEFORE786).
+## TRUESRO_QA_FX_BEFORE786).
 const ANCHOR_JUMP := 400.0
-## QA (OPENSRO_QA_FX_BEFORE786=1): this client as rounds 621-785 left it --
+## QA (TRUESRO_QA_FX_BEFORE786=1): this client as rounds 621-785 left it --
 ## no frame shift, no pause while a zone loads, a jump past ANCHOR_JUMP
 ## carried -- for a before/after render from one build.
-static var before_786 := OS.get_environment("OPENSRO_QA_FX_BEFORE786") != ""
+static var before_786 := OS.get_environment("TRUESRO_QA_FX_BEFORE786") != ""
 ## Held while a zone change's arrival is laid out (see above).
 static var world_paused := false
 
@@ -1452,9 +1452,9 @@ static var tick_of: Callable = Callable()
 ## A world taking (true) or giving up (false) the tick gate; on while any
 ## world holds it (a reconnect's two worlds overlap).
 static var _tick_gate_users := 0
-## QA (OPENSRO_QA_FX_NOGATE=1): no tick gate in the world -- an effect placed
+## QA (TRUESRO_QA_FX_NOGATE=1): no tick gate in the world -- an effect placed
 ## every rendered frame, as before round 786 -- for a before measurement.
-static var gate_off := OS.get_environment("OPENSRO_QA_FX_NOGATE") != ""
+static var gate_off := OS.get_environment("TRUESRO_QA_FX_NOGATE") != ""
 static func gate_ticks(on: bool) -> void:
 	_tick_gate_users = maxi(_tick_gate_users + (1 if on else -1), 0)
 	tick_gate = _tick_gate_users > 0 and not gate_off
@@ -1523,7 +1523,7 @@ var night_only := false
 ## The night flag (World3D sets it from the clock, GameClock.is_night_phase).
 static var night := false
 ## The group of every night-only effect, told when the flag changes.
-const NIGHT_GROUP := &"opensro_night_fx"
+const NIGHT_GROUP := &"truesro_night_fx"
 ## Whether its owner shows it (set_shown), before the night flag's say.
 var _shown := true
 
@@ -1695,13 +1695,13 @@ func step_post() -> void:
 static var profile := false
 static var prof := {"place": 0, "sim": 0, "draws": 0, "calls": 0, "moved": 0, "steps": 0, "draw_calls": 0, "links": 0}
 
-## OPENSRO_QA_FXLOG=1 (round 623): every effect prints its particle and
+## TRUESRO_QA_FXLOG=1 (round 623): every effect prints its particle and
 ## drawn counts after each simulation frame, so a render's frames can be
 ## matched to what was drawn.
 static var _qa_log_state := -1
 static func _qa_log() -> bool:
 	if _qa_log_state < 0:
-		_qa_log_state = 1 if OS.get_environment("OPENSRO_QA_FXLOG") != "" else 0
+		_qa_log_state = 1 if OS.get_environment("TRUESRO_QA_FXLOG") != "" else 0
 	return _qa_log_state == 1
 
 ## The particles this effect draws now: its drawn nodes' MultiMesh instances
@@ -2309,9 +2309,9 @@ static func cull_disabled(cull: int) -> bool:
 ## draws), so a particle under the water plane is hidden there -- not here,
 ## as before (OPEN).
 const RENDER_PRIORITY := 1
-## OPENSRO_QA_FX_PRIORITY=<n> (QA A/B only): draw every effect at n instead
+## TRUESRO_QA_FX_PRIORITY=<n> (QA A/B only): draw every effect at n instead
 ## (0 is the priority before the waterfall-sparkle fix of round 786).
-static var render_priority := int(OS.get_environment("OPENSRO_QA_FX_PRIORITY")) if OS.get_environment("OPENSRO_QA_FX_PRIORITY").is_valid_int() else RENDER_PRIORITY
+static var render_priority := int(OS.get_environment("TRUESRO_QA_FX_PRIORITY")) if OS.get_environment("TRUESRO_QA_FX_PRIORITY").is_valid_int() else RENDER_PRIORITY
 
 static func material_for(tex: Texture2D, st: EfpReader.EfpRenderState, billboard: bool = false) -> ShaderMaterial:
 	var src := st.src_blend if st != null else 5

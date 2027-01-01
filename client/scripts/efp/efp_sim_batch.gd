@@ -66,9 +66,9 @@ const THREADED_MIN := 4
 ## Pool tasks a batch posts at most (OURS, HeightBatch's): the main thread is
 ## one more.
 const MAX_HELPERS := 4
-## OPENSRO_QA_EFP_THREADS=0 (QA): every effect stepped on the main thread,
+## TRUESRO_QA_EFP_THREADS=0 (QA): every effect stepped on the main thread,
 ## for the A/B.
-static var threaded_min := THREADED_MIN if OS.get_environment("OPENSRO_QA_EFP_THREADS") != "0" else 1 << 30
+static var threaded_min := THREADED_MIN if OS.get_environment("TRUESRO_QA_EFP_THREADS") != "0" else 1 << 30
 
 class Job:
 	var effects: Array = []
@@ -261,7 +261,7 @@ static func run(all: Array, delta: float) -> void:
 		j.most[i] = s.particle_limit - c
 		s.begin_deferred(j, i)
 	var helpers := mini(MAX_HELPERS, n - 1)
-	var group := WorkerThreadPool.add_group_task(j.help, helpers, helpers, true, "OpenSRO effect sims")
+	var group := WorkerThreadPool.add_group_task(j.help, helpers, helpers, true, "TrueSRO effect sims")
 	_pending.append([group, j])
 	j.work_and_wait()
 	for e in effects:

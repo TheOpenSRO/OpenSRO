@@ -98,7 +98,7 @@ skeleton (all of a weapon's hosts in or out together), so no weapon shows half i
   `getfn.sh 00aa0270` output l. 349; `FUN_00a9f2e0` the same.
 - A rows' code that is not an item never enters `DAT_0110ac80` or `DAT_0110ac98`: the RefID lookup
   fails and the row is dropped.
-- OpenSRO keys both maps by code name and keeps rows for codes that are not items:
+- TrueSRO keys both maps by code name and keeps rows for codes that are not items:
   - 194 `itemoption.txt` rows (round 740's own count);
   - 228 `itemrare.txt` rows.
 - An OrgObjCodeName naming such a code would give its members a type or a list here and nothing in

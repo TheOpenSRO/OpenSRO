@@ -38,7 +38,7 @@ class_name TraceFollow
 ## client: the server builds a 0x7021 destination request (or 0x70C5 riding,
 ## slot 336 `0x4ddca0`) and posts it to the player's own message queue, then
 ## a 0x704f [03] -- run -- unless the motion state (slot 63) is already 3.
-## OpenSRO's server does not move players (session/keepup.go), so here the
+## TrueSRO's server does not move players (session/keepup.go), so here the
 ## client runs the same tick and issues the same two requests itself (OURS:
 ## the place, not the rules).
 

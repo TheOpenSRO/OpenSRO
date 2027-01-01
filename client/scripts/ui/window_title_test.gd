@@ -14,7 +14,7 @@ func _check(cond: bool, msg: String) -> void:
 
 func _initialize() -> void:
 	_check(WindowTitle.in_world("deadass3", "OldSRO") == "[deadass3] OldSRO", "the user's example")
-	_check(WindowTitle.in_world("deadass3", "") == "[deadass3] OpenSRO", "no server entry: the project's name")
+	_check(WindowTitle.in_world("deadass3", "") == "[deadass3] TrueSRO", "no server entry: the project's name")
 	_check(WindowTitle.in_world("", "OldSRO") == "OldSRO", "no character: the server alone")
 	_check(WindowTitle.in_world(" deadass3 ", " OldSRO ") == "[deadass3] OldSRO", "spaces trimmed")
 	if _failures == 0:

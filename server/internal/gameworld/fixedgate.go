@@ -3,7 +3,7 @@ package gameworld
 import (
 	"strings"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/reftable"
+	"github.com/TrueSRO/TrueSRO/server/internal/reftable"
 )
 
 // TableInstanceGates is the file of the gates that always stand in a world

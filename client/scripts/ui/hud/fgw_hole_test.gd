@@ -144,7 +144,7 @@ func _yes() -> void:
 		"Yes with nothing running sends the use of the box's slot")
 	_check(DimensionHole.retail_use_payload(13) == PackedByteArray([13, 0x6C, 0x3E]), "retail 0x704C {u8 13, u16 0x3E6C}")
 	_check(UseItemNet.encode_use("Hole1", 13) == PackedByteArray([5, 0, 0x48, 0x6F, 0x6C, 0x65, 0x31, 13, 0, 0, 0, 0, 0, 0, 0]),
-		"OpenSRO's use request 0x008a for that slot: {u16 5, 'Hole1', s64 13} (got %s)" % UseItemNet.encode_use("Hole1", 13).hex_encode())
+		"TrueSRO's use request 0x008a for that slot: {u16 5, 'Hole1', s64 13} (got %s)" % UseItemNet.encode_use("Hole1", 13).hex_encode())
 	sent.clear()
 	cd.arm(ItemCooldowns.data_key(35884, 0x71), 1000)
 	_check(DimensionHole.on_yes(hole, 13, left, send, refuse) == "reuse" and sent.is_empty() and refused == [0x185b],

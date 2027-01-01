@@ -60,9 +60,9 @@ class_name HeldItems
 ## pick-up (state 10), the idle fidgets, death, the job states, the trade
 ## transport. The ride is a different rule (round 796:
 ## CharacterVisualChange::CObjItem::vslot_003, 0x4e8830, visual slots 6 and 7
-## while mounted) that OpenSRO draws through this same switch.
+## while mounted) that TrueSRO draws through this same switch.
 ##
-## **How OpenSRO holds it (OURS).** A body's held items are drawn when no
+## **How TrueSRO holds it (OURS).** A body's held items are drawn when no
 ## reason to hide them holds (`ride`, `emote`, `stall`); each reason comes and
 ## goes with its state. Held per character, not per node, so a re-dress -- a
 ## weapon swap, an equip -- builds the new weapon hidden while a reason holds
@@ -97,13 +97,13 @@ static func group_hides_held(group: String) -> bool:
 ## The metas this reads on a worn item's node: the item's visual slot and its
 ## model's attachable kind (CharacterAppearance.VISUAL_SLOT_META /
 ## ATTACH_KIND_META; spelled out so this file names no builder).
-const VISUAL_SLOT_META := &"opensro_visual_slot"
-const ATTACH_KIND_META := &"opensro_attach_kind"
+const VISUAL_SLOT_META := &"truesro_visual_slot"
+const ATTACH_KIND_META := &"truesro_attach_kind"
 const SLOT_WEAPON := 6
 const SLOT_SHIELD := 7
 ## WornItemFx.MARKER_META: an item's own ambient particles on the body
 ## skeleton, naming the item node they belong to.
-const FX_MARKER_META := &"opensro_item_ambient_marker"
+const FX_MARKER_META := &"truesro_item_ambient_marker"
 
 ## Whether slot 22 hides a part of this attachable kind.
 static func kind_hidden(kind: int) -> bool:

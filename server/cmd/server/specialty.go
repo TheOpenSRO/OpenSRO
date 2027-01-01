@@ -7,10 +7,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/session"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/specialty"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/timedjob"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/session"
+	"github.com/TrueSRO/TrueSRO/server/internal/specialty"
+	"github.com/TrueSRO/TrueSRO/server/internal/timedjob"
 )
 
 // loadSpecialty reads the specialty trade's tables (round 801) and installs
@@ -32,7 +32,7 @@ func loadSpecialty(ctx context.Context, logger *slog.Logger, shopsCSV, quotesCSV
 		}
 		logger.Info("specialty stores loaded", "path", shopsCSV, "stores", len(s), "goods", goods)
 	} else {
-		logger.Info("no specialty stores (-specialty-shops-csv / OPENSRO_SPECIALTY_SHOPS_CSV): no good can be bought")
+		logger.Info("no specialty stores (-specialty-shops-csv / TRUESRO_SPECIALTY_SHOPS_CSV): no good can be bought")
 	}
 	var board *specialty.Board
 	if quotesCSV != "" {
@@ -64,7 +64,7 @@ func loadSpecialty(ctx context.Context, logger *slog.Logger, shopsCSV, quotesCSV
 		}
 		logger.Info("quotations loaded", "path", quotesCSV, "rows", len(rows), "npcs", len(board.NPCs()))
 	} else {
-		logger.Info("no quotations (-quotation-csv / OPENSRO_QUOTATION_CSV): goods sell at their SellPrice")
+		logger.Info("no quotations (-quotation-csv / TRUESRO_QUOTATION_CSV): goods sell at their SellPrice")
 	}
 	th, err := parseThresholds(scale)
 	if err != nil {

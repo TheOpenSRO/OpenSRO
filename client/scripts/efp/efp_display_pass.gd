@@ -49,7 +49,7 @@ class_name EfpDisplayPass
 ## - Where the scene's linear value is above what the tone map shows as white,
 ##   the marked pixels come back clamped to it, as the original's 8-bit back
 ##   buffer holds no more.
-## - OPENSRO_QA_FX_PASS=off: the twins of rounds 722 / 774 instead (A/B).
+## - TRUESRO_QA_FX_PASS=off: the twins of rounds 722 / 774 instead (A/B).
 ## - Round 807 (the user's report): every draw fades by the world's fog at its
 ##   vertices (the original's particles draw with FOGENABLE 0), toward what
 ##   its blend leaves unchanged (fog_fade_mode), so an effect deep in the fog
@@ -59,17 +59,17 @@ class_name EfpDisplayPass
 ##   covered pixel by pixel by what stands more than its bias in front of it
 ##   (GLOW_SEEN). The original asks one occlusion query for the whole glow.
 
-static var qa_off := OS.get_environment("OPENSRO_QA_FX_PASS") == "off"
+static var qa_off := OS.get_environment("TRUESRO_QA_FX_PASS") == "off"
 ## QA only: no depth test (a probe of the pass's geometry).
-static var qa_dump := 3 if OS.get_environment("OPENSRO_QA_FX_PASS") == "dump" else 0
-static var qa_no_depth := OS.get_environment("OPENSRO_QA_FX_PASS") in ["nodepth", "mask", "clip"]
+static var qa_dump := 3 if OS.get_environment("TRUESRO_QA_FX_PASS") == "dump" else 0
+static var qa_no_depth := OS.get_environment("TRUESRO_QA_FX_PASS") in ["nodepth", "mask", "clip"]
 ## QA only: 2 paints the drawn pixels magenta, 3 also a green band (the
 ## write-back's own probe).
-static var qa_debug := 2.0 if OS.get_environment("OPENSRO_QA_FX_PASS") in ["mask", "clip"] else (3.0 if OS.get_environment("OPENSRO_QA_FX_PASS") == "band" else 0.0)
+static var qa_debug := 2.0 if OS.get_environment("TRUESRO_QA_FX_PASS") in ["mask", "clip"] else (3.0 if OS.get_environment("TRUESRO_QA_FX_PASS") == "band" else 0.0)
 
-## QA only (round 807): OPENSRO_QA_FX_FOG=off draws the pass's effects
+## QA only (round 807): TRUESRO_QA_FX_FOG=off draws the pass's effects
 ## unfogged, as before round 807 (the A/B of the fog's fade).
-static var qa_no_fog := OS.get_environment("OPENSRO_QA_FX_FOG") == "off"
+static var qa_no_fog := OS.get_environment("TRUESRO_QA_FX_FOG") == "off"
 
 ## The pass on the world camera (World3D), or null.
 static var active: EfpDisplayPass = null
@@ -356,7 +356,7 @@ func _init_rd() -> void:
 	if _rd == null:
 		return
 	var vs := DRAW_VERTEX
-	if OS.get_environment("OPENSRO_QA_FX_PASS") == "clip":
+	if OS.get_environment("TRUESRO_QA_FX_PASS") == "clip":
 		vs = vs.replace("gl_Position = scene.projection_matrix * vec4(v, 1.0);", "gl_Position = vec4(p.xy + vec2(float(gl_InstanceIndex) * 0.05, 0.0), 0.5, 1.0);")
 	_shader_draw = _compile({"vertex": vs, "fragment": DRAW_FRAGMENT})
 	_shader_in = _compile({"vertex": SCREEN_VERTEX, "fragment": ENCODE_FRAGMENT})
@@ -425,7 +425,7 @@ static func d3d_pair(src: int, dest: int) -> Vector2i:
 
 func _pipeline(fb_format: int, src: int, dest: int, cull: bool, mirrored: bool) -> RID:
 	var raster := RDPipelineRasterizationState.new()
-	var qa := OS.get_environment("OPENSRO_QA_FX_PASS")
+	var qa := OS.get_environment("TRUESRO_QA_FX_PASS")
 	raster.cull_mode = RenderingDevice.POLYGON_CULL_BACK if cull and qa != "nocull" else RenderingDevice.POLYGON_CULL_DISABLED
 	var front := RenderingDevice.POLYGON_FRONT_FACE_COUNTER_CLOCKWISE if qa == "ccw" else FRONT_FACE
 	if mirrored:

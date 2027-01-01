@@ -1,15 +1,15 @@
 extends Node
 class_name UserDataMigration
 
-## Round 704: the project was called srrevamp until 2026-10-03, and its
-## Godot `config/name` was "SRRevamp". Godot keys the user:// folder by that
-## name (no `use_custom_user_dir` is set), so renaming the project to OpenSRO
-## moves it: Windows `%APPDATA%\Godot\app_userdata\SRRevamp` becomes
-## `...\OpenSRO`, Linux `~/.local/share/godot/app_userdata/SRRevamp` becomes
-## `.../OpenSRO`, and macOS `~/Library/Application Support/Godot/app_userdata/`
+## The project was called srrevamp until 2026-10-03 (round 704) and OpenSRO
+## until round 1320. Godot keys the user:// folder by `config/name`, so each
+## rename moves it: Windows `%APPDATA%\Godot\app_userdata\OpenSRO` becomes
+## `...\TrueSRO`, Linux `~/.local/share/godot/app_userdata/OpenSRO` becomes
+## `.../TrueSRO`, and macOS `~/Library/Application Support/Godot/app_userdata/`
 ## likewise. A player's settings.cfg (the remembered server and account
-## name, the UI scale, the Option window), quickslots.cfg and screenshots
-## would be left behind.
+## name, the UI scale, the Option window), quickslots.cfg, device id and
+## screenshots would be left behind. The newest old folder that exists is
+## used: whoever skipped OpenSRO still has SRRevamp's.
 ##
 ## So on a start whose user folder has no settings.cfg, the old folder's
 ## files are copied over ONCE (never overwriting a file already there), and
@@ -28,19 +28,21 @@ class_name UserDataMigration
 ## Not affected by the rename, so not handled here: override.cfg (the
 ## renderer choice, RendererChoice) and setting/config.yaml (ClientConfig)
 ## live BESIDE the executable, not in user://. config.yaml's old
-## `type: srrevamp` is read by ClientConfig.OLD_TYPE_NAME.
+## `type: opensro` is read by ClientConfig.OLD_TYPE_NAMES.
 ##
 ## This script is the project's FIRST autoload (project.godot), so it runs
 ## before the Audio autoload reads its options from settings.cfg and before
 ## Boot. OURS.
 
-## The folder name Godot used before round 704 (the old config/name).
-const OLD_APP_NAME := "SRRevamp"
+## The names of config/name before this one, the newest first.
+const OLD_APP_NAMES := ["OpenSRO", "SRRevamp"]
 ## Written into the new folder once the copy has been made (or found
 ## unnecessary because the new folder already had settings).
-const MARKER := "migrated_from_srrevamp.txt"
+const MARKER := "migrated_from_old_name.txt"
 ## Written when a copy began but some file failed; the next start resumes.
-const PENDING_MARKER := "migrating_from_srrevamp.txt"
+const PENDING_MARKER := "migrating_from_old_name.txt"
+## The markers of round 704's move, which an old folder may hold; not copied.
+const OLD_MARKERS := ["migrated_from_srrevamp.txt", "migrating_from_srrevamp.txt"]
 ## The file whose presence means the new folder is already in use.
 const SETTINGS_FILE := "settings.cfg"
 ## Top-level folders not copied (engine caches and the old logs).
@@ -49,13 +51,14 @@ const SKIPPED_DIRS := ["logs", "shader_cache", "vulkan"]
 func _init() -> void:
 	run()
 
-## The old user folder beside `new_dir` (`<base>/app_userdata/SRRevamp`), or
-## "" when the project uses a custom user folder (then the folder is not
-## keyed by the name and nothing moved).
+## The old user folder beside `new_dir`: the newest of OLD_APP_NAMES that
+## exists in the same app_userdata, or "" when there is none.
 static func old_dir_for(new_dir: String) -> String:
-	if bool(ProjectSettings.get_setting("application/config/use_custom_user_dir", false)):
-		return ""
-	return new_dir.simplify_path().get_base_dir().path_join(OLD_APP_NAME)
+	for name in OLD_APP_NAMES:
+		var dir := new_dir.simplify_path().get_base_dir().path_join(name)
+		if DirAccess.dir_exists_absolute(dir):
+			return dir
+	return ""
 
 ## Runs the migration for this install's user folder and logs the outcome.
 static func run() -> Dictionary:
@@ -85,7 +88,7 @@ static func migrate(old_dir: String, new_dir: String) -> Dictionary:
 		out["reason"] = "the new user folder already has settings"
 		return out
 	_copy_tree(old_dir, new_dir, true, out)
-	out["reason"] = "copied %d file(s) from %s to %s (the client was called SRRevamp before round 704)%s" % [
+	out["reason"] = "copied %d file(s) from %s to %s (the game's old name)%s" % [
 		out["copied"], old_dir, new_dir,
 		"" if out["failed"] == 0 else ", %d could not be copied -- retried at the next start" % out["failed"]]
 	if out["failed"] == 0:
@@ -100,7 +103,7 @@ static func migrate(old_dir: String, new_dir: String) -> Dictionary:
 static func _copy_tree(from_dir: String, to_dir: String, top: bool, out: Dictionary) -> void:
 	DirAccess.make_dir_recursive_absolute(to_dir)
 	for f in DirAccess.get_files_at(from_dir):
-		if top and (f == MARKER or f == PENDING_MARKER):
+		if top and (f == MARKER or f == PENDING_MARKER or f in OLD_MARKERS):
 			continue
 		var dst := to_dir.path_join(f)
 		if FileAccess.file_exists(dst):

@@ -23,7 +23,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
 )
 
 // Opcodes of the login (READ: the client builds 0x6102 in CClientNet::vslot_004

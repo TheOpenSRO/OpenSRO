@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/guild"
+	"github.com/TrueSRO/TrueSRO/server/internal/guild"
 )
 
 // Round 844 lane G part 2: two test tools for the guild's master-release vote

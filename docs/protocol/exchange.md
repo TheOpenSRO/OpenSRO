@@ -32,7 +32,7 @@ The second reading (`exchange_verify.md`) found ten claims wrong. Build from the
   union.
 - **W7** `UIIT_STT_PARTY_SOMEUSER` heads only kinds 6, 7 and 8.
 - **W8** The client keeps a key's first row: the exchange keys' later copies ("CHECK THE NAME!",
-  "***READ***...") are not what it shows (OpenSRO: `UiTextTable.EXCHANGE_FIRST_ROW_KEYS`).
+  "***READ***...") are not what it shows (TrueSRO: `UiTextTable.EXCHANGE_FIRST_ROW_KEYS`).
 - **W9** At completion `UIIT_MSG_EXCHANGE_END` goes to the system line only; window 0xaf is
   notified too.
 - **W10** 363x363 is the inner `#else`; the client uses 254x361.
@@ -435,7 +435,7 @@ with `(0, 0, 0, 0, 1.0, 1.0)`, stepped 1 ms) and then stepped every frame by the
 milliseconds in the window's tick (`vslot_012` `0x7b2210` -> `0xa5ac80`, the int at `0x110f7f8`,
 1..3000) and rendered by `vslot_015` (`0x7b21b0` -> `0x4ffc50`): the stand clip loops for as long as
 the window is open. Nothing else touches the clones, so the body's own actions and dress changes do
-not reach them. OpenSRO: `PlayerPortrait.animate` (round 841's WORLD_ISSUES entry).
+not reach them. TrueSRO: `PlayerPortrait.animate` (round 841's WORLD_ISSUES entry).
 
 **Header** (`c:0x7b2d00`, READ):
 
@@ -662,7 +662,7 @@ These codes show **nothing** (category-1 default):
 - `0x1806`, `0x1809`, `0x1811`, `0x181b`, `0x181c`, `0x181d`, `0x1824`, `0x1825`, `0x182a`,
   `0x182d`, `0x1833`, `0x1840`, `0x1841`.
 
-## 6. OpenSRO today (OURS)
+## 6. TrueSRO today (OURS)
 
 - **Server:** `server/internal/session/trade.go` and `server/internal/trade/`.
 - **Client:** `client/scripts/net/trade.gd`, plus a debug tab in `World3D.gd`

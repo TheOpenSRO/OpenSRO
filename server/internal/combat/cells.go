@@ -4,7 +4,7 @@ import (
 	"math"
 	"slices"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/worldmap"
+	"github.com/TrueSRO/TrueSRO/server/internal/worldmap"
 )
 
 // The hub's cell index (round 656; the cell is retail's message block since

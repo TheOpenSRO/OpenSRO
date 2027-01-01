@@ -29,7 +29,7 @@ not taken from the spec:
 - **CheckCanCreate** (`gs:0x513f90`, read in asm this round): slot-0x244 test `0x2c19`; lock
   `0x2c09`; life state not 1 `0x2c09`; a state byte other than 0/4 **and** an exclusive
   interaction `0x2c09`; level < 5 `0x2c0a`. A party pointer at that point only asserts. Matches
-  `checkCanCreate`, minus the states OpenSRO lacks (documented).
+  `checkCanCreate`, minus the states TrueSRO lacks (documented).
 - **0x7060 handler** (`gs:0x5143b0`): CheckCanCreate, then the self-target (`cmp eax,[edi+8]`)
   dropped with no reply, then range/PC, CheckTargetAvailable, post. Matches.
 - **CheckCanJoin** (`gs:0x514560`): in a party; leader or bit 2; not self (all three silent); full;
@@ -55,7 +55,7 @@ not taken from the spec:
 1. **Fixed: the sampler re-filed a record for a member who had just left.** See Races above.
 2. **Recorded, no code change: the spec's "an invitee no longer pending gives 3" is imprecise.** In
    `gs:0x5be350` an invitee **not found** gives 3, and an invitee found **with a state byte other
-   than 1** gives 2 (`edx = 2` at `0x5be370`, reaching `0x5be3fc`/`0x5be474`). OpenSRO drops an
+   than 1** gives 2 (`edx = 2` at `0x5be370`, reaching `0x5be3fc`/`0x5be474`). TrueSRO drops an
    answer with no invitation pending (OURS, `handlePartyAnswer`), so neither code is sent. The
    coordinator may correct `party_protocol.md` step 4.
 3. **Recorded: `gs:0x5bea90` resets each answered side's state byte**, 3 → 4 and anything else

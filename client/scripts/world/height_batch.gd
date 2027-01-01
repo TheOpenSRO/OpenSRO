@@ -158,7 +158,7 @@ func resolve() -> void:
 	last_by_helpers = 0
 	if last_threaded:
 		var helpers := mini(MAX_HELPERS, j.n / 2)
-		var group := WorkerThreadPool.add_group_task(j.help, helpers, helpers, true, "OpenSRO landing heights")
+		var group := WorkerThreadPool.add_group_task(j.help, helpers, helpers, true, "TrueSRO landing heights")
 		_pending.append([group, j])
 	j.work_and_wait()
 	last_by_helpers = j.by_helpers

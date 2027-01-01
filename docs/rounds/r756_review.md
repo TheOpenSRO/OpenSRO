@@ -62,13 +62,13 @@ re-run the gates; F4-F6 can follow in the same round.
 **Evidence (MEASURED):** a box-only hook in `QaLineup._spawn_page` sent one `OpBuffStart` per body
 after each walk-up page, through `World3D._on_buff_started`, as the server orders them. The hook
 used skill 0, so no aura is drawn: only the dressing is timed. The runs used
-`crowd_run.sh 1000 base,move,base OPENSRO_QA_LINEUP_WALKUP=1.5 OPENSRO_QA_LINEUP_SPACING=16,24`.
+`crowd_run.sh 1000 base,move,base TRUESRO_QA_LINEUP_WALKUP=1.5 TRUESRO_QA_LINEUP_SPACING=16,24`.
 
 | | page 4 (260 bodies, seen kinds) | worst frame | frames over 100 ms | bodies the pump dressed |
 |---|---|---|---|---|
 | ghosts, no buffs | 2 frames, 171 ms | 130.5 ms | 2 | 1,000 |
 | **ghosts, buffs** | buff handlers **726 ms**; 2 frames, 941 ms | **851.7 ms** | **9** | 548 (452 dressed synchronously) |
-| ghosts off (`OPENSRO_QA_GHOSTS=0`), buffs | 68 frames, 6,148 ms | 119.5 ms | 4 | 1,000 |
+| ghosts off (`TRUESRO_QA_GHOSTS=0`), buffs | 68 frames, 6,148 ms | 119.5 ms | 4 | 1,000 |
 
 - These three boots had `overlap: 1`, because the gate below ran at the same time. A clean rerun is
   in "F1 rerun" below.
@@ -151,7 +151,7 @@ used skill 0, so no aura is drawn: only the dressing is timed. The runs used
 
 **Evidence (MEASURED):**
 
-- A box-only hook (`OPENSRO_QA_REVIEW_RUNAT=<s>` in `QaLineup.step`) calls
+- A box-only hook (`TRUESRO_QA_REVIEW_RUNAT=<s>` in `QaLineup.step`) calls
   `World3D._set_other_gait(id, true)` for every lineup body at s seconds after the spawn: one
   server tick in which the whole crowd starts moving. It counts the ghosts before and after.
 - The lineup's own `run` phase starts only after every body is dressed, so it cannot reach a
@@ -408,7 +408,7 @@ The semantic interactions, which the textual merge does not show:
   ```
 - **`crowd_run.sh` at 1,000** (`base,move,dest,base`, overlap 0 both):
 
-  | | head | head, `OPENSRO_QA_GHOSTS=0` | r756.md |
+  | | head | head, `TRUESRO_QA_GHOSTS=0` | r756.md |
   |---|---|---|---|
   | every body visible | **4.70 s, 90 frames**, worst 137.4, 2 over 100 | 12.93 s, 169 frames, worst 113.7, 2 over 100 | 4.20 s / 12.65 s |
   | every body dressed | 14.12 s | 12.93 s | 13.74 s / 12.89 s |

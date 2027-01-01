@@ -7,7 +7,7 @@ class_name LoginAckNet
 ## server/internal/session/loginack.go; testdata/login_golden.json holds the
 ## two to the same bytes (login_ack_test.gd here, TestLoginGolden there).
 ##
-## They ride OpenSRO's own framing to OpenSRO's server (NetClient.login) and
+## They ride TrueSRO's own framing to TrueSRO's server (NetClient.login) and
 ## retail's framing to a legacy gateway (RetailGatewayClient).
 
 ## READ: the client builds 0x6102 in CClientNet::vslot_004 0x4c9290 and reads
@@ -60,7 +60,7 @@ class Request:
 	var shard_id := 0
 	var error := ""
 
-## A 0xA102 payload. Success: token, agent host and port (OpenSRO's own
+## A 0xA102 payload. Success: token, agent host and port (TrueSRO's own
 ## server sends an empty host and port 0: "stay on this connection", OURS).
 ## Failure: code, and by code the attempts (1) or the block (2).
 class Ack:

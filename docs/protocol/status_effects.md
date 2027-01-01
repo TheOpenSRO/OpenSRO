@@ -59,16 +59,16 @@ slot 17 cuts physical defence and bit 17 is "decay"; slot 18 cuts magical defenc
 is "weakness"; slot 13 cuts attack rate and bit 13 is "dark" -- and for those the mask table
 is the identity, so slot and bit coincide.
 
-> **Round 881:** the target's own resistance -- the three terms this page says OpenSRO "holds at
+> **Round 881:** the target's own resistance -- the three terms this page says TrueSRO "holds at
 > zero" -- and the appliers of darkness, disease, powerless, dissociation, panic and combustion
 > are read and built: `status_resist.md`.
 
-## What OpenSRO does (round 659)
+## What TrueSRO does (round 659)
 
 Monsters give and receive states: `internal/statuseffect` lands a skill's status runs
 (`Resolve`), keeps one record per slot (`Holder`) and ticks them; `session/status.go` wires it to
 monsters and characters and sends every change of an object's mask as retail's 0x3057 abnormal
-block (see "The wire" below). Of the params the table lists, OpenSRO applies the move speed
+block (see "The wire" below). Of the params the table lists, TrueSRO applies the move speed
 (frostbite 50 %, slow 75 %), bleeding's flat defence cut on a monster, and the three damage ticks;
 the others are not published (myopia's range cut, dark's attack rate, the curses' params, electric
 shock's parry -- OPEN). The params a state writes were harvested from the appliers' own
@@ -102,7 +102,7 @@ carries `ps:34,100,16` (always lands, 34 s, 16 a tick), `SKILL_CH_COLD_GIGONGTA_
 
 The non-elemental blocks roll the same dice (`mov ecx,0x7000000; lea edx,[esi+0xa30]; call
 0x5a1a20` at `0x59106f` for sleep, `0xf000000` at `0x592051` for stun) with round 277's chance,
-after three terms OpenSRO holds at zero: 0x59de50's lookup in the target's effect map (what its
+after three terms TrueSRO holds at zero: 0x59de50's lookup in the target's effect map (what its
 own buffs take off), that lookup's percent cut, and the disease bonus. `record+0x18 =
 (byte)value[2]`, the level. Bleeding (`0x591a11..0x591c52`) also writes `+0x38 = value[3]` (the
 damage a tick), `+0x40 = value[4]` (the flat defence cut) and `+0x10` = 'puls' or 2000.
@@ -122,7 +122,7 @@ struck event), and a kill by a tick is credited to its caster even after the cas
 
 `0x5906c0 cmp [edi+5],2` in the prologue tests the HIT RECORD's blocked flag (`[ebp+5] = 2` is
 written after the block roll at `0x58f0ef`, where the damage is zeroed): a blocked blow applies no
-state, in both directions. That OpenSRO never afflicts a dead character is OURS.
+state, in both directions. That TrueSRO never afflicts a dead character is OURS.
 
 ### What a state stops (READ)
 
@@ -134,20 +134,20 @@ state, in both directions. That OpenSRO never afflicts a dead character is OURS.
   the move (`vslot 0x4c0` moving? then `0x4b0`), cancel the running action through the action queue
   at `+0xa30`, and **vslot 0x55c**, `GObjPC::FUN_004a9d00` (slot 343): SetMotionState to 10 FROZEN,
   9 STUN or 0x13 (sleep; past the MOTIONSTATE table's 18), back to 0 STAND on removal -- freeze's
-  removal passes a 1.5 s AJStateChanger delay (`_DAT_00b45c10` = 1.5): OpenSRO holds a thawing
+  removal passes a 1.5 s AJStateChanger delay (`_DAT_00b45c10` = 1.5): TrueSRO holds a thawing
 monster from acting for those 1.5 s (`Holder.CanActAt`). INFERRED:
   that no new attack starts while the motion state is one of those -- the refusing test on the
   monster's attack path is not read. `Holder.CanAct`.
 - **Speed**: frostbite writes params 23/24 (walk, run) at 50.0 in the abnormal context's scale slot
   (`push 5; push 3`, `0xb4603c`), slow at 75.0 (`0xb45de0`) only while no frostbite bit is set,
   its tick taking over once frostbite lets go; 100.0 (`0xb45e10`) on removal. Each then republishes
-the speed at once (vslots `0x4e8`/`0x4ec`); OpenSRO restarts a moving monster's leg at the new
+the speed at once (vslots `0x4e8`/`0x4ec`); TrueSRO restarts a moving monster's leg at the new
 speed on the next AI tick. Both also write
   param 140 (200.0 / 125.0), applied to the active part of player skill and attack cooldowns
   (`actiontiming.go`). `Holder.SpeedPercent`.
 - **Root** (`0x4a4a50`) stops a moving object (`0x4c0`/`0x4b0`) and nothing else.
 - **Fear** (`0x4a4bd0`) sends the object's AI message 0x14 with the source -- what the AI does with
-  it is OPEN; OpenSRO shows fear and does nothing else with it.
+  it is OPEN; TrueSRO shows fear and does nothing else with it.
 
 ### Direct hits and recovery (round 1003)
 
@@ -185,7 +185,7 @@ the direct hit recovery rule.
 Retail's 0x3057 is the HP/MP/abnormal update (`sro_client.exe` `0x8a9e30`): u32 id, u16, u8 flags;
 flag 1 u32 HP, flag 2 u32 MP, flag 8 u16, **flag 4 u32 mask** (`0x9cd5e0` stores it at `+0x2c4`
 and diffs it), **then one u8 level per set bit with `(1<<b) & 0x17fefc0`, low bit first**
-(`MsgStreamBuffer::FUN_009d2220`). OpenSRO's `OpObjectStatus 0x3057` carries that block after
+(`MsgStreamBuffer::FUN_009d2220`). TrueSRO's `OpObjectStatus 0x3057` carries that block after
 its own head (u8 owner kind, i64 id -- OURS), flag 4 only.
 
 Round 998 adds an optional u8 after the levels for characters with Myopia
@@ -243,7 +243,7 @@ Every `PARAM_` row has **Fade 300,300** (MEASURED, skilleffect.txt): a state's a
 after its end, fading all the way. Of the 146 ACT_L AT_LOOP rows, 59 have a Fade (10, 100, 300,
 500 or 800 ms) and 87 none (MEASURED).
 
-**The cause (MEASURED).** OpenSRO ended the aura with `EfpEffect.release` alone (round 785's reading
+**The cause (MEASURED).** TrueSRO ended the aura with `EfpEffect.release` alone (round 785's reading
 of `FUN_00a4db00` without `FUN_00a48690`): the keep flag cleared, the particles left to play out.
 `client/tools/state_aura_release_probe.gd` stepped each `status_bad_*.efp` kept for 6 s, released
 it, and counted: stun 0.5 s, electric shock 0.6, poison and zombie 1.5, root and slow 2.0, dark 2.0,
@@ -350,10 +350,10 @@ the two `SKILL_EU_CLERIC_REBIRTHA_SPECIAL_*_BUFF`, seven flame-master / dark-mob
 `SkillBuffCatalog` "mom"). `SkillEffects` draws a kept decoration's SCT_MAT colour for buff auras and
 state auras (`DECO_WHO`) and ends it when the aura ends, after its rows' Fade (INFERRED: the
 decoration is freed at its fade's end). Not built: a cast's SCT_MAT row (the white snake's READY), and
-the kind-2 mark a 'mom' CAST sets on its caster before the buff (`FUN_00a54be0`) -- OpenSRO's server
+the kind-2 mark a 'mom' CAST sets on its caster before the buff (`FUN_00a54be0`) -- TrueSRO's server
 casts no 'mom' skill (it starts no monster self-buffs), so kind 2 is not reached live.
 
-**The bug (MEASURED, round 855).** OpenSRO drew the pulse by giving each mesh a copy of its material
+**The bug (MEASURED, round 855).** TrueSRO drew the pulse by giving each mesh a copy of its material
 and painting `material_override` every frame (StateLook, round 785). `CharacterLight` rescans a body
 every 8th visit and swaps each object material for ObjectLight's shared per-level copy -- it left a
 berserk copy alone but not a state's. So on any terrain tile (a level other than 0.6) the pulse's

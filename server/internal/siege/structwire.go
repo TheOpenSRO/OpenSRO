@@ -3,7 +3,7 @@ package siege
 import (
 	"encoding/binary"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/npcspawn"
+	"github.com/TrueSRO/TrueSRO/server/internal/npcspawn"
 )
 
 // AppendStruct appends a structure's spawn record (READ c:0x534220, the

@@ -11,12 +11,12 @@ import (
 	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
-// TestSQLStore runs the store against PostgreSQL (OPENSRO_TEST_POSTGRES_DSN,
+// TestSQLStore runs the store against PostgreSQL (TRUESRO_TEST_POSTGRES_DSN,
 // set in CI); without it the test is skipped.
 func TestSQLStore(t *testing.T) {
-	dsn := os.Getenv("OPENSRO_TEST_POSTGRES_DSN")
+	dsn := os.Getenv("TRUESRO_TEST_POSTGRES_DSN")
 	if dsn == "" {
-		t.Skip("OPENSRO_TEST_POSTGRES_DSN not set")
+		t.Skip("TRUESRO_TEST_POSTGRES_DSN not set")
 	}
 	db, err := sql.Open("pgx", dsn)
 	if err != nil {

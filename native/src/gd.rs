@@ -81,7 +81,7 @@ fn put_driver_in_force(driver: &str) -> bool {
 
 /// Round 891: when the running settings could not take the chip's driver, this start begins again
 /// once with `--rendering-driver <driver>` (Windows; the restarted start sees the flag and
-/// OPENSRO_GPU_RESTARTED, and decides nothing). Returns only when no restart was made.
+/// TRUESRO_GPU_RESTARTED, and decides nothing). Returns only when no restart was made.
 fn restart_with_driver(driver: &str) {
     if std::env::var_os(crate::gpu_choice::ENV_RESTARTED).is_some() {
         return;
@@ -377,7 +377,7 @@ impl SrNativeParsers {
 
     #[func]
     fn version(&self) -> GString {
-        GString::from(concat!("opensro_native ", env!("CARGO_PKG_VERSION")))
+        GString::from(concat!("truesro_native ", env!("CARGO_PKG_VERSION")))
     }
 
     /// DdjReader's uncompressed decode: {rgba: PackedByteArray} or {error: String}.

@@ -15,16 +15,16 @@ import (
 	"strings"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/avatar"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/magicopt"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/trade"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/avatar"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/magicopt"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/trade"
+	"github.com/TrueSRO/TrueSRO/server/internal/txn"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // AvatarDeps is what the avatar handlers need. Avatars nil (or Inv, Items)
@@ -142,7 +142,7 @@ func handleAvatarList(ctx context.Context, sess *gateway.Session, data []byte, d
 // (s:0x50f5c0) and then the type's handler (s:0x526ed0). Retail's order on
 // the way out is kept: the move, the 0x3039 of a sub-op, the 0x3038 / 0x3039
 // of the move, the stats, then the 0xB034 (READ s:0x50f1f0, s:0x4e9c40;
-// retail answers after its DB commit, OpenSRO after its transaction).
+// retail answers after its DB commit, TrueSRO after its transaction).
 func handleAvatarMove(ctx context.Context, sess *gateway.Session, data []byte, d AvatarDeps) error {
 	fail := func(code uint16) error {
 		return sess.Send(&proto.Packet{Opcode: OpItemMoveResult, Data: EncodeItemFail(code)})
@@ -163,7 +163,7 @@ func handleAvatarMove(ctx context.Context, sess *gateway.Session, data []byte, d
 	if e.Life == world.LifeDead {
 		return fail(avatar.CodeDead)
 	}
-	// INTERACTMODE 2, 4 or 7: 0x1834. OpenSRO's established trade is mode 2
+	// INTERACTMODE 2, 4 or 7: 0x1834. TrueSRO's established trade is mode 2
 	// (CGObjPC::AttachEquipItem's note, equipment.go); it has no stall (4) and
 	// no mode 7 (OURS: the mapping).
 	if d.Trades.Established(cid) {
@@ -249,7 +249,7 @@ func bagToAvatar(ctx context.Context, d AvatarDeps, cid int64, c *character.Char
 			src = &bag[i]
 		}
 	}
-	// 2. Empty: 0x1809. (3. a serial of 0: every OpenSRO row has one.)
+	// 2. Empty: 0x1809. (3. a serial of 0: every TrueSRO row has one.)
 	if src == nil || src.Quantity <= 0 {
 		return nil, nil, avatarCode(avatar.CodeEmpty)
 	}
@@ -406,7 +406,7 @@ var errAvatarIntegrity = errors.New("the avatar inventory holds an item it may n
 
 // mendAvatarsAtEntry is CGObjPC::Create's CheckAvatarsetIntegrity (READ
 // s:0x4e0dc0 -> s:0x4bb8a0; avatar.IntegrityFailure). Retail refuses the
-// character's login when it fails (FUN_004df050(4)). OURS: OpenSRO moves
+// character's login when it fails (FUN_004df050(4)). OURS: TrueSRO moves
 // each failing item to the bag instead, and refuses the entry only when the
 // bag has no room. Why: every failing state is reached only from outside the
 // game -- an operator's item table changing a row's gender or type, a

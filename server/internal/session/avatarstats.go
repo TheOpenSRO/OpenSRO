@@ -26,19 +26,19 @@ package session
 // 'brna' (MATTR_NASRUN_BLOCKRATE, p10) branches on the item's +0x190 first,
 // as 'bri' does; its leaf was not followed (OPEN, not applied).
 //
-// OpenSRO adds these entries to the character's param totals beside its
+// TrueSRO adds these entries to the character's param totals beside its
 // buffs' and passives' (statSumsOf), so every stat that reads a param through
 // buffStat / buffBonus sees them: Str and Int, max HP and MP, parry, hit
 // rate, the attacker's damage percent, the regeneration rate (regen.go) and,
 // since round 838, the damage a player takes (174..177, applyPlayerTaken).
-// Params OpenSRO's combat does not read yet -- 52/53, 173, 188, 259 -- are
+// Params TrueSRO's combat does not read yet -- 52/53, 173, 188, 259 -- are
 // carried and change nothing (OPEN, docs/TODO.md).
 //
-// The conditions (READ): a rental must not have expired (OpenSRO has no
+// The conditions (READ): a rental must not have expired (TrueSRO has no
 // rentals); a devil's spirit only while awake (DetachAbilityByItemOptLevel
 // s:0x4bbd60 strips an expired one) and after its opt-level ability step
 // (FUN_00498020: RefMagicOptByItemOptLevel / RefAbilityByItemOptLevel by
-// RefItemID + OptLevel). OpenSRO loads neither table, so a devil's spirit's
+// RefItemID + OptLevel). TrueSRO loads neither table, so a devil's spirit's
 // opt-level abilities are not applied (OPEN); its own blue options are,
 // while it is awake (OURS: the step's tables missing is not read as the step
 // failing).
@@ -49,13 +49,13 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/avatar"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/buff"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/magicopt"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/avatar"
+	"github.com/TrueSRO/TrueSRO/server/internal/buff"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/magicopt"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // avatarRegistry is the avatar inventory the spawn record, the stats and the
@@ -350,7 +350,7 @@ func joinTotals(t, v buff.Totals) buff.Totals {
 // The devil's spirit's expiry while worn (READ s:0x4bbd60, run on every
 // storage operation): its params are removed, its opt-level abilities
 // detached, and its owner told `0x3078 {3, avatar slot}`; the item stays in
-// its slot. OpenSRO runs it on a timer at the expiry (OURS: retail's check
+// its slot. TrueSRO runs it on a timer at the expiry (OURS: retail's check
 // rides the storage operations; a timer tells the player when it happens).
 var spiritTimers = struct {
 	sync.Mutex

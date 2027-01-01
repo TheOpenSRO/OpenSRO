@@ -11,11 +11,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/account"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/retailgw"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/session"
+	"github.com/TrueSRO/TrueSRO/server/internal/account"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/retailgw"
+	"github.com/TrueSRO/TrueSRO/server/internal/session"
 )
 
 // The test client: the archive's values as the render box MEASURED them.
@@ -79,7 +79,7 @@ func newHarnessLobby(t *testing.T, login func(*account.MemStore) *session.LoginS
 	port, _ := strconv.Atoi(portStr)
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	h.cfg = &Config{
-		ContentID: 22, Version: 1000, ShardID: 7, ShardName: "OpenSRO", FarmName: "OpenSRO",
+		ContentID: 22, Version: 1000, ShardID: 7, ShardName: "TrueSRO", FarmName: "TrueSRO",
 		ShardNameNow: harnessShardNameNow,
 		AgentHost:    "127.0.0.1", AgentPort: uint16(port),
 		Status: func() session.ServerStatus { return session.ServerStatus{Current: 3, Max: 500} },
@@ -177,8 +177,8 @@ func TestGatewayListsOurShard(t *testing.T) {
 	h := newHarness(t)
 	_, l := h.gatewayReady()
 	want := retailgw.ShardList{
-		Farms:  []retailgw.Farm{{ID: 1, Name: "OpenSRO"}},
-		Shards: []retailgw.Shard{{ID: 7, Name: "OpenSRO", Current: 3, Capacity: 500, State: 1, Farm: 1}},
+		Farms:  []retailgw.Farm{{ID: 1, Name: "TrueSRO"}},
+		Shards: []retailgw.Shard{{ID: 7, Name: "TrueSRO", Current: 3, Capacity: 500, State: 1, Farm: 1}},
 	}
 	if fmt.Sprint(l) != fmt.Sprint(want) {
 		t.Fatalf("list %+v, want %+v", l, want)

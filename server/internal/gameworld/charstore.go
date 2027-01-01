@@ -8,8 +8,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/persistence"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
+	"github.com/TrueSRO/TrueSRO/server/internal/persistence"
+	"github.com/TrueSRO/TrueSRO/server/internal/txn"
 )
 
 // CharInstance is one _CharInstanceWorldData row (game_worlds.md 6): where a

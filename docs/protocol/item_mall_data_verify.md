@@ -189,7 +189,7 @@ The spec says B's items were taken from A's itemdata. Comparing B's own `ItemDat
 
 `ITEM_MALL_INVENTORY_ADDITION` (24365) is in no package of A, B or C: CONFIRMED.
 
-## 8–9. OpenSRO today
+## 8–9. TrueSRO today
 
 | Claim | Verdict | Evidence |
 |---|---|---|

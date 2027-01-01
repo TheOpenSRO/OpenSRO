@@ -1,7 +1,7 @@
 extends Node3D
 class_name QaAlphaStir
 
-## QA only (round 786, the ground flicker; OURS): OPENSRO_QA_ALPHA_STIR=<n>
+## QA only (round 786, the ground flicker; OURS): TRUESRO_QA_ALPHA_STIR=<n>
 ## scatters n invisible transparent quads over the view, as walkers on the
 ## ground (within 700 units ahead of the camera), and walks each of them a
 ## little every frame, from a fixed seed; now and then one leaves the view or
@@ -17,7 +17,7 @@ class_name QaAlphaStir
 ## priority tie, and their order follows whatever else is in the list. A
 ## measurement aid only; nothing in the game creates it.
 
-const ENV := "OPENSRO_QA_ALPHA_STIR"
+const ENV := "TRUESRO_QA_ALPHA_STIR"
 const SEED := 786
 ## How far a walker moves a frame (units), and the chance a frame that one
 ## is hidden or shown.
@@ -68,9 +68,9 @@ func _build(n: int) -> void:
 	_rng.seed = SEED
 	var sh := Shader.new()
 	sh.code = SHADER
-	# OPENSRO_QA_ALPHA_STIR_SHOW=1: draw them (red, half alpha), to see where
+	# TRUESRO_QA_ALPHA_STIR_SHOW=1: draw them (red, half alpha), to see where
 	# they are.
-	if OS.get_environment("OPENSRO_QA_ALPHA_STIR_SHOW") == "1":
+	if OS.get_environment("TRUESRO_QA_ALPHA_STIR_SHOW") == "1":
 		sh.code = SHADER.replace("ALBEDO = vec3(0.0);", "ALBEDO = vec3(1.0, 0.0, 0.0);").replace("ALPHA = 0.0;", "ALPHA = 0.5;")
 	var mat := ShaderMaterial.new()
 	mat.shader = sh

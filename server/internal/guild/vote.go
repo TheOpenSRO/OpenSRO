@@ -45,7 +45,7 @@ func VoteWins(votes, listSize int) bool {
 // DaysSince is the procedures' day count: the difference of the two dates'
 // day numbers (`convert(int, getdate()) - convert(int, LastLogout)`), not
 // elapsed 24-hour periods. INFERRED: SQL Server's int conversion of a
-// datetime rounds to the nearest day; OpenSRO counts calendar days (UTC).
+// datetime rounds to the nearest day; TrueSRO counts calendar days (UTC).
 func DaysSince(then, now time.Time) int {
 	a := time.Date(then.UTC().Year(), then.UTC().Month(), then.UTC().Day(), 0, 0, 0, 0, time.UTC)
 	b := time.Date(now.UTC().Year(), now.UTC().Month(), now.UTC().Day(), 0, 0, 0, 0, time.UTC)
@@ -53,7 +53,7 @@ func DaysSince(then, now time.Time) int {
 }
 
 // PresenceStore keeps each member's last logout (_CHAR.LastLogout in the
-// original; OpenSRO keeps it on the guild member, OURS).
+// original; TrueSRO keeps it on the guild member, OURS).
 type PresenceStore interface {
 	SetLastLogout(ctx context.Context, characterID int64, at time.Time) error
 	// LastLogouts is every member of guildID with a recorded logout.

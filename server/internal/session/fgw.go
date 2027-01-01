@@ -14,11 +14,11 @@ package session
 //
 // then the item and its cool time (group 0x71, 5 h) are spent and the
 // replies go out in the MEASURED order: the use's success (retail's 0xB04C;
-// OpenSRO's OpUseItemResult, OURS opcode), 0x305C {u32 user, u32 item} to the
+// TrueSRO's OpUseItemResult, OURS opcode), 0x305C {u32 user, u32 item} to the
 // user and the players around it, 0xB034 {01, 0x0F, u8 slot, 02} (the bag
 // slot emptied), then the gate's single spawn 0x3015. MEASURED: the gate
 // came 41 ms and 111 ms after the request in two measurements -- the shard
-// manager's world-job round trip (INFERRED); OpenSRO opens the layer in
+// manager's world-job round trip (INFERRED); TrueSRO opens the layer in
 // process and sends the spawn at once, after the 0xB034.
 //
 // The gate (forgotten_world.md 4) is a structure in the open world at the
@@ -47,16 +47,16 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gameworld"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/npcspawn"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/npctalk"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/registry"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/gameworld"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/npcspawn"
+	"github.com/TrueSRO/TrueSRO/server/internal/npctalk"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/registry"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // TimedJobItemCoolTime is an item cool time kept across a relog: MEASURED, a
@@ -108,7 +108,7 @@ func fgwInTown(e world.Entity) bool {
 // fgwClock is the hole's and the recall's clock (a test seam).
 var fgwClock = time.Now
 
-// holeRefusal answers a hole's refusal: OpenSRO's use result with the code
+// holeRefusal answers a hole's refusal: TrueSRO's use result with the code
 // (the client's category-1 table, as the scrolls' codes; 0x184b has no text
 // case there, READ).
 func holeRefusal(sess *gateway.Session, code uint16) error {
@@ -271,7 +271,7 @@ const gateAhead = 50.0
 // world's line test from the maker (DAT_00cc387c slot 0x30, the call every
 // straight-line check makes, e.g. s:0x49dc80); any answer but 0 keeps the
 // maker's own position. INFERRED: the vector is the facing (a unit vector).
-// MEASURED: the crystal stands beside its maker, not on it. OpenSRO: the
+// MEASURED: the crystal stands beside its maker, not on it. TrueSRO: the
 // heading's (sin h, cos h) x 50, the navigation mesh's straight walk; a wall
 // on the way, or no mesh to test, keeps the maker's spot (OURS for the
 // no-mesh case).

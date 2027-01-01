@@ -2,7 +2,7 @@ package gameworld
 
 // Round 869 lane W3 (forgotten_world.md 11 SERVER item 1): the hole items'
 // reading, the INS_GOD_* codenames, and -- with the operator's export
-// (OPENSRO_GAMEWORLD_DIR) -- the 22 worlds, their group and the ENVY_DROP
+// (TRUESRO_GAMEWORLD_DIR) -- the 22 worlds, their group and the ENVY_DROP
 // pillars' assigned drops.
 
 import (
@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/trigger"
+	"github.com/TrueSRO/TrueSRO/server/internal/trigger"
 )
 
 // The measured row of ITEM_ETC_TELEPORT_HOLE_TOGUI_35_50_LEVEL_1 (35883:
@@ -101,9 +101,9 @@ func TestStopPillars(t *testing.T) {
 
 // TestStopPillarsExport: the operator's export has seven, all of world 1.
 func TestStopPillarsExport(t *testing.T) {
-	dir := os.Getenv("OPENSRO_GAMEWORLD_DIR")
+	dir := os.Getenv("TRUESRO_GAMEWORLD_DIR")
 	if dir == "" {
-		t.Skip("OPENSRO_GAMEWORLD_DIR not set")
+		t.Skip("TRUESRO_GAMEWORLD_DIR not set")
 	}
 	ref, err := LoadDir(dir)
 	if err != nil {
@@ -123,9 +123,9 @@ func TestStopPillarsExport(t *testing.T) {
 // (300 minutes), each band's hole world present, and the 22 assigned drops of
 // the seven ENVY_DROP pillars at 0.3 / 0.2 / 0.2 / 0.1, 0..1 attempts.
 func TestFGWExport(t *testing.T) {
-	dir := os.Getenv("OPENSRO_GAMEWORLD_DIR")
+	dir := os.Getenv("TRUESRO_GAMEWORLD_DIR")
 	if dir == "" {
-		t.Skip("OPENSRO_GAMEWORLD_DIR not set")
+		t.Skip("TRUESRO_GAMEWORLD_DIR not set")
 	}
 	ref, err := LoadDir(dir)
 	if err != nil {

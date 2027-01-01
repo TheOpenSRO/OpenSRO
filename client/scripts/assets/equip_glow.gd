@@ -31,11 +31,11 @@ class_name EquipGlow
 ## Labels as in the spec: READ, MEASURED, INFERRED, OURS, OPEN.
 
 ## On a glow material: the plain material it stands in for.
-const PLAIN_META := "opensro_glow_plain"
+const PLAIN_META := "truesro_glow_plain"
 ## On an EfpEffect made here.
-const FX_META := "opensro_glow_fx"
+const FX_META := "truesro_glow_fx"
 ## On a glow shader: [cull, alpha_test, present] (glow_shader).
-const GLOW_SHADER_META := "opensro_glow_shader"
+const GLOW_SHADER_META := "truesro_glow_shader"
 
 static var _shaders := {}
 static var _option_textures := {}   # lower-case path -> Texture2D (null: missing)
@@ -310,7 +310,7 @@ static func _bone_host(nodes: Array, bone: String) -> Skeleton3D:
 				return s
 	return null
 
-## A QA loadout, "slot=item_id[+plus],..." (OPENSRO_QA_EQUIP, the lineup's
+## A QA loadout, "slot=item_id[+plus],..." (TRUESRO_QA_EQUIP, the lineup's
 ## kits): [slot -> item id, slot -> plus]. A malformed pair is skipped and
 ## named in `bad`.
 static func parse_loadout(spec: String, bad: Array = []) -> Array:

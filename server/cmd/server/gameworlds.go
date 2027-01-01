@@ -16,18 +16,18 @@ import (
 	"strings"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gameworld"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/grounditem"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/nest"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/npcspawn"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/session"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/spawn"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/species"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/trigger"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/worldmap"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/gameworld"
+	"github.com/TrueSRO/TrueSRO/server/internal/grounditem"
+	"github.com/TrueSRO/TrueSRO/server/internal/nest"
+	"github.com/TrueSRO/TrueSRO/server/internal/npcspawn"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/session"
+	"github.com/TrueSRO/TrueSRO/server/internal/spawn"
+	"github.com/TrueSRO/TrueSRO/server/internal/species"
+	"github.com/TrueSRO/TrueSRO/server/internal/trigger"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/worldmap"
 )
 
 // gameWorldBuild is what an instance's build reads.
@@ -46,7 +46,7 @@ type gameWorldBuild struct {
 func installGameWorlds(logger *slog.Logger, wc *worldCluster, dir, npcsCSV string, pillars bool, stores map[string]bool, hub *world.Hub, monsters *combat.Hub, ground *grounditem.Hub,
 	db *nest.DB, table *species.Table, lookup species.SkillLookup, placements spawn.Table, deps session.GameWorldDeps) *gameworld.Manager {
 	if dir == "" {
-		logger.Info("no game-world data (-gameworld-dir / OPENSRO_GAMEWORLD_DIR): the open world only, no instances")
+		logger.Info("no game-world data (-gameworld-dir / TRUESRO_GAMEWORLD_DIR): the open world only, no instances")
 		return nil
 	}
 	ref, err := gameworld.LoadDir(dir)

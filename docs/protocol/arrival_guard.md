@@ -22,9 +22,9 @@ decompile and the asm on the render box: `/var/tmp/decomp_server`, `/var/tmp/srg
   - The client's own text for the refusal says 5: `UIIT_MSG_SKILL_USE_FAIL_CANT_ATTACK_TEMPORARILY`
     = "Cannot attack or be attacked for 5 seconds during untouchable status." (MEASURED,
     textuisystem.txt on the box). That is authored text, not the timer; the server's timer is 6.0 s.
-    The user's "5 seconds" matches the text. OpenSRO follows the code: 6.0 s.
+    The user's "5 seconds" matches the text. TrueSRO follows the code: 6.0 s.
   - The shard DB's one config row is `GROUP_TEMPLE_DEFAULT` = 15 (MEASURED, a private server's
-    data; OpenSRO has no temple world).
+    data; TrueSRO has no temple world).
 - **Body mode 2** (chardata[3], `CGObjChar::SetBodyMode` 0x4a9fc0 `(mode, next_mode, seconds,
   flag)`): written at 0x4aa1b1, broadcast as 0x30BF kind 4 by `GObjPC::BroadcastStateChange`
   (0x4a8340, called at 0x4aa1a2) when it changes, and ended by an AJStateChanger job of kind 4
@@ -65,7 +65,7 @@ decompile and the asm on the render box: `/var/tmp/decomp_server`, `/var/tmp/srg
     timer ends mode 2.
   - The text table names an effect `SYSTEM_UNTOUCHABLE` (0xec7438, id 0x80000018 ->
     `system\system_untouchable.efp`, MEASURED), but no code site plays that id (no `18 00 00 80`
-    in the asm, none of the effect factory's call sites). Who plays it is OPEN; OpenSRO plays none.
+    in the asm, none of the effect factory's call sites). Who plays it is OPEN; TrueSRO plays none.
 
 ## The timeline of a teleport
 
@@ -117,7 +117,7 @@ on teleport. INFERRED from the re-entry sequence above and the initializer,
 the new arrival begins outside battle. We did not time an original logout
 immediately after a teleport.
 
-OpenSRO clears the shared battle flag and its announcement record on a
+TrueSRO clears the shared battle flag and its announcement record on a
 successful warp, including one within the same zone. The client clears
 its own battle flag and the five-second stance. Refusal, a scroll still
 casting, cancellation and ordinary movement leave the battle timer alone.
@@ -145,7 +145,7 @@ no +0x378, no life-state change, no SetBodyMode. READ. They get no protection.
 (`vslot_335` 0x4e5950, the account's privilege byte +0x3d). READ; that +0x53c means "is a GM" is
 INFERRED.
 
-## OpenSRO
+## TrueSRO
 
 | Path | Handler (server/internal/session) | Through |
 |---|---|---|
@@ -162,7 +162,7 @@ INFERRED.
 | `/unstuck` (OURS command) | `handleUnstuck` | `warpVia` "/unstuck" |
 | Revive in place (option 2) | `ReviveHandler` | `startProtection` (no hold: not a re-entry, as retail) |
 | Ghost Walk / blink skills | `moveBySkill` | none (READ: not a re-entry) |
-| Job, guild, quest, fortress, event, arena warps | -- | none exist in OpenSRO (the server has the open world only: `inOpenWorld` refuses the other worlds' points) |
+| Job, guild, quest, fortress, event, arena warps | -- | none exist in TrueSRO (the server has the open world only: `inOpenWorld` refuses the other worlds' points) |
 
 `TestRound786EveryRelocationGoesThroughWarpVia` pins this census: it parses the package and fails
 when a `hub.Enter`/`ChangeZone`/`Relocate` or a warp appears anywhere else.
@@ -172,7 +172,7 @@ when a `hub.Enter`/`ChangeZone`/`Relocate` or a warp appears anywhere else.
   monster AI skips it. The warp sends the mover its `OpChangeZoneResult` and the old window its
   0x3016 at once (S4), and nothing to the new window. On 0x3012 (`OpReadyToPlay`, retail's
   opcode, empty) `releaseArrival` files it in its block, sends the spawns both ways
-  (`arrivePlayer`, S8) and then body mode 2 (`startProtection`, S9). OpenSRO's arrival message is
+  (`arrivePlayer`, S8) and then body mode 2 (`startProtection`, S9). TrueSRO's arrival message is
   its own `OpChangeZoneResult` / `OpEnterWorldResult`, not 0x34B5 and the character data (the
   protocol's shape is kept); 0x34B6 has no counterpart.
 - **The timeout (READ value, OURS mechanism):** 300 s, then the session is closed and the
@@ -200,12 +200,12 @@ when a `hub.Enter`/`ChangeZone`/`Relocate` or a warp appears anywhere else.
 ## OPEN / OURS
 
 - GMs: retail arrives a GM in mode 4 (invisible, untimed; INFERRED that +0x53c is the GM test).
-  OpenSRO gives a GM the same mode 2 (OURS): it has no GM invisibility to leave.
+  TrueSRO gives a GM the same mode 2 (OURS): it has no GM invisibility to leave.
 - Damage over time from a state applied before the teleport is not stopped during the hold or the
   protection: what retail's states do while the PC is out of the world, and whether a DoT tick goes
   through the attack check, was not read (OPEN).
 - The monster AOI (the monsters a held client is sent) is not held: retail sends them after
-  EnterWorld too (INFERRED); OpenSRO's client takes them during its load as before (OURS).
+  EnterWorld too (INFERRED); TrueSRO's client takes them during its load as before (OURS).
 - The 0x3015 spawn type byte's link to the entry reason; the `SYSTEM_UNTOUCHABLE` effect's player;
   the 1000 ms timer 0xd after the load; 0x3014 for mode 4 of `DAT_00eed578` (OPEN).
-- The siege world's 11 s and a data-driven world's own time: no such world in OpenSRO.
+- The siege world's 11 s and a data-driven world's own time: no such world in TrueSRO.

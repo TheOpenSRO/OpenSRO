@@ -16,7 +16,7 @@ alliance.go has round 717's reading of the validator. Code: `server/internal/gui
   (`c:0x778b70`); a pet stands for its owner (its `+0xf8`); nothing is sent with no selection or with the
   player selected.
 - **0x70FB** `{u32 target uid}` (`GObjPC_HandleGuildMsg_0fb s:0x5170b0`): the target in reach (else 3),
-  a siege period's 0x4c75 (OpenSRO has no sieges), then `Guild_ValidateAllianceRequest` (`s:0x5c6550`)
+  a siege period's 0x4c75 (TrueSRO has no sieges), then `Guild_ValidateAllianceRequest` (`s:0x5c6550`)
   in this order: the requester dead 0x4c07; no guild 0x4c0d; not its master 0x4c1e; **in a union whose
   first guild is not the requester's: 0x4c1e** (`s:0x5b9260` slot 0 against the requester's guild -- only
   the union's lead guild asks more guilds in); the requester's guild level < 2 0x4c2a; the target not a
@@ -60,7 +60,7 @@ alliance.go has round 717's reading of the validator. Code: `server/internal/gui
   of the union **including the one going** (its client clears its union, `c:0x988a60`); then, when the
   ShardManager answers 3 -- **the guild gone was the union's first, or fewer than two are left**
   (`sm:0x4369f0`: `leader == guild || count < 2`) -- the union broken: `{0x12, 3}` to the guilds still in it
-  (`sm:0x43d290` -> `s:0x5b8dd0`), "Guild alliance has been broken.". OpenSRO dissolves the store's union
+  (`sm:0x43d290` -> `s:0x5b8dd0`), "Guild alliance has been broken.". TrueSRO dissolves the store's union
   then (`UnionBreaker`). A disbanded guild leaves its union the same way (INFERRED: the same job).
 
 ## Leave and expel (READ)

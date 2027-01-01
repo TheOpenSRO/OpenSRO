@@ -51,7 +51,7 @@ class Tab:
 	## (0x7034 type 0x13's u8 slot, c:0x7923a0).
 	var slots: PackedInt32Array = PackedInt32Array()
 	## Beside item_codes: the ItemInstance each good is listed as, null for
-	## the reference item. Only an NPC of OpenSRO's own fills it (round 786,
+	## the reference item. Only an NPC of TrueSRO's own fills it (round 786,
 	## NpcShopDefNet.OP_SHOP_GOODS); a retail tab leaves it empty.
 	var instances: Array = []
 

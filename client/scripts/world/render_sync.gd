@@ -29,8 +29,8 @@ class_name RenderSync
 static var _frame := -1
 ## The time the last wait took, in microseconds (tests and QA).
 static var last_wait_usec := 0
-## Off with OPENSRO_QA_NO_RENDER_SYNC=1 (round 786's A/B).
-static var on := OS.get_environment("OPENSRO_QA_NO_RENDER_SYNC") != "1"
+## Off with TRUESRO_QA_NO_RENDER_SYNC=1 (round 786's A/B).
+static var on := OS.get_environment("TRUESRO_QA_NO_RENDER_SYNC") != "1"
 
 ## Waits for the render thread the first time it is called in a process
 ## frame; returns the microseconds waited (0 when already done this frame).

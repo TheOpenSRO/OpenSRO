@@ -18,9 +18,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/mall"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/session"
+	"github.com/TrueSRO/TrueSRO/server/internal/mall"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/session"
 )
 
 // item921 is a synthetic stackable item (id 7001, stack 50, 3/3/1/1); the
@@ -42,7 +42,7 @@ func TestControl921RealServer(t *testing.T) {
 	if err := os.WriteFile(levelCSV, []byte(lv), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	s := startServer906(t, dir, "OPENSRO_ITEMS_CSV="+items, "OPENSRO_LEVELDATA_CSV="+levelCSV)
+	s := startServer906(t, dir, "TRUESRO_ITEMS_CSV="+items, "TRUESRO_LEVELDATA_CSV="+levelCSV)
 	var first page908
 	if code, body := s.raw("GET", "/v1/events?after=latest"); code != 200 || json.Unmarshal([]byte(body), &first) != nil {
 		t.Fatalf("the first page: %d %s", code, body)
@@ -62,11 +62,11 @@ func TestControl921RealServer(t *testing.T) {
 	s.must("POST", "/v1/message", `{"character":"Aria921","text":"Your reward is waiting."}`)
 	a.wait("the system line", chat906(session.ChatNotice, "Your reward is waiting."))
 	m := s.must("POST", "/v1/message", `{"account":"aria921","text":"psst","as":"whisper","request_id":"w1"}`)
-	if m["from"] != "OpenSRO" || m["character"] != "Aria921" {
+	if m["from"] != "TrueSRO" || m["character"] != "Aria921" {
 		t.Fatalf("whisper %v", m)
 	}
 	p := a.wait("the whisper", chat906(session.ChatWhisper, "psst"))
-	if u, _ := session.DecodeChatUpdate(p.Data); u.Sender != "OpenSRO" {
+	if u, _ := session.DecodeChatUpdate(p.Data); u.Sender != "TrueSRO" {
 		t.Fatalf("the whisper's sender %q", u.Sender)
 	}
 	s.must("POST", "/v1/message", `{"character":"Aria921","text":"Double drops tonight","as":"banner"}`)

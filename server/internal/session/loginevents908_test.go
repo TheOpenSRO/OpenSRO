@@ -3,7 +3,7 @@ package session
 // Round 908: the login service's events. The refusals that are the server's
 // own reasons -- a block, the full server, inspection, the per-IP limit,
 // already connected -- each make one login_refused event with the account
-// as typed, the address and the words OpenSRO's login reply shows; a wrong
+// as typed, the address and the words TrueSRO's login reply shows; a wrong
 // password does not, except the one that reaches the tolerance, which
 // closes the connection (wrong_password_limit) and whose automatic block is
 // a banned event by "server". A client retrying in a loop makes one event a
@@ -15,8 +15,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/events"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/events"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
 )
 
 // loginEvents908 are the feed's events after place for the account names

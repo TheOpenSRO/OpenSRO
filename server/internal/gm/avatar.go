@@ -4,7 +4,7 @@ package gm
 // avatar slots hold, and a devil's spirit's expiry set by hand so its
 // awakening, its wear and its expiry can be tested without waiting 28 days.
 // The expiry lives where retail keeps it, the instance's Data word
-// (OpenSRO's Durability; internal/avatar).
+// (TrueSRO's Durability; internal/avatar).
 
 import (
 	"context"
@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/avatar"
+	"github.com/TrueSRO/TrueSRO/server/internal/avatar"
 )
 
 const avatarUsage = "usage: /avatar (list the avatar slots) | /avatar spirit <bag slot> <seconds|0> (a devil's spirit in the bag: awake for that long, or 0 not awakened)"

@@ -7,7 +7,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
+	"github.com/TrueSRO/TrueSRO/server/internal/txn"
 )
 
 // Built is what a guild put on a fortress's ground in a running war: a

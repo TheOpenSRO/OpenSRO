@@ -6,7 +6,7 @@ this file); stage 3 tests it.
 
 Labels: **MEASURED** (seen on the original, in frames and packets), **READ**
 (in `SR_GameServer.exe` as `s:0x...`, or `sro_client.exe` as `c:0x...`),
-**INFERRED**, **OURS** (an OpenSRO decision), **OPEN** (not settled). uids and
+**INFERRED**, **OURS** (an TrueSRO decision), **OPEN** (not settled). uids and
 values in examples are synthetic.
 
 The user asked: "Let's work on open-world pvp next", and "just making sure
@@ -36,7 +36,7 @@ D are only text and dead branches.
 1. MENU → Action (hotkey A) → the **Character Control** group. Its 16th icon is
    crossed swords marked "on" (action 0x54, `icon\action\icon_cha_frpvp_on.ddj`).
    Its tooltip is UIIT_STT_FRPVP_ON, "Opens the Free PvP Status window." (READ
-   c:0x6a3fb0). OpenSRO's action id for it is 1017 (`action_commands.gd`).
+   c:0x6a3fb0). TrueSRO's action id for it is 1017 (`action_commands.gd`).
 2. A left click picks the icon up to drag it to a quick slot. A double click does
    nothing. **A right click** (or using it from a quick slot, INFERRED) opens the
    window. The icon then swaps to its "off" form (action 0x55,
@@ -184,9 +184,9 @@ three cases:
   movement request and s:0x50f85b a storage operation, so **a move and a
   storage operation cancel a cape change too** (MEASURED for the move: a
   click on the ground 3.3 s into the change sent `0x7021`, answered
-  `0x3042 {uid, 2}` 53 ms later, the cape unchanged; OpenSRO: the job
+  `0x3042 {uid, 2}` 53 ms later, the cape unchanged; TrueSRO: the job
   change's cancel in `destmove.go`; the storage site is not wired, OPEN).
-  MEASURED: Cancel clicked with no cape and no change sends nothing. The rest stay OPEN (INFERRED teleport, death, logout); OpenSRO
+  MEASURED: Cancel clicked with no cape and no change sends nothing. The rest stay OPEN (INFERRED teleport, death, logout); TrueSRO
   cancels at a death and drops the cape at a warp or logout.
 
 On `0x3042` kind 2 the client (READ c:0x8825d0) prints FRPVP_ON_CANCEL "Free PvP
@@ -243,7 +243,7 @@ spawned with 1 there.
   item-system codes the client knows: 0x1877 CANT_DETACH_FREEBATTLEITEM_IN_BATTLESTATE
   (c:0x7b91b2), 0x18b9, COSPETERR_UNSUMMON_FREEBATTLE (c:0x6ad2a9) and
   GUILD_SOLDIER_FREEPK (c:0x7b9499).
-- **What already exists:** an OpenSRO gate rule refuses entry while one is worn
+- **What already exists:** an TrueSRO gate rule refuses entry while one is worn
   (ENTER_LIMIT_CONDITION_FRPVP_VOUCHER_TAKE_OFF → 0x1c2b, `gameworld/enter.go`),
   and `equipment/rules.go` places them in slot 8.
 
@@ -291,7 +291,7 @@ checks in 1.1 only *refuse*. The fortress war's own team byte (pc_spawn row 32,
      rules below (INFERRED: an Alt-forced hit on a teammate is a PK).
 9. The caravan rule s:0x52b760 (existing, `jobs.AttackCode`).
 10. Guild war s:0x4eb390 → allowed (round 844).
-11. The PK-off byte, CMainProcess+0x42404 → **0x3025** PK_PROHIBITED. OpenSRO
+11. The PK-off byte, CMainProcess+0x42404 → **0x3025** PK_PROHIBITED. TrueSRO
     currently ends here for everyone who is not job-opposed or at war.
 12. Job opposition s:0x4eb620 → allowed (round 802).
 13. Secondary target of an area skill (flags & 2), attacker PvP state 0, target
@@ -360,7 +360,7 @@ checks in 1.1 only *refuse*. The fortress war's own team byte (pc_spawn row 32,
   the owner would be (one team, a party member, a town, ...). It does not
   defend on its own: it takes the owner's target. The killer of a COS's blow
   is its owner (s:0x4e6590, 4.1).
-- **OpenSRO (cospvp.go, World3D `_pets_join_pvp`)**. The client sends the
+- **TrueSRO (cospvp.go, World3D `_pets_join_pvp`)**. The client sends the
   pet at the target when the owner's swing or hostile cast at a player or a
   COS goes out. The server runs `pvpRefusal` (the owner's vslot_394) at the
   command and again at each blow, and drops the target on a refusal. The
@@ -368,7 +368,7 @@ checks in 1.1 only *refuse*. The fortress war's own team byte (pc_spawn row 32,
   `OpPlayerStruck` names the pet's uid as the striker, so the client plays
   the pet's attack clip. OURS:
   - `0x70C5` carries a fifth byte, the target's kind (3 a character, 4 a
-    COS, as `OpAttack`'s), because OpenSRO's monster and character ids share
+    COS, as `OpAttack`'s), because TrueSRO's monster and character ids share
     one range.
   - The refusal carries the pet's uid after the code (the client's
     `decode_command_ack`).
@@ -445,12 +445,12 @@ u8 state}`**, and then runs s:0x4fc880(2) and s:0x656500.
   (s:0x656570 looks for job kind 2); when it does not, the server logs "record
   empty", sets the penalty to **1** (s:0x4e123b `mov ecx,1`, s:0x4f95a0) and
   the state 2, so the next monster kill ends that penalty and starts the
-  keeper. OpenSRO gives such a character a new keeper instead (OURS). Whether
-  a second s:0x655be0 insert while a keeper runs restarts it is OPEN; OpenSRO
+  keeper. TrueSRO gives such a character a new keeper instead (OURS). Whether
+  a second s:0x655be0 insert while a keeper runs restarts it is OPEN; TrueSRO
   lets the running one go on.
 - DailyPK (round 897 READ CMainProcess s:0x413fb0 → s:0x4eb200) goes back to 0
   for every player in the world when the server's local calendar day changes
-  (midnight). OPEN: a player offline at midnight (OpenSRO: reset at the next
+  (midnight). OPEN: a player offline at midnight (TrueSRO: reset at the next
   midnight he is online for).
 - Client texts: UIIT_TOOLTIP_PK_DAY "Daily PK %d / %d", PK_TOTAL "PK total %d / %d",
   PK_PENALTY_TIME "Murderer level %d (%d level)". The player mini-info's PK control
@@ -548,7 +548,7 @@ damaging hit can still settle the death.
     RemainSkillPoint (+0x80) via vslot 0x174, with the text
     UIIT_MSG_JSERR_SINCE_YOU_DIE_IN_MURDERER_SP_DEPRIVED_BY_SERVER "[%u]of Skill
     Exp. is lost.".
-  - OpenSRO already has the four multipliers
+  - TrueSRO already has the four multipliers
     (`leveldata.DeathPenaltyKilledBy*`, round 874) but only uses the unflagged
     two.
   - **The killer** (a player) is paid vslot 0x694(Formula_MonsterExpReward(victim)),
@@ -572,7 +572,7 @@ damaging hit can still settle the death.
 
 ## 5. Damage and skills in PvP
 
-- The blow itself: OpenSRO's job PvP already strikes a player through the cast's
+- The blow itself: TrueSRO's job PvP already strikes a player through the cast's
   own pipeline, with the defender's armour, parry, block and evasion
   (`jobpvp.go`, as the engine's Combat_ResolveDamage takes any object). No
   separate PvP damage factor was found in the paths read. **OPEN:** a full pass
@@ -580,7 +580,7 @@ damaging hit can still settle the death.
 - Area skills (READ 2.1 steps 13 and 16): an area skill's other targets are
   never the start of a PK, but they **do** hit cape enemies, players already in
   the attacker's map, guild-war enemies and job enemies (the earlier ALLOW
-  steps). OpenSRO's job PvP strikes the primary target only. **OURS, disclosed**
+  steps). TrueSRO's job PvP strikes the primary target only. **OURS, disclosed**
   in `jobpvp.go`; decision D9.
 - Knockdown, knockback, the imbue's add and the skill's states on players: OURS
   off in job PvP (`jobpvp.go`), same decision.
@@ -591,7 +591,7 @@ damaging hit can still settle the death.
 
 ## 6. The wire, in one place
 
-| Opcode | Dir | Body | Status in OpenSRO |
+| Opcode | Dir | Body | Status in TrueSRO |
 |---|---|---|---|
 | 0x7516 | C>S | u8 cape (0..5) | new |
 | 0xB516 | S>C | u8 1, u32 uid, u8 cape — or — u8 2, u16 code | new |
@@ -613,7 +613,7 @@ The uid on these is the character's low 32 bits, as in `jobsuit.go` and `motion.
 
 ---
 
-## 7. What OpenSRO already has, and where each piece hooks in
+## 7. What TrueSRO already has, and where each piece hooks in
 
 | Piece | File (lines) | State |
 |---|---|---|
@@ -626,7 +626,7 @@ The uid on these is the character's low 32 bits, as in `jobsuit.go` and `motion.
 | State broadcast | `server/internal/session/motion.go` OpStateChange 0x30BF | kinds 1, 4 |
 | Murderer gates | `session/stall.go` stallMurderer, `teleport/rules.go` ErrPvPState | stand-ins (neutral) |
 | Character columns | `server/internal/character/sqlstore.go` (ALTER TABLE ... ADD COLUMN IF NOT EXISTS) | no PK columns |
-| Client enemy test | `client/scripts/net/job_pvp_net.gd` (162) is_enemy / player_click / enemy_name; `World3D.gd` _player_is_enemy (~15498), _click_player | job, Alt, hostile guild; the cape branch "never in OpenSRO" |
+| Client enemy test | `client/scripts/net/job_pvp_net.gd` (162) is_enemy / player_click / enemy_name; `World3D.gd` _player_is_enemy (~15498), _click_player | job, Alt, hostile guild; the cape branch "never in TrueSRO" |
 | Client name colour | `World3D.gd` (~10650, ~11408) | white, job enemy, hostile guild |
 | Client action 1017 | `client/scripts/world/action_commands.gd` (142) "Free PvP is not available yet on this server."; `ui/hud/hud_action_pane.gd` (171) 0x54/0x55 swap noted | stub |
 | Client 10-s bar | `client/scripts/world/strip_bars.gd` (74), `net/job_net.gd` (195) decode_strip_start | sub 2 only |
@@ -705,7 +705,7 @@ The uid on these is the character's low 32 bits, as in `jobsuit.go` and `motion.
 
 Round 897 built 1-17 (`session/freepvp.go`, `session/pk.go`, `internal/pvp`,
 `jobs.AttackCodeWith`), with murder attacks behind `-player-killing` (env
-OPENSRO_PLAYER_KILLING, default on). Columns `daily_pk`, `total_pk`,
+TRUESRO_PLAYER_KILLING, default on). Columns `daily_pk`, `total_pk`,
 `pk_penalty` and `pk_keeper` (the keeper's seconds left; OURS).
 16. **Battle state broadcast** `0x30BF {uid, 8, 0/1}`: the original sends it.
     Optional, decision D8; the client draws nothing for it.

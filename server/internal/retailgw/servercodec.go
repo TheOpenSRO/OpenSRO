@@ -1,11 +1,11 @@
 package retailgw
 
-// The retail framing as a gateway.Codec (round 788): OpenSRO's own server
+// The retail framing as a gateway.Codec (round 788): TrueSRO's own server
 // speaks the original wire on its retail listeners with this, and the
 // handlers above it -- the login, the lobby -- see an ordinary
 // *gateway.Session and proto.Packet. The handshake is ServerHandshake (the
 // fake gateway's own, handshake_server.go); the frames are proto's
-// RetailSecurity. docs/protocol/opcodes/gateway.md, "OpenSRO's retail
+// RetailSecurity. docs/protocol/opcodes/gateway.md, "TrueSRO's retail
 // listeners (round 788)".
 
 import (
@@ -15,8 +15,8 @@ import (
 	"io"
 	"sync"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
 )
 
 // ServerCodecConfig is one listener's framing choices.

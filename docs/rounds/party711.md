@@ -11,7 +11,7 @@ re-encodes byte for byte).
 - **`net/party.gd` (PartyNet)**, every party message both ways, on the retail opcodes:
   `0x7060`/`0xb060`, `0x7062`/`0xb062`, `0x3080` (invitation and answer), `0xb067`, `0x3065`,
   `0x3864` kinds 1/2/3/6/9, `0x7061`, `0x7063`, with the masked member record (field and dungeon
-  positions, signed). OpenSRO's `0x0080`-`0x0089` are gone from the client.
+  positions, signed). TrueSRO's `0x0080`-`0x0089` are gone from the client.
 - **`net/party_state.gd` (PartyState)**: the client's party manager (`0xeeebd8`): the settings
   block (exp/item/anyone) the next `0x7060` sends, in-party, leader, own JID (from the
   `0xb060`/`0xb067` OK and from OpSelfId per round 710's id decision), the member list with the
@@ -66,7 +66,7 @@ re-encodes byte for byte).
 - **World3D**: the debug party panel (ActionTabs/Party, its scene nodes and handlers) is gone;
   party chat's `#` gate reads `NetClient.party.in_party`; a type-4 chat line carrying the
   player's own name is dropped (`c:0x877810` case 4), since the server now echoes party chat;
-  `OPENSRO_QA_PARTY` is now a retail-path step list:
+  `TRUESRO_QA_PARTY` is now a retail-path step list:
   `"<tick>:<step>;..."` with `window`, `settings`, `set:e,i,a`, `invite:<name>`,
   `accept`/`refuse`, `leave`, `kick:<name>`, each through the window's own buttons.
 - **`tools/qa_shot.sh --second-client "K=V|..."`**: a second, headless client on the same
@@ -80,7 +80,7 @@ re-encodes byte for byte).
 | "accept party invitations" option | on (the option window has no such row yet) |
 | strings on the wire | UTF-8 bytes with the u16 length |
 | the gauge clamp above 1 | a kind-6 HP nibble of 11 decodes to 10/9 as the client does (`c:0x991f60`); the windows clamp the ratio to full (whether the client's gauge clamps was not traced) |
-| pet/horse owner substitution | nothing to substitute: OpenSRO selects neither |
+| pet/horse owner substitution | nothing to substitute: TrueSRO selects neither |
 
 ## Tests
 
@@ -100,7 +100,7 @@ re-encodes byte for byte).
 Run 1 (`/var/tmp/c1/run_party.sh`): Aria rendered, Bram headless (`--second-client`), both
 `/level 10` by GM command. (That run used `;` between the `--second-client` settings, before the
 separator became `|`; with today's `qa_shot.sh` the same command is
-`--second-client "OPENSRO_QA_ACCOUNT=qa2:qa-password|OPENSRO_QA_CHARACTER=Bram|OPENSRO_QA_COMMANDS=/level 10|OPENSRO_QA_PARTY=1:accept|OPENSRO_QA_AT=1004,1022"`.)
+`--second-client "TRUESRO_QA_ACCOUNT=qa2:qa-password|TRUESRO_QA_CHARACTER=Bram|TRUESRO_QA_COMMANDS=/level 10|TRUESRO_QA_PARTY=1:accept|TRUESRO_QA_AT=1004,1022"`.)
 Log (Aria):
 
 ```
@@ -183,7 +183,7 @@ Merged `int/party` first (S1's review fixes, `991bb1c2`), then:
 | 9e | misplaced doc comment | moved onto `register_handler` |
 | 9f | OURS vs INFERRED on the clamp | superseded: the client's own decode (`c:0x991f60`) is followed; the clamp above 1 is OURS, the client's gauge behaviour above 1 untraced |
 | 9g | stale gap list | `party_gui.md` items 1-4 and 9 marked built in round 711 |
-| 9h | `useitem.gd` comment | "were OpenSRO's own party create and its result" |
+| 9h | `useitem.gd` comment | "were TrueSRO's own party create and its result" |
 | 9i | test leaks state into the autoload | `inventory_pages_test` gives the panels their own `PartyState` |
 | 9j | run-1 command | re-recorded above with `|` |
 | 9k | CIFParty `+0x3b0` recolouring the dialog | not read, not built (listed) |

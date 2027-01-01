@@ -5,8 +5,8 @@ BEGIN;
 SET LOCAL search_path = pg_catalog, public;
 DO $$
 BEGIN
-    IF current_database() <> 'opensro_rehearsal' OR inet_server_addr() IS NOT NULL THEN
-        RAISE EXCEPTION 'requires a local Unix socket and the opensro_rehearsal database';
+    IF current_database() <> 'truesro_rehearsal' OR inet_server_addr() IS NOT NULL THEN
+        RAISE EXCEPTION 'requires a local Unix socket and the truesro_rehearsal database';
     END IF;
 END $$;
 

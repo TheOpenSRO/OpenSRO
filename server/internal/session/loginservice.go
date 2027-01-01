@@ -11,16 +11,16 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/account"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/device"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/events"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/metrics"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/wiretext"
+	"github.com/TrueSRO/TrueSRO/server/internal/account"
+	"github.com/TrueSRO/TrueSRO/server/internal/device"
+	"github.com/TrueSRO/TrueSRO/server/internal/events"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/metrics"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/wiretext"
 )
 
-// LoginAttempt is one login as any front door sees it: OpenSRO's own
+// LoginAttempt is one login as any front door sees it: TrueSRO's own
 // 0x0001 or 0x6102, or the retail listener's 0x6102 / 0x6103.
 type LoginAttempt struct {
 	Username string
@@ -37,7 +37,7 @@ type LoginAttempt struct {
 }
 
 // LoginOutcome is the service's decision: the 0xA102 the client is sent
-// (Ack; for OpenSRO's own connection the agent fields stay empty), the
+// (Ack; for TrueSRO's own connection the agent fields stay empty), the
 // account on success, and whether the connection must be closed after the
 // reply is sent (READ: the gateway closes after every GlobalManager refusal
 // and after the last allowed wrong password).
@@ -54,7 +54,7 @@ type LoginOutcome struct {
 }
 
 // The device refusals' result labels (round 905): the login line's result,
-// opensro_logins_total's label, and LegacyReason's key.
+// truesro_logins_total's label, and LegacyReason's key.
 const (
 	resultDeviceRequired = "device_required"
 	resultDeviceBanned   = "device_banned"
@@ -223,7 +223,7 @@ func loginRefusal(code uint8, close bool) LoginOutcome {
 	return LoginOutcome{Ack: LoginAck{Code: code}, Close: close}
 }
 
-// Login decides one attempt, counts it (opensro_logins_total) and logs it:
+// Login decides one attempt, counts it (truesro_logins_total) and logs it:
 // one line per decision, "login" with the account, the client's IP, the
 // result (never the password) and, last so the fields before keep their
 // order for whoever reads the log, the device id's tag (round 905: the first
@@ -263,7 +263,7 @@ var loginEventCodes = map[string]bool{"blocked": true, "blocked_other": true, "i
 	"full": true, "ip_limit": true, resultDeviceRequired: true, resultDeviceBanned: true, resultDeviceLimit: true}
 
 // publishRefusal puts a refused login in the event feed: the account name
-// as typed, the address, the device tag, the code and the words OpenSRO's
+// as typed, the address, the device tag, the code and the words TrueSRO's
 // own login reply shows for it (LegacyReason), and a block's reason and end.
 // At most one a code, name and address a minute (a client retrying in a
 // loop); never the password.
@@ -364,7 +364,7 @@ func (s *LoginService) login(ctx context.Context, a LoginAttempt) LoginOutcome {
 	now := s.now()
 	// A connection that is already logged in (OURS): retail's client leaves
 	// the gateway once its login succeeds, so a second login never reaches
-	// it; on OpenSRO's one connection it is refused as "already connected",
+	// it; on TrueSRO's one connection it is refused as "already connected",
 	// and nothing changes -- the session stays logged in as it was.
 	if a.Session != nil {
 		if _, authed := AuthenticatedAccountID(a.Session); authed {
@@ -429,7 +429,7 @@ func (s *LoginService) login(ctx context.Context, a LoginAttempt) LoginOutcome {
 
 	// In. The name's wrong passwords are forgotten: retail forgets them on
 	// the image code's success that follows a right password (READ
-	// GlobalManager 0xA112 -> 0x40f050); OpenSRO has no image code, so a
+	// GlobalManager 0xA112 -> 0x40f050); TrueSRO has no image code, so a
 	// successful login is that moment (OURS).
 	s.mu.Lock()
 	delete(s.failures, a.Username)
@@ -659,7 +659,7 @@ func LegacyReason(out LoginOutcome) string {
 	return "login failed"
 }
 
-// LoginHandlerFor answers OpenSRO's old OpLogin 0x0001 through svc, with the
+// LoginHandlerFor answers TrueSRO's old OpLogin 0x0001 through svc, with the
 // old OpLoginResult reason string (LegacyReason). The connection is closed
 // after the reply when the outcome says so.
 func LoginHandlerFor(svc *LoginService) gateway.Handler {
@@ -687,7 +687,7 @@ func LoginHandlerFor(svc *LoginService) gateway.Handler {
 	}
 }
 
-// GatewayLoginHandler answers retail's 0x6102 on OpenSRO's own connection
+// GatewayLoginHandler answers retail's 0x6102 on TrueSRO's own connection
 // with retail's 0xA102 (round 788). The session stays open unless the
 // outcome says to close it; then the reply is written out first
 // (gateway.ErrEndSession drains the queue).

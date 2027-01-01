@@ -2,7 +2,7 @@
 
 The original draws a character's guild above its name, `[Guild * Grant]`, or `[Guild]` with no grant
 name. The grant name is the member's guild nickname. Retail lets only the guild master assign it.
-OpenSRO lets each member set **their own**, at the user's request (OURS).
+TrueSRO lets each member set **their own**, at the user's request (OURS).
 
 Labels: **READ** = from the binaries (client decompile `/var/tmp/decomp_client`, asm
 `/var/tmp/sro_client.asm`; server dump via `/var/tmp/rebox.py`, all on the render box); **MEASURED**;
@@ -34,7 +34,7 @@ CICUser slot 15, event 4 (`GlobalDataManager::FUN_009dea30`, asm 0x9df082..0x9df
 - **Gating.** It is drawn when:
   - a plate exists (`+0x7c4`);
   - the job state is 4, i.e. no suit (vslot `0xac`, 0x9df099);
-  - the game option byte `FUN_004f9d00()+0x10` is set (OPEN which option; OpenSRO: always on).
+  - the game option byte `FUN_004f9d00()+0x10` is set (OPEN which option; TrueSRO: always on).
 - **Text.** The constants are `[` 0xe18b24, ` * ` 0xde3050, `(` 0xdbbfcc, `)` 0xda8fa8 and `]` 0xe18b28.
   - With a grant name: `"[" + guild + " * " + grant` + (`"(" + fortress role + ")"` when that is set and
     the check `FUN_00939a60` / `FUN_0093a610` on 0xeedf08 passes, OPEN) + `"]"`.
@@ -44,13 +44,13 @@ CICUser slot 15, event 4 (`GlobalDataManager::FUN_009dea30`, asm 0x9df082..0x9df
 - **Plate.** It is its own plate item (`FUN_008b4f30`), set through the name setter `FUN_008b3bd0`. That
   is font 0 with the box 0x40000000, the same plate the name uses (round 811).
   - The setter (asm 0x8b3bd0) sets both for any non-empty text, so retail boxes the line. MEASURED (round 817):
-    the user's private-server picture draws it without a box; OpenSRO keeps retail's.
+    the user's private-server picture draws it without a box; TrueSRO keeps retail's.
 - **Position.** It is drawn at the name plate's projected point less **20.0 px** in y (`fsub [0xe1b830]`,
   20.0, on `+0x4f4` at 0x9df0c0). So it is 20 px above the name line and centred where the name block is
   centred.
   - That makes it ride a mount with the name (round 811's `FUN_009d0a80` mount path).
   - MEASURED in the user's 2x private-server screenshot: 40 px apart, both centred near x = 270.
-- **Crests.** They are drawn left of it (`+0x34`, `+0x38`). OPEN: OpenSRO has no crests.
+- **Crests.** They are drawn left of it (`+0x34`, `+0x38`). OPEN: TrueSRO has no crests.
 - **Colour (round 842, all READ unless marked; earlier rounds read only the constants).**
   - **One plate item per guild name.** The guild manager 0xeeef70 keeps a refcounted entry per guild
     NAME (a map at `+8`, looked up by `FUN_009a4090`); `FUN_009a4f40` makes it once (its plate item
@@ -83,7 +83,7 @@ CICUser slot 15, event 4 (`GlobalDataManager::FUN_009dea30`, asm 0x9df082..0x9df
     `UIIT_MSG_QUESTION_GUILD_RESPECT_ALLY_BREAKUP`): the whole union is cleared (0x580630) when the guild
     is the own one (0x4e9530 on the names), when the map held fewer than two (0x988a60 < 2) or for 3,
     else that guild alone (0x580720).
-  - **OpenSRO** builds all of it (`GuildLineColour`, `UnionData`, `World3D._recolour_guild_lines`; the
+  - **TrueSRO** builds all of it (`GuildLineColour`, `UnionData`, `World3D._recolour_guild_lines`; the
     server's `guild/union.go`, `session/union.go`): unions in both stores (`guild_unions`,
     `guild_union_members`), 0x3102 with the guild block and to the union on a join, 0x38F5 0x0d / 0x12,
     the union id in the spawn and 0x30FF. OURS: the union is formed and left by the GM's `/union` only
@@ -127,7 +127,7 @@ CICUser slot 15, event 4 (`GlobalDataManager::FUN_009dea30`, asm 0x9df082..0x9df
   - OK at (95, 124), Cancel at (183, 124).
   - Index 2 (button 39) is the expulsion question and index 4 (button 41) the position grant.
 
-## OpenSRO
+## TrueSRO
 
 - **Store.** `guild.Member.Nickname` is `guild_members.nickname`, added with `ADD COLUMN IF NOT EXISTS`
   (MemStore and SQLStore).
@@ -159,9 +159,9 @@ CICUser slot 15, event 4 (`GlobalDataManager::FUN_009dea30`, asm 0x9df082..0x9df
 
 ## OPEN
 
-- Red lines (wars: no OpenSRO wars), the union's own request flow and window.
+- Red lines (wars: no TrueSRO wars), the union's own request flow and window.
 - Whether the original keeps a former guild's lines orange after the player leaves it (the own entry
-  pointer is not seen cleared on 0x38F5 type 3; OpenSRO recolours them when the own line drops).
+  pointer is not seen cleared on 0x38F5 type 3; TrueSRO recolours them when the own line drops).
 - The display option, and how the original drops a line.
 - The membership byte's meaning, and `0x4c51`'s text.
 - Member rows in the guild window.

@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/account"
+	"github.com/TrueSRO/TrueSRO/server/internal/account"
 )
 
 // silkUsage is /silk's (round 837, OURS: a test tool). The balances are the

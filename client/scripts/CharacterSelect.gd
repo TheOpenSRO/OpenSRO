@@ -19,8 +19,8 @@ extends Control
 ## is ours it says OURS. docs/protocol/charselect.md has the reading.
 ##
 ## The wiring of round 682 is kept: LobbyNet through NetClient (list,
-## delete, restore, Start), OPENSRO_QA_FAKECHARS and the scripted
-## OPENSRO_QA_RECONNECT_VIA_LOGIN.
+## delete, restore, Start), TRUESRO_QA_FAKECHARS and the scripted
+## TRUESRO_QA_RECONNECT_VIA_LOGIN.
 
 ## An idol was clicked: CharCatalog.RACE_CHINA or RACE_EUROPE. The screen
 ## then flies, fades and opens the customize screen (CharSelectHandoff).
@@ -110,7 +110,7 @@ var _busy := 0
 var _list_arrived := false
 var _scene_ready := false
 var _fake := false
-## OPENSRO_QA_SELECT_RELOAD=<n> (OURS, QA): the leak check -- once the list
+## TRUESRO_QA_SELECT_RELOAD=<n> (OURS, QA): the leak check -- once the list
 ## is up, the screen is left for itself again, n times, printing the
 ## engine's counts each time.
 static var _qa_reloads := 0
@@ -134,7 +134,7 @@ var _rename: CharSelectRename = null
 var _renamed_to := ""
 
 func _ready() -> void:
-	# Round 858: the window hole census in a real run (OPENSRO_QA_HOLES; HoleCensus).
+	# Round 858: the window hole census in a real run (TRUESRO_QA_HOLES; HoleCensus).
 	HoleCensus.qa_hook(self)
 	_started_ms = Time.get_ticks_msec()
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -156,7 +156,7 @@ func _ready() -> void:
 	_begin_stage()
 	# QA render hook: with no logged-in session this screen would list
 	# nothing, so a render can inject clearly-fake sample characters.
-	_fake = OS.get_environment("OPENSRO_QA_FAKECHARS") != ""
+	_fake = OS.get_environment("TRUESRO_QA_FAKECHARS") != ""
 	if _fake:
 		_on_list_result.call_deferred(_qa_sample_characters(), "")
 	else:
@@ -669,13 +669,13 @@ func _set_state(s: int) -> void:
 
 func _qa_sample_characters() -> Array:
 	# OURS, QA only: clearly-fake names over real catalogue ids (charselect.md
-	# section 4 lists them; references, not data). OPENSRO_QA_FAKECHARS=<n>
+	# section 4 lists them; references, not data). TRUESRO_QA_FAKECHARS=<n>
 	# gives n of them (default 3); the third is pending deletion.
-	# OPENSRO_QA_FAKECHARS_PLUS=<n> (round 734) puts that plus on each one's
+	# TRUESRO_QA_FAKECHARS_PLUS=<n> (round 734) puts that plus on each one's
 	# last item, the weapon, for the glow (EquipGlow).
 	var n := 3
-	var weapon_plus := clampi(OS.get_environment("OPENSRO_QA_FAKECHARS_PLUS").to_int(), 0, 255)
-	var v := OS.get_environment("OPENSRO_QA_FAKECHARS")
+	var weapon_plus := clampi(OS.get_environment("TRUESRO_QA_FAKECHARS_PLUS").to_int(), 0, 255)
+	var v := OS.get_environment("TRUESRO_QA_FAKECHARS")
 	if v.is_valid_int():
 		n = clampi(v.to_int(), 0, 8)
 	var specs := [
@@ -704,16 +704,16 @@ func _qa_sample_characters() -> Array:
 		s.stat_points = 3 * i
 		s.deleting = spec[4] > 0
 		s.minutes_left = spec[4]
-		# OPENSRO_QA_PENDING_NAME=<name> (round 719, QA): that one is the
+		# TRUESRO_QA_PENDING_NAME=<name> (round 719, QA): that one is the
 		# character pending deletion instead.
-		var pend := OS.get_environment("OPENSRO_QA_PENDING_NAME")
+		var pend := OS.get_environment("TRUESRO_QA_PENDING_NAME")
 		if pend != "":
 			s.deleting = s.char_name == pend
 			s.minutes_left = 4321 if s.deleting else 0
 		var kit: Array = spec[5].duplicate()
-		# OPENSRO_QA_FAKECHARS_WEAPON=<id> (round 767, QA): that item is each
+		# TRUESRO_QA_FAKECHARS_WEAPON=<id> (round 767, QA): that item is each
 		# one's weapon instead, e.g. a seal weapon for its seal effects.
-		var weapon := OS.get_environment("OPENSRO_QA_FAKECHARS_WEAPON")
+		var weapon := OS.get_environment("TRUESRO_QA_FAKECHARS_WEAPON")
 		if weapon.is_valid_int():
 			kit[kit.size() - 1] = weapon.to_int()
 		for j in range(kit.size()):
@@ -771,12 +771,12 @@ func _on_list_result(characters: Array, error: String) -> void:
 		_renamed_to = ""
 		if renamed >= 0:
 			_select(renamed, true)
-			if OS.get_environment("OPENSRO_QA_RENAME") != "":
+			if OS.get_environment("TRUESRO_QA_RENAME") != "":
 				_qa_start.call_deferred(_slots[renamed].char_name)
 		return
-	if OS.get_environment("OPENSRO_QA_RECONNECT_VIA_LOGIN") != "" and not _slots.is_empty():
+	if OS.get_environment("TRUESRO_QA_RECONNECT_VIA_LOGIN") != "" and not _slots.is_empty():
 		if _qa_hold_s > 0.0:
-			# OPENSRO_QA_SELECT_HOLD (round 789 lane E): the start waits.
+			# TRUESRO_QA_SELECT_HOLD (round 789 lane E): the start waits.
 			_qa_hold_at = 0.0
 			print("QA SELECT HOLD: list up at frame %d, holding %.1f s" % [Engine.get_frames_drawn(), _qa_hold_s])
 			return
@@ -788,13 +788,13 @@ func _slot_of(char_name: String) -> int:
 			return k
 	return -1
 
-## OPENSRO_QA_SELECT_HOLD=<seconds> (round 789 lane E, OURS, QA only): with
-## OPENSRO_QA_RECONNECT_VIA_LOGIN the scripted start waits that long after the
+## TRUESRO_QA_SELECT_HOLD=<seconds> (round 789 lane E, OURS, QA only): with
+## TRUESRO_QA_RECONNECT_VIA_LOGIN the scripted start waits that long after the
 ## list is up, so a movie run shows the select screen's characters (the lobby
 ## record's items and avatars, CharSelectStage); half way the character is
 ## selected as a click would (the camera flies to it). Each step prints its
 ## movie frame (`QA SELECT HOLD`).
-var _qa_hold_s := float(OS.get_environment("OPENSRO_QA_SELECT_HOLD"))
+var _qa_hold_s := float(OS.get_environment("TRUESRO_QA_SELECT_HOLD"))
 var _qa_hold_at := -1.0
 var _qa_hold_selected := false
 
@@ -813,18 +813,18 @@ func _qa_hold_tick(delta: float) -> void:
 		print("QA SELECT HOLD: starting at frame %d" % Engine.get_frames_drawn())
 		_qa_start(QaSignIn.character_name())
 
-## OPENSRO_QA_SELECT_HOVER=<k>[@<s>] (round 848 lane R, OURS, QA only):
+## TRUESRO_QA_SELECT_HOVER=<k>[@<s>] (round 848 lane R, OURS, QA only):
 ## character k is the hovered one from <s> seconds into the list (2 by
 ## default) -- its name fades in as under the cursor -- for a frame of the
 ## name label; -2 (unset) leaves it to the mouse, and before <s> nothing is.
 func _qa_hover() -> int:
-	var v := OS.get_environment("OPENSRO_QA_SELECT_HOVER")
+	var v := OS.get_environment("TRUESRO_QA_SELECT_HOVER")
 	if v == "":
 		return -2
 	var at := v.get_slice("@", 1).to_float() if v.contains("@") else 2.0
 	return v.get_slice("@", 0).to_int() if _qa_list_s >= at else -1
 
-## OPENSRO_QA_RECONNECT_VIA_LOGIN: start `who` the way Start does.
+## TRUESRO_QA_RECONNECT_VIA_LOGIN: start `who` the way Start does.
 func _qa_start(who: String) -> void:
 	var k := _slot_of(who)
 	if k < 0:
@@ -836,19 +836,19 @@ func _qa_start(who: String) -> void:
 
 func _qa_report(text: String) -> void:
 	print("SELECT: %s" % text)
-	if OS.get_environment("OPENSRO_QA_RECONNECT_VIA_LOGIN") != "":
+	if OS.get_environment("TRUESRO_QA_RECONNECT_VIA_LOGIN") != "":
 		print("QA RECONNECT: CharacterSelect: %s" % text)
 
 # --- Each frame ------------------------------------------------------------------------------
 
-## OPENSRO_QA_SELECT_FADEIN_FRAMES=1 (round 719, OURS, QA): the longest real frame
+## TRUESRO_QA_SELECT_FADEIN_FRAMES=1 (round 719, OURS, QA): the longest real frame
 ## (wall clock, not the movie's fixed step) over the first 3.0 s of each
 ## list's fade-in, where the pending pairs' shaders compile.
 var _qa_frame_prev_us := 0
 var _qa_frame_max_us := 0
 var _qa_frame_s := -1.0
 func _qa_frame_time_tick(delta: float) -> void:
-	if OS.get_environment("OPENSRO_QA_SELECT_FADEIN_FRAMES") == "" or not _scene_ready:
+	if OS.get_environment("TRUESRO_QA_SELECT_FADEIN_FRAMES") == "" or not _scene_ready:
 		return
 	var now := Time.get_ticks_usec()
 	if _qa_frame_s < 0.0:
@@ -1498,19 +1498,19 @@ static var _qa_visits := 0
 var _qa_list_s := -1.0
 var _qa_luma_done := false
 
-## CharSelectQa's hooks (round 688, OURS, QA only): OPENSRO_QA_SELECT_RACE
-## presses Create once the list is up; OPENSRO_QA_SELECT_LUMA measures the
+## CharSelectQa's hooks (round 688, OURS, QA only): TRUESRO_QA_SELECT_RACE
+## presses Create once the list is up; TRUESRO_QA_SELECT_LUMA measures the
 ## frame 1.5 s after it (the models' READ 1.0 s fade done).
 func _qa_list_tick(delta: float) -> void:
 	if _qa_list_s < 0.0:
 		_qa_list_s = 0.0
 		_qa_visits += 1
 	_qa_list_s += delta
-	if OS.get_environment("OPENSRO_QA_SELECT_LUMA") != "" and not _qa_luma_done and _qa_list_s >= 1.5:
+	if OS.get_environment("TRUESRO_QA_SELECT_LUMA") != "" and not _qa_luma_done and _qa_list_s >= 1.5:
 		_qa_luma_done = true
 		_qa_luma()
 	_qa_frame_tick()
-	if OS.get_environment("OPENSRO_QA_SELECT_RACE") != "" and _qa_list_s >= 2.0 and _slots.size() < LobbyNet.MAX_CHARACTERS:
+	if OS.get_environment("TRUESRO_QA_SELECT_RACE") != "" and _qa_list_s >= 2.0 and _slots.size() < LobbyNet.MAX_CHARACTERS:
 		print("QA SELECT: pressing Create")
 		_on_create_pressed()
 
@@ -1548,7 +1548,7 @@ func _qa_luma() -> void:
 		_qa_visits, float(world.get("_env_time")), CharSelectQa.mean_luma(img, band, chars),
 		char_sum / char_n if char_n > 0 else -1.0, char_n, light.light_color, light.light_energy,
 		env.ambient_light_color, env.ambient_light_energy, env.tonemap_mode, env.tonemap_exposure, Engine.get_frames_drawn()])
-	var dir := OS.get_environment("OPENSRO_QA_SELECT_SHOT_DIR")
+	var dir := OS.get_environment("TRUESRO_QA_SELECT_SHOT_DIR")
 	if dir != "":
 		img.save_png("%s/select_visit%d.png" % [dir, _qa_visits])
 	await _qa_body_luma(img)
@@ -1636,7 +1636,7 @@ func _qa_body_luma(img: Image) -> void:
 			dd.record.ref_obj_id, select_luma, n, preview_luma, pn, preview_luma / select_luma if select_luma > 0.0 else 0.0, vis, hid, portrait_mats])
 		pv.queue_free()
 
-## OPENSRO_QA_SELECT_FRAMES=1 (OURS, QA, round 688's review): from 3 s to 8 s
+## TRUESRO_QA_SELECT_FRAMES=1 (OURS, QA, round 688's review): from 3 s to 8 s
 ## after the list is up, the mean and worst wall time of a frame and the
 ## viewport's measured render time on the CPU and the GPU (the frame is
 ## capped by vsync on the box, so the render times are the cost), then quit.
@@ -1647,7 +1647,7 @@ var _qa_frame_max := 0
 var _qa_render_cpu := 0.0
 var _qa_render_gpu := 0.0
 func _qa_frame_tick() -> void:
-	if OS.get_environment("OPENSRO_QA_SELECT_FRAMES") == "":
+	if OS.get_environment("TRUESRO_QA_SELECT_FRAMES") == "":
 		return
 	var vp := get_viewport().get_viewport_rid()
 	if _qa_list_s < 3.0:
@@ -1665,21 +1665,21 @@ func _qa_frame_tick() -> void:
 	if _qa_list_s >= 8.0 and _qa_frame_n > 0:
 		print("QA SELECT FRAMES %d frames, mean %.2f ms, worst %.2f ms, render cpu %.3f ms gpu %.3f ms (%s light)" % [_qa_frame_n,
 			_qa_frame_sum / 1000.0 / _qa_frame_n, _qa_frame_max / 1000.0, _qa_render_cpu / _qa_frame_n, _qa_render_gpu / _qa_frame_n,
-			"Godot" if OS.get_environment("OPENSRO_QA_SELECT_GODOT_LIGHT") != "" else "character"])
+			"Godot" if OS.get_environment("TRUESRO_QA_SELECT_GODOT_LIGHT") != "" else "character"])
 		get_tree().quit()
 
-## OPENSRO_QA_PENDING_PROBE=1 (round 719, OURS, QA): the pending character's
+## TRUESRO_QA_PENDING_PROBE=1 (round 719, OURS, QA): the pending character's
 ## translucency measured. 2.5 s into the list it selects the first character
 ## pending deletion (the camera flies to it, as the user's screenshot); 1.0 s
 ## after the fly ends it freezes every pose and switches the bodies' shadows off, then saves
 ## the same frame with that character hidden, at 255, at its own 0xcc and
-## hidden again to OPENSRO_QA_SELECT_SHOT_DIR (bg1, opaque, pending, bg2 .png)
+## hidden again to TRUESRO_QA_SELECT_SHOT_DIR (bg1, opaque, pending, bg2 .png)
 ## and quits; the camera's path is held too. The effective alpha of a pixel is
 ## (P - B) / (O - B); one translucent sheet gives the same value everywhere.
 var _qa_pending_stage := 0
 var _qa_pending_s := 0.0
 func _qa_pending_probe_tick(delta: float) -> void:
-	if OS.get_environment("OPENSRO_QA_PENDING_PROBE") == "" or stage == null:
+	if OS.get_environment("TRUESRO_QA_PENDING_PROBE") == "" or stage == null:
 		return
 	var k := -1
 	for i in range(_slots.size()):
@@ -1710,15 +1710,15 @@ func _qa_pending_probe(d: CharSelectStage.Drawn) -> void:
 	_qa_camera_frozen = true
 	for line in stage.qa_texture_alpha_report(d):
 		print("QA PENDING TEXTURE %s" % line)
-	# OPENSRO_QA_PENDING_SHADOWS=1 keeps the bodies' shadows (round 719's
+	# TRUESRO_QA_PENDING_SHADOWS=1 keeps the bodies' shadows (round 719's
 	# review, finding 2: the shadow at 0xcc is what is measured then).
-	if OS.get_environment("OPENSRO_QA_PENDING_SHADOWS") == "":
+	if OS.get_environment("TRUESRO_QA_PENDING_SHADOWS") == "":
 		for dd in stage.drawn:
 			if (dd as CharSelectStage.Drawn).body == null:
 				continue
 			for n in (dd as CharSelectStage.Drawn).body.find_children("*", "GeometryInstance3D", true, false):
 				(n as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var dir := OS.get_environment("OPENSRO_QA_SELECT_SHOT_DIR")
+	var dir := OS.get_environment("TRUESRO_QA_SELECT_SHOT_DIR")
 	# The background twice, first and last: a pixel where the two differ is
 	# animated (water, sails) and is left out of the measurement.
 	# "one" is alpha 1/255 (the review's check, finding 1): the body adds at
@@ -1741,7 +1741,7 @@ func _qa_frames(n: int) -> void:
 		await RenderingServer.frame_post_draw
 
 func _qa_reload_tick() -> void:
-	var want := OS.get_environment("OPENSRO_QA_SELECT_RELOAD")
+	var want := OS.get_environment("TRUESRO_QA_SELECT_RELOAD")
 	if want == "" or _qa_reloads >= want.to_int():
 		return
 	if _qa_reload_at < 0.0:

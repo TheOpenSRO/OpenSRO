@@ -15,7 +15,7 @@ var levelCounters = map[slog.Level]prometheus.Counter{
 }
 
 // CountingHandler counts every record its inner handler is asked to write
-// (opensro_log_messages_total by level), so an error rate can be alerted on
+// (truesro_log_messages_total by level), so an error rate can be alerted on
 // from Prometheus alone.
 type CountingHandler struct{ slog.Handler }
 

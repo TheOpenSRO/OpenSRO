@@ -38,7 +38,7 @@ lane's Godot (r736) was running during them. Both probe scripts were deleted fro
     - `client/scripts/ui/paper_doll.gd:231` (the equipment view, which `World3D.gd` turns on);
     - `World3D._refresh_player_portrait` → `set_portrait` → `_apply_materials`.
   - The claims: `r734.md:57` ("The paper doll and the portrait get the glow too") and `r734.md:60`;
-    `weapon_glow.md:262` and `:359-362` ("so it glows", "OpenSRO's portrait keeps the glow"); the
+    `weapon_glow.md:262` and `:359-362` ("so it glows", "TrueSRO's portrait keeps the glow"); the
     comment at `World3D.gd:9170`.
 - **Evidence:** MEASURED, probe A. A `+7` type-3 glow material was put on a mesh whose plain material
   has `alpha_scissor` 0.502, and then passed through `_apply_materials`:

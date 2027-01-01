@@ -8,8 +8,8 @@ import (
 	"os"
 	"strconv"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/settings"
 )
 
 // The operator's blocked skills, items and job kinds and the job limits
@@ -21,15 +21,15 @@ import (
 // or hunter. An entry the tables do not have stops the server (exit 2).
 
 var (
-	blockedSkills = flag.String("blocked-skills", os.Getenv("OPENSRO_BLOCKED_SKILLS"),
+	blockedSkills = flag.String("blocked-skills", os.Getenv("TRUESRO_BLOCKED_SKILLS"),
 		"skills nobody may use or learn, comma-separated ref ids or code names; an entry blocks its whole skill group (every level "+
-			"and chain step), so naming any level blocks the skill. Refused with the client's own message (env OPENSRO_BLOCKED_SKILLS; "+
+			"and chain step), so naming any level blocks the skill. Refused with the client's own message (env TRUESRO_BLOCKED_SKILLS; "+
 			"default none)")
-	blockedItems = flag.String("blocked-items", os.Getenv("OPENSRO_BLOCKED_ITEMS"),
-		"items nobody may use, comma-separated ref ids or code names; refused as an unusable item (env OPENSRO_BLOCKED_ITEMS; "+
+	blockedItems = flag.String("blocked-items", os.Getenv("TRUESRO_BLOCKED_ITEMS"),
+		"items nobody may use, comma-separated ref ids or code names; refused as an unusable item (env TRUESRO_BLOCKED_ITEMS; "+
 			"default none)")
-	blockedJobs = flag.String("blocked-jobs", os.Getenv("OPENSRO_BLOCKED_JOBS"),
-		"job kinds nobody may join or wear the suit of, comma-separated: trader, thief, hunter (env OPENSRO_BLOCKED_JOBS; "+
+	blockedJobs = flag.String("blocked-jobs", os.Getenv("TRUESRO_BLOCKED_JOBS"),
+		"job kinds nobody may join or wear the suit of, comma-separated: trader, thief, hunter (env TRUESRO_BLOCKED_JOBS; "+
 			"default none)")
 )
 
@@ -37,12 +37,12 @@ var (
 // internal/settings rules934.go, enforced in session/scopedrules.go): a file
 // holding the JSON array the control API's "rules" field takes. None by
 // default: no rule, nothing changes.
-var rulesFile = flag.String("rules-file", os.Getenv("OPENSRO_RULES_FILE"),
+var rulesFile = flag.String("rules-file", os.Getenv("TRUESRO_RULES_FILE"),
 	"a JSON file with the scoped rules: an array of {id, what {skills, items, actions}, where {regions, zones, worlds, town, "+
 		"job_mode}, to {regions, zones, worlds, town}, when {hours, days}, message}, each refusing its skills, items or actions "+
 		"(exchange, stall, party, pk, trade, teleport, teleport_gate, teleport_walk_in, teleport_scroll, teleport_portal, "+
 		"teleport_recall) only where (and when) its scope holds (docs/CONTROL_API.md, \"Scoped rules\"). A bad file stops the "+
-		"server (env OPENSRO_RULES_FILE; default none)")
+		"server (env TRUESRO_RULES_FILE; default none)")
 
 // scopedRulesFromFile reads -rules-file: none for "".
 func scopedRulesFromFile(path string) (settings.Rules, error) {
@@ -60,16 +60,16 @@ func scopedRulesFromFile(path string) (settings.Rules, error) {
 	return r, nil
 }
 
-var maxJobsPerIPEnv, maxJobsPerIPEnvErr = envInt("OPENSRO_MAX_JOBS_PER_IP", 0)
-var maxJobsPerDeviceEnv, maxJobsPerDeviceEnvErr = envInt("OPENSRO_MAX_JOBS_PER_DEVICE", 0)
+var maxJobsPerIPEnv, maxJobsPerIPEnvErr = envInt("TRUESRO_MAX_JOBS_PER_IP", 0)
+var maxJobsPerDeviceEnv, maxJobsPerDeviceEnvErr = envInt("TRUESRO_MAX_JOBS_PER_DEVICE", 0)
 
 var (
 	maxJobsPerIP = flag.Int("max-jobs-per-ip", maxJobsPerIPEnv,
 		"characters from one address that may wear a job suit at once; the next suit is refused. 0 is no limit. A suit already "+
-			"worn stays on; GM accounts are exempt (env OPENSRO_MAX_JOBS_PER_IP; default 0)")
+			"worn stays on; GM accounts are exempt (env TRUESRO_MAX_JOBS_PER_IP; default 0)")
 	maxJobsPerDevice = flag.Int("max-jobs-per-device", maxJobsPerDeviceEnv,
 		"characters from one device (the client's device id) that may wear a job suit at once; 0 is no limit (env "+
-			"OPENSRO_MAX_JOBS_PER_DEVICE; default 0)")
+			"TRUESRO_MAX_JOBS_PER_DEVICE; default 0)")
 )
 
 // refLookup is what the catalog reads: both reference stores have it.
@@ -149,7 +149,7 @@ func applyOperatorRules(logger *slog.Logger) {
 	for _, e := range []struct {
 		name string
 		err  error
-	}{{"OPENSRO_MAX_JOBS_PER_IP", maxJobsPerIPEnvErr}, {"OPENSRO_MAX_JOBS_PER_DEVICE", maxJobsPerDeviceEnvErr}} {
+	}{{"TRUESRO_MAX_JOBS_PER_IP", maxJobsPerIPEnvErr}, {"TRUESRO_MAX_JOBS_PER_DEVICE", maxJobsPerDeviceEnvErr}} {
 		if e.err != nil {
 			logger.Warn(e.name+" is not a number; its default applies unless the flag is given", "err", e.err)
 		}

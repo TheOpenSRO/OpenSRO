@@ -19,7 +19,7 @@ class_name CombatFacing
 ## OPEN: vslot_014 skips the turn when the deco's skill object (deco+0x154,
 ## FUN_0093f250's record, whose skilldata row sits at +0x774) has a non-zero
 ## +0x78 -- a field of the client's skill object that was not identified.
-## OpenSRO turns every plain swing and every monster swing (OURS: the user's
+## TrueSRO turns every plain swing and every monster swing (OURS: the user's
 ## ask that a fighter face what it fights), at the read rate.
 const TURN_RATE := 10.0
 

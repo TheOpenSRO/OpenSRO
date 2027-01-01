@@ -37,9 +37,9 @@ loki.write "monitoring" {
 // --- Metrics -------------------------------------------------------------
 
 // The game server's own metrics (the -metrics-addr endpoint).
-prometheus.scrape "opensro_server" {
+prometheus.scrape "truesro_server" {
   targets         = [{"__address__" = "127.0.0.1:9469"}]
-  job_name        = "opensro-server"
+  job_name        = "truesro-server"
   scrape_interval = "15s"
   forward_to      = [prometheus.remote_write.monitoring.receiver]
 }
@@ -69,26 +69,26 @@ prometheus.scrape "alloy" {
 
 // --- Logs ----------------------------------------------------------------
 
-local.file_match "opensro_logs" {
+local.file_match "truesro_logs" {
   path_targets = [
     // The server's own rotating log (-log-file, round 858 lane O).
-    {"__path__" = "/Users/gaigelama/opensro/logs/opensro.log", "job" = "opensro-server"},
+    {"__path__" = "/Users/gaigelama/opensro/logs/truesro.log", "job" = "truesro-server"},
     // launchd's stdout/stderr: only a crash's Go stack lands here now.
-    {"__path__" = "/Users/gaigelama/opensro/logs/server.log", "job" = "opensro-stderr"},
+    {"__path__" = "/Users/gaigelama/opensro/logs/server.log", "job" = "truesro-stderr"},
   ]
   sync_period = "10s"
 }
 
-loki.source.file "opensro_logs" {
-  targets       = local.file_match.opensro_logs.targets
-  forward_to    = [loki.process.opensro.receiver]
+loki.source.file "truesro_logs" {
+  targets       = local.file_match.truesro_logs.targets
+  forward_to    = [loki.process.truesro.receiver]
   // Start at the end on the first run: the existing files are hundreds of MB.
   tail_from_end = true
 }
 
 // The server logs slog text (logfmt): time=... level=... msg=... key=value.
 // level becomes a label (a handful of values); the time is the line's own.
-loki.process "opensro" {
+loki.process "truesro" {
   stage.logfmt {
     mapping = {
       "ts"    = "time",

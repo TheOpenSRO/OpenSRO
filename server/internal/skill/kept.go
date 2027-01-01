@@ -8,7 +8,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/rowcache"
+	"github.com/TrueSRO/TrueSRO/server/internal/rowcache"
 )
 
 // kept is what the store keeps of its characters between reads (round 1250,

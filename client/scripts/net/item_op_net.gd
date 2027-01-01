@@ -15,7 +15,7 @@ class_name ItemOpNet
 ##   0xB034: u8 1, u8 type, the record -- or u8 2, u16 code
 ##   0xB168: u8 2, u16 code (a buy back's failure; success is 0xB034 0x22)
 ##
-## The other item moves stay on OpenSRO's own messages for now.
+## The other item moves stay on TrueSRO's own messages for now.
 
 const OP_MOVE := 0x7034
 const OP_MOVE_RESULT := 0xB034

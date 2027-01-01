@@ -87,7 +87,7 @@ func _archive(path: String, files: Dictionary) -> void:
 	f.close()
 
 func _init() -> void:
-	var path := "user://opensro_item_parts_test.pk2"
+	var path := "user://truesro_item_parts_test.pk2"
 	# The index names 1000 then 45000 (as the real one runs 1000..63000); 5000
 	# is a part the old list read that this index does not name, 55500 a part
 	# the archive holds and no index names (MEASURED shape of the retail one).
@@ -136,7 +136,7 @@ func _init() -> void:
 	DirAccess.remove_absolute(path)
 
 	# No index file: the legacy list is the fallback.
-	var legacy_path := "user://opensro_item_parts_legacy_test.pk2"
+	var legacy_path := "user://truesro_item_parts_legacy_test.pk2"
 	_archive(legacy_path, {
 		"itemdata_5000.txt": _utf16(_row(777, "ITEM_ONLY_LEGACY", "item\\legacy.bsr") + "\r\n"),
 	})
@@ -151,7 +151,7 @@ func _init() -> void:
 
 	# Round 789: the name tables are the files textdataname.txt lists, so a
 	# pack adds one by listing it (the retail list names two).
-	var names_path := "user://opensro_item_names_list_test.pk2"
+	var names_path := "user://truesro_item_names_list_test.pk2"
 	_archive(names_path, {
 		"textdataname.txt": _utf16("TextData_Equip&Skill.txt\r\nTextData_Object.txt\r\nTextData_Extra.txt\r\n"),
 		"textdata_equip&skill.txt": _utf16(_text_row("SN_ITEM_EQUIP", "Equip Name") + "\r\n"),
@@ -168,7 +168,7 @@ func _init() -> void:
 	nm.close()
 	DirAccess.remove_absolute(names_path)
 	# No list file: the two retail tables by name.
-	var nolist_path := "user://opensro_item_names_nolist_test.pk2"
+	var nolist_path := "user://truesro_item_names_nolist_test.pk2"
 	_archive(nolist_path, {
 		"textdata_object.txt": _utf16(_text_row("SN_ITEM_OBJECT", "Object Name") + "\r\n"),
 		"textdata_extra.txt": _utf16(_text_row("SN_ITEM_EXTRA", "Extra Name") + "\r\n"),

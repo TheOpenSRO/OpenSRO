@@ -10,14 +10,14 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/guild"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/guildstorage"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/party"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/wiretext"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/guild"
+	"github.com/TrueSRO/TrueSRO/server/internal/guildstorage"
+	"github.com/TrueSRO/TrueSRO/server/internal/party"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/wiretext"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // The original's guild membership requests (round 822, READ: docs/protocol/
@@ -53,7 +53,7 @@ type guildOpsDeps struct {
 	hub    *world.Hub
 }
 
-// guildJoinGate answers whether an account may use OpenSRO's own join-by-id
+// guildJoinGate answers whether an account may use TrueSRO's own join-by-id
 // (OpGuildJoin, round 525): since round 822 a GM account only (the QA bots),
 // the original having no such request -- members come by invitation.
 var guildJoinGate atomic.Pointer[func(username string) bool]
@@ -219,7 +219,7 @@ func handleRetailGuildCreate(ctx context.Context, sess *gateway.Session, p *prot
 
 // handleGuildDisband is s:0x515340 -> 0x5c6870 (READ): no guild, nothing; not
 // the master 0x4c1e; the guild manager not in reach 3; at war 0x4c46 and the
-// storage in use 0x4c48 (OpenSRO has neither yet); then 0xB0F1 {1}, 0x38F5
+// storage in use 0x4c48 (TrueSRO has neither yet); then 0xB0F1 {1}, 0x38F5
 // type 1 to every member in the world, and the master's penalty
 // (s:0x5c8b3d).
 func handleGuildDisband(ctx context.Context, sess *gateway.Session, p *proto.Packet, d guildOpsDeps) error {
@@ -489,7 +489,7 @@ func handleGuildInvite(ctx context.Context, sess *gateway.Session, p *proto.Pack
 }
 
 // targetAvailable is FUN_00514c40 for t (READ): busy 0x4c06 (an open NPC
-// interaction; OpenSRO has no character lock), dead 3, the penalty 0x4c3d,
+// interaction; TrueSRO has no character lock), dead 3, the penalty 0x4c3d,
 // in a guild 0x4c12 (this one) or 0x4c17, in a job suit 0x4c56; else 1.
 func (d guildOpsDeps) targetAvailable(ctx context.Context, inviter world.Entity, g *guild.Guild, t world.Entity) uint16 {
 	if npcTalkOpen(t.Session.ID()) || tradeEstablishedOn(d.hub, t.CharacterID) {

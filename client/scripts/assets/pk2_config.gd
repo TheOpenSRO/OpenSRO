@@ -9,8 +9,8 @@ class_name Pk2Config
 ##
 ## Resolution order per archive, checked in this order so this project's own
 ## existing dev/testing workflow (every debug/live-verification pass this
-## session used OPENSRO_*_PK2_PATH) keeps working unchanged:
-##   1. The matching OPENSRO_*_PK2_PATH environment variable, if set.
+## session used TRUESRO_*_PK2_PATH) keeps working unchanged:
+##   1. The matching TRUESRO_*_PK2_PATH environment variable, if set.
 ##   2. "<executable's real directory>/pk2/<real filename>.pk2", if present.
 ## Returns "" (never a guess) if neither resolves.
 ## Round 789: under the source mode (source_mode below) the same order finds
@@ -24,19 +24,19 @@ const PARTICLES_FILENAME := "Particles.pk2"
 const MUSIC_FILENAME := "Music.pk2"
 
 static func data_path() -> String:
-	return _resolve("OPENSRO_PK2_PATH", DATA_FILENAME)
+	return _resolve("TRUESRO_PK2_PATH", DATA_FILENAME)
 
 static func map_path() -> String:
-	return _resolve("OPENSRO_MAP_PK2_PATH", MAP_FILENAME)
+	return _resolve("TRUESRO_MAP_PK2_PATH", MAP_FILENAME)
 
 static func media_path() -> String:
-	return _resolve("OPENSRO_MEDIA_PK2_PATH", MEDIA_FILENAME)
+	return _resolve("TRUESRO_MEDIA_PK2_PATH", MEDIA_FILENAME)
 
 static func particles_path() -> String:
-	return _resolve("OPENSRO_PARTICLES_PK2_PATH", PARTICLES_FILENAME)
+	return _resolve("TRUESRO_PARTICLES_PK2_PATH", PARTICLES_FILENAME)
 
 static func music_path() -> String:
-	return _resolve("OPENSRO_MUSIC_PK2_PATH", MUSIC_FILENAME)
+	return _resolve("TRUESRO_MUSIC_PK2_PATH", MUSIC_FILENAME)
 
 ## The real local "pk2" folder a downloaded build looks in -- the directory
 ## the running executable itself lives in, not the current working
@@ -52,7 +52,7 @@ static func pk2_dir() -> String:
 ## archive types are read, one setting -- `pk2` (only .pk2 archives, base and
 ## pack: the retail archives as before, plus any extra .pk2 pack), `pk3`
 ## (only .pk3/.zip: the base archives converted once, no .pk2 read) or
-## `mixed` (the default: every type). custom/ is read in every mode. OPENSRO_ASSET_SOURCE
+## `mixed` (the default: every type). custom/ is read in every mode. TRUESRO_ASSET_SOURCE
 ## (QA, a developer) wins over setting/config.yaml's `assets.source`
 ## (ClientConfig). Read once; reset_source_mode() makes the next call read
 ## again (AssetArchives.reload, tests).
@@ -63,7 +63,7 @@ const MODES := [MODE_PK2, MODE_PK3, MODE_MIXED]
 
 static var _mode := ""
 static var _mode_from := ""
-## Why the mode is what it is ("default", "OPENSRO_ASSET_SOURCE",
+## Why the mode is what it is ("default", "TRUESRO_ASSET_SOURCE",
 ## "<config.yaml path>"), for the log and the debug panel.
 static func source_mode_origin() -> String:
 	source_mode()
@@ -74,13 +74,13 @@ static func source_mode() -> String:
 		return _mode
 	var m := MODE_MIXED
 	var from := "default"
-	var env := OS.get_environment("OPENSRO_ASSET_SOURCE")
+	var env := OS.get_environment("TRUESRO_ASSET_SOURCE")
 	if env != "":
 		if normalise_mode(env) != "":
 			m = normalise_mode(env)
-			from = "OPENSRO_ASSET_SOURCE"
+			from = "TRUESRO_ASSET_SOURCE"
 		else:
-			printerr("Pk2Config: OPENSRO_ASSET_SOURCE=%s is not pk2, pk3 or mixed -- ignored" % env)
+			printerr("Pk2Config: TRUESRO_ASSET_SOURCE=%s is not pk2, pk3 or mixed -- ignored" % env)
 	if from == "default":
 		var cfg := ClientConfig.load_default()
 		if cfg.asset_source != "":
@@ -99,11 +99,11 @@ static func normalise_mode(s: String) -> String:
 	var m := s.strip_edges().to_lower()
 	return m if m in MODES else ""
 
-## The folder the packs are looked for in: OPENSRO_PACK_DIR (QA, a
+## The folder the packs are looked for in: TRUESRO_PACK_DIR (QA, a
 ## developer), else the folder the Data archive resolved to (where a player's
 ## archives are), else pk2_dir().
 static func pack_dir() -> String:
-	var env := OS.get_environment("OPENSRO_PACK_DIR")
+	var env := OS.get_environment("TRUESRO_PACK_DIR")
 	if env != "":
 		return env
 	var data := data_path()
@@ -115,9 +115,9 @@ static func _resolve(env_var: String, filename: String) -> String:
 	var chain := base_chain(env_var, filename)
 	return chain[0] if not chain.is_empty() else ""
 
-## The env variable for a base archive's name ("Data" -> OPENSRO_PK2_PATH).
-const ENV_FOR := {"Data": "OPENSRO_PK2_PATH", "Map": "OPENSRO_MAP_PK2_PATH", "Media": "OPENSRO_MEDIA_PK2_PATH",
-	"Music": "OPENSRO_MUSIC_PK2_PATH", "Particles": "OPENSRO_PARTICLES_PK2_PATH"}
+## The env variable for a base archive's name ("Data" -> TRUESRO_PK2_PATH).
+const ENV_FOR := {"Data": "TRUESRO_PK2_PATH", "Map": "TRUESRO_MAP_PK2_PATH", "Media": "TRUESRO_MEDIA_PK2_PATH",
+	"Music": "TRUESRO_MUSIC_PK2_PATH", "Particles": "TRUESRO_PARTICLES_PK2_PATH"}
 
 ## A volume's base layers, highest first (round 789; docs/protocol/
 ## asset_packs.md, rules 2, 3 and 5): every one of <Name>.pk3, <Name>.zip and
@@ -146,7 +146,7 @@ static func base_chain(env_var: String, filename: String) -> PackedStringArray:
 			return found
 	return PackedStringArray()
 
-## An OPENSRO_*_PK2_PATH value under a mode (round 789). `pk2`: the value as
+## An TRUESRO_*_PK2_PATH value under a mode (round 789). `pk2`: the value as
 ## set, unchecked (as before). Otherwise a value naming a .pk2/.pk3/.zip
 ## stands for its volume in that folder: every sibling of its stem the mode
 ## reads that is there, highest first; when none is, the value itself (or,

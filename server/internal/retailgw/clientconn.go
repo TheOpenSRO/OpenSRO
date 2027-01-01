@@ -13,7 +13,7 @@ import (
 	"net"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
 )
 
 // ClientConn is one retail connection, client side, after the handshake

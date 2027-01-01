@@ -7,12 +7,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/academy"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/buff"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/academy"
+	"github.com/TrueSRO/TrueSRO/server/internal/buff"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // Round 873: the academy guardian's honor buffs (SKILL_TC_*) once each on
@@ -230,7 +230,7 @@ func (r *honorRig) check(t *testing.T, step string, rank int) {
 	}
 }
 
-// die is the death's end of every buff (OpenSRO's book at a death).
+// die is the death's end of every buff (TrueSRO's book at a death).
 func (r *honorRig) die(t *testing.T) {
 	t.Helper()
 	ended, sp := buffBooks.EndWhere(r.id, func(buff.Record) bool { return true })

@@ -69,13 +69,13 @@ $Sw = [Diagnostics.Stopwatch]::StartNew()
 function Note([string]$t) { $Out.Add(('' + $Sw.ElapsedMilliseconds).PadLeft(7) + " [$t]") }
 Note "runner: job $Name on $env:COMPUTERNAME, build '$($J.build)'"
 
-$UserData = Join-Path $env:APPDATA 'Godot\app_userdata\OpenSRO'
-$LogPath = Join-Path $UserData 'logs\opensro.log'
+$UserData = Join-Path $env:APPDATA 'Godot\app_userdata\TrueSRO'
+$LogPath = Join-Path $UserData 'logs\truesro.log'
 
 # --- preparing the install and the user data --------------------------------------------
 $Exe = ''
 if ($J.build -ne '') {
-  $Exe = Join-Path $Root "builds\$($J.build)\OpenSRO.exe"
+  $Exe = Join-Path $Root "builds\$($J.build)\TrueSRO.exe"
   if (-not (Test-Path $Exe)) { Note "no build at $Exe"; $J.build = '' }
 }
 if ($J.fresh_userdata -eq '1' -and (Test-Path $UserData)) { Remove-Item -Recurse -Force $UserData; Note 'user data removed (a first start)' }
@@ -155,18 +155,18 @@ $T0 = Get-Date
 if ($J.build -ne '') {
   # A game left over from an earlier run (one that took longer to start than its runner waited)
   # would write the same log: stopped first.
-  Get-Process OpenSRO -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$Root\*" } | ForEach-Object {
+  Get-Process TrueSRO -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$Root\*" } | ForEach-Object {
     Stop-Process -Id $_.Id -Force; Note "stopped a game left running from an earlier run (pid $($_.Id))"; Start-Sleep -Milliseconds 500 }
   if (Test-Path $LogPath) { $LogPos = (Get-Item $LogPath).Length }
   $launch = @("exe=$Exe", "args=$($J.args)") + ($EnvList | ForEach-Object { "env=$_" })
   [IO.File]::WriteAllLines((Join-Path $Root 'jobs\launch.txt'), [string[]]$launch)
-  $others = @(Get-Process OpenSRO -ErrorAction SilentlyContinue | ForEach-Object { $_.Id })
+  $others = @(Get-Process TrueSRO -ErrorAction SilentlyContinue | ForEach-Object { $_.Id })
   $Sw.Restart()
   Start-ScheduledTask -TaskName 'OpenSROTest-Game'
   Note "launched: $Exe $($J.args) [$($EnvList -join ' ')]"
   for ($i = 0; $i -lt 1200 -and $P -eq $null; $i++) {
     Start-Sleep -Milliseconds 50
-    $P = Get-Process OpenSRO -ErrorAction SilentlyContinue | Where-Object { $others -notcontains $_.Id -and $_.Path -eq $Exe } | Select-Object -First 1
+    $P = Get-Process TrueSRO -ErrorAction SilentlyContinue | Where-Object { $others -notcontains $_.Id -and $_.Path -eq $Exe } | Select-Object -First 1
   }
   # The handle is opened now, so the exit code can still be read after the process is gone.
   if ($P -eq $null) { Note 'the game did not start within 60 s' } else { $null = $P.Handle; Note "pid $($P.Id), started at $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss.fff') local time" }
@@ -268,7 +268,7 @@ function Run-PresentMon([string]$label, [int]$secs) {
   # 14 captures); its own output is kept beside the csv.
   for ($try = 1; $try -le 2 -and -not (Test-Path $csv); $try++) {
     $a = @('--process_id', $P.Id, '--output_file', "`"$csv`"", '--timed', $secs, '--terminate_after_timed', '--v1_metrics',
-           '--no_console_stats', '--stop_existing_session', '--session_name', "OpenSROTestPM$try")
+           '--no_console_stats', '--stop_existing_session', '--session_name', "TrueSROTestPM$try")
     Note "pm $label start ($secs s)$(if ($try -gt 1) { ', again' })"
     $pmp = Start-Process -FilePath $pm -ArgumentList $a -WindowStyle Hidden -PassThru `
       -RedirectStandardOutput (Join-Path $RunDir "pm_$label.out$try.txt") -RedirectStandardError (Join-Path $RunDir "pm_$label.err$try.txt")
@@ -375,7 +375,7 @@ foreach ($st in $Steps) {
       # Enter, the line, Enter. UNRELIABLE (MEASURED, round 890): the first chat of a run
       # usually lands; a later one often finds the chat line in another state, its Enter
       # closes the line and the letters land as hotkeys (H opened Help, U the guild window,
-      # 1 and 2 pressed quick slots). Prefer env=OPENSRO_QA_COMMANDS=/a;/b (one batch per run).
+      # 1 and 2 pressed quick slots). Prefer env=TRUESRO_QA_COMMANDS=/a;/b (one batch per run).
       Focus-Game; [System.Windows.Forms.SendKeys]::SendWait('{ENTER}'); Wait-Ms 700
       [System.Windows.Forms.SendKeys]::SendWait((Esc-Keys $arg)); Wait-Ms 300; [System.Windows.Forms.SendKeys]::SendWait('{ENTER}'); Wait-Ms 500
     }
@@ -416,7 +416,7 @@ New-Item -ItemType Directory -Force (Join-Path $RunDir 'dumps') | Out-Null
 $dumps = @()
 Start-Sleep -Seconds $(if ($Exited) { 5 } else { 0 })   # WER writes the dump after the process is gone
 foreach ($d in $DumpDirs) {
-  Get-ChildItem $d -Filter 'OpenSRO*.dmp' -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -ge $T0 } | ForEach-Object {
+  Get-ChildItem $d -Filter 'TrueSRO*.dmp' -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -ge $T0 } | ForEach-Object {
     Copy-Item $_.FullName (Join-Path $RunDir 'dumps'); $dumps += $_.Name }
 }
 if (Test-Path $LogPath) { Copy-Item $LogPath (Join-Path $RunDir 'game.log') -ErrorAction SilentlyContinue }
@@ -431,7 +431,7 @@ $tdr = @(Get-EventLog -LogName System -After $T0 -ErrorAction SilentlyContinue |
   Where-Object { $_.EventID -eq 4101 -or $_.Source -eq 'Display' })
 foreach ($e in $tdr) { Note ("TDR {0:HH:mm:ss.fff} {1} id={2}: {3}" -f $e.TimeGenerated, $e.Source, $e.EventID, (($e.Message -split "`n")[0]).Trim()) }
 $wer = @(Get-ChildItem 'C:\ProgramData\Microsoft\Windows\WER\ReportArchive', 'C:\ProgramData\Microsoft\Windows\WER\ReportQueue' -Directory -ErrorAction SilentlyContinue |
-  Where-Object { $_.LastWriteTime -ge $T0 -and $_.Name -match 'VEN_|Kernel_141|Kernel_1a8|OpenSRO' })
+  Where-Object { $_.LastWriteTime -ge $T0 -and $_.Name -match 'VEN_|Kernel_141|Kernel_1a8|TrueSRO' })
 if ($wer.Count -gt 0) {
   New-Item -ItemType Directory -Force (Join-Path $RunDir 'wer') | Out-Null
   foreach ($w in $wer) { Copy-Item -Recurse $w.FullName (Join-Path $RunDir 'wer') -ErrorAction SilentlyContinue; Note "WER report $($w.Name)" }

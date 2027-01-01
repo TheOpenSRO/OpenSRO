@@ -153,7 +153,7 @@ const (
 	//
 	// The charge model is now recovered too, and it is NOT this package's
 	// gauge: berserk requires all five charges and spends all five at once.
-	// OpenSRO fills a 0..100 bar and activates when full, which is the same
+	// TrueSRO fills a 0..100 bar and activates when full, which is the same
 	// shape by luck rather than by design -- see Max/FillPerHit, still own
 	// design, and Orbs, which this path grounds for a third time (the spend is
 	// literally -5 against a field clamped to [0, 5]).
@@ -216,7 +216,7 @@ const (
 	// character's baseline -- Char_PublishCombatStats, GObjMob_PublishStats,
 	// GObjPC_InitStats -- writes any of them (they write only 0x0-0x25,
 	// 0x34-0x3c, 0x8c/0x8d and 0xbe-0xc8). Their only writers are skill
-	// effects and tagged item modifiers, which OpenSRO has none of.
+	// effects and tagged item modifiers, which TrueSRO has none of.
 	//
 	// RE-CHECKED 2026-09-16 against the dump's blind spot, because the writer
 	// census above is a census over what Ghidra recovered rather than over the
@@ -318,7 +318,7 @@ func GainChance(k Kill) (chance int, amount int) {
 // roll10000 is rand()%10000; swapped by tests to force the dice.
 var roll10000 = func() int { return rand.Intn(10000) }
 
-// ForceGainForQA makes every roll succeed (OPENSRO_QA_HWAN_CERTAIN, cmd/server;
+// ForceGainForQA makes every roll succeed (TRUESRO_QA_HWAN_CERTAIN, cmd/server;
 // round 860, OURS, QA only): a kill always earns its orbs, so a short live run
 // sees the violet orbs fly. Never set in play.
 func ForceGainForQA() { roll10000 = func() int { return 0 } }
@@ -586,9 +586,9 @@ func (t *Tracker) SetCharges(characterID int64, n int) int {
 // already running is refused first, count untouched: READ,
 // GObjPC_HandleBerserkMsg_0a7 (0x515b30) sends error 3 when GetBodyMode()
 // answers 1 for an activation request -- before it looks at the count -- and
-// also for body modes 3 and 4, which OpenSRO never sets. Its error 4 for
+// also for body modes 3 and 4, which TrueSRO never sets. Its error 4 for
 // body mode 2 (the invincible spell after a revive or a world entry) is not
-// modelled: OpenSRO has no body mode 2 (OPEN).
+// modelled: TrueSRO has no body mode 2 (OPEN).
 func (t *Tracker) Activate(characterID int64) bool { return t.ActivateFor(characterID, 0) }
 
 // ActivateFor is Activate with extra seconds on this berserk: param 195,
@@ -682,7 +682,7 @@ func (t *Tracker) Forget(characterID int64) {
 	// A RUNNING durationBonus is kept: it is a timed job, which the engine
 	// keeps across a relog (its jobs carry __time32_t stamps), and its own
 	// timer (SetDurationBonus) deletes it when it runs out. An expired one
-	// goes now. OpenSRO keeps it in memory, so a restart loses it --
+	// goes now. TrueSRO keeps it in memory, so a restart loses it --
 	// disclosed.
 	if b, ok := t.durationBonus[characterID]; ok && !time.Now().Before(b.until) {
 		delete(t.durationBonus, characterID)

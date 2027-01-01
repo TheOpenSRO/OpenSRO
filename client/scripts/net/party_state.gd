@@ -79,7 +79,7 @@ var members: Array[PartyNet.Member] = []
 
 # --- The invite path ---------------------------------------------------------
 ## The game option "accept party invitations" (option byte +1 of 0x4f9d00).
-## OpenSRO's option window has no such row yet: on by default (OURS until the
+## TrueSRO's option window has no such row yet: on by default (OURS until the
 ## row is built; the retail default is not read).
 var accept_invitations := true
 ## The invitation the box is showing (kind 2/3), or 0 when none.

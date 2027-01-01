@@ -5,13 +5,13 @@ import (
 	"errors"
 	"sync/atomic"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/teleport"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/worldmap"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/settings"
+	"github.com/TrueSRO/TrueSRO/server/internal/teleport"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/worldmap"
 )
 
 // NPCTrip is where a talk line of an NPC of the server owner's own takes a
@@ -74,7 +74,7 @@ func (t *teleporter) trip(ctx context.Context, sess *gateway.Session, tr NPCTrip
 	}
 	zone, bucket, pos, frame, ok := teleportArrival(tr.point())
 	if !ok {
-		return refuse(0, "that destination is not a place OpenSRO can put a player yet")
+		return refuse(0, "that destination is not a place TrueSRO can put a player yet")
 	}
 	pos.Y = tr.Y // the floor nearest to it (warpAcross)
 	c, err := t.chars.GetByID(ctx, current.CharacterID)

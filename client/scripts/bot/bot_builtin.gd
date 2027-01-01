@@ -193,9 +193,9 @@ var check_usec_max := 0
 ## Round 948 (OURS): every line of the bot's log is also printed to the
 ## client's log ("BOT: ..."), so that a player's report of what the bot did
 ## can be read from the log file after the window is closed. Until then only
-## a QA run had them, with OPENSRO_QA_BOT_LOG=1; OPENSRO_QA_BOT_LOG=0 now
+## a QA run had them, with TRUESRO_QA_BOT_LOG=1; TRUESRO_QA_BOT_LOG=0 now
 ## turns them off.
-const ENV_QA_LOG := "OPENSRO_QA_BOT_LOG"
+const ENV_QA_LOG := "TRUESRO_QA_BOT_LOG"
 var _qa_log := true
 
 func _init() -> void:

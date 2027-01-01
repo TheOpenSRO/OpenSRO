@@ -14,7 +14,7 @@ class_name NativeGuiCensus
 ##     to Godot's own (ThemeDB.fallback_font, through a FontVariation guard if
 ##     there is one) rather than the archive's face UiBuilder loads.
 ##
-## Used by World3D's OPENSRO_QA_INPUT `nativecensus` action (QA only; it
+## Used by World3D's TRUESRO_QA_INPUT `nativecensus` action (QA only; it
 ## prints `QA NATIVE ...` lines) and by native_gui848_test.gd.
 
 ## Godot's own widgets, by get_class(). A popup Window (PopupMenu, the

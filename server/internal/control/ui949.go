@@ -13,7 +13,7 @@ import (
 	"io"
 	"net/http"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/uihook"
+	"github.com/TrueSRO/TrueSRO/server/internal/uihook"
 )
 
 // UIWho is the player a UI write reached.

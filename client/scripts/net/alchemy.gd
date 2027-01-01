@@ -17,7 +17,7 @@ class_name AlchemyNet
 ##   u8 1, u8 2, u8 success, u8 slot,
 ##     [0xB150, failed: u8 destroyed], [unless destroyed: the item record]
 ##
-## OURS: OpenSRO's own opcodes. One request, 0x0113, carries 0x7150's body for
+## OURS: TrueSRO's own opcodes. One request, 0x0113, carries 0x7150's body for
 ## every op; the replies keep retail's split, 0x0114 for 0xB150's body and
 ## 0x0115 for 0xB151's. 0x0113..0x0115 were free on 2026-10-11 (the highest
 ## ops in client/scripts/net and server/internal were RecallNet's 0x0111 and

@@ -5,7 +5,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
 )
 
 // Round 1262: a blow is noted while a monster pass holds the pass's own lock.

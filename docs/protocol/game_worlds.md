@@ -1,14 +1,14 @@
 # Game worlds and instances (the foundation)
 
 Round 868, stage 1: the specification of the original's **game worlds** -- the open world, the
-fixed special worlds and the instanced ones -- and of what OpenSRO has to build before any
+fixed special worlds and the instanced ones -- and of what TrueSRO has to build before any
 instanced content (the Forgotten World, `forgotten_world.md`) can run. Stage 2 builds from it in
 parallel lanes; the build checklist is section 14.
 
 Labels: **READ** (from a binary, with the address: `s:` SR_GameServer.exe, `m:` SR_ShardManager.exe,
 `c:` sro_client.exe; decomp dumps `/var/tmp/decomp_server`, `/var/tmp/decomp_client`, asm
 `/var/tmp/srgs.asm`, `/var/tmp/sro_client.asm` on the render box), **MEASURED** (observed in the
-running game, or counted in the reference tables / the archives), **INFERRED**, **OURS** (an OpenSRO
+running game, or counted in the reference tables / the archives), **INFERRED**, **OURS** (an TrueSRO
 choice), **OPEN** (not known; do not guess). Table names are the shard database's; the counts are of
 its rows.
 
@@ -387,7 +387,7 @@ data):
 - **World 1 has triggers too** (7, the Forgotten World's pillars: `forgotten_world.md` 2), so the
   engine must run in the open world as well as in instances.
 
-## 10. OpenSRO today (round 868, before stage 2)
+## 10. TrueSRO today (round 868, before stage 2)
 
 MEASURED in the code (base `60b40fca`):
 - **One process, one world.** `server/cmd/server/main.go` builds one `world.Hub`
@@ -428,7 +428,7 @@ MEASURED in the code (base `60b40fca`):
   tables, world groups, every `_RefTrigger*` table and the hive/nest/tactics tables are server-only
   and must come from the operator's database export (as `-nest-db-dir` does today).
 
-## 11. What OpenSRO has to change
+## 11. What TrueSRO has to change
 
 1. **A world unit** (`internal/gameworld`): the reference tables of section 1 and 9, a `World`
    (ref, layer, key, created, expires, empty-since) that owns its hub, monsters, ground items, nest
@@ -462,7 +462,7 @@ MEASURED in the code (base `60b40fca`):
 ## 12. OURS: instances that scale horizontally
 
 The user's requirement, verbatim: "make sure instanced worlds are virtually infinitely horizontally
-scalable". This section is OpenSRO's own architecture (**OURS**); the wire and what players see stay
+scalable". This section is TrueSRO's own architecture (**OURS**); the wire and what players see stay
 the original's exactly. It keeps the original's own split -- one registry of instances (the shard
 manager's role) and many layer runners -- and makes the runners independent processes.
 
@@ -485,7 +485,7 @@ manager's role) and many layer runners -- and makes the runners independent proc
   capacity with no other change.
 - **Routing is a proxy, not a redirect** (the client protocol is unchanged). Neither client can be
   moved to another server mid-session: the retail agent redirect (0xA102) exists only at login, the
-  original's agent server relays game traffic to its game servers, and OpenSRO's own client stays on
+  original's agent server relays game traffic to its game servers, and TrueSRO's own client stays on
   its one connection (`client/scripts/net/login_ack.gd`). So the **front** keeps the client's TCP
   connection and opens an internal stream to the process that owns the character; the stream carries
   the already-decoded frames behind a small header (session token, account, character). On the host
@@ -575,7 +575,7 @@ sixty-ninth round, lane W2"). Where it differs from the design above, this is wh
   is 12.2's home: logins and the social services' authority). A host without the open world serves no client
   listener of its own.
 - **The front frames and routes; it does not log in.** Every client stream opens on the open world's host, where
-  the login, the character list and the world entry run as in one process. The front reads OpenSRO's own framing
+  the login, the character list and the world entry run as in one process. The front reads TrueSRO's own framing
   (no security, as every production session) and never forwards the internal control range 0xFE00..0xFE0F
   (`relay.OpHello` with the shared secret and the player's address; `OpBind`, who is in the world on the
   stream; `OpReroute`, the move with the hand-off). The retail listeners (round 788) stay on `-role all`.
@@ -638,10 +638,10 @@ Choices:
 
 ## 14. Build checklist (stage 2, the foundation -- before any FGW content)
 
-The wire is the original's (`PROTOCOL_DECISION.md`); OpenSRO's own zone-change message stays.
+The wire is the original's (`PROTOCOL_DECISION.md`); TrueSRO's own zone-change message stays.
 
 **Stage 2 notes (round 869, lane W1; the server side as built -- the client lanes read the same):**
-- **The 0x300C payloads ride OpenSRO's notice opcode 0x0110** (`session.OpUniqueNotice`, round 657's
+- **The 0x300C payloads ride TrueSRO's notice opcode 0x0110** (`session.OpUniqueNotice`, round 657's
   convention: the client's `UniqueNoticeNet` / `notice_word` path already carries 0x300C's 0x0C05 /
   0x0C06 / 0x0C01 payloads there). So the close warning is 0x0110 {u16 0x0C1A, u8 minutes} and a
   trigger notice 0x0110 {u16 0x0C1C, u8 1 | 2, u16 len, key}. 0x351E, 0x320C, 0x705A / 0xB05A and
@@ -682,25 +682,25 @@ above where they say so):**
   quoted name, lower-cased) and looks every `_RefEventZone` up there by its ZoneName at start-up
   (`CMainProcess::FUN_005304e0` s:0x5304e0, kept at the zone's +0xdc); an OBJECT zone whose region the
   server holds is filed for its structure (s:0x6a2e20). MEASURED: all 52 `POS_STRUCTURE_GOD_*` zones
-  have an entry (Togui 15, Flame 19, Wreck 18). OpenSRO: `export-refdata -mode gameworlds` takes the
+  have an entry (Togui 15, Flame 19, Wreck 18). TrueSRO: `export-refdata -mode gameworlds` takes the
   file (`objectstring.csv`), `gameworld.Ref.ZonePlaces` places the zones, and a layer's placed doors
   go to its players by the gates' window as 0x3015 of 36513 `STORE_EVENTZONE_DEFAULT` with the state
   in +0x261 (`session/doors.go`). The record's u16 angle from the file's yaw is INFERRED (the
   client's own quarter turn undone, so the door faces as a map object of that yaw); the original's
   conversion was not read.
 - **An arrival stands on the floor** (READ `CGObj::EnterWorld` s:0x485360: an object with no cell is
-  resolved through the region manager's ResolveCellAndHeight before it is placed): OpenSRO resolves
+  resolved through the region manager's ResolveCellAndHeight before it is placed): TrueSRO resolves
   an instance's start onto the surface nearest its height (MEASURED the Wrecked Ship's starts -770 and
   -247 stand on decks at -779.12 and -257.59, Togui's 693 on terrain at 692.53).
 - **0x320C** (MEASURED again, the packets of round 869's entries): a new re-entry limit's push comes
   twice -- right after the entry notice pair and again in the arrival state -- a running one's (a
   re-entry) once, in the arrival state; and every arrival back in town (the exit NPC, the close)
-  carries the running limit's push once. OpenSRO sends exactly that.
+  carries the running limit's push once. TrueSRO sends exactly that.
 - **The exit and recall NPCs' select** is `{01, u32 npc, 00, 01, 29 | 27, 00}` (MEASURED raw bytes;
   round 869's "00 00 00 01 29 00" read the id's two high zero bytes twice) -- the order c:0x88b200
   reads and what the shared encoder sends (`forgotten_world.md` 5).
 - **Heights on the movement wire are region-local** (round 870; the original's 0x7021 destination
-  names a region and a point in it). OpenSRO's client drew a field frame at minus its anchor height
+  names a region and a point in it). TrueSRO's client drew a field frame at minus its anchor height
   (round 570's OURS calibration) and sent scene heights; the server, whose navigation mesh, nests,
   NPCs and starts are region-local, then held a player the anchor away from them: MEASURED anchors
   -2.49 (Jangan's frame), -99 (Donwhang), 80 (Constantinople), 244 (Hotan), 180 (Samarkand), 834

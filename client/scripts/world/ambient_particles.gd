@@ -89,8 +89,8 @@ class_name AmbientParticles
 ##   WorldAmbientFx, with the original's range rules.
 ## - An ambient effect is kept (looping) for as long as its object stands.
 
-## OPENSRO_QA_GLOW=open (QA A/B only): nothing covers a glow.
-static var qa_open := OS.get_environment("OPENSRO_QA_GLOW") == "open"
+## TRUESRO_QA_GLOW=open (QA A/B only): nothing covers a glow.
+static var qa_open := OS.get_environment("TRUESRO_QA_GLOW") == "open"
 
 ## The meta a committed object carries its ambient entries under
 ## (ObjectLoader._commit_node).
@@ -220,7 +220,7 @@ static var effect_factory: Callable = Callable()
 ## Builds and attaches `host`'s effects, `mods_entries` as ambient_entries
 ## gives them. Returns them.
 ## `display_blend` false keeps the effects' linear blend (a QA A/B only,
-## WorldAmbientFx's OPENSRO_QA_WORLD_FX_BLEND=linear).
+## WorldAmbientFx's TRUESRO_QA_WORLD_FX_BLEND=linear).
 func attach(host: Node3D, mods_entries: Array, particles: Pk2Reader, display_blend: bool = true) -> Array:
 	var made: Array = []
 	var box := _host_box(host)
@@ -394,7 +394,7 @@ static func texel_kept(hit: Dictionary) -> int:
 ## A mesh's first surface's arrays, kept.
 static var _arrays_cache := {}
 ## Meta a mesh may carry with its arrays, read before any readback.
-const META_ARRAYS := "opensro_texel_arrays"
+const META_ARRAYS := "truesro_texel_arrays"
 static func _surface_arrays(mesh: Mesh) -> Array:
 	if mesh.has_meta(META_ARRAYS):
 		return mesh.get_meta(META_ARRAYS)
@@ -410,7 +410,7 @@ static func _surface_arrays(mesh: Mesh) -> Array:
 ## A texture's mip-0 image, decompressed, kept.
 static var _image_cache := {}
 ## Meta a texture may carry with its decoded image, read before a readback.
-const META_IMAGE := "opensro_texel_image"
+const META_IMAGE := "truesro_texel_image"
 static func _alpha_image(tex: Texture2D) -> Image:
 	if tex.has_meta(META_IMAGE):
 		return tex.get_meta(META_IMAGE)

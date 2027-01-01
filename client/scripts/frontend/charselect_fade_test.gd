@@ -6,7 +6,7 @@ extends SceneTree
 ## `godot4 --headless --path client --script res://scripts/frontend/charselect_fade_test.gd`
 ##
 ## What the frames show (the effective alpha of the pending character) is
-## measured on the render box with OPENSRO_QA_PENDING_PROBE (party719.md).
+## measured on the render box with TRUESRO_QA_PENDING_PROBE (party719.md).
 
 var _failures := 0
 

@@ -1,7 +1,7 @@
 package session
 
 // The item mall (round 837): the silk balances, the buy on 0x7034 type 0x18,
-// the open request 0x7121, the silk history 0x711a and OpenSRO's item chest.
+// the open request 0x7121, the silk history 0x711a and TrueSRO's item chest.
 // The wire, the checks and the codes are internal/mall's, with their
 // addresses; this file is the session's part -- who is asking, the one
 // transaction a purchase is, and the order the messages go out in.
@@ -15,7 +15,7 @@ package session
 //   - StorageOperation lets op 0x18 through at INTERACTMODE 0, 1, 5 and 6 and
 //     refuses 0x1834 at 2 (the established exchange), 4 and 7; a dead
 //     character (vslot 0xf8 == 2) may still buy (s:0x50f67c..0x50f7e8). Of
-//     those modes OpenSRO has the exchange (2); an open NPC talk is mode 5
+//     those modes TrueSRO has the exchange (2); an open NPC talk is mode 5
 //     or 6 (character_state.md, the 0x7046 table), which op 0x18 passes.
 //
 // OURS, disclosed:
@@ -30,7 +30,7 @@ package session
 //     refuses 0x1807. Retail compares the free slots with n alone and fails a
 //     multi-row package inside its loop (wire verify M9); here the whole
 //     purchase, every row's items, must fit, or all of it goes to the chest.
-//   - A new item is OpenSRO's fresh instance (inventory.FreshInstance: the
+//   - A new item is TrueSRO's fresh instance (inventory.FreshInstance: the
 //     variance roll and full durability) with the scrap row's plus and blue
 //     options; the row's Variance replaces the roll when it is not 0, and a
 //     non-stackable's Data replaces the durability (the instance's Data word)
@@ -44,17 +44,17 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/account"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/durability"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/mall"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/metrics"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/trade"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/account"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/durability"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/mall"
+	"github.com/TrueSRO/TrueSRO/server/internal/metrics"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/trade"
+	"github.com/TrueSRO/TrueSRO/server/internal/txn"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // MallDeps is what the mall reads and writes.
@@ -402,7 +402,7 @@ func mallInstance(ctx context.Context, items ItemLookup, itemID int64, opt uint8
 // --- the silk history ---------------------------------------------------------
 
 // history answers 0x711a (mall/history.go): kind 1 from the purchase log
-// (OURS: OpenSRO's log of the silk its purchases took), any other kind 1..3
+// (OURS: TrueSRO's log of the silk its purchases took), any other kind 1..3
 // with no rows; a kind or period _GetSilkHistory cannot answer gets a
 // non-zero result (OURS), a cancel nothing.
 func (d *MallDeps) history(ctx context.Context, sess *gateway.Session, data []byte) error {

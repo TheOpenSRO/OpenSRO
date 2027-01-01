@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/safezone"
+	"github.com/TrueSRO/TrueSRO/server/internal/safezone"
 )
 
 // A SYNTHETIC refregion.txt in the real file's shape (21 tab-separated fields:

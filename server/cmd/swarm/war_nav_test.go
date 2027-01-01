@@ -3,7 +3,7 @@ package main
 import (
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/siege"
+	"github.com/TrueSRO/TrueSRO/server/internal/siege"
 )
 
 // A straight road of eleven nodes with a gate in its middle.

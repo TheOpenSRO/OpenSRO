@@ -14,15 +14,15 @@ import (
 	"sync"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/buff"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/party"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/statuseffect"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/buff"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/party"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/statuseffect"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // charTarget is one character a support cast lands on, with its share.
@@ -392,7 +392,7 @@ func offerResurrection(ctx context.Context, chars character.Store, refs SkillRef
 // original client sends 0x3080 {01, result} -- 1 from the box's OK, 0 from
 // its Cancel (READ c:0x798101) -- and the server's transaction reads the
 // result after the 01 (trs_wait_response::vslot_002 s:0x46cb30, `bVar1 !=
-// 0`). Until round 874 OpenSRO took the first byte alone, so a "no" ({01,
+// 0`). Until round 874 TrueSRO took the first byte alone, so a "no" ({01,
 // 00}) revived. A one-byte answer (a client before round 874 had no box) is
 // read as before.
 func resurrectAnswerAccepts(data []byte, first bool) bool {

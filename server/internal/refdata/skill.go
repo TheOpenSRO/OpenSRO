@@ -1,7 +1,7 @@
 package refdata
 
 import (
-	"github.com/TheOpenSRO/OpenSRO/server/internal/skillparam"
+	"github.com/TrueSRO/TrueSRO/server/internal/skillparam"
 	"strconv"
 	"strings"
 )
@@ -146,7 +146,7 @@ type Skill struct {
 	// skillparam.CombatParameters.
 	//
 	// 1,797 of the 32,367 real skill rows that walk cleanly (5.6%) are like
-	// this -- the buffs, heals and passives. Before this column OpenSRO gave
+	// this -- the buffs, heals and passives. Before this column TrueSRO gave
 	// every one of them an invented per-level damage bonus, because
 	// session.skillDamageBonus fell back to the disclosed value whenever
 	// AttackPercent was zero.
@@ -164,7 +164,7 @@ type Skill struct {
 	// Wider than NoCombatParam and containing it -- 2,482 real rows against
 	// 1,813 -- because that one decides whether a blow is resolved at all and
 	// this one decides whether a resolved blow carries damage. Both are kept
-	// because the distinction is real, even though OpenSRO models both as no
+	// because the distinction is real, even though TrueSRO models both as no
 	// damage today.
 	//
 	// This is what finally removes DisclosedSkillDamagePerLevel from real data:
@@ -241,7 +241,7 @@ type Skill struct {
 	// MP one.
 	//
 	// Zero means no self-heal, which is also what an export predating the
-	// columns loads -- the behaviour OpenSRO had before round 503.
+	// columns loads -- the behaviour TrueSRO had before round 503.
 	SelfHealHP int
 	SelfHealMP int
 
@@ -258,7 +258,7 @@ type Skill struct {
 	// rows carry one -- Smash A and Smash D are both group 2.
 	//
 	// Zero means no group, which is also what an export predating the column
-	// loads -- the per-skill timer OpenSRO had before round 504.
+	// loads -- the per-skill timer TrueSRO had before round 504.
 	CooldownGroup int
 
 	// SitGate is which of the skill-use gate's motion-state refusals apply
@@ -272,7 +272,7 @@ type Skill struct {
 
 	// The buff and self-cast columns (round 616, docs/protocol/skill_buffs.md),
 	// a strict suffix: an export predating them loads every one as zero, which
-	// is exactly the behaviour OpenSRO had before -- no buff, no ground cast,
+	// is exactly the behaviour TrueSRO had before -- no buff, no ground cast,
 	// every cast resolved as an instant action.
 	//
 	// ActionKind is the first raw Param word, CRefSkill+0x168, the index
@@ -365,7 +365,7 @@ type Skill struct {
 	// Tel2 and Tel3 are whether the row carries 'tel2' (+0x2f0) and 'tel3'
 	// (+0x2f4) (CSV 87/88, the rounds 636-640 integration review):
 	// Skill_CheckUseConditions refuses 'tele', 'tel2' and 'tel3' rows alike
-	// while the caster holds a wall (HasTeleport). OpenSRO moves nobody by
+	// while the caster holds a wall (HasTeleport). TrueSRO moves nobody by
 	// them (their own actions are not modelled). An older export loads false.
 	Tel2, Tel3 bool
 	// AIAttackChance is AI_AttackChance, skilldata column 66 (CRefSkill+0x164;

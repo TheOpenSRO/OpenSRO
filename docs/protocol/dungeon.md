@@ -2,7 +2,7 @@
 
 Round 773. Labels: READ = recovered from the binary (address given); MEASURED = parsed from a
 real archive on the render box (names and counts only, nothing reproduced); INFERRED; OURS =
-OpenSRO's own choice; OPEN = not settled.
+TrueSRO's own choice; OPEN = not settled.
 
 ## 1. Which files make a dungeon
 
@@ -66,13 +66,13 @@ negative allowed, y a real height (there is no terrain). teleportdata's dungeon 
 1,924 dungeon rows (all inside their dungeon's AABB, MEASURED) and objectstring's dungeon rows use
 it.
 
-The wire (READ, rounds 737/749; OURS where both OpenSRO sides chose):
+The wire (READ, rounds 737/749; OURS where both TrueSRO sides chose):
 - 0x7021: `u16 region` then three i32 when bit 15 is set (three i16 region-local in the field).
 - 0xB021's source: `u16 region`, x x10 and z x10 as i32 in a dungeon (u16 in the field), y f32.
-  That the dungeon's i32 is also x10 is INFERRED; OpenSRO's server and client both use it.
+  That the dungeon's i32 is also x10 is INFERRED; TrueSRO's server and client both use it.
 - 0xB023, the spawn records, the party position: the region and dungeon-space floats.
 
-OURS, OpenSRO's frame: a dungeon is the zone label `dungeon/<rid>` (decimal, `dungeon/32769`),
+OURS, TrueSRO's frame: a dungeon is the zone label `dungeon/<rid>` (decimal, `dungeon/32769`),
 its FrameRegion the same label, its hub bucket the label itself (never merged under
 -single-frame), and a server world point there is `(dx, dy, -dz)` -- the field's one z mirror. The
 client draws the dungeon under one group with `scale.z = -1`, so the group's local space is
@@ -94,7 +94,7 @@ Minimap (READ `UI_SILKMALL::FUN_00661ce0`): tile column `floor(x / 1920) + 0x80`
 `floor(z / 1920) + 0x80` of the dungeon-space position, file
 `minimap_d\<folder>\<floor>_<column>x<row>.ddj`, no X/Y readout. The floor is the player's block's
 floor name lower-cased (INFERRED: the names match the files); the folder's source
-(`RegionManagerBody::FUN_00412ef0`, a table at +0xb8) is OPEN and OpenSRO maps rid -> folder from
+(`RegionManagerBody::FUN_00412ef0`, a table at +0xb8) is OPEN and TrueSRO maps rid -> folder from
 the six folders Media.pk2 has (OURS).
 
 ### Fog (round 774, READ)
@@ -116,7 +116,7 @@ before the room and before the objects); the characters after a last marker with
 `vslot_025` from `Map::FUN_00a255c0`). MEASURED: tomb B1 density 0.00014, A (1000, 830, 135, 0.21)
 -- kept 0.987 at depth 1000, 0.712 at 5000, 0.257 at 10000; the cave 0.001-0.0023, no A.
 
-OpenSRO (`WorldFog`, dungeon mode, `set_dungeon_globals`): the same formula in the full-screen
+TrueSRO (`WorldFog`, dungeon mode, `set_dungeon_globals`): the same formula in the full-screen
 pass, per pixel with the current block's record (OURS: the original evaluates per vertex and
 per block; the difference across one triangle is small, the formula being near-linear over a
 triangle's span), and the pass paints the empty pixels with the fog colour (the clear).
@@ -138,20 +138,20 @@ triangle's span), and the pass paints the empty pixels with the fog colour (the 
   The rooms' warm spots are baked here.
   Some surfaces have both an MTRL override and a light map. In that case the
   material controls stage 0 and the baked texture uses UV2 on stage 1.
-  OpenSRO uses the object's colour for the diffuse input on these surfaces
+  TrueSRO uses the object's colour for the diffuse input on these surfaces
   to avoid dimming baked highlights twice. This is a visual approximation.
   An explicit MULTITEX still takes precedence on stage 1.
   In Qin-Shi Tomb, 1,316 room meshes with a second UV set across 98 distinct
   room resources use baked lighting (MEASURED). Multiplying it by the block
   ambient again darkened the floors, especially B3 and B6. On light maps
-  under `prim/lightmap/dun/china/jinsi_cv/`, OpenSRO uses 0.75 as the
+  under `prim/lightmap/dun/china/jinsi_cv/`, TrueSRO uses 0.75 as the
   diffuse input and rolls off highlights above 0.30 to preserve gold and
   jade detail (round 1009, OURS). The Jupiter Temple's maps under
   `prim/lightmap/dun/jupiter/` take the same input (round 1039, OURS), and those under
   `prim/lightmap/dun/wchina/donhwang_cv_clone/`, Capture the Flag's (round 1042, OURS). The block still lights actors as before.
 - **Block lights** (the 15-float records): only game objects get one -- each character the nearest
   light of its block, no range test (`vslot_009` 0xc6ac70) -- through the point-light shader term
-  `c13 + max(0, N.L) / (a0 + a1 d + a2 d^2) x c14`, c13 = Ambient / 1.67. OpenSRO checks the nearest
+  `c13 + max(0, N.L) / (a0 + a1 d + a2 d^2) x c14`, c13 = Ambient / 1.67. TrueSRO checks the nearest
   light during CharacterLight visits. It evaluates attenuation in world
   coordinates and shares each material copy by base, level and light.
   The body may keep the last light until its next visit. Distant crowd
@@ -216,7 +216,7 @@ neighbours; Flame (0x8012) 45 blocks listing 2-5 (objects reached from a block 1
 0x8004 / 0x8005) 4.30 / 7 of 23, 4.54 / 8 of 87, 4.12 / 6 of 89; the fortress dungeon (0x8011)
 5.14 / 9 of 29.
 
-OpenSRO (`World3D._cull_dungeon_effects`): the effects of the hosts of the current block and its
+TrueSRO (`World3D._cull_dungeon_effects`): the effects of the hosts of the current block and its
 list are shown, the rest hidden and paused. OURS: of those, only the effects whose particles are in
 the view step (the field's rule, `WorldAmbientFx`), the rest stay drawn and paused -- in place of the
 object-box test.
@@ -227,7 +227,7 @@ in the frame the player's block changes. Only the meshes are hidden: the collisi
 object stays, as does the walkable graph. The view test within the reached blocks is Godot's own
 culling. Characters, monsters, NPCs and items are drawn whatever the block, as the original. OURS: a
 dungeon whose blocks list nothing (the tomb's B6, B2, B1) keeps every mesh drawn (the original
-draws the current block's alone; not decided); `OPENSRO_QA_DUNGEON_ALL_BLOCKS=1` keeps every mesh
+draws the current block's alone; not decided); `TRUESRO_QA_DUNGEON_ALL_BLOCKS=1` keeps every mesh
 anywhere (QA, the A/B).
 
 The flag-4 sheets still use their `.bsr` meshes. Qin-Shi's water meshes
@@ -271,7 +271,7 @@ The client does not search geometry; it **stitches** the edges:
   edges (`FUN_00447b30` == 2) it is moved toward the cell's centre by at most 0.2
   (`RTNavMeshObj::FUN_0045dc60`, the double at 0xe1b850) -- the terrain's nudge.
 
-OpenSRO does the same (`NavWalk._room_step`, `navmesh/dungeonstep.go`). An unstitched linked edge is a wall
+TrueSRO does the same (`NavWalk._room_step`, `navmesh/dungeonstep.go`). An unstitched linked edge is a wall
 (round 1282, READ: the step is refused there), as in the original.
 
 **Which rooms a step asks (round 1282, READ c:0x446290, c:0x43f390).** The `.dof`'s third list (header word P2) names
@@ -296,14 +296,14 @@ MEASURED: 85 TELEPORT zones, 68 with an objectstring entry; two in the open worl
 `GATE_DUNGEON_DH_IN` (0x6A93, level 50+) into the cave and `GATE_JINSI_OUT` (0x66AC, level 70+)
 into the tomb -- and 66 inside dungeons (the tomb's floor-to-floor gates, the cave's way out).
 
-OpenSRO (server `internal/teleport/walkin.go`, `session/walkin.go`; the export
+TrueSRO (server `internal/teleport/walkin.go`, `session/walkin.go`; the export
 `export-refdata -mode teleport ... eventzonedata.txt objectstring.ifo` writes `walkin.csv`):
 - A zone is the mesh's own cells (round 1288; [the event gates](NAVMESH_MOVEMENT.md)), tested along
   each mover's path every mover pass and on each position a client reports; it fires coming in and
   going out, as the cells are marked. Most are 28 x 28, the Job Temple's two 10 x 10 (MEASURED).
 - OURS, with a navigation export from before round 1286 or none: a circle of radius 15 about the
   centre and, in a dungeon only, a height band of 40, which fires on entering only.
-- OURS: the refusal and the receipt go on OpenSRO's teleport reply (as the NPC teleport's do); no
+- OURS: the refusal and the receipt go on TrueSRO's teleport reply (as the NPC teleport's do); no
   0x30bf.
 
 ## 5. Server
@@ -338,5 +338,5 @@ short (READ, sro_client.exe's NIFWorldMap.cpp):
   `draw_y - ((0x80 - 92) * 192 + z / 10 - minY) / upp_y` of the `.dof`-space position (0x60f660),
   drawn only on the player's own floor; on a field map it sits at the dungeon's field point from
   `worldmap_instanceinfo.txt` (0x60fa90).
-- OpenSRO: `HudWorldmap.update_player_dungeon(region id, DungeonWorld.to_dungeon(position),
+- TrueSRO: `HudWorldmap.update_player_dungeon(region id, DungeonWorld.to_dungeon(position),
   facing, floor key, room key)`, called from World3D's dungeon minimap step.

@@ -1,4 +1,4 @@
-# opensro_native: the native (Rust) asset readers
+# truesro_native: the native (Rust) asset readers
 
 Round 667's spike (docs/WORLD_ISSUES.md, "Six-hundred-and-sixty-seventh round"): a GDExtension
 that does, in Rust, the asset-reading work the world load measured as most expensive in
@@ -30,7 +30,7 @@ before.
   never a Variant per element.
 - The client never names these classes as types. `client/scripts/pk2/native_assets.gd` looks them
   up by string through `ClassDB`, so every script compiles without the library.
-  `client/opensro_native.gdextension` names the library files.
+  `client/truesro_native.gdextension` names the library files.
 
 ## The Vulkan -> OpenGL fall back (round 693's review; round 889: Vulkan starts only)
 
@@ -49,11 +49,11 @@ binding: no class, no `#[func]`, so `core::API` is unchanged.
   extension. It then counts the physical devices. If any step fails, it starts the game again with
   `--rendering-driver opengl3`, put before any `--`, and ends this process: `exec` on Linux,
   spawn + `TerminateProcess` on Windows.
-- **The record.** `OPENSRO_VK_PROBE` carries the result (`ok N device(s) in X ms` /
+- **The record.** `TRUESRO_VK_PROBE` carries the result (`ok N device(s) in X ms` /
   `fallback to OpenGL: <why> (X ms)`). Boot logs it, and `RendererChoice` records the Compatibility
   start in `override.cfg`.
 - **When it does nothing:** a renderer, driver or display driver on the command line, `--headless`,
-  the editor or an export, a set `OPENSRO_VK_PROBE` (the restarted child), or an `override.cfg`
+  the editor or an export, a set `TRUESRO_VK_PROBE` (the restarted child), or an `override.cfg`
   beside the executable that already chooses `gl_compatibility`.
 - **Why the editor and imports stay at Scene.** A first `--headless --import --quit` of a project
   whose `.godot/` does not list the extension yet never finished with the library at Core.
@@ -71,7 +71,7 @@ binding: no class, no `#[func]`, so `core::API` is unchanged.
   `[rendering] rendering_device/driver.<tag>`, else `PLATFORM`'s default -- d3d12 on Windows, vulkan
   on Linux, metal on macOS) and does nothing unless it is `vulkan`. On Windows a failed probe never
   restarts on OpenGL (a machine with Direct3D 12 and no Vulkan would have been forced onto OpenGL);
-  it leaves `no Vulkan: <why>` in `OPENSRO_VK_PROBE` and Godot's own chain goes on to Direct3D 12.
+  it leaves `no Vulkan: <why>` in `TRUESRO_VK_PROBE` and Godot's own chain goes on to Direct3D 12.
   Linux, where Vulkan is the only RenderingDevice driver, restarts on OpenGL as before.
 - **The Windows path** is compiled and checked by `check_native_library.sh`; round 889's QA ran
   the exported game on a Windows PC (WORLD_ISSUES round 889).
@@ -187,11 +187,11 @@ returns one Dictionary of packed arrays, or `{error}`.
   as any other and decides every spawn at once.
 - **The pool** (`core/pool.rs`): persistent helper threads that sleep between batches; the calling
   (main) thread always works too, so 0 helpers is one core. `EfpSimNative.configure` sizes it:
-  `min(4, cores, Godot's WorkerThreadPool size)` threads in all by default, `OPENSRO_EFP_THREADS=<n>`
-  to set it, `OPENSRO_QA_EFP_THREADS=0` for the main thread alone.
+  `min(4, cores, Godot's WorkerThreadPool size)` threads in all by default, `TRUESRO_EFP_THREADS=<n>`
+  to set it, `TRUESRO_QA_EFP_THREADS=0` for the main thread alone.
   Round 763's review: a batch under `POOL_MIN_WORK` (4,000 particle-steps; the swarm's are about
   520) runs on the main thread alone, so a helper descheduled on a busy machine cannot hold up a
-  small batch; `OPENSRO_EFP_POOL_MIN_WORK=<n>` sets it (0: the pool whenever there are helpers).
+  small batch; `TRUESRO_EFP_POOL_MIN_WORK=<n>` sets it (0: the pool whenever there are helpers).
 - **Crash safety** (round 763's review, M1): every step runs under `catch_unwind`, on the pool's
   threads and the main thread. A panicking effect is marked broken and counted finished (nothing
   waits on it), the batch returns `{error}`, every lock survives a poisoned mutex, and the client
@@ -205,8 +205,8 @@ returns one Dictionary of packed arrays, or `{error}`.
 - **Its own interface number** (`SrEfpBatch.efp_api()`, `EfpSimNative.EFP_API`, 2 from round 785:
   a dead ancestor followed by its frozen state, `set_origin`'s `step_due`, `step_due`,
   `take_pass_moved`; 1 before): the classes are additive, so `core::API` is unchanged; a library
-  without them (or with another number) leaves the masters in GDScript. `OPENSRO_EFP_NATIVE=0` forces that (the A/B);
-  `OPENSRO_NATIVE=0` turns off every native piece.
+  without them (or with another number) leaves the masters in GDScript. `TRUESRO_EFP_NATIVE=0` forces that (the A/B);
+  `TRUESRO_NATIVE=0` turns off every native piece.
 - **Parity.** `cargo test` (the batch equals sequential stepping at 0-7 helpers with the cap
   binding; the pool; the PCG stream). `client/scripts/efp/efp_native_test.gd` (synthetic effects:
   every command family and follow level, one effect and the batch at 8 / 33 / 60 with the cap
@@ -294,8 +294,8 @@ and `experimental-threads`. Cargo.lock is committed, and the builds use `--locke
 
 ```
 curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
-native/build.sh            # Linux: client/native_bin/libopensro_native.so
-native/build.sh windows    # Windows: client/native_bin/opensro_native.dll
+native/build.sh            # Linux: client/native_bin/libtruesro_native.so
+native/build.sh windows    # Windows: client/native_bin/truesro_native.dll
 native/build.sh linux-release  # the release .so, glibc floor 2.28 (needs zig + cargo-zigbuild; see "CI")
 ```
 
@@ -415,7 +415,7 @@ client/tools/remote_godot.sh script res://tools/native_parity_terrain.gd -- --pk
 
 ## A/B
 
-`OPENSRO_NATIVE=0` forces the GDScript path in a build that has the library. The client logs
+`TRUESRO_NATIVE=0` forces the GDScript path in a build that has the library. The client logs
 `NativeAssets: native readers ON|OFF (...)` once. `client/tools/README.md`, "Native readers A/B",
 gives the perf-gate recipe (`--ab-env`, `--cold`). The same section has the rule that keeps the
 ordinary gate from crediting a round with the native speed-up.
@@ -435,11 +435,11 @@ Why GNU and not MSVC:
 It exports `gdext_rust_init`, the entry symbol the `.gdextension` names (checked with
 `x86_64-w64-mingw32-objdump -p`). **It has not been run on Windows.**
 
-On a Windows PC, put `opensro_native.dll` in `native_bin\` next to the project, or next to the
+On a Windows PC, put `truesro_native.dll` in `native_bin\` next to the project, or next to the
 exe in an export (see below). Then check the log for:
 
 ```
-NativeAssets: native readers ON (library loaded, opensro_native 0.1.0, API 6, <path of the DLL>)
+NativeAssets: native readers ON (library loaded, truesro_native 0.1.0, API 6, <path of the DLL>)
 ```
 
 `native readers OFF (library not found: <path>)`, after Godot's `GDExtension dynamic library not
@@ -457,7 +457,7 @@ export templates. Static linking is why the core is kept free of Godot types.
 The release zips also carry oBot's library, the bot the client hosts in its own process
 (`docs/protocol/bot_bridge.md`, "The built-in bot"; `client/scripts/bot/obot_library.gd`). It is
 not this crate and not this repository's code: oBot is a repository of its own
-(https://github.com/TheOpenSRO/oBot, MIT), and nothing of its source is copied here. What is
+(https://github.com/TrueSRO/oBot, MIT), and nothing of its source is copied here. What is
 here is the pin, the build and the checks.
 
 - **The pin, `native/obot.pin`**: the repository, the full commit to build, and the library's
@@ -497,7 +497,7 @@ here is the pin, the build and the checks.
   build script says so and the release stops. The fix is a pin that a branch or tag reaches (a
   tag in oBot on every pinned commit keeps it so).
 - **The export.** MEASURED, Godot 4.8, both presets, with both libraries in
-  `client/native_bin/`: the export puts `opensro_native`'s library beside the executable and
+  `client/native_bin/`: the export puts `truesro_native`'s library beside the executable and
   not oBot's, because it copies only the libraries of the `*.gdextension` files the engine
   lists, and oBot's description (`scripts/bot/obot_godot.gdextension.cfg`) is deliberately not
   one (a listed extension whose library is missing prints errors at every start). The
@@ -512,7 +512,7 @@ here is the pin, the build and the checks.
 - **Not shown.** The Windows DLL has not been run by us; `docs/NATIVE_ON_WINDOWS.md` has the
   check. macOS (round 1013): `native/build_obot.sh macos` builds `libobot_godot.dylib` for Apple
   silicon; the export puts it into the bundle's `Contents/Frameworks` itself, as a dependency
-  of `opensro_native.gdextension`, so the bundle's seal covers it. Run on an M4 Mac: the same
+  of `truesro_native.gdextension`, so the bundle's seal covers it. Run on an M4 Mac: the same
   log line. No library is built for Intel Macs or for arm64 Windows or Linux.
 
 ## CI and the release (round 668)
@@ -521,10 +521,10 @@ here is the pin, the build and the checks.
 each in its zip **next to the executable**. Godot 4.2.2 exports a GDExtension library there
 (`editor_export_platform_pc.cpp`). At runtime, `OS::open_dynamic_library` falls back to the
 executable's folder when `res://native_bin/…` is not a real file. `export_presets.cfg` includes
-`opensro_native.gdextension` again.
+`truesro_native.gdextension` again.
 
 The steps, in order:
-1. `native/ci_toolchain.sh` sets up the toolchain on the runner (the persistent `opensro-pve`
+1. `native/ci_toolchain.sh` sets up the toolchain on the runner (the persistent `truesro-pve`
    runners since 2026-10-01, docs/CI_RUNNERS.md; until then the ephemeral `kakariko-runner` pod). It
    installs mingw-w64 (and a host `cc`) through apt, as root or with `sudo -n`. It installs
    rustup with the pinned toolchain (`RUST_TOOLCHAIN`, 1.98.1, set in release.yml and ci.yml)
@@ -570,7 +570,7 @@ The steps, in order:
    - with the readers' library renamed to `.off`, it must log `native readers OFF`.
    `check_release_zip_test.sh` then proves the check can fail (five damaged copies of each zip).
 7. A `workflow_dispatch` run without a tag keeps both zips as a 3-day artifact
-   (`opensro-test-build`) and publishes nothing.
+   (`truesro-test-build`) and publishes nothing.
 
 **The glibc floor is 2.28, chosen deliberately.** Godot 4.2.2's own Linux binary and its export
 template need GLIBC_2.28 at most (MEASURED with `objdump -T`, round 668). A `.so` linked on the

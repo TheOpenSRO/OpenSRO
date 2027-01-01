@@ -279,7 +279,7 @@ ist die Welt still, und das Protokoll sagt es.
 
 ## Bot-Programme (Bot Bridge)
 
-OpenSRO erlaubt einem Bot-Programm, neben dem Client zu laufen und deinen Charakter darüber zu spielen. Das ist aus,
+TrueSRO erlaubt einem Bot-Programm, neben dem Client zu laufen und deinen Charakter darüber zu spielen. Das ist aus,
 solange du es nicht einschaltest.
 
 - **Einschalten:** Escape -> System -> **Option** -> **Extras** -> Haken bei **Bot-Programm
@@ -304,10 +304,10 @@ solange du es nicht einschaltest.
 - **Abmelden** ist **Neu starten** im Systemmenü (Escape), wie im Original.
 - **Umschalt+F3**: das Debug-Fenster (Version, Position, Objekte, Laden,
   Leistung, Reisen zwischen Gebieten), nur in einer Entwicklerversion: aus dem Quelltext gestartet oder
-  mit `OPENSRO_DEV=1` oder `tools=true` unter
+  mit `TRUESRO_DEV=1` oder `tools=true` unter
   `[dev]` in `settings.cfg`. In der Version für Spieler ist Umschalt+F3 einfach F3. (Das
   Gebietsfeld und Abmelden auf Umschalt+F1 und die Debug-Reiter auf Umschalt+F2 gehörten zum ersten Prototyp;
   die Fenster des Originals haben sie ersetzt.)
 
-Deine Sitzung schreibt ein Protokoll nach `user://logs/opensro.log`; gib `/log` ein, um zu sehen,
+Deine Sitzung schreibt ein Protokoll nach `user://logs/truesro.log`; gib `/log` ein, um zu sehen,
 wo genau das ist, oder um den Ordner auf dem Desktop zu öffnen.

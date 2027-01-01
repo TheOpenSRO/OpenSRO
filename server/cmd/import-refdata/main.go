@@ -23,7 +23,7 @@ import (
 	"log"
 	"os"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
 )
 
 func main() {

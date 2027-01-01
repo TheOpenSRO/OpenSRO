@@ -55,7 +55,7 @@ names. The box's directories are moved by hand, once (by the coordinator, outsid
 | Before | After |
 |---|---|
 | `/opt/srrevamp-client` | `/opt/opensro-client` (`remote_godot.sh`'s `RENDER_DIR`, `qa_shot.sh`'s `CLIENT_DIR`) |
-| `/opt/srrevamp-server`, its binary `srrevamp-server` | `/opt/opensro-server`, binary `opensro-server` (`qa_shot.sh`'s `SERVER_BIN`) |
+| `/opt/srrevamp-server`, its binary `srrevamp-server` | `/opt/opensro-server`, binary `truesro-server` (`qa_shot.sh`'s `SERVER_BIN`) |
 | `/opt/srrevamp-re` | `/opt/opensro-re` (`re_tick.sh`'s `ROOT`, the lock `/opt/opensro-re/lock`) |
 | crontab `*/15 * * * * /opt/srrevamp-re/re_tick.sh` | `*/15 * * * * /opt/opensro-re/re_tick.sh` |
 
@@ -240,7 +240,7 @@ cannot make its device). The package selections from before are in
 autoremove && dpkg --remove-architecture i386` (the 18 upgrades stay). The client ran under Xvfb in
 a Wine virtual desktop (`wine explorer /desktop=sro,1920x1200 ...`; on bare Xvfb Wine refused the
 client's display mode change, and whether the client minds was not tested), on llvmpipe at ~12 cores while it draws -- mind the other lanes.
-How it was run: `docs/protocol/opcodes/gateway.md`, "MEASURED: the original client against OpenSRO".
+How it was run: `docs/protocol/opcodes/gateway.md`, "MEASURED: the original client against TrueSRO".
 
 ## Services on the box
 

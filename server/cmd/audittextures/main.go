@@ -21,13 +21,13 @@ import (
 	"os"
 	"strings"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/bms"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/bmt"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/bsr"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/cpd"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/ddj"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/objidx"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/pk2"
+	"github.com/TrueSRO/TrueSRO/server/internal/bms"
+	"github.com/TrueSRO/TrueSRO/server/internal/bmt"
+	"github.com/TrueSRO/TrueSRO/server/internal/bsr"
+	"github.com/TrueSRO/TrueSRO/server/internal/cpd"
+	"github.com/TrueSRO/TrueSRO/server/internal/ddj"
+	"github.com/TrueSRO/TrueSRO/server/internal/objidx"
+	"github.com/TrueSRO/TrueSRO/server/internal/pk2"
 )
 
 type failure struct {

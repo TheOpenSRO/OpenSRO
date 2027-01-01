@@ -161,7 +161,7 @@ readers pin (`docs/LEVELING.md`). So each job kind has its own per-level column
 in the same `leveldata.txt` the character curve comes from, and the function
 that reads it is the one maintaining the job record's running total at `+0x20`.
 
-OpenSRO models job kinds but not job levels, so this is recorded rather than
+TrueSRO models job kinds but not job levels, so this is recorded rather than
 wired.
 
 ## The reward statement is issued for two kinds only (round 297)
@@ -396,7 +396,7 @@ the target window is `CIFTargetWindowJobPlayer`.
 string (instance +0x40, `_Items.CreaterName`; a good's buyer's alias at the
 purchase) into the item spawn. `CIItem::vslot_025` (c:0x9e1d00) stores it at
 +0x290 and the label appends it with no space: `"(*%s)"` (0xde3214) for a
-3/3/8 good, `"(%s)"` (0xd99610) for 3/3/9 -- `White Silk(*Merchy)`. OpenSRO
+3/3/8 good, `"(%s)"` (0xd99610) for 3/3/9 -- `White Silk(*Merchy)`. TrueSRO
 sends it after the snapshot (`GroundItemSnapshot.Creator`;
 `docs/protocol/ground_items.md`).
 
@@ -419,7 +419,7 @@ SD_M_AREA_SPECIAL*) or from its store: after id 1 the shop init
 good of the TID word 0x46c (3/3/8) and, when it does, adds 0xc
 (s:0x4c79a7..0x4c79c3) and builds the NPC's quotation map (`FUN_004c8220`).
 NPC_TD_THIEF_BUY (the thief den's swag shop) has 0xc and 0xd from its name.
-OpenSRO's `-specialty-shops-csv` (`export-refdata -mode specialty` from the
+TrueSRO's `-specialty-shops-csv` (`export-refdata -mode specialty` from the
 client's shop chain) gives the store test; MEASURED on the shipped data: 12
 stores, 38 goods.
 
@@ -534,7 +534,7 @@ never booked).
 compared). `0x30E8 {u8 scale}` tells its owner a change (`FUN_005237b0`); the
 spawn record's row 28 carries it. A scale that leaves 1 clears the trader
 record's safe-trade byte (`FUN_0060e520(0)`, round 802's 1-star rule). OURS:
-OpenSRO keeps no level high-water mark, so the level stands in for
+TrueSRO keeps no level high-water mark, so the level stands in for
 GetMaxLevel.
 
 The client draws the first min(scale, 5) of the transport window's five stars,
@@ -563,7 +563,7 @@ town 0x1895. One ride or transport at a time (0x185c).
 the owner's step is refused when the owner is already more than 1000.0 from
 its transport (2-D, region-aware) and the step takes it farther; it gets
 `0x30E7 {1}` and the 0xB023 stop. The client says
-UIIT_MSG_COSERR_TOO_FAR_FROM_TRADECART with a hard-coded 100 (m). OpenSRO tests
+UIIT_MSG_COSERR_TOO_FAR_FROM_TRADECART with a hard-coded 100 (m). TrueSRO tests
 the owner's leg once a COS tick (100 ms) instead of every step (OURS), and a
 transport is no longer warped back beside its owner within its zone.
 
@@ -590,7 +590,7 @@ death at `s:0x529b10` takes the ridden transport (`0x4fd7e0`) and calls
 `0x511e5c..0x511e6b`, before the same release. That the goods go with it is
 INFERRED: the shard procedure `_Reward_3Job_Related_Item` calls
 `_DeleteCharCOS_NoTX` with a comment saying it deletes the cart and the trade
-goods, but the body of `_DeleteCharCOS` was not read. OpenSRO deletes them.
+goods, but the body of `_DeleteCharCOS` was not read. TrueSRO deletes them.
 
 **Picking goods up (`FUN_00525dc0`):** a trader only goods bought under his
 own alias (0x1863), a robber only someone else's (0x186f), a hunter none
@@ -611,7 +611,7 @@ good's Price. OURS: the live stock stands in for the DB row's.
 
 ### The transport's value limit (round 1287)
 
-READ, behind the byte `CMainProcess+0x42404` (OpenSRO: `-trade-cart-limit`, off by
+READ, behind the byte `CMainProcess+0x42404` (TrueSRO: `-trade-cart-limit`, off by
 default), in a buy of goods after the free slot (`s:0x617b7a`):
 
 	value = sum of each item's Price x count on the transport (s:0x4d2910)
@@ -723,7 +723,7 @@ then job opposition (s:0x4eb620: a trader or hunter against a thief, either
 way round) lets the blow land. A pair not opposed falls to the ordinary PK
 rules: an area skill's secondary target is skipped with no code, then levels
 under 20 0x3016 / 0x3017, then, for two players both in job suits, the skill
-validator's 0x3006 (s:0x58d0a8). OURS, disclosed: OpenSRO has no PK system
+validator's 0x3006 (s:0x58d0a8). OURS, disclosed: TrueSRO has no PK system
 (murderers, PvP capes, guild wars), so the rest is refused 0x3025
 PK_PROHIBITED_IN_THIS_SERVER -- the engine's code when its PK-off byte is set.
 
@@ -740,7 +740,7 @@ ResolveDeathCause (s:0x4e6590) gives cause 1, the job death, when an opposed
 player wearing a suit kills, or an NPC thief kills a trader or hunter, or an
 NPC hunter kills any job. Its handler (s:0x4e6820): job exp minus 3 x
 Unit(victim level) (jobs.DeathLoss), character exp minus 6 x leveldata's exp
-unit at min(victim, killer) level (less a premium reduction OpenSRO does not
+unit at min(victim, killer) level (less a premium reduction TrueSRO does not
 have), and none of the normal death penalty. OURS: the loss never takes a
 level away. The kill credit (s:0x4e1f60): the killer's KillExp, shared in a
 party (s:0x5bd7f0: each member alive, in the zone and within 1000.0 gets
@@ -750,7 +750,7 @@ min(killer, victim) level of character exp.
 
 ### The wire
 
-- OpAttack (0x0060 in OpenSRO's own numbering) gains an optional trailing u8:
+- OpAttack (0x0060 in TrueSRO's own numbering) gains an optional trailing u8:
   3 the target id is a character, 4 a COS uid (OURS: retail's 0x7074 names
   any object by its uid). OpUseSkill's targetType 3 names a character for a
   hostile row; a COS uid under targetType 1 names a COS.
@@ -831,7 +831,7 @@ corpse).
 ## NPC thieves and hunters (round 804)
 
 **OURS, round 812: off by default.** The server's `-npc-thieves` switch (env
-`OPENSRO_NPC_THIEVES`) turns the NPC thieves' waves round a trader's caravan
+`TRUESRO_NPC_THIEVES`) turns the NPC thieves' waves round a trader's caravan
 on; by default (the user's choice, 2026-10-22) a trader's caravan keeps its
 clock but its waves spawn nothing (logged `caravan: wave skipped`). The NPC
 hunters round a thief's or hunter's caravan still come. The original always
@@ -875,7 +875,7 @@ no wave this time. Else the wave.
   max(scale index, 1) doubled at `rand() % 100 < 2`, k = 0..3 from
   `ftol(float32(rand()/32767.0) x -4.0)` (4 at rand() == 32767), L the larger of
   the player's level and FUN_0059e870(+0xa30) (a list's highest byte +0x20,
-  OPEN; OpenSRO takes the level); its row (s:0x6bc4b0 / s:0x6bc760) from the
+  OPEN; TrueSRO takes the level); its row (s:0x6bc4b0 / s:0x6bc760) from the
   table of its group -- the player's region's continent: CHINA, West_China,
   Oasis_Kingdom, Roc the MOB_THIEF / MOB_HUNTER rows, Eu, Am, Ca, DELTA, SD,
   KingsValley the MOB_EU_ rows (s:0x60bdd0) -- level clamped to 140, level 1
@@ -942,7 +942,7 @@ UIIT_MSG_SKILL_USE_FAIL_CANT_ATTACK_CARAVAN_LEVEL1: "you cannot attack their
 transport nor the trader themselves"), and NPC thieves still come round a
 1-star caravan, one or two a wave (four at the 2 % double), at the trader's
 level - 4 + 0..3 (s:0x60c4b0 with scale 1). At level 140 that is
-MOB_THIEF_NPC rows of level 136-139 (MEASURED: 84k-100k HP each). OpenSRO
+MOB_THIEF_NPC rows of level 136-139 (MEASURED: 84k-100k HP each). TrueSRO
 already matched this; round 811 changed no rule and pins it in
 `TestRound804CaravanWave` (a safe-trading trader's 1-star caravan gets a
 wave). The transport's death drops the goods, the scale leaves 1 and the
@@ -962,7 +962,7 @@ Every MOB_[EU_]THIEF_NPC / MOB_[EU_]HUNTER_NPC row's model is `xxx`
 - **The body.** The race is the row's Country (0 or 3 China, 1 Europe; every
   thief and hunter row is 3, MEASURED); the body is entry `byte % n` of the
   race's list (0xeedf08+0x294 / +0x2bc). What fills the list is OPEN;
-  INFERRED: the race's creatable bodies (OpenSRO: in id order).
+  INFERRED: the race's creatable bodies (TrueSRO: in id order).
 - **The outfit** (icscriptobj::FUN_009e3c40). The degree of the row's level
   (FUN_009e2260: a step at 8, 16, 24, 32, 42, 52, 64, 76, 90, 104, 120, 141,
   164). The weapon `ITEM_<CH|EU>_<WORD>_<deg>_A` by the weapon type of the
@@ -979,14 +979,14 @@ Every MOB_[EU_]THIEF_NPC / MOB_[EU_]HUNTER_NPC row's model is `xxx`
   different one), 01 / 03 / 05 / 07 by the level in Europe.
 - **The scale** is the class scale x the row's Scale / 100 (0x9d3a22..).
 
-OpenSRO: `combat.Monster.Body` (math/rand at spawn), sent in the rarity
+TrueSRO: `combat.Monster.Body` (math/rand at spawn), sent in the rarity
 word's third byte to a client that asks (`MonsterListFlagBody`;
 `monster_ai.md`); the client's `JobMobDress` and `World3D._dress_job_mob`
 (the body's own animations by its weapon group).
 
 ### OURS, disclosed
 
-The loop is a 250 ms ticker; waves need the monster AI; OpenSRO removes a
+The loop is a 250 ms ticker; waves need the monster AI; TrueSRO removes a
 dropped caravan's wave monsters that are not fighting (so finished runs do
 not leave them on the roads); without a region table the China rows stand
 in; the COS a monster may take are the transports and the growth pets nobody

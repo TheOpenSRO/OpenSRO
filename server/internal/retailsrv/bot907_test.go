@@ -4,13 +4,13 @@ import (
 	"context"
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/bot"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/session"
+	"github.com/TrueSRO/TrueSRO/server/internal/bot"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/session"
 )
 
-// Round 907: the bot hello is OpenSRO's own and never on the retail
+// Round 907: the bot hello is TrueSRO's own and never on the retail
 // listener (the original client does not send it). Its gateway and its agent
 // drop a 0x000C like any opcode they do not name: no answer, no error, and
 // the session is not a bot.

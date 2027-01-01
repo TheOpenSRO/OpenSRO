@@ -5,9 +5,9 @@ import (
 	"encoding/binary"
 	"errors"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/equipment"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // Retail's equipment-change broadcasts (round 735; docs/protocol/weapon_glow.md
@@ -38,7 +38,7 @@ import (
 // 14, the devil's spirit) or ResolveEquipSlotForItem 0..8 (armour, weapon,
 // shield, job suit; never an accessory). The move-type-7 path's 0x3039
 // (0x4e9d03: [edi] 7, source [edi+3] below 0xd) is NOT gated and covers every
-// equip slot 0..12; OpenSRO has no such move. OpenSRO has no avatar slots, so
+// equip slot 0..12; TrueSRO has no such move. TrueSRO has no avatar slots, so
 // its gate is slots 0..8.
 //
 // Client: FUN_008a9260 (0x3038) reads u32 uid, u8, u32 RefItemID and, for an
@@ -51,14 +51,14 @@ import (
 // written only by CICPlayer::vslot_018), update the character window and its
 // preview -- so retail tells the mover too.
 //
-// OpenSRO's side:
+// TrueSRO's side:
 //   - uid is the low 32 bits of the character id, the u32 every retail
-//     message OpenSRO sends names a player by (round 710).
-//   - slot is OpenSRO's equipment.Slot, which is retail's equip slot index
+//     message TrueSRO sends names a player by (round 710).
+//   - slot is TrueSRO's equipment.Slot, which is retail's equip slot index
 //     (equipment.go's WearableSlots doc).
 //   - The receivers are every character in the mover's zone, the mover
 //     included, as retail's own-uid branch shows (round 735's review,
-//     finding 5). The zone is OpenSRO's visibility scope (players spawn
+//     finding 5). The zone is TrueSRO's visibility scope (players spawn
 //     zone-wide), where retail's send is by region: a DEPARTURE in scope only.
 //     The mover's client has already redrawn its window and preview from its
 //     equipment result (0x0041) and skips its own uid.

@@ -669,7 +669,7 @@ func _initialize() -> void:
 		print("skip: the native parity checks need the library (%s)" % EfpSimNative.status)
 	else:
 		# USER DECISION 2026-10-09: no cap natively, by default.
-		_check(EfpSimNative.native_cap == EfpSimNative.UNBOUNDED or OS.get_environment("OPENSRO_QA_EFP_CAP") != "",
+		_check(EfpSimNative.native_cap == EfpSimNative.UNBOUNDED or OS.get_environment("TRUESRO_QA_EFP_CAP") != "",
 			"the native masters have no particle cap (USER DECISION 2026-10-09): limit %d" % EfpSimNative.limit_native(false))
 		# The parity runs hold both to the GDScript cap, so it binds alike.
 		EfpSimNative.native_cap = EfpSim.cap_total

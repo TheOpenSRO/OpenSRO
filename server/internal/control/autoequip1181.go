@@ -9,7 +9,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/events"
+	"github.com/TrueSRO/TrueSRO/server/internal/events"
 )
 
 // The modes.

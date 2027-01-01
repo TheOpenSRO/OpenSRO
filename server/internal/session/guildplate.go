@@ -5,16 +5,16 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/pcspawn"
+	"github.com/TrueSRO/TrueSRO/server/internal/pcspawn"
 	"log/slog"
 	"sync"
 	"sync/atomic"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/guild"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/wiretext"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/guild"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/wiretext"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // Round 814: the guild line over a character -- `[Guild * Grant]`, or
@@ -47,7 +47,7 @@ const (
 	// role byte and FUN_005cffe0's byte -- this order, unlike the spawn's;
 	// the server's FUN_004ea2f0 sends it from the guild create and join
 	// replies, CGObjPC::vslot_391 and FUN_005c50b0). An empty name changes
-	// nothing in the original's client (OPEN how it drops a plate); OpenSRO's
+	// nothing in the original's client (OPEN how it drops a plate); TrueSRO's
 	// client drops the line (OURS).
 	OpEntityGuildUpdate uint16 = 0x30FF
 )
@@ -246,7 +246,7 @@ func plateOf(g *guild.Guild, characterID int64) guildPlate {
 // refreshGuildPlate files characterID's new line and, when it changed, tells
 // everyone who sees the character -- itself included -- with an
 // OpEntityGuildUpdate (OURS: the original sends it on a create or a join;
-// OpenSRO on every change, a leave and a grant name too, so a viewer's line
+// TrueSRO on every change, a leave and a grant name too, so a viewer's line
 // is never stale), its spawn record re-read (bumpPlayerState via
 // sendAboutOwner).
 func refreshGuildPlate(hub *world.Hub, characterID int64, g *guild.Guild) {

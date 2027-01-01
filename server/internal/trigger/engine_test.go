@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/reftable"
+	"github.com/TrueSRO/TrueSRO/server/internal/reftable"
 )
 
 // fakeLayer is a layer for the engine: its nests (id -> hive, cap, dormant),
@@ -240,13 +240,13 @@ func TestPillarChain(t *testing.T) {
 }
 
 // TestWorld63ScriptExport runs world 63's whole script from an operator's
-// export (OPENSRO_GAMEWORLD_DIR, plus OPENSRO_TRIGGER_NESTS naming a
+// export (TRUESRO_GAMEWORLD_DIR, plus TRUESRO_TRIGGER_NESTS naming a
 // Tab_RefNest dump for the hive sums): every hive killed in an order the
 // script allows, until the boss's defeat notice. Skipped without them.
 func TestWorld63ScriptExport(t *testing.T) {
-	dir, nestFile := os.Getenv("OPENSRO_GAMEWORLD_DIR"), os.Getenv("OPENSRO_TRIGGER_NESTS")
+	dir, nestFile := os.Getenv("TRUESRO_GAMEWORLD_DIR"), os.Getenv("TRUESRO_TRIGGER_NESTS")
 	if dir == "" || nestFile == "" {
-		t.Skip("OPENSRO_GAMEWORLD_DIR / OPENSRO_TRIGGER_NESTS not set")
+		t.Skip("TRUESRO_GAMEWORLD_DIR / TRUESRO_TRIGGER_NESTS not set")
 	}
 	tables := map[string]*reftable.Table{}
 	for _, n := range TableNames {

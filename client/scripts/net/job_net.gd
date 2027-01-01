@@ -26,7 +26,7 @@ const OP_STRIP_START := 0x3041
 const OP_STRIP_CANCEL := 0x3042
 ## OURS (round 799): the job section of retail's 0x3013 (READ the client's
 ## reader GlobalDataManager::FUN_009ddc40: the alias, u8 kind, u8 level, u32
-## exp, u32 contribution, u32 reward), which OpenSRO's server sends on its own.
+## exp, u32 contribution, u32 reward), which TrueSRO's server sends on its own.
 const OP_JOB_INFO := 0x00BC
 
 ## The job kinds (player +0x7be): 0 none, 1 trader, 2 thief ("Robber"), 3

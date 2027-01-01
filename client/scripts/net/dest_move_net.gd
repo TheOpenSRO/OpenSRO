@@ -16,7 +16,7 @@ class_name DestMoveNet
 ##     region u16, x * 10 u16, y f32, z * 10 u16` (NetProcessInNavAndSkill::
 ##     FUN_008a5750 reads it; the x/z width is 4 when the LOCAL player's region
 ##     has bit 15, a dungeon: x and z are then i32, still x 10 -- INFERRED,
-##     and both OpenSRO sides agree on it, round 773).
+##     and both TrueSRO sides agree on it, round 773).
 ##   - A stop the server sends is 0xB023: `u32 uid, u16 region, f32 x, f32 y,
 ##     f32 z, u16 angle` (FUN_008a4f80 reads 4, 2 and 0xe bytes and snaps the
 ##     object there, FUN_009e00f0 / FUN_009e11e0).

@@ -106,7 +106,7 @@ measured against `3Gw7Ene.png` and `MKtR5Kd.png`. No code was changed.
   user's `MKtR5Kd.png` shows "1". Withdraw (purpose 6) falls to the default, so its fill's "%d" 0
   stands: ours is right there.
 - **Fix:** show 1 for a zero fee, the floor the original applies, or the real fee once +0xcc is
-  mapped. Keep the "OpenSRO charges nothing" note.
+  mapped. Keep the "TrueSRO charges nothing" note.
 
 ### 8. WRONG-LABEL: the store prices are not thousands-grouped
 - **Where:**

@@ -20,8 +20,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/events"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
+	"github.com/TrueSRO/TrueSRO/server/internal/events"
+	"github.com/TrueSRO/TrueSRO/server/internal/settings"
 )
 
 // fakeWrites924 answers each hook from the request and keeps what it was

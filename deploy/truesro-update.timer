@@ -1,6 +1,6 @@
 # Installed by deploy/install.sh.
 [Unit]
-Description=OpenSRO: check origin/dev every five minutes
+Description=TrueSRO: check origin/dev every five minutes
 
 [Timer]
 OnBootSec=2min

@@ -59,7 +59,7 @@ The client's English for "all" is "Show all", so the line reads "Show all is abl
   `CONTROL_NOTIFY_SPAWN_UNIQUE_MONSTER_MSG` (unique_notice.md).
 - `FAILED_ENTER_WORLD_TO_SPECIAL_TARGET_*`: a character that logs in inside a world it may no longer enter is put
   at a place of its side (READ s:0x403730, s:0x60ab00): merchants and hunters one, thieves and those without a job
-  the other. MEASURED: the two places are the two desert gates. OpenSRO puts everyone who logs in back where they
+  the other. MEASURED: the two places are the two desert gates. TrueSRO puts everyone who logs in back where they
   went in, which is by those gates, so the rows are not read.
 - `TRADE_CONFLICT_GENERAL_STATE_EXP_RATIO` is named by no code of the server.
 
@@ -72,11 +72,11 @@ interaction ids, by the code name of their object.
 |---|---|---|
 | `STORE_DESERT_MERCHANT_HUNTER_GATE`, `STORE_DESERT_THIEF_GATE` | u16 merchants and hunters, u16 thieves in the temple's worlds | from 30 together on, two lines above the menu: the first side's share in whole per cent, cut off, and the rest of 100 for the thieves (`c:0x700d9c`) |
 | `INS_TEMPLE_SETH_TELEPORT` | u8 players inside, u8 the most the room takes | `UIIT_STT_EGYPT_SHRINE_SETH_ENTRANCE_NUMBER`, above the destination (`c:0x6fac20`) |
-| `STORE_TOMB_GATE_IN` | u8 how many of its floors are open to the player | teleport_network.md. OpenSRO has no such gate bound |
+| `STORE_TOMB_GATE_IN` | u8 how many of its floors are open to the player | teleport_network.md. TrueSRO has no such gate bound |
 
 - Seth's gate is the server's and has the two bytes. The client reads a reply without them too, as a server from
   before round 1173 sends it. A client from before that round cannot read Seth's gate with them.
-- OURS: OpenSRO's client places the desert gates itself and does not select them. It asks with 0x00CC (empty) when
+- OURS: TrueSRO's client places the desert gates itself and does not select them. It asks with 0x00CC (empty) when
   one is clicked and gets 0x00CD {u16, u16}; the lines join the open window.
 
 ## The gates' object numbers

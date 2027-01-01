@@ -6,7 +6,7 @@ package combat
 // per-level gold roll (CRefDropGold: rand()%101 <= chance, then [min, max])
 // times FOUR -- unless the species id is 10100 or 11000. No other rank takes
 // that path, and no ordinary kill rolls that table (combat.RollGold's note).
-// OpenSRO spawns no rank-7 species today, so nothing applies it; it is
+// TrueSRO spawns no rank-7 species today, so nothing applies it; it is
 // recorded here so the rule is not re-derived when one is added.
 //
 // RarityHPPercent is the engine's HP scale for a monster's rank, as a percent.
@@ -40,7 +40,7 @@ package combat
 // GetMonsterClass (the rank above, slot 75) -- and IsPartySupportMonster
 // (slot 193) is exactly `(byte & 0xf0) == 0x10`, i.e. MonsterType == 1. A
 // party monster therefore carries ten times the HP percentage before its
-// rank multiplies it (a party giant is x200). Nothing OpenSRO spawns is a
+// rank multiplies it (a party giant is x200). Nothing TrueSRO spawns is a
 // party monster today; the flag is carried so the first one will be right.
 // The rank names are the ones combat.Monster.Rarity already documents from
 // characterdata column 15.
@@ -113,9 +113,9 @@ func MonsterAttackFactor(partyMonster bool, rank int) float32 {
 // range, truncating. OURS: the engine keeps the scaled value a float32
 // through the roll (Combat_ComputeWeaponDamage 0x40db50 returns a float,
 // clamped to [0, 999999]; its caller stores min and max as float32 at
-// 0x40dcf4 and 0x40dd2a), and OpenSRO's ranges are integers. The engine
+// 0x40dcf4 and 0x40dd2a), and TrueSRO's ranges are integers. The engine
 // scales the attacker's own attack stat (vt+0x104, param 0xd/0xe, plus an
-// item bonus); OpenSRO applies the factor to whatever range the swing uses,
+// item bonus); TrueSRO applies the factor to whatever range the swing uses,
 // a drawn monster skill's 'att' block included -- that this is the same
 // quantity is INFERRED.
 func ScaleMonsterAttack(v int, f float32) int {

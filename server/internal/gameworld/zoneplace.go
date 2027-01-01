@@ -4,8 +4,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/reftable"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/worldmap"
+	"github.com/TrueSRO/TrueSRO/server/internal/reftable"
+	"github.com/TrueSRO/TrueSRO/server/internal/worldmap"
 )
 
 // TableObjectString is the client archive's navmesh\objectstring.ifo as the

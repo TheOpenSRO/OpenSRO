@@ -7,7 +7,7 @@ import (
 	"math"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
+	"github.com/TrueSRO/TrueSRO/server/internal/txn"
 )
 
 // Round 1062: a fortress's structures between the wars (docs/protocol/siege.md,

@@ -7,9 +7,9 @@ import (
 	"os"
 	"sync/atomic"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/navmesh"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/worldmap"
+	"github.com/TrueSRO/TrueSRO/server/internal/navmesh"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/worldmap"
 )
 
 // The server's navigation mesh (round 812, internal/navmesh): cmd/server's
@@ -20,10 +20,10 @@ import (
 // nothing is walked here and movers keep their straight legs.
 var navWorld atomic.Pointer[navmesh.World]
 
-// moveTrace is OPENSRO_MOVE_TRACE (QA, round 812): every player leg's start,
+// moveTrace is TRUESRO_MOVE_TRACE (QA, round 812): every player leg's start,
 // destination and wall, every stop claim and whether it was taken, and
 // every wall arrival, at INFO.
-var moveTrace = os.Getenv("OPENSRO_MOVE_TRACE") != ""
+var moveTrace = os.Getenv("TRUESRO_MOVE_TRACE") != ""
 
 func traceMove(msg string, args ...any) {
 	if moveTrace {
@@ -323,7 +323,7 @@ func FieldNestHeight(zone string, x, y, z float64) (float64, bool) {
 // nest halves its delay, Nest_Hatch s:0x5607b0). Otherwise the monster
 // enters the world at the walk's end, its height the surface the walk
 // carried it on from the nest's (CGObj::EnterWorld s:0x485360 resolves an
-// object's cell and height). OpenSRO's walk is the no-slide one every mover
+// object's cell and height). TrueSRO's walk is the no-slide one every mover
 // uses (navWalk). Without a mesh there the
 // nest's own height is kept.
 func HatchFooting(zone string, x, y, z, tx, tz float64) (ty float64, blocked bool) {

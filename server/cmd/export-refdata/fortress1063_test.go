@@ -3,8 +3,8 @@ package main
 import (
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gameworld"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/reftable"
+	"github.com/TrueSRO/TrueSRO/server/internal/gameworld"
+	"github.com/TrueSRO/TrueSRO/server/internal/reftable"
 )
 
 // What a fortress makes comes out as the server reads it, rows in service only.

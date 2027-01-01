@@ -24,7 +24,7 @@ Read from the client first (`docs/protocol/party_gui.md` section 9 has every add
     - In screen terms that turn is `atan2(oy, ox) - pi` (`0xb47c50` acos, `0xb44a10` cos, `0xb44b40`
       sin, all read in the x87 fallbacks).
   - **Per member and order:** each member has its own mark, redrawn every frame, after the other
-    signs and the academy marks, then the quest marks (none in OpenSRO), then the player's own
+    signs and the academy marks, then the quest marks (none in TrueSRO), then the player's own
     arrow. All of them draw over the frame and under the buttons (review finding 1).
 - **World map** (`CNIFWorldMap::FUN_0061eec0`, the party loop `0x61f8c0..0x61ffce`):
   - **Who and position:** every member but the player (**no** world-id test), at the same position
@@ -83,7 +83,7 @@ Read from the client first (`docs/protocol/party_gui.md` section 9 has every add
 
 ## OURS
 
-- A dungeon record (`region & 0x8000`) is not marked: OpenSRO sends no dungeon positions.
+- A dungeon record (`region & 0x8000`) is not marked: TrueSRO sends no dungeon positions.
 - The minimap's world test compares against the player's **own party record's** world id, which
   stands in for the player's `+0x20e4`. Without that record nothing is compared.
 - A world-map dot off the current map is clipped by the map area (the original's clipping was not
@@ -165,7 +165,7 @@ pooled marks. Nothing is allocated once the party is settled.
 ## Open
 
 - **Dungeons.** A dungeon member (the original draws one in the player's own dungeon, and on the
-  dungeon-floor world map) is not marked: OpenSRO sends no dungeon positions.
+  dungeon-floor world map) is not marked: TrueSRO sends no dungeon positions.
 - **The frame under vslot_013** is INFERRED, but well supported (`party_gui.md` section 9). The
   buttons over the marks are READ.
 - **Academy marks** (`mm_sign_apprenticeship[arrow]`) follow the same rule from the academy list:
@@ -184,7 +184,7 @@ pooled marks. Nothing is allocated once the party is settled.
 | 6 | "the first member only" | Reworded: the first member whose quad holds the mouse (`0x61fec0`). |
 | 7 | How the world map places a field member | `party_gui.md` section 9: the marker's own transform from `+0x97ac`/`+0x97b0` (`0x61f94d..0x61f9b7`); `0x60fbd0`/`0x60fa90` only for dungeons. |
 | 8 | The world-id stand-in not labelled OURS | Labelled OURS in World3D and in section 9's OURS list. |
-| 9 | Draw order omitted the quest marks | Added (`+0x3c0`/`+0x3c4`, `0x664ae6..`) to the code comment, section 9 and the TODO entry. OpenSRO draws no quest marks yet. |
+| 9 | Draw order omitted the quest marks | Added (`+0x3c0`/`+0x3c4`, `0x664ae6..`) to the code comment, section 9 and the TODO entry. TrueSRO draws no quest marks yet. |
 | 10 | The hover label sat over every dot | The label moves to right after the hovered dot, so later dots and the marker cover it (`0x61ffc1`). Tested. |
 | 11 | "under its buttons" is READ | Relabelled (`0xb8f210`: slot 13, then the child list through slot 14). |
 | 12 | Wrong section reference | `party_map_marks.gd` now names section 9. |

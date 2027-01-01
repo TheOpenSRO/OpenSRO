@@ -7,7 +7,7 @@
 // READ: the engine's timed jobs outlive the character object -- the job's
 // start (CTJ_SkillKeeper slot 12, 0x650e70) rebuilds the buff from the
 // job's own __time32_t end stamp, so a relog finds the buff running with
-// what is left of it. OpenSRO's buff book goes with the character
+// what is left of it. TrueSRO's buff book goes with the character
 // (WorldDisconnectHandler), so the job is what remembers the buff: one row
 // per (character, skill) with the moment it ends.
 //

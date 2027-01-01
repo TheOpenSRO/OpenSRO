@@ -122,15 +122,15 @@ func _face_with(letters: String) -> FontFile:
 ## Round 1297: Korean is drawn with a face that has its letters, else it is
 ## said that none has (the first pictures were all empty boxes).
 func _check_korean_face() -> void:
-	var latin := _face_with("OpenSR")
-	var korean := _face_with("OpenSR한국어")
+	var latin := _face_with("TrueSRO")
+	var korean := _face_with("TrueSRO한국어")
 	var archive := NoFiles.new()
 	var name := UiBuilder.FONT_NAME_BINARY_DEFAULT
 	UiBuilder._font_cache["no files|%s|en" % name] = [latin, "test"]
 	UiBuilder._font_cache["no files|for ko"] = [korean, "test"]
 	GameLanguage.set_for_test("en")
 	var b := UiBuilder.new(archive, null)
-	_check(b.font_at(0) == latin and b.font_for("OpenSRO") == latin, "in English the interface keeps its face")
+	_check(b.font_at(0) == latin and b.font_for("TrueSRO") == latin, "in English the interface keeps its face")
 	_check(b.font_for("한국어") == korean and b.can_write("한국어"), "a Korean name gets the face with its letters")
 	GameLanguage.set_for_test("ko")
 	_check(UiBuilder.new(archive, null).font_at(0) == korean, "in Korean the whole interface has that face")

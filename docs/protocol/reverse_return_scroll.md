@@ -7,7 +7,7 @@ the Media.pk2 tables there. Each fact is labelled: **READ** (the binary or the a
 **MEASURED** (a run on the box), **INFERRED** (the evidence points there, nothing states it),
 **OURS** (this project's choice), **OPEN** (not settled).
 
-OpenSRO's implementation: `server/internal/session/scroll.go` (the use, the cast, the move),
+TrueSRO's implementation: `server/internal/session/scroll.go` (the use, the cast, the move),
 `server/internal/character/returnpoints.go` (the two stored points),
 `server/internal/teleport/optional.go` (the map points), `client/scripts/ui/hud/reverse_return_box.gd`
 (the box), `client/scripts/ui/hud/hud_worldmap.gd` (the map's selection mode),
@@ -117,7 +117,7 @@ refoptionalteleport id (`SendItem_HandleUseItem` 0x796660's `param_3 != -1` bran
 0xB04C: a u8 result; on anything but 1 a u16 code, shown under category **1**
 (`Item_OnUseItemResult` 0x87a7b0 -> `FUN_00778190(1, code)`, 0x87b665..0x87b689).
 
-**OpenSRO (OURS, `docs/protocol/PROTOCOL_DECISION.md`'s rule).** The request is OpUseItem 0x008a,
+**TrueSRO (OURS, `docs/protocol/PROTOCOL_DECISION.md`'s rule).** The request is OpUseItem 0x008a,
 `string name, i64 slot`, followed for a reverse scroll by `u8 option` and, for 7, `u32 LE id` --
 retail's tail. The reply OpUseItemResult 0x008b gains `u16 code, u32 cast_ms` after the berserk
 tail; an older decoder stops before them.
@@ -203,7 +203,7 @@ Donwhang cave's floor and 90 999 on the Arabian rows. Which rows are map points,
   Row 31 (the Qin-Shi tomb's entrance, group 2) is a flag with **no** row under it in this archive
   (ids 32..38 are absent), so its popup is empty, as the client's would be.
 - **Round 779 (OURS):** the user's own client (another server's archive) lists "Tomb of Qin-Shi
-  Emperor lv.2", "lv.3" and "lv.4" under the tomb's flag. OpenSRO adds those three rows when the
+  Emperor lv.2", "lv.3" and "lv.4" under the tomb's flag. TrueSRO adds those three rows when the
   flag's group is empty and their ids are free (`teleport.TombFloorRows` / `SupplementTombFloors`,
   `OptionalTeleportReader.supplement_tomb_floors`): ids 32..34, the game's own zone name keys
   SN_ZONE_26002..26004, map point 0, no level range, each at the teleport point the tomb's
@@ -213,13 +213,13 @@ Donwhang cave's floor and 90 999 on the Arabian rows. Which rows are map points,
 - No row is country-limited in the table (OPEN: whether the server tests a race; this binary's path
   above has no such test. `REVERSE_INVALID_COUNTRY_ERROR` in textuisystem.txt is the add-on's).
 
-OpenSRO exports it as the teleport directory's optional fifth CSV, `optionalteleport.csv`
+TrueSRO exports it as the teleport directory's optional fifth CSV, `optionalteleport.csv`
 (`export-refdata -mode teleport ... refoptionalteleport.txt`); the client reads it from the archive.
 
-## 7. What OpenSRO models and what not (OURS)
+## 7. What TrueSRO models and what not (OURS)
 
 - One game world, no PK, quest blocks, trade carts or fortresses: those refusals have nothing to
-  refuse. A destination OpenSRO cannot place (another world, a dungeon it does not serve) is
+  refuse. A destination TrueSRO cannot place (another world, a dungeon it does not serve) is
   refused with 0x18f5, the world test's own code.
 - A cast whose character died, left the world or came back on another session is dropped.
 - The return scroll is modelled to the extent the reverse scroll needs: its use records the recall

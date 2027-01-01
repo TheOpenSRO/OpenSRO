@@ -5,7 +5,7 @@ extends SceneTree
 ## default, so a missing key logs "The object does not have any 'meta'
 ## values with the key ..." (at: get_meta, core/object/object.cpp:1053) on
 ## every call: MEASURED, a player's v0.1.638 log carried 7,397 such lines for
-## opensro_fidget / opensro_body_clip, all from `get_meta(K, null)` reads.
+## truesro_fidget / truesro_body_clip, all from `get_meta(K, null)` reads.
 ## Absent keys go through has_meta.
 ## Scans res://scripts and res://tools, less the suites.
 ## NEGATIVE: the detector flags each banned form; with World3D's fidget read

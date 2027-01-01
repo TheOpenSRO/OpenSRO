@@ -9,7 +9,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/worldmap"
+	"github.com/TrueSRO/TrueSRO/server/internal/worldmap"
 )
 
 // The export's layout (cmd/export-navmesh): dir/nvm/nv_xxxx.nvm, the user's

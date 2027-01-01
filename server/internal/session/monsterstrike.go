@@ -9,18 +9,18 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/buff"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/jobs"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/leveldata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/mana"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/metrics"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/pvp"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/buff"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/equipment"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/jobs"
+	"github.com/TrueSRO/TrueSRO/server/internal/leveldata"
+	"github.com/TrueSRO/TrueSRO/server/internal/mana"
+	"github.com/TrueSRO/TrueSRO/server/internal/metrics"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/pvp"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // The monster's blow as a zone push (round 541): the server half of round
@@ -32,7 +32,7 @@ import (
 // same outcome to everyone in the zone, the attacker included, so the other
 // players can draw the blow. It adds no number of its own.
 //
-// Behind cmd/server's -monster-strike-push (OPENSRO_MONSTER_STRIKE_PUSH),
+// Behind cmd/server's -monster-strike-push (TRUESRO_MONSTER_STRIKE_PUSH),
 // which is OFF by default: off, nothing is sent and the wire is what it was.
 // It is flipped only once a client release that draws the push is out; an
 // older client ignores 0x007D with an "unhandled opcode" warning.
@@ -529,7 +529,7 @@ func monsterStrikeWithShare(ctx context.Context, deps strikeDeps, monster combat
 	rollAgain := func() int { return raw }
 	// A swing of a drawn skill rolls THAT skill's 'att' block (round 554). A
 	// block whose max is 0 -- MSKILL_CH_WATERGHOST_ATTACK02 169, att
-	// 9,0,0,0,100 (its effect is a `ps` param OpenSRO has no status system
+	// 9,0,0,0,100 (its effect is a `ps` param TrueSRO has no status system
 	// for) -- deals nothing, explicitly: monsterBlow's AttackMax <= 0 branch
 	// is the flat disclosed Attack for a monster with no range at all, which
 	// a zero-damage skill is not, and the pipeline below is skipped rather

@@ -16,8 +16,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/events"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/metrics"
+	"github.com/TrueSRO/TrueSRO/server/internal/events"
+	"github.com/TrueSRO/TrueSRO/server/internal/metrics"
 )
 
 // feed908 reads the feed after next and returns its events and the new
@@ -48,7 +48,7 @@ func countEvents908(t *testing.T, kind string) float64 {
 		t.Fatal(err)
 	}
 	for _, mf := range mfs {
-		if mf.GetName() != "opensro_control_events_total" {
+		if mf.GetName() != "truesro_control_events_total" {
 			continue
 		}
 		for _, m := range mf.GetMetric() {
@@ -89,7 +89,7 @@ func TestControl908Events(t *testing.T) {
 		t.Fatalf("time %v: %v", e["time"], err)
 	}
 	if countEvents908(t, events.KindMuted) != mutedBefore+1 {
-		t.Fatalf("opensro_control_events_total{kind=muted} %v, was %v", countEvents908(t, events.KindMuted), mutedBefore)
+		t.Fatalf("truesro_control_events_total{kind=muted} %v, was %v", countEvents908(t, events.KindMuted), mutedBefore)
 	}
 	place = next908(m)
 

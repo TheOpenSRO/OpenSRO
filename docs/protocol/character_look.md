@@ -6,7 +6,7 @@ or something that is basically the visual rep of the character and things can ca
 not changing it in 30 places?"
 
 Labels: **READ** (the decompiled `sro_client.exe`, `/var/tmp/decomp_client` on the render box),
-**MEASURED**, **INFERRED**, **OURS** (OpenSRO's design), **OPEN**.
+**MEASURED**, **INFERRED**, **OURS** (TrueSRO's design), **OPEN**.
 
 Code: `client/scripts/ui/character_look.gd` (the value), `client/scripts/ui/character_appearance.gd`
 (the builder), `server/internal/session/lobby.go` and `lobbyhandler.go` (the list). Tests:
@@ -32,7 +32,7 @@ the record (`FUN_0085e620`, the layout in `charselect.md` section 5) and dresses
 - **The job suit** (TypeID3 7) resolves to vslot 8 and is installed like any other item: the
   select screen draws the suit when it is worn (READ, no job-state test in `FUN_0085a580`).
 - **Avatars:** only an item that is 3/1/13 (the 0x680 test on its TypeID word in `FUN_0085a580`) is attached (`FUN_00a60ef0`, no plus); a devil's spirit (3/1/14) is not.
-  OpenSRO's builder draws a devil's spirit as nothing too (`CharacterVisualChange`, round 789).
+  TrueSRO's builder draws a devil's spirit as nothing too (`CharacterVisualChange`, round 789).
 - **The scale byte:** `FUN_00a5b960(record scale, 0)`: Height and Volume as in the world.
 
 So retail's select screen shows exactly what the record names, as the world would draw it. A
@@ -53,7 +53,7 @@ item's own id.
   per entry: u8 character index (the list's order), u8 item index (that record's items), u32 own RefItemID
   ```
 
-  A retail client reads the records and stops, so it never sees it; OpenSRO's client
+  A retail client reads the records and stops, so it never sees it; TrueSRO's client
   (`LobbyNet._decode_own_trailer`) puts it on the item as `"own"`, and an entry that names no
   listed item is a decode error. The golden file holds both sides to the same bytes.
 - **The select screen builds the record's look** (`CharSelectStage.set_characters` ->
@@ -168,5 +168,5 @@ but for:
 ## 6. OPEN
 
 - Whether retail's ShardManager writes the avatar's OptLevel into the record's discarded byte
-  (`AVATAR_RESEARCH.md` 4.2; OpenSRO writes it, no effect on the drawing).
+  (`AVATAR_RESEARCH.md` 4.2; TrueSRO writes it, no effect on the drawing).
 - The Nova seal's scale on another model (round 843).

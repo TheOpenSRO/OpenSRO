@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
+	"github.com/TrueSRO/TrueSRO/server/internal/txn"
 )
 
 // schema is OURS (the feature is). Two tables, keyed by account id: the PIN

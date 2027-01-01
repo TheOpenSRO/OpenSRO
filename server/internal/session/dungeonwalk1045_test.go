@@ -4,7 +4,7 @@ import (
 	"math"
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // Round 1045: every mover is walked over a dungeon's rooms. One room, 40 x 40

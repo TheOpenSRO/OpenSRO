@@ -4,10 +4,10 @@ import (
 	"log/slog"
 	"os"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
+	"github.com/TrueSRO/TrueSRO/server/internal/settings"
 )
 
-// applyServerName puts -retail-shard-name (OPENSRO_RETAIL_SHARD_NAME) in the
+// applyServerName puts -retail-shard-name (TRUESRO_RETAIL_SHARD_NAME) in the
 // settings registry as server_name (round 936, OURS): the boot value the
 // control API can change live, which the retail gateway's server list names
 // at each list. A name the registry refuses (empty, over

@@ -1,7 +1,7 @@
 # The skill action block: targets, hits and the caster's move (round 785)
 
 What a cast tells the clients about **whom it hit, how often, for how much, and where bodies
-moved** -- retail's 0xB070/0xB071 tail, READ from both binaries, and how OpenSRO carries it. The
+moved** -- retail's 0xB070/0xB071 tail, READ from both binaries, and how TrueSRO carries it. The
 client lane (r785-skill-cli) builds its reader against this page.
 
 Labels: **READ** (address given; `SR_GameServer.exe` dump `/var/tmp/decomp_server`, objdump of the
@@ -20,7 +20,7 @@ cast id) it writes, READ:
 | flags | u8 | `ctx+0x4c` (0x59e995): bit **1** a damage block follows, bit **2** a `tel2` move, bit **8** a `tele`/`tel3` move (FUN_005862e0 sets 2 or 8, 0x58638b/0x586473) |
 | damage block | | when `flags & 1` (0x59e9a5 -> `FUN_00585730`) |
 | move | u16 + 12 | when `flags & 0x0a` (0x59e9bf): `u16 region` (`rec+6`), then **12 bytes** `rec+8` = `i32 x, i32 y, i32 z` -- the landing in the region's own coordinates, truncated toward zero (`_ftol2`, 0x5866c1..0x5866ea) |
-| heading | f32 | only when the action's `[+0xc] & 0x40` (0x59e9f6) -- not used by OpenSRO |
+| heading | f32 | only when the action's `[+0xc] & 0x40` (0x59e9f6) -- not used by TrueSRO |
 
 **The damage block** (`FUN_00585730`, asm 0x585730..0x58579d; per target `FUN_005856d0`, per hit
 `FUN_005855f0`), READ:
@@ -80,10 +80,10 @@ first, then `& 2` -- a row sets only one of them (FUN_005862e0), so the two agre
 | statusBits | `Combat_ApplyStatusEffects`' return, OR'd per hit: the abnormal-state bits this hit inflicted (`statuseffect.MaskForSlot`) | READ |
 | damage | `hit+0x20`, the blow's total (both halves summed) | READ |
 
-## OpenSRO: the same bytes as a suffix (OURS framing, retail bytes inside)
+## TrueSRO: the same bytes as a suffix (OURS framing, retail bytes inside)
 
-OpenSRO keeps its own result messages and **appends the retail tail** to them, so a client reads
-it with a retail-shaped reader. Every id in it is the u32 uid OpenSRO already sends in its retail
+TrueSRO keeps its own result messages and **appends the retail tail** to them, so a client reads
+it with a retail-shaped reader. Every id in it is the u32 uid TrueSRO already sends in its retail
 messages: the low 32 bits of a character id, a monster's `combat.Hub` id. Because monster and
 character ids overlap, an **OURS kinds array** follows the retail bytes.
 
@@ -101,7 +101,7 @@ ActionBlock (OURS framing):
 ```
 
 `region` is the retail region id (`(x << 8) | y`; a dungeon's region has bit 15), and x, y, z the
-position in that region's own coordinates, truncated toward zero -- the same form OpenSRO's 0xB023
+position in that region's own coordinates, truncated toward zero -- the same form TrueSRO's 0xB023
 uses for its floats, here as i32 because retail writes i32.
 
 **Where it rides:**
@@ -134,7 +134,7 @@ The legacy single-target fields of `OpAttackResult` (`MonsterDamage`, `MonsterRe
 `MonsterDied`, `PlayerCritical`, `MonsterID`) still describe the **first** target's **summed**
 damage, so an older client keeps working.
 
-**Kinds OpenSRO emits** (OURS which, READ shapes): 0, 2 (a block), 4 (knockdown), 5 (knockback),
+**Kinds TrueSRO emits** (OURS which, READ shapes): 0, 2 (a block), 4 (knockdown), 5 (knockback),
 8 (a void hit after the target fell in the same cast, READ 0x5905ef), with 0x80 on the killing
 hit; hitFlags 1 or 2, `|4` while the caster is in HWAN, 0x10 on a debuff's effect-only hit (round 786: only
 when the cast itself rolls states -- a row with state runs, not linked -- else 1, so the client draws no
@@ -222,13 +222,13 @@ READ, `FUN_005862e0` (asm 0x5862e0..0x5866ea), called from both context builders
   CastingTime; every Ghost Walk and Teleport row has CastingTime 0 (MEASURED), so at once.
 - The broadcast is the 0xB070 move block above (`flags & 8`), sent at the cast.
 
-**OpenSRO (round 785):** `session.teleportDestination` is the clamp for `tele`/`tel2`,
+**TrueSRO (round 785):** `session.teleportDestination` is the clamp for `tele`/`tel2`,
 `sprintDestination` for `tel3`; the landing is truncated in its region's coordinates; the move is
 applied at the cast (every shipped row's PreparingTime and CastingTime are 0, MEASURED; a row with
 a casting time would move at once too -- OURS); `OpSkillMove` (0x00F8, unchanged:
 `{i64 characterId, i64 skillId, f32 x, f32 y, f32 z}`, world coordinates of the truncated landing)
 goes to the zone with the caster, and the ActionBlock with `flags 8` rides the caster's
-`OpAttackResult` and the zone's `OpSkillCast` start. OpenSRO's server has no navmesh: the client
+`OpAttackResult` and the zone's `OpSkillCast` start. TrueSRO's server has no navmesh: the client
 walks the point to the first wall before it sends (r785-skill-cli), and the server's clamp is the
 only distance limit, as in retail.
 
@@ -240,7 +240,7 @@ link's skill id, a new cast id, the tail above). `FUN_0059e8f0` sends it through
 the 3 x 3-block broadcast that **includes the actor itself** (the same sender 0xB021 uses, round 737),
 so the caster's client hears every link too (READ). The client sends only the head.
 
-OpenSRO (`session/skillchain.go`): the head is answered as any cast is (its `OpAttackResult` with the
+TrueSRO (`session/skillchain.go`): the head is answered as any cast is (its `OpAttackResult` with the
 block; observers its `OpSkillCast`). Every **later link** reaches the caster **and** its watchers as an
 `OpSkillCast` -- the start (phase 0) and then the act (phase 1), `casterId` the caster, `skillId` that
 link's id, `castId` a new one; the act carries the 0xAB block. Only the requested head gets an

@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/arena"
+	"github.com/TrueSRO/TrueSRO/server/internal/arena"
 )
 
 type coin int

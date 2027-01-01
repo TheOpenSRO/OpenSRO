@@ -10,13 +10,13 @@ import (
 
 	_ "github.com/jackc/pgx/v5/stdlib"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
+	"github.com/TrueSRO/TrueSRO/server/internal/txn"
 )
 
 // Round 1262: a change made in a transaction is kept when all of it stands,
 // and in every other case the value is dropped.
 func TestAmendInATransaction(t *testing.T) {
-	dsn := os.Getenv("OPENSRO_TEST_POSTGRES_DSN")
+	dsn := os.Getenv("TRUESRO_TEST_POSTGRES_DSN")
 	if dsn == "" {
 		t.Skip("no test database")
 	}

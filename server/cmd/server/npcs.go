@@ -7,14 +7,14 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gacha"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/nest"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/npcspawn"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/session"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/spawn"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/specialty"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/species"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/teleport"
+	"github.com/TrueSRO/TrueSRO/server/internal/gacha"
+	"github.com/TrueSRO/TrueSRO/server/internal/nest"
+	"github.com/TrueSRO/TrueSRO/server/internal/npcspawn"
+	"github.com/TrueSRO/TrueSRO/server/internal/session"
+	"github.com/TrueSRO/TrueSRO/server/internal/spawn"
+	"github.com/TrueSRO/TrueSRO/server/internal/specialty"
+	"github.com/TrueSRO/TrueSRO/server/internal/species"
+	"github.com/TrueSRO/TrueSRO/server/internal/teleport"
 )
 
 // npcRows is every npcpos row that is an NPC: the rows whose species the
@@ -71,7 +71,7 @@ func installNPCs(logger *slog.Logger, placements spawn.Table, monsters *species.
 	// NPC's code name and shop; without the table every NPC would offer
 	// "End conversation." alone, and the client derives no line itself.
 	if table == nil {
-		logger.Error("-npcpos-csv spawns NPCs but no -npcs-csv (OPENSRO_NPCS_CSV) is configured: every NPC menu " +
+		logger.Error("-npcpos-csv spawns NPCs but no -npcs-csv (TRUESRO_NPCS_CSV) is configured: every NPC menu " +
 			"would be empty. Export it with `export-refdata -mode npcs` (deploy/README.md, \"NPCs\") and pass it.")
 		os.Exit(1)
 	}

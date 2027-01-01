@@ -47,8 +47,8 @@ const KEY_PORT := "bridge_port"
 ## QA only (the render box's lanes share one user folder): the listener on
 ## without the settings file -- "1" for the default port, else the port --
 ## and the token file's path.
-const ENV_ON := "OPENSRO_QA_BOT_BRIDGE"
-const ENV_TOKEN := "OPENSRO_QA_BOT_TOKEN"
+const ENV_ON := "TRUESRO_QA_BOT_BRIDGE"
+const ENV_TOKEN := "TRUESRO_QA_BOT_TOKEN"
 
 enum State { IDLE, AWAIT_ATTACH, AWAIT_SERVER, ATTACHED }
 

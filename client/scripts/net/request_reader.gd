@@ -2,7 +2,7 @@ extends RefCounted
 class_name RequestReader
 
 ## Round 910 (OURS; the bot bridge, docs/protocol/bot_bridge.md): the head
-## most requests of OpenSRO's own protocol start with -- the character's
+## most requests of TrueSRO's own protocol start with -- the character's
 ## name, a u16 length and its UTF-8 bytes -- read back. The bridge takes a
 ## program's requests in the layouts the client's encoders write and carries
 ## each out through the client's own functions; the decoders beside those

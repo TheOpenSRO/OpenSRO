@@ -8,10 +8,10 @@ import (
 	"math"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // Ghost Walk shares the original client's movement timer (+0x48,
@@ -132,7 +132,7 @@ func sprintTarget(from world.Position, m *combat.Monster) world.Position {
 // nearest its height (navArrivalHeight), where there is a navigation mesh.
 // Round 873: the landing's height is the target's (sprintDestination, READ),
 // and the original's monster stands on its navigation mesh (CGObj::EnterWorld
-// s:0x485360 resolves an object's cell and height); OpenSRO's monsters keep
+// s:0x485360 resolves an object's cell and height); TrueSRO's monsters keep
 // their nest's height (the nest point, not the surface under the scattered
 // spawn -- on the Wrecked Ship's sloping decks MEASURED 81 above the deck at
 // the landing), so the landing is resolved here (INFERRED to be the

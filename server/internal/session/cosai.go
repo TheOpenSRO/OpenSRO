@@ -10,16 +10,16 @@ import (
 	"runtime/debug"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/cos"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/grounditem"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/jobs"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/metrics"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/species"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/cos"
+	"github.com/TrueSRO/TrueSRO/server/internal/grounditem"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/jobs"
+	"github.com/TrueSRO/TrueSRO/server/internal/metrics"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/species"
+	"github.com/TrueSRO/TrueSRO/server/internal/txn"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // What a COS does on its own (round 795; docs/protocol/pets.md, "Round
@@ -64,8 +64,8 @@ const (
 	cosCorpse = 5 * time.Second
 )
 
-// cosTrace logs each target decision (OPENSRO_COS_TRACE=1, OURS: QA).
-var cosTrace = os.Getenv("OPENSRO_COS_TRACE") != ""
+// cosTrace logs each target decision (TRUESRO_COS_TRACE=1, OURS: QA).
+var cosTrace = os.Getenv("TRUESRO_COS_TRACE") != ""
 
 // RunCOS steps every COS until ctx is done.
 func RunCOS(ctx context.Context, logger *slog.Logger) {
@@ -588,7 +588,7 @@ func sendCOSStop(o *cosObj) {
 const OwnerCOS uint8 = 2
 
 // sendCOSHP is a COS's HP, retail 0x3057's flag 1 (c:0x8a9e30 writes it to
-// the COS record +8 whether or not the COS is in view), under OpenSRO's
+// the COS record +8 whether or not the COS is in view), under TrueSRO's
 // head: u8 OwnerCOS, i64 uid, u16 0, u8 1, u32 HP.
 func sendCOSHP(o *cosObj, hp int) {
 	out := []byte{OwnerCOS}

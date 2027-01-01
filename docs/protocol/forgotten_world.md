@@ -184,7 +184,7 @@ the creator's position plus its direction vector (+0x24..+0x2c) times the double
 **50.0**, puts that point through the world's line test from the creator (`DAT_00cc387c` slot 0x30,
 the call every straight-line check makes, e.g. s:0x49dc80), keeps the creator's own position on any
 answer but 0, and makes the gate there (s:0x5f8aa0). INFERRED: the vector is the facing. MEASURED: the
-crystal stands beside its maker. OpenSRO: the heading times 50 through the navigation mesh's straight
+crystal stands beside its maker. TrueSRO: the heading times 50 through the navigation mesh's straight
 walk; a wall, or no mesh, keeps the creator's spot.
 
 **Its model** (MEASURED, our archive): `teleportbuilding.txt` row 19556 `INS_QUEST_TELEPORT` (TypeID
@@ -196,7 +196,7 @@ archive is that crystal -- a static mesh (no skeleton) with the ambient effects
 `dun\bigsujung_light_blue.efp` and `dun\bigsujung_potal_glow.efp`, 28 units tall as drawn -- while our
 archive's rows (teleportbuilding 19556 and characterdata 36032 `NPC_INS_EXIT_TELEPORT`, and the
 `_RefObjCommon` rows of the server data exported with it) name `alex_raid_portal.bsr`, the Egypt temple portal's model (rows 27759 /
-27760). **OURS** (round 871): OpenSRO draws the crystal for both when the archive has the file
+27760). **OURS** (round 871): TrueSRO draws the crystal for both when the archive has the file
 (`StructureWorld.CRYSTAL_MODELS`), the row's model otherwise. Its name `SN_INS_QUEST_TELEPORT` is "Gap of Dimensions"
 (textdata_object) and its greeting is npcchat's `SN_INS_QUEST_TELEPORT_BS` (textquest_speechname).
 
@@ -319,7 +319,7 @@ binaries and the data, **not measured**.
 - **To measure the inside** on data like this, the four `GOD_*` areas must be bound to the game
   server's index, and the shard manager and the game server restarted (the binding is loaded at
   start).
-- **OpenSRO** has no per-area server binding: one process serves every region of a world's
+- **TrueSRO** has no per-area server binding: one process serves every region of a world's
   `_RefInstance_World_Region` list (OURS: `game_worlds.md` 12 places whole instances, not areas).
   Stage 2 needs no change for this; the instanced worlds' regions must simply be loaded.
 
@@ -362,7 +362,7 @@ binaries and the data, **not measured**.
     869's "00 00 00 01 29 00" counted the npc id's two high zero bytes twice. It is exactly the order
     READ in c:0x88b200's CICharactor branch (u8 1, u32 id, u8 flag, u32 when its bit 0 is set, u8 n, n
     ids, u16 when 0x1f is among them, the CICNPC's u8 (`FUN_00b94b70(0xef1ac4)`), u16 when 0x21 is, u16
-    when the ref's +0x120 is set) and what OpenSRO's shared encoder (`npctalk.EncodeSelectNPC`) sends.
+    when the ref's +0x120 is set) and what TrueSRO's shared encoder (`npctalk.EncodeSelectNPC`) sends.
 - **Monsters: none appeared.** In this layer none of world 67's 116 monster nests (hives 838..854)
   spawned anything -- no monster spawn reached either player at the start, at the camp-1 nest
   (0x7EE3 (1066, 820, 512)) or at camp 2, over 35 minutes; the area map's monster option showed
@@ -651,12 +651,12 @@ have time to reuse the item." (MEASURED there).
    moves an instance's clock. Not in the original's console.
 
 **Stage 2 notes (round 869, lane W3; the server as built -- the client lane reads the same):**
-- **The hole's replies** ride OpenSRO's own use reply (OpUseItemResult, OURS opcode, its `Code`
+- **The hole's replies** ride TrueSRO's own use reply (OpUseItemResult, OURS opcode, its `Code`
   the refusal: 0x184b, 0x1851, 0x184f, 0x1852, 0x183e, and 0x185b for a use in the cool time, which
   the client refuses first). On success the order is the MEASURED one: the use reply, `0x305C {u32
   user, u32 hole}` to the user and everyone in view, **`0xB034 {01, 0x0F, u8 bag slot + 13, 02}`**
-  (type 0x0F, a consumed slot -- new on OpenSRO's wire), then the gate's `0x3015`. The measured gap
-  to the `0x3015` (41 ms and 111 ms) is the shard manager's round trip (INFERRED); OpenSRO opens the
+  (type 0x0F, a consumed slot -- new on TrueSRO's wire), then the gate's `0x3015`. The measured gap
+  to the `0x3015` (41 ms and 111 ms) is the shard manager's round trip (INFERRED); TrueSRO opens the
   layer in process and sends it at once.
 - **The band** is the item's Param3 / Param4 (the item table's RestoreMP / RestoreMPPct columns:
   Param1..Param4 are columns 118/120/122/124). MEASURED: they equal the world's ENTER_LIMIT band on
@@ -739,7 +739,7 @@ have time to reuse the item." (MEASURED there).
 8. **QA** -- real clicks against the lane server: make a gate, enter, kill a hive, see the door open,
    recall a member, exit (`partybot` as the second member).
 
-**Stage 3 notes (round 870, lane FQ: OpenSRO's server and two real clients together; the step table
+**Stage 3 notes (round 870, lane FQ: TrueSRO's server and two real clients together; the step table
 is the round's WORLD_ISSUES entry):**
 - **The doors stand at `objectstring.ifo`'s named positions** (READ, `game_worlds.md` 14 stage 3
   notes): all 52 `POS_STRUCTURE_GOD_*` zones have an entry; none is near a start (the nearest Togui
@@ -755,7 +755,7 @@ is the round's WORLD_ISSUES entry):**
   bytes), sent so.
 - **0x320C**: twice for a new limit (after the notice pair and in the arrival state), once on a
   re-entry, once on each arrival back in town and once after the 0x3012 of a login (MEASURED; before,
-  OpenSRO sent it at the login's world entry, before the client's world existed, and the icon was
+  TrueSRO sent it at the login's world entry, before the client's world existed, and the icon was
   missing after a login inside the limit).
 - **Every NPC select inside Togui after a walk was refused** (0xB045 {02, 4}): the client sent its
   frame-anchored scene heights (Togui's anchor 834); the wire carries region-local heights now
@@ -798,7 +798,7 @@ NOMAL_MONSTER_2, "one I couldn't see but it let me through the gate anyways"):**
   MONSTER_KILL event (bytes 01 04 01) the killed object's hive (+0x1d20) is compared with the
   condition's; on a match the layer's hive counter (+0x80 -> +0x34) is incremented and the condition
   passes once it reaches the sum of the hive's nests' caps (s:0x55e9b0, every nest of the hive, dormant
-  ones too, computed once). Every kill counts once; the Wreck's nests do not respawn. OpenSRO's engine
+  ones too, computed once). Every kill counts once; the Wreck's nests do not respawn. TrueSRO's engine
   counts the same way: the rule was not the stall.
 - **The stall**: the layer's monsters were hatched at y 0 (a field nest's height was not kept), and
   the client stands a standing body on its terrain -- on the Wrecked Ship the sea floor, ~960 under the
@@ -809,7 +809,7 @@ NOMAL_MONSTER_2, "one I couldn't see but it let me through the gate anyways"):**
 - **A hatch's place** (READ Nest_Hatch's placement `GObjPC::FUN_005f6eb0`): the world's line test from
   the nest's point to the hatch point (s:0x5f704f..0x5f7068); a wall in between (bit 0) sets the nest's
   out-flag and makes nothing (s:0x5f712e..0x5f7133; the nest halves its delay); else the monster enters
-  the world there (`CGObj::EnterWorld` resolves its cell and height). OpenSRO (round 879): an
+  the world there (`CGObj::EnterWorld` resolves its cell and height). TrueSRO (round 879): an
   instance's field nest walks its hatch from the nest at its own height and the monster carries the
   surface it ends on, from leg to leg; the record names that height (region-local) and the client draws
   a body that names one on the surface nearest it. MEASURED over world 81's nests (300 hatch points
@@ -826,7 +826,7 @@ NOMAL_MONSTER_2, "one I couldn't see but it let me through the gate anyways"):**
   The meshes come from `export-navmesh -media Media.pk2` (`structures.gob`).
 - **A kill's stacks** (READ `FUN_0048fdf0` s:0x48fdf0, CGItem slot 311): the stack enters the world at
   the ring's point with the corpse's position as the source (vslot 0x2b0); when that answers 0 it
-  enters at the corpse's own point (the second call, source and target the same). OpenSRO (round 879),
+  enters at the corpse's own point (the second call, source and target the same). TrueSRO (round 879),
   for a monster that carries its height: the walk from the corpse on the navigation mesh; a wall or the
   deck's edge in between leaves the stack on the corpse, else it lies on the surface the walk ends on.
   MEASURED before: 2 of 203 stacks of a Wrecked Ship run landed past the deck's edge and were drawn on

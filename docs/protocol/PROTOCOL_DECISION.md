@@ -9,7 +9,7 @@
 - If that needs a compatibility layer, build one.
 
 **State on 2026-10-01 (MEASURED):** the wire we run is still the placeholder scaffolding described
-below. None of OpenSRO's 143 opcodes is a real one (SYSTEMS.md, round 324). The groundwork exists:
+below. None of TrueSRO's 143 opcodes is a real one (SYSTEMS.md, round 324). The groundwork exists:
 - `payload_layouts.tsv` maps 262 real opcodes' field widths;
 - the reply envelope is known: result byte 1 = ok, 2 = u16 error code (rounds 467-468);
 - the handshake is implemented in `server/internal/proto` but not wired in.
@@ -27,25 +27,25 @@ asks (`docs/protocol/opcodes/gateway.md`): the 0x5000 key exchange, the security
 version, 0x6101 -> 0xA101 -- and its shards' real Check / Easy / Populated / Crowded / FULL are shown.
 Nothing past the list (no login). Built twice, `client/scripts/net/retail/` and
 `server/internal/retailgw` (with a fake retail gateway for tests and `cmd/retailgw`), held to the same
-bytes. The `type` key is the user's decision (2026-10-01): required, `legacy` or `opensro`; once our
-server speaks the retail wire too, `opensro` will mean "also has our extensions". Two limits found:
+bytes. The `type` key is the user's decision (2026-10-01): required, `legacy` or `truesro`; once our
+server speaks the retail wire too, `truesro` will mean "also has our extensions". Two limits found:
 37 of the 255 checksum tables cannot be generated without the binary's bytes (the client reconnects
 instead; `handshake.md`), and which 0xA101 layout the client reads hangs on a mode word whose
 writer is OPEN (the gateway's rule is used). Our server still speaks only its own wire.
 
-**Round 708: the first retail opcodes on OpenSRO's game connection.** The user decided (2026-10-03)
+**Round 708: the first retail opcodes on TrueSRO's game connection.** The user decided (2026-10-03)
 that NPCs reach the client "exactly as the original game does it, down to the exact opcodes": the
 server spawns them with the retail group spawn 0x3017 / 0x3019 / 0x3018 (and the client also reads
-0x3015 / 0x3016), the CICNPC record byte for byte (`docs/protocol/npc_spawn.md`). One OpenSRO
+0x3015 / 0x3016), the CICNPC record byte for byte (`docs/protocol/npc_spawn.md`). One TrueSRO
 extension rides beside them, OpNpcFacingUnknown 0x00B6 (the NPCs with no nest angle), sent only ahead
-of a group that holds such an NPC. Monsters and players still use OpenSRO's own messages.
+of a group that holds such an NPC. Monsters and players still use TrueSRO's own messages.
 
 **Round 737: players by retail's spawn messages too.** Other players reach the client as retail's
 0x3015 / 0x3016 and player groups, the CICUser record byte for byte (`docs/protocol/pc_spawn.md`).
-An OpenSRO extension that rode beside them, 0x00B7 (a player arrived in or left the zone), was
-removed in round 1057 (`pc_spawn.md`, "OpenSRO's additions").
+An TrueSRO extension that rode beside them, 0x00B7 (a player arrived in or left the zone), was
+removed in round 1057 (`pc_spawn.md`, "TrueSRO's additions").
 
-**Round 788: the original client logs in to OpenSRO's server ("Retail login, both ways", the
+**Round 788: the original client logs in to TrueSRO's server ("Retail login, both ways", the
 user's choice).** The server opens, when configured, a retail **gateway** and a retail **agent**
 listener that speak the original wire end to end -- the handshake, security bytes, Blowfish,
 massive messages, 0x2001 identities, 0x6100 / 0x6101 / 0x6104 / 0x6106, 0x6102 -> 0xA102 with a
@@ -54,8 +54,8 @@ This is item 1 of the proposal below in its first concrete form: `gateway.Server
 `Codec`, the retail one turns the original frames into the same `proto.Packet` the handlers already
 use, and the login rules live in one `session.LoginService` that every front door asks. MEASURED:
 sro_client.exe (vSRO 1.188, under Wine on the render box) logged in and showed its character list
-from OpenSRO. The world is not offered to it yet: Start is refused with the select screen's
-"GameServer is currently offline" (0xB001 code 0x40F). Details: `opcodes/gateway.md`, "OpenSRO's
+from TrueSRO. The world is not offered to it yet: Start is refused with the select screen's
+"GameServer is currently offline" (0xB001 code 0x40F). Details: `opcodes/gateway.md`, "TrueSRO's
 retail listeners (round 788)". The other half (our client logging in to a retail server) is
 another lane's.
 
@@ -69,7 +69,7 @@ be one more extension message of the kind item 2 below describes (docs/TODO.md).
    (per client version: vSRO, iSRO, ...) and an extension codec.
 2. **Extensions on the same game connection, negotiated.**
    - Keep retail's framing on the one TCP stream.
-   - Our client advertises "OpenSRO extensions vN" during the handshake.
+   - Our client advertises "TrueSRO extensions vN" during the handshake.
    - Only then does the server use extension packets, in an opcode range retail never uses, with
      Protobuf payloads so they can evolve.
    - An original client never negotiates, so it never sees them. Our client facing an old server

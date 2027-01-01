@@ -136,7 +136,7 @@ load-bearing for two unrelated systems, which raises the value of proving the
 ## Round 895: the rest READ, and the feature built
 
 The "Not recovered" list above is closed: round 895 read the four functions,
-the wire and the client's windows, and OpenSRO now offers the withdrawal
+the wire and the client's windows, and TrueSRO now offers the withdrawal
 (`server/internal/session/skillwithdraw.go`, the client's
 `SkillWithdrawNet` / `SkillRemovalBox`). Addresses: s: the game server,
 c: the client.
@@ -191,9 +191,9 @@ arrows up to `min(dependency limit, potions held)` (c:0x7073c0), the SP shown
 at 80 % in type 2 with the gold (c:0x706fb0), OK sends with target `cur - n`
 and hides (c:0x706e20).
 
-**OpenSRO's choices (OURS)**, each in the code's comments: the herbalist's
+**TrueSRO's choices (OURS)**, each in the code's comments: the herbalist's
 talk opens the window directly (its quest talk is not shown; nothing is sent
 without the potion); the bag, the gold, the skill points and the stats are
-pushed with OpenSRO's own packets; a store failure answers 0x7803; the removal
+pushed with TrueSRO's own packets; a store failure answers 0x7803; the removal
 box's frame and size; a left click on a learned skill opens the box in the
 withdrawal window.

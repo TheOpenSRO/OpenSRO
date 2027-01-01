@@ -24,11 +24,11 @@ package session
 //     whose floors stack -- a field position's height is the client's
 //     frame-anchored one, not the table's --, and it fires on entering only: a
 //     character that arrives standing in one must walk out first;
-//   - the refusal and the receipt go on OpenSRO's teleport reply
+//   - the refusal and the receipt go on TrueSRO's teleport reply
 //     (OpTeleportResult, the 0xb05a's stand-in for the NPC teleport too), and
 //     a success is told with the receipt the client already takes as "the
 //     zone change that follows is a teleport's arrival" -- no 0x30bf kind
-//     0xb (OpenSRO's client acts on its own 0 only to end a scroll's
+//     0xb (TrueSRO's client acts on its own 0 only to end a scroll's
 //     casting bar, round 779, which a walk-in never opens);
 //   - a dead character, or one in a zone change, does not fire one.
 
@@ -41,11 +41,11 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/teleport"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/worldmap"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/settings"
+	"github.com/TrueSRO/TrueSRO/server/internal/teleport"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/worldmap"
 )
 
 // walkInDelay is vslot_309's delay before the move: 0.01 s (.rdata 0xb45df8).
@@ -343,7 +343,7 @@ func (t *teleporter) walkIn(ctx context.Context, hub *world.Hub, characterID int
 	dest, _ := t.network.PointByID(link.To)
 	zone, bucket, pos, frame, ok := teleportArrival(dest)
 	if !ok || !inOpenWorld(dest) {
-		logRefusal(0, "the destination is not a place OpenSRO can put a player yet", "dest", dest.Code)
+		logRefusal(0, "the destination is not a place TrueSRO can put a player yet", "dest", dest.Code)
 		return
 	}
 	c, err := t.chars.GetByID(ctx, characterID)

@@ -9,19 +9,19 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/avatar"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/pcspawn"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/worldmap"
+	"github.com/TrueSRO/TrueSRO/server/internal/avatar"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/equipment"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/pcspawn"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/worldmap"
 )
 
-// A player's spawn record as OpenSRO fills it (round 737; the layout is
+// A player's spawn record as TrueSRO fills it (round 737; the layout is
 // pcspawn's, READ from both binaries, docs/protocol/pc_spawn.md). The fields
-// OpenSRO models carry their real values; the ones it does not are written
+// TrueSRO models carry their real values; the ones it does not are written
 // as a plain character's, and say so.
 
 // pcSpawnType is the byte after a 0x3015's record (the client's FUN_009c2180
@@ -29,7 +29,7 @@ import (
 // (0x485b36 turns the step's 0 into 4, handed to CMsgBlock slot 2 and on to
 // FUN_00533f70); that the stack slot is that argument is INFERRED (round
 // 737's RE). The value the world entry and a zone change pass is OPEN; 4 is
-// sent for them too (OURS). OpenSRO's client does not read it.
+// sent for them too (OURS). TrueSRO's client does not read it.
 const pcSpawnType byte = 4
 
 // pcGroupChunkRetail is how many body bytes retail's 0x3019 carries (READ,
@@ -38,7 +38,7 @@ const pcSpawnType byte = 4
 // 0x20 FUN_00430a20 keeps back -- 4096 - 12 - 32 = 4052).
 const pcGroupChunkRetail = 4096 - 12 - 0x20
 
-// pcInventorySize is the record's _CHAR.InventorySize: the bag OpenSRO gives
+// pcInventorySize is the record's _CHAR.InventorySize: the bag TrueSRO gives
 // a character nobody sized (inventory.DefaultBagSlots, OURS) plus the 13
 // equipment slots the engine counts in it. The client reads it and drops it;
 // it must not be 0 (pcspawn.Append).
@@ -67,7 +67,7 @@ func runFlagOf(characterID int64) byte {
 }
 
 // bodyModeBerserk is the body mode a berserk character's record carries: the
-// value OpenSRO's 0x30bf kind 4 broadcasts (round 651, broadcastBodyMode,
+// value TrueSRO's 0x30bf kind 4 broadcasts (round 651, broadcastBodyMode,
 // READ from the client's handler).
 const bodyModeBerserk byte = 1
 
@@ -116,7 +116,7 @@ func jobStateOf(ctx context.Context, slot8 int64) byte {
 // passes (w&2)==0 && (w&0x1c)==0xc && (w&0x60)==0x20, 0x9de370..0x9de385).
 // Equip slot 7 also holds ammunition, TypeID 3/3/4, which carries none
 // (round 737's review, F1). An item the table does not know is taken as
-// equipment, as OpenSRO's client takes it (UserSpawnNet.Types.has_plus).
+// equipment, as TrueSRO's client takes it (UserSpawnNet.Types.has_plus).
 func itemHasPlus(ctx context.Context, itemID int64) bool {
 	box := spawnItemRefs.Load()
 	if box == nil {
@@ -275,7 +275,7 @@ func playerRecord(d viewDeps, e world.Entity, now time.Time) []byte {
 		AutoInvestExp: markFlags(e.CharacterID, e.Level), // round 1094
 		InventorySize: pcInventorySize,
 		AvatarSize:    pcAvatarSize,
-		UID:           uint32(e.CharacterID), // the low 32 bits of the character id, as every retail message OpenSRO sends (round 710)
+		UID:           uint32(e.CharacterID), // the low 32 bits of the character id, as every retail message TrueSRO sends (round 710)
 		Y:             float32(e.Pos.Y),
 		Angle:         proto.EncodeMovementAngle(world.WireAngle(e.Heading)),
 		RunFlag:       runFlagOf(e.CharacterID), // 1 the mover's constructor default (INFERRED); 0 after a Walk (round 781)
@@ -380,7 +380,7 @@ func playerRecord(d viewDeps, e world.Entity, now time.Time) []byte {
 	r.Avatars = lk.avatars
 	// The frame's region and the local position in it (worldmap.FromWorld,
 	// as teleport's reach and the party record do). A zone with no frame --
-	// none OpenSRO serves -- sends region 0 and the frame coordinates (OURS).
+	// none TrueSRO serves -- sends region 0 and the frame coordinates (OURS).
 	if _, ok := dungeonOf(e.Zone); ok {
 		// A dungeon's rid and dungeon-space x, z (round 773).
 		region, lx, lz := regionLocalOf(e.Zone, e.Pos)

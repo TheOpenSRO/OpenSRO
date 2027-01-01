@@ -7,13 +7,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/account"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/leveldata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/skill"
+	"github.com/TrueSRO/TrueSRO/server/internal/account"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/equipment"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/leveldata"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/skill"
 )
 
 // seedMasteryCap is the level cap the tests hand the store when seeding a
@@ -57,7 +57,7 @@ func TestMasteryTotalRefusal(t *testing.T) {
 }
 
 // TestRaiseMasteryTotalCapIsFlatForChina drives RaiseMasteryHandler for China
-// characters (every OpenSRO character is one): the total cap is a flat 330,
+// characters (every TrueSRO character is one): the total cap is a flat 330,
 // whatever the character's level, and the per-mastery character-level cap still
 // binds on its own.
 func TestRaiseMasteryTotalCapIsFlatForChina(t *testing.T) {

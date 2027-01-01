@@ -1,9 +1,9 @@
 extends Node
 class_name QaFrontInput
 
-## OPENSRO_QA_FRONT_INPUT (round 862, QA only): a player's keys and clicks on
+## TRUESRO_QA_FRONT_INPUT (round 862, QA only): a player's keys and clicks on
 ## a front-end screen (Login, CharacterSelect, CharacterCreate), as World3D's
-## OPENSRO_QA_INPUT plays them in the world -- pushed into the real viewport
+## TRUESRO_QA_INPUT plays them in the world -- pushed into the real viewport
 ## (push_input), so Godot's own hit-testing, focus and key routing decide who
 ## gets each event. `<frame>:<action>[;<frame>:<action>...]`, the frame
 ## counted from the scene's `_ready`. Actions:
@@ -11,7 +11,7 @@ class_name QaFrontInput
 ##   type:<text>         a key per character
 ##   click:<x>,<y>       left press and release at a viewport point
 ##   skipintro           the title's intro skipped (the login window up now)
-##   snap:<name>         this frame into OPENSRO_QA_SNAP_DIR/<name>.png
+##   snap:<name>         this frame into TRUESRO_QA_SNAP_DIR/<name>.png
 ##   snapfield:<field>:<name>  the same, cut to the edit's rect grown by 20 px
 ##                       each side and 8 px above and below
 ##   clickfield:<field>  a left click at the middle of that edit (as click:)
@@ -26,7 +26,7 @@ var _steps := {}
 var _tick := 0
 
 static func qa_hook(scene: Node) -> void:
-	var spec := OS.get_environment("OPENSRO_QA_FRONT_INPUT")
+	var spec := OS.get_environment("TRUESRO_QA_FRONT_INPUT")
 	if spec == "" or scene == null:
 		return
 	var n := QaFrontInput.new()
@@ -80,15 +80,15 @@ func _run(action: String) -> void:
 		"skipintro":
 			var title: Variant = _scene.get("_title")
 			if title is Object and (title as Object).has_method("skip"):
-				(title as Object).call("skip", "OPENSRO_QA_FRONT_INPUT")
+				(title as Object).call("skip", "TRUESRO_QA_FRONT_INPUT")
 		"snap":
-			var sd := OS.get_environment("OPENSRO_QA_SNAP_DIR")
+			var sd := OS.get_environment("TRUESRO_QA_SNAP_DIR")
 			if sd != "":
 				DirAccess.make_dir_recursive_absolute(sd)
 				get_viewport().get_texture().get_image().save_png("%s/%s.png" % [sd, arg])
 				report = "-> %s/%s.png" % [sd, arg]
 		"snapfield":
-			var sd2 := OS.get_environment("OPENSRO_QA_SNAP_DIR")
+			var sd2 := OS.get_environment("TRUESRO_QA_SNAP_DIR")
 			var sf := _find_edit(arg.get_slice(":", 0))
 			if sd2 != "" and sf != null:
 				DirAccess.make_dir_recursive_absolute(sd2)

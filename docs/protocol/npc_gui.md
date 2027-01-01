@@ -108,7 +108,7 @@ RENEWAL_NEWBIE_SUPPORT, ADD_HELPWND_EXTEND
 - **MEASURED** on `tcHCl0v.png` (corrected in round 725): the window's frame runs from x 54 to 439
   and from y 109 to 559, which is **386x451, the registry's size exactly**. Round 724's "382" was
   read off the picture by eye. The talk box's frame is 11 px inside the window, and the first text
-  row is 34 px right of the window's left edge and 73 px below its top. OpenSRO's round 725 render
+  row is 34 px right of the window's left edge and 73 px below its top. TrueSRO's round 725 render
   measures the same four numbers (`docs/rounds/r725.md`).
 
 ### The text, in order (READ: the builder `FUN_00700440`, line adder `FUN_006fcd60`)
@@ -130,7 +130,7 @@ RENEWAL_NEWBIE_SUPPORT, ADD_HELPWND_EXTEND
      - the NPC offers id 0x0f and `FUN_009870d0()+5 <= 2`, apparently a guild level of 2 or less;
      - the NPC offers id 0x19 and both `0x997ea0` and `0x997f00` fail.
 
-     **OPEN, not modelled:** OpenSRO derives neither id client-side. Nothing has read what
+     **OPEN, not modelled:** TrueSRO derives neither id client-side. Nothing has read what
      `0x997ea0` and `0x997f00` test, or what that guild-level field is (lane C). No Jangan NPC
      rendered offers either id.
    - **The wording of three lines differs between the box's archive and the user's client (OPEN
@@ -155,7 +155,7 @@ RENEWAL_NEWBIE_SUPPORT, ADD_HELPWND_EXTEND
        `Media.pk2` lacks the prepended block, or `vsroplus_lib.dll` patches the loader.
      - **USER DECISION (2026-10-05): use the stock wording.** In a table joined this way the
        stock row wins (`UiTextTable.select_rows`, round 725). It is a departure from the binary's
-       keep-first rule, which stays documented as READ. OpenSRO now shows "Designate as
+       keep-first rule, which stays documented as READ. TrueSRO now shows "Designate as
        return/recall point", "Select teleport area" and "Teleport to [%s]area. [%d]gold".
 4. **The end line,** always last: kind 0, `UIIT_STT_NPC_CHATTING_WND_TALKEND` "End conversation.". It
    is `…_TALKEND2` when interaction 0x1f is offered.
@@ -195,7 +195,7 @@ Ids → line kinds → text keys, in the builder's order:
   `[vtable+0x164]` (AddAvailableInteraction) call in `0x4c6350..0x4c7900` pushes one of 3, 1, 4,
   0x20, 0xb, 0xf, 0x1e, 0xc, 0xd, 0xe, 0x18, 0x17, 0x19, 0x1b, 0x1f, 0x22, 0x23, 0x27, 0x29, 0x28,
   0x11, 0x12 -- never 2 or 10. So "Talk to this person." and "Withdrawing Skill" come from another
-  registrar (OPEN 7); OpenSRO does not offer them until it is read (round 725).
+  registrar (OPEN 7); TrueSRO does not offer them until it is read (round 725).
 - The herbalist's lines in `tcHCl0v.png` (Talk / Purchase-Sell / Withdrawing Skill / End) are ids
   {2, 1, 10}.
 - The gate's lines in `1llywhJ.png` are ids {5|7, 8}.
@@ -306,7 +306,7 @@ Ids → line kinds → text keys, in the builder's order:
   - The retail archive uses it: refscrapofpackageitem has 476 rows with a plus, a variance or
     magic params (MEASURED, the box's archive), e.g. `PACKAGE_EYBETA_ITEM_CH_W_HEAVY_11_HA_A` at
     OptLevel 8 with 6 MagParams.
-  - OpenSRO's own NPCs say the same in OpNpcShopGoods 0x00BB (round 786, OURS; carrying the
+  - TrueSRO's own NPCs say the same in OpNpcShopGoods 0x00BB (round 786, OURS; carrying the
     variance too): test_items_npc.md. This client's ShopReader still reads only the item code of a
     retail package (OPEN: its plus and MagParams are not shown yet).
 
@@ -372,7 +372,7 @@ boxes at the corner a 308x148 box centred on the screen has, the buy box centred
 | NPC window | hidden | closes the tax, fortress and trade-info windows, not the store or storage | READ |
 | store / storage | close | **OPEN.** `CIFStore::vslot_023`'s hide branch only resets `+0x7c8` and the cursor (`message_box.md`); whether it sends `0x704b` was not read | |
 
-## 6. OpenSRO today, and the gaps
+## 6. TrueSRO today, and the gaps
 
 From `rb5gAPe.jpeg`, `hud_panels.gd` and `npc_service_reader.gd`:
 
@@ -387,7 +387,7 @@ From `rb5gAPe.jpeg`, `hud_panels.gd` and `npc_service_reader.gd`:
 | 7 | The stray "Gold: …" label under the store (`_build_shop_purse` / `_update_shop_purse`, OURS) | A (remove) |
 | 8 | The storage is titled with the NPC's name; the original's is `UIIT_STT_STORAGEROOM` "Storage" | A |
 | 9 | ~~Our confirm boxes are our own panels~~ Round 726: `StoreMessageBox` builds them from `ifmessagebox.txt`, `ifitemmallconfirmbuy.txt` and `ifitemmallconfirmslot.txt` | B (done) |
-| 10 | ~~Buy opens a box on click~~ Round 726: pick a good up and put it on the bag (ConfirmBuy), Ctrl+click buys with no box; sell by putting a bag item on the store, Ctrl+click sells with no box. Round 728: the split box (Shift+click, MsgBoxDivideCount) is built and OpenSRO's move carries an optional count (OURS) | B |
+| 10 | ~~Buy opens a box on click~~ Round 726: pick a good up and put it on the bag (ConfirmBuy), Ctrl+click buys with no box; sell by putting a bag item on the store, Ctrl+click sells with no box. Round 728: the split box (Shift+click, MsgBoxDivideCount) is built and TrueSRO's move carries an optional count (OURS) | B |
 | 11 | Repair buttons: shown for smiths only in ours (`_show_repair_buttons`); retail's rule is OPEN | A (keep, labelled) |
 | 12 | (Round 727: the select, open and end are now retail, §8; the item messages are lane 728's.) Protocol: ours uses its own opcodes (`OpShopList 0x0052`/`0x0053`, OpShopBuy/Sell, OpStorage* `0x0056`-`0x005d`, our NPC talk is client-only). The original uses select `0x7045`/`0xb045` (with the interaction ids), open `0x7046`/`0xb046`, end `0x704b`/`0xb04b`, and moves items with the item-move request (`FUN_007950b0`, store window `0x0f` → inventory `0x46`) | C |
 | 13 | Other windows built from layouts with `#ifdef`s use hand-picked defines (`HudChat.LAYOUT_DEFINES`, `PANEL_DEFINES`) instead of `config\define.txt` | A (store/NPC/message box now; global as a follow-up) |
@@ -413,7 +413,7 @@ From `rb5gAPe.jpeg`, `hud_panels.gd` and `npc_service_reader.gd`:
    `FUN_007020c0`).
 3. What `0x7046 {e,2}` ("Talk to this person") shows. Round 727's review read the path: `RaiseEvent(1)`
    with no talk menu, otherwise `ShowMenu`'s `0x30D4`, answered by `0x70D4` (§8). `0x30D4`'s
-   payload fields are still to read, and OpenSRO models no talk items.
+   payload fields are still to read, and TrueSRO models no talk items.
 4. ~~Whether closing the store or storage sends `0x704b`.~~ **Closed, READ** (round 727, §8:
    `FUN_0079dbd0` with show = 0 reaches `0x78fc20`).
 5. The Repair buttons' visibility rule.
@@ -436,15 +436,15 @@ From `rb5gAPe.jpeg`, `hud_panels.gd` and `npc_service_reader.gd`:
 8. ~~Whether the layout parser's `#ifdef` reads exactly the table `0x6441b0` fills.~~ **Closed, READ**
    (round 725's review, §0: both use the map at `0xeed4e0`).
 9. ~~Which wording of the duplicated `textuisystem.txt` rows to show.~~ **Closed by a USER
-   DECISION (2026-10-05): the stock wording.** The client keeps the first row (READ). OpenSRO lets
+   DECISION (2026-10-05): the stock wording.** The client keeps the first row (READ). TrueSRO lets
    the stock table's row win when the file is two joined tables (§1, the menu; round 725).
 10. The title icon. The original draws one left of the Storage and Inventory titles (`MKtR5Kd.png`)
     but none on the store's (`3Gw7Ene.png`). `ginterface.txt` has no field for it, so its source in
-    the code is unread and OpenSRO draws none.
+    the code is unread and TrueSRO draws none.
 
 ## 8. The retail NPC protocol (round 727)
 
-OpenSRO now runs the NPC select, open and end on the retail opcodes. The server's codecs are
+TrueSRO now runs the NPC select, open and end on the retail opcodes. The server's codecs are
 `server/internal/npctalk`, its handler `session/npctalk.go`, the client's `NpcTalkNet`
 (`client/scripts/net/npc_talk_net.gd`). Every byte below is READ, in both binaries.
 
@@ -466,20 +466,20 @@ OpenSRO now runs the NPC select, open and end on the retail opcodes. The server'
 - **The flag byte (round 727's review):** the target's own byte, before the count. An NPC's is 0
   (`0x4c79f0`: `mov byte [esp+7],0`). The original herbalist's reply for a player of level 20 or
   more is `01 | uid | 00 | 03 | 01 02 0a | 00`. Round 727 first shipped without the byte; both
-  OpenSRO halves agreed, so its live run passed.
+  TrueSRO halves agreed, so its live run passed.
 - **State:** the select sets the requester flag `+0x728` and the per-select set `+0x1c78`, which
   the open's offered test reads (`HasAvailableInteraction 0x50cd80`). The open sets INTERACTMODE
   (chardata+6), from the jump table at `0x510624`:
   - 5 for ids 2 (`0x510584`) and 10 (`0x5105f1`);
   - none for 0x23 (`0x510428`);
-  - for 0xc (`0x5105ca`), none when the NPC's `+0x1cf0` is 0, otherwise 6. OpenSRO does not model
+  - for 0xc (`0x5105ca`), none when the NPC's `+0x1cf0` is 0, otherwise 6. TrueSRO does not model
     `+0x1cf0`, so it sets none (OURS);
   - 6 for the rest.
 
   The end clears the mode. It clears the select's flag only for mode 5, or for a bare select with
   mode 0 (`0x5107f0`, `0x51090d`), so a second `0x704b` after a mode-6 end still gets `{1}`.
 - **Open refusals beyond those:**
-  - id 1 at an NPC with no store is refused with code 3 (`FUN_00619c10`, `0x5103ba`); OpenSRO
+  - id 1 at an NPC with no store is refused with code 3 (`FUN_00619c10`, `0x5103ba`); TrueSRO
     implements it;
   - labelled in `session/npctalk.go`, not modelled:
     - the player's slot `0x5a0` (`0x1c0b`);
@@ -488,26 +488,26 @@ OpenSRO now runs the NPC select, open and end on the retail opcodes. The server'
     - 0x23's own code;
     - the select's INTERACTMODE 1 case.
 - **The NPC `u8`** is `FUN_00645790` with the siege manager. What the client uses it for is not
-  read (the fortress side the user deferred); OpenSRO sends 0 (OURS). The two `u16`s are 0 too:
-  OpenSRO has no siege structures (0x1f) or arena (0x21).
+  read (the fortress side the user deferred); TrueSRO sends 0 (OURS). The two `u16`s are 0 too:
+  TrueSRO has no siege structures (0x1f) or arena (0x21).
 - **The client's sends:** the click in reach (or a talk approach's arrival) sends `0x7045`, and
   the talk window opens on the reply.
   - A store line closes the talk window, sending `0x704b`, then sends `0x7046 {1}`.
   - The warehouse line hides the window first (`+0x5c(0)` at `0x70242f..0x70243c`, ShowWindow,
     not the close slot, so the hide sends nothing), then sends `0x7046 {3}` (`0x702466..0x702487`).
-    - OpenSRO sends the request first and hides after it. `NpcTalkNet.end()` declines while the
+    - TrueSRO sends the request first and hides after it. `NpcTalkNet.end()` declines while the
       open is in flight, so the bytes are the same.
-    - OpenSRO's window is already hidden at that point. Where the original's close slot
+    - TrueSRO's window is already hidden at that point. Where the original's close slot
       `0x7040b0` refuses to close while a `0x7046` is in flight, the original's window would
       stay open.
   - The talk line sends `0x7046 {2}` and the window stays.
   - The end line and the close button send `0x704b`.
   - **The store's and storage's close send `0x704b` too (OPEN 4, closed):**
     - `FUN_0079dbd0` with show = 0 reaches `0x78fc20`.
-- **OpenSRO's own opcodes `0x0050`–`0x005d`:**
+- **TrueSRO's own opcodes `0x0050`–`0x005d`:**
   - None is retired. Each one is a store or warehouse item message (list, buy, sell, deposit,
     withdraw), lane 728's.
-  - The retail `0x7046` replaces only the "open", for which OpenSRO had no message.
+  - The retail `0x7046` replaces only the "open", for which TrueSRO had no message.
 - **The gates** are placed by the client and have no server uid, so their set is built from their
   teleportdata point (`NpcServiceReader.gate_ids`: 7 and 9 READ, 8 from the links, disclosed).
   That is OURS: in the original the set comes in `0xb045`. With no server, an NPC's window
@@ -521,8 +521,8 @@ OpenSRO now runs the NPC select, open and end on the retail opcodes. The server'
 | 0x21, 0x22, 0x28, 0x12 | the arena, siege-teleport and gacha codename tests | READ |
 | 1 (any shop) | the NPC init `0x4c7920` builds its store from the reference manager's shop map and adds 1 (`0x4c7996`) | READ; the map being refshopgroup's owner → group INFERRED |
 | 7, 9, 8 | the teleport point's columns and links (ref list `+0x90`) | 7/9 READ, 8 stands in from the links (disclosed, round 454) |
-| 2 | the quest classes: `FUN_00926ed0`/`FUN_00927040` walk each quest's mission-NPC block (`quest+0x310`) and push 2 on each named NPC; `CQSP_ALL_POTION_3`, `CQNO_WC_PRIEST3_1`, `CQNO_WC_SOLDIER_SO_1` push it directly. 89 codenames (`npcspawn/questtalk.go`) | the pushes READ; that every listed quest is in service INFERRED. **The static set is a stand-in (OURS):** the select's `0x4c9310` erases 2 per player unless the player's `IsFirstTalkMenuEnable` (`0x4f0730`: `+0x2280 == 1.0`, `+0x219c != 0`) holds; OpenSRO has no quest progress and keeps 2 at every listed NPC |
-| 10 | per player, per select: `CQSP_ALL_POTION_1`/`_2` (`vslot_002` `0x88b760` / `0x88d240`) handle event `0xb`, which every select raises (`0x4a9719..0x4a9728`), and add 10 through the NPC's slot `+0x270` (`SetAvailableInteractionPerGObj`, into `+0x1c78`) when the player's level is 20 or more (`0x88b79e cmp al,0x14; jb`); at `NPC_CH/WC/KT/EU/CA_POTION` (table `0xc805d4`) | READ (round 727's review); the quests in service INFERRED; OpenSRO adds it at select time (`session.selectIDs`, `npcspawn.WithdrawSkill`) |
+| 2 | the quest classes: `FUN_00926ed0`/`FUN_00927040` walk each quest's mission-NPC block (`quest+0x310`) and push 2 on each named NPC; `CQSP_ALL_POTION_3`, `CQNO_WC_PRIEST3_1`, `CQNO_WC_SOLDIER_SO_1` push it directly. 89 codenames (`npcspawn/questtalk.go`) | the pushes READ; that every listed quest is in service INFERRED. **The static set is a stand-in (OURS):** the select's `0x4c9310` erases 2 per player unless the player's `IsFirstTalkMenuEnable` (`0x4f0730`: `+0x2280 == 1.0`, `+0x219c != 0`) holds; TrueSRO has no quest progress and keeps 2 at every listed NPC |
+| 10 | per player, per select: `CQSP_ALL_POTION_1`/`_2` (`vslot_002` `0x88b760` / `0x88d240`) handle event `0xb`, which every select raises (`0x4a9719..0x4a9728`), and add 10 through the NPC's slot `+0x270` (`SetAvailableInteractionPerGObj`, into `+0x1c78`) when the player's level is 20 or more (`0x88b79e cmp al,0x14; jb`); at `NPC_CH/WC/KT/EU/CA_POTION` (table `0xc805d4`) | READ (round 727's review); the quests in service INFERRED; TrueSRO adds it at select time (`session.selectIDs`, `npcspawn.WithdrawSkill`) |
 | 0x11 | registered from another map (`FUN_004ccb70`, refmgr `+0x110`), not from shops | round 727 corrected: shops no longer get 0x11 |
 
 - **What id 2 opens (READ, round 727's review):** `0x7046 {2}` sets INTERACTMODE 5 (`0x510584`).
@@ -533,14 +533,14 @@ OpenSRO now runs the NPC select, open and end on the retail opcodes. The server'
     slot `+0x150`) with `(0, 4, NPC+0x1d20 title, items, n, 0, 0, 0)`, which sends **`0x30D4`**.
   - The client answers with **`0x70D4`** (`GObjPC_HandleTalkMenuSelectMsg_0d4` `0x516670`: a u8
     choice, then EndInteraction).
-  - OpenSRO registers no talk item (it has no quest progress), so it takes the first branch:
+  - TrueSRO registers no talk item (it has no quest progress), so it takes the first branch:
     `{1, 2}`, mode 5, nothing more.
   - `0x30D4`'s payload is not read field by field yet (OPEN 3).
   - The client's `0xb046` handler shows nothing for id 2.
 - **What id 10 opens:** `0x7046 {10}` is answered `{1, 2}` with mode 5 and raises event `0x12` on the
   NPC. Its subscriber `CQSP_ALL_POTION_1` (`0x88b7be`) runs the withdrawal after testing level 20
   again. Round 895: when the player holds `ITEM_QSP_ALL_POTION_1_01` the subscriber sends `0x3204`
-  (s:0x88b8a5) and the client opens the withdrawal window as type 2 (c:0x87fe00); OpenSRO sends it
+  (s:0x88b8a5) and the client opens the withdrawal window as type 2 (c:0x87fe00); TrueSRO sends it
   right after the `{1, 2}` answer and skips the quest talk (OURS), and without the potion nothing
   more is sent (OURS; the original shows a quest talk). `docs/protocol/skill_withdraw.md` has the rest.
 
@@ -600,7 +600,7 @@ with care over `hud_panels.gd`.
   item-move request (`FUN_007950b0`).
 - **Gold:** gold moves on `FUN_00825f50`.
 - **The tax line's data:** built in round 1055 (siege.md).
-- **Retire** OpenSRO's `0x0052`-`0x005d` NPC opcodes.
+- **Retire** TrueSRO's `0x0052`-`0x005d` NPC opcodes.
 - **Server data:** which NPC offers which ids (OPEN 7).
 - **Acceptance:** golden bytes both ways, and a live buy/sell/deposit through the real windows with
   the server.

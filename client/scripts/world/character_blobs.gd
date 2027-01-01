@@ -72,7 +72,7 @@ const META_RADIUS := &"srr_blob_radius"
 ## has NO IsKindOf-CICharactor test: any GID object whose vslot 0x50 answers
 ## (+0xbc != 0) and that has a model (+0x9c) takes a slot -- COS, structures,
 ## particle objects. Here the set is this group's, characters only: OURS
-## (OpenSRO draws no COS or structures yet). Detail itself is the sun's shadow
+## (TrueSRO draws no COS or structures yet). Detail itself is the sun's shadow
 ## map (OURS stand-in, round 702), into which every character's meshes used to
 ## cast (r736 MEASURED: about 10 ms a frame at 1000 players); now only the ten
 ## nearest within 300 cast, the others' meshes have their cast_shadow turned

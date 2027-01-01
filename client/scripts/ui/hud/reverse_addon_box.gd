@@ -6,7 +6,7 @@ class_name ReverseAddonBox
 ## "Setting Location" and "Movement" (option 5), and the slot lists those
 ## open. The archive's add-on that drew them (vsroplus) is packed and ships no
 ## layout (MEASURED: no resinfo or 2dt of its own), so every geometry here is
-## OpenSRO's: the reverse box's frame, base, title and message, and one
+## TrueSRO's: the reverse box's frame, base, title and message, and one
 ## 252 x 24 com_return_button row per choice at its 31-pixel pitch, Cancel
 ## last. The texts are the archive's VPLUS_UI_REVERSE_* (MEASURED,
 ## textuisystem's English column), the fallbacks their English.

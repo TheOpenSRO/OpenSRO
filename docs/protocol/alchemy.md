@@ -161,7 +161,7 @@ The unit is worth pinning because it is easy to get wrong: the value is
 **minutes**, not seconds (so not an HP/MP-potion cooldown, which is seconds and
 category-based elsewhere) and not days (the `TimeSpan` helper's first argument is
 days, but the call passes the cooltime as its *minutes* argument). It is the
-long-cooldown reuse delay a scroll or special consumable carries. OpenSRO
+long-cooldown reuse delay a scroll or special consumable carries. TrueSRO
 imports neither this column nor enforces any item cooldown; `session.useitem`
 lets a consumable be used with no reuse delay at all. Recovered, not wired.
 
@@ -544,7 +544,7 @@ u8 1, u8 2, u8 success, u8 slot (13..111),
 - The opcodes: one request 0x0113 for every op, replies 0x0114 (0xB150's body) and 0x0115
   (0xB151's).
 - The wait: 4 s, the top of the READ window.
-- Params 172 and 173 (the stone and reinforce bonuses) are 0: OpenSRO has no source of either.
+- Params 172 and 173 (the stone and reinforce bonuses) are 0: TrueSRO has no source of either.
 - The magic cube is refused (0x5410). Advanced elixirs use op 8 from round 981.
 - A loaded item that changed while the attempt waited cancels it (retail holds the item objects).
 - The bag is listed again after each reply.
@@ -559,7 +559,7 @@ u8 1, u8 2, u8 success, u8 slot (13..111),
   the class lacks) are refused with 0x5421 before the roll; the binary returns 2 or passes. No
   retail stone has any of them.
 - FUN_00507fe0's 0x540f test (an item type answering vslot +0x470) and FUN_00502910's expiry test
-  are not made: OpenSRO has neither kind.
+  are not made: TrueSRO has neither kind.
 - (Round 770: the export now leaves out Service 0 rows, as the server's loader does -- READ,
   FUN_00727c00 -- which settles the review's open point.)
 - The client does not build the devil's spirit (Nasrun) refusal, message 0xe.
@@ -594,7 +594,7 @@ Server: `internal/alchemy/sockets.go` (the rules), `internal/session/socket.go` 
 `session/socketbonus.go` (the stones' bonuses), `inventory/sockets.go` (what an item carries). Client:
 `ui/hud/socket_pane.gd`. READ unless noted.
 
-**The requests** (0x716A; OpenSRO 0x0146 and the reply 0x0147, OURS). Slots are the bag index + 13.
+**The requests** (0x716A; TrueSRO 0x0146 and the reply 0x0147, OURS). Slots are the bag index + 13.
 
 | Action | Body |
 |---|---|
@@ -639,7 +639,7 @@ used there and dragged to the quick slots.
 
 **Where they come from** (READ, the client's shop tables). The accessory shops sell the hole tool for 100,000
 gold. Alexandria's also sell six stones for 50,000 or 100,000. The removal tool is in the item mall. The other
-eight stones have no seller and no drop. OPEN: OpenSRO charges the item table's price, 200,000 for a stone,
+eight stones have no seller and no drop. OPEN: TrueSRO charges the item table's price, 200,000 for a stone,
 as for every good (WORLD_ISSUES, round 1036). OURS: the Test Items NPC has all fourteen and both tools.
 
 **MEASURED** in the real client on a private server, with clicks: a hole made, two stones set in, the skill

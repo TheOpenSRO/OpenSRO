@@ -36,13 +36,13 @@ of `.rdata`, never from the decompiler's rendering, which mistypes them in this 
 | Record | Says | What is true |
 |---|---|---|
 | `docs/protocol/party.md` "The invite ladder", step 5 | "the target is within **`0x26` = 38** of the caller (`GObjPC::IsWithinInteractionRange`)" | `0x26` is the third argument, an **interaction-kind code** (u16, checked against the target's TID by `FUN_004a8d90`), not a distance. The distance is chosen by target class inside `GObjPC::IsWithinInteractionRange` (`0x4a8e10`): **600.0** for a PC target (`fld DWORD 0xb46198`, the `IsPC` branch), default 320.0 (`0xb460dc`); it is a 3D distance (`FUN_00430ba0` keeps y). READ (GS, `0x514620`, `0x4a8eea`-`0x4a8f85`). |
-| `docs/protocol/party.md` "Who reads the flag word", `leveldata.go` `PartyExpBonusPerMember` comment, `RE_COMPLETION.md` 2026-09-15 | the 3%-per-member bonus applies in every party, "it does **not** test the party's exp-sharing flag ... OpenSRO applying the bonus unconditionally is therefore correct" | The bonus is the **exp free-for-all** branch only. The monster's kill distributor `CGObjMob` slot 399 (`0x4c44a0`; the gold pet's twin `0x4d68c0` is identical) groups contributors by `(exp-share flag, party or self)`. A group whose flag is set goes to the party share `GObjPC::FUN_005bca60`, which pays 10%/20% per member and splits by level (below); only a group whose flag is clear goes to `0x4c4820`, which builds `1 + (n-1)*0.03`. The flag test is `cmp BYTE [eax+0x10],0` at `0x4c475f` on the group record, set from `party+0x10 & 1` when the group was formed. READ (GS). |
+| `docs/protocol/party.md` "Who reads the flag word", `leveldata.go` `PartyExpBonusPerMember` comment, `RE_COMPLETION.md` 2026-09-15 | the 3%-per-member bonus applies in every party, "it does **not** test the party's exp-sharing flag ... TrueSRO applying the bonus unconditionally is therefore correct" | The bonus is the **exp free-for-all** branch only. The monster's kill distributor `CGObjMob` slot 399 (`0x4c44a0`; the gold pet's twin `0x4d68c0` is identical) groups contributors by `(exp-share flag, party or self)`. A group whose flag is set goes to the party share `GObjPC::FUN_005bca60`, which pays 10%/20% per member and splits by level (below); only a group whose flag is clear goes to `0x4c4820`, which builds `1 + (n-1)*0.03`. The flag test is `cmp BYTE [eax+0x10],0` at `0x4c475f` on the group record, set from `party+0x10 & 1` when the group was formed. READ (GS). |
 | `leveldata.go` `PartyExpBonusPerMember` "TWO GATES", and the function it cites | names `CGObjCOS_GoldPet::vslot_399` as "the" kill reward | The monster's own path is `CGObjMob::vslot_399` (`0x4c44a0`, RTTI: CGObjMob, CGObjNPC, ... slot 399); the gold-pet function is a twin with the same branch. Cite the monster's. READ (GS). |
 | `combat.go` kill path ("How much skill experience a KILL is worth is NOT recovered ... no kill path in this binary feeds the currency at all") and `combat.go` `SPReward` comment | no kill grants skill experience; the census of `GainExpAndLevel`'s 42 call sites found no kill | The census counted **direct** calls. The kill reward `CGObjPC::vslot_420` (`0x4ea6a0`) calls `GObjPC_GainExpAndLevel` **through the vtable** (`call [vt+0x170]`, slot 92) with the EXP as the 64-bit pair and **the kill's skill experience** as the second pair, computed by `Formulae::FUN_004106b0` (formula below). Every kill pays skill experience, and the party multiplier scales it with the EXP. READ (GS). |
 | `combat.go` `killExpFor` ("What the engine does when a party of two drops to one is UNREAD") | unread | READ (SM `0x44f580`): a member leaving a party of exactly two **dismisses the party** (`0x44eb30`: notice 1 with `0x2c0b`, the leader's listing deleted). A party is never left with one member. |
 | `recovered_names.tsv` `Party_ShareHwanCount` (`0x5bcf30`) | "in the killer's region" | in the killer's **world** (vtable `0x14`, `IGObj::GetWorldID`), alive (`GetLifeState()==1`); no region or distance test. READ (GS). |
 | `docs/protocol/party.md` "`0x061` ... A party-side *teleport* action" (and `Party_RemoveMember`'s note) | `0x061` is a party-side teleport; reason 2 is a teleport removal | `0x061` (`FUN_00514530`) requires a party and calls `FUN_005144e0(2)` → `Party_RemoveMember(reason 2)`, which posts the removal to the party server (`trs_wait_response::FUN_005be490`, relay kind 3). Reason 2 is **leaving the party** (the user's own Leave); the `SaveCurPosAsLastTelPosition` name on the helper it calls first is unproven (INFERRED: the name came from another caller). Reasons: 1 = leaving the world on a forced disconnect (`FUN_004def90`, BL==4), 2 = leave, 3 = leaving the world otherwise, 4 = expelled (`0x063`). READ (GS) for the call sites; the reading of 1/3 as kinds of world exit is INFERRED from `FUN_004df050`'s callers (fifty pass 4 from error paths). |
-| `party.go` `MaxSize` comment, `party.md` "OpenSRO's parties share experience unconditionally" | eight applies because every OpenSRO party shares EXP | must change: the cap is 8 or 4 by the party's own exp-share bit, chosen at formation (below). |
+| `party.go` `MaxSize` comment, `party.md` "TrueSRO's parties share experience unconditionally" | eight applies because every TrueSRO party shares EXP | must change: the cap is 8 or 4 by the party's own exp-share bit, chosen at formation (below). |
 | `docs/protocol/monster_ai.md` "The kill's party count", `session/nestkill.go` `partyMembersNear` comment | the range is measured from the dead monster (INFERRED) | from the **kill credit** (READ `0x5bcacb`-`0x5bcb29`, ECX = the kill credit), in the same world, horizontally with 1920-unit region steps. Review of round 709. |
 | `docs/protocol/party.md` "Whether the exp-sharing flag can change after creation. Nothing read so far writes it." | open | READ: the flags cannot change. The SM's request switch (`FUN_0044ec50`) has kinds 0 form, 2 join, 10 register listing, 11 modify listing, 12 delete listing, 13 list page; the relay switch (`FUN_0044f3f0`) has 3 leave, 6 member update, 7 chat. None writes a party's flags. Modifying a listing with a different flags byte is refused (`FUN_004513c0` returns 5), and registering a listing for an existing party copies **the party's** flags over the client's (`FUN_00451110`). The client has no sender in `0x7064`-`0x7068` (`client_senders.tsv`). |
 
@@ -58,7 +58,7 @@ of `.rdata`, never from the decompiler's rendering, which mistypes them in this 
 | Member state updates (HP/MP, level, position, masteries) | GameServer computes, ShardManager relays (kind 6) | GS `CGObjPC::FUN_005bb0c0`, `0x5bc730`; SM `0x44e460` |
 | Party chat | GameServer → ShardManager (relay kind 7) → each member's GameServer | GS `0x5bb8c0`; SM `0x44e840`; GS `0x5bef50` |
 
-OpenSRO has one process. This split only says where to read; OURS: implement all of it in the one
+TrueSRO has one process. This split only says where to read; OURS: implement all of it in the one
 server.
 
 ---
@@ -237,7 +237,7 @@ victim's **ExpToGive**, characterdata column 79, the same for every receiver.
 - `Formula_MonsterExpReward` (`0x4105d0`, the min-level rule) needs both sides to be PCs
   (`0x4105d9`/`0x4105e8`): it is the PvP formula. Its only callers are `0x4e6a09`/`0x4e6d88`, in
   the PC death code.
-- OpenSRO exports col 79 into `monsters.csv` (`species.ColExpToGive`) and pays from it, falling
+- TrueSRO exports col 79 into `monsters.csv` (`species.ColExpToGive`) and pays from it, falling
   back to the old base only for a CSV without the column.
 
 `slot359` is `CGObjMob::vslot_359` (`0x4c15c0`), the monster's EXP/SP multiplier (READ, asm):
@@ -347,7 +347,7 @@ last one written wins (above).
 
 - `ExpRatioParty` replaces `ExpRatio` for anyone in a party (`pc[0x72e]`). READ (GS `0x4ea892`), as
   `internal/rates` already has. The bonus is additive, applies to SP as well, and only at a rate of
-  1.01 or more (the pipeline above). OpenSRO's `rates.ExpFor` multiplies EXP alone by any rate
+  1.01 or more (the pipeline above). TrueSRO's `rates.ExpFor` multiplies EXP alone by any rate
   `≠ 1` (`session/combat.go`), so it diverges on both points (gap 19).
 - The level-gap party bonus in `Formula_ExpScaleByLevelDiff` (`+0.15/0.30/0.45`, Europe
   `+0.30/0.60/0.90`) needs **bit 0**, an exp-share party (`leveldata.ExpDiffScale`, round 480). So
@@ -481,7 +481,7 @@ world allows party monsters).
 Drops: no party-monster factor was found on the drop path this round. That search was not
 exhaustive; drops for party monsters are OPEN.
 
-**Why OpenSRO's nest scheduler logs `party=0`.** ~~`ArmParty` has no caller.~~ **Wrong, corrected
+**Why TrueSRO's nest scheduler logs `party=0`.** ~~`ArmParty` has no caller.~~ **Wrong, corrected
 by the review of round 709**: this page's first draft grepped only `internal/session`. Arming is
 wired through an observer `cmd/server` installs (round 660): `cmd/server/main.go`
 `session.SetMonsterKillObserver(respawns.armParty)` (only with `-full-map`), `cmd/server/nest.go`
@@ -491,7 +491,7 @@ the scheduler summary's count of party monsters **hatched so far** (`nest.go`), 
 qualifying party kill has happened. The nest rows need no party column: the roll keys on the nest's
 armed state (and, in instance worlds, the `PARTYMONSTER_SPAWN` gate), not on a table value.
 
-What OpenSRO's arming does differently from the original (READ against the code):
+What TrueSRO's arming does differently from the original (READ against the code):
 - **Party type:** it arms for any party of two or more (`inPartyWithOthers`); the original arms
   only from the exp-share path.
 - **Reference point:** it measures from the dead monster, on the ground plane, in the same zone;
@@ -790,9 +790,9 @@ level inside the range; up to 10 queued.
 
 ---
 
-## Gap list: OpenSRO today against the rules
+## Gap list: TrueSRO today against the rules
 
-| # | OpenSRO now | The rule | Where |
+| # | TrueSRO now | The rule | Where |
 |---|---|---|---|
 | 1 | Own opcodes `0x0080`-`0x0089`; a create path that makes a party of one | parties are formed by an accepted invite with two members; retail opcodes | `session/party.go`, `party/party.go` (party709a for the opcodes) |
 | 2 | No party flags; `MaxSize = 8` for every party | flags byte chosen at formation; cap 8/4 by bit 0; anyone-invite bit 2 | `party/party.go` |

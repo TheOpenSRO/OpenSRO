@@ -11,7 +11,7 @@ import (
 	"fmt"
 	"sort"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
+	"github.com/TrueSRO/TrueSRO/server/internal/txn"
 )
 
 // Peeker lists a container's slots without writing. MemStore and SQLStore

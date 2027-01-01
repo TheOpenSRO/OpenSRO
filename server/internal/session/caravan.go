@@ -8,16 +8,16 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/ai"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/jobs"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/nest"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/npctalk"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/safezone"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/worldmap"
+	"github.com/TrueSRO/TrueSRO/server/internal/ai"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/jobs"
+	"github.com/TrueSRO/TrueSRO/server/internal/nest"
+	"github.com/TrueSRO/TrueSRO/server/internal/npctalk"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/safezone"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/worldmap"
 )
 
 // The caravans and their waves (round 804; docs/protocol/jobs.md "NPC
@@ -45,7 +45,7 @@ import (
 // OURS, disclosed: the loop is a 250 ms ticker; waves need the monster AI (a
 // wave without brains would stand still); the spawn routine keeps no record
 // of a wave and nothing in the engine removes one -- it stays until killed --
-// but OpenSRO removes a wave's monsters that are not fighting once their
+// but TrueSRO removes a wave's monsters that are not fighting once their
 // caravan is dropped, so finished runs do not leave them on the roads.
 
 // CaravanDeps is what the waves are built from (cmd/server).
@@ -149,7 +149,7 @@ func registerCaravan(ctx context.Context, characterID int64, why string) {
 }
 
 // caravanOnEnd is EndInteraction's registration (s:0x510838..0x510872): a
-// dialog closed in mode 5 or 6 at a specialty trader (OpenSRO: an NPC with
+// dialog closed in mode 5 or 6 at a specialty trader (TrueSRO: an NPC with
 // 0xc; the engine asks the NPC's quotation map) while the player's transport
 // holds goods. Any job.
 func caravanOnEnd(ctx context.Context, sess *gateway.Session, hub *world.Hub, npcUID uint32, mode byte) {

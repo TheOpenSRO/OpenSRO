@@ -3,7 +3,7 @@ package session
 import (
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/testnpc"
+	"github.com/TrueSRO/TrueSRO/server/internal/testnpc"
 )
 
 // Round 1160: a store installed by codename is found for that NPC alone,

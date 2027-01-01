@@ -98,7 +98,7 @@ first wall, a wall-stopped player leg ends with a 0xB023, and the wander probes 
       Tarim's oas_tarim_rock_l_03 in 90/143) settles on it again at the next login, as the
       original's point resolve would for that height; a return scroll or a teleport frees it.
 - [ ] **The retail mover's own pacing** (`CGObjMoverByDest`'s 160-unit step cap) and its stop at
-      the step that blocks; OpenSRO clips the leg at the wall when the order arrives.
+      the step that blocks; TrueSRO clips the leg at the wall when the order arrives.
 - [ ] **Characters do not block each other** on either side; no read says retail's do.
 - [x] **Collision per kind of mover** (round 851, movement.md "Collision per kind of mover"): READ,
       the query takes IsPC || IsCOS and the object's +0x38 (1 on every object) and nothing else --
@@ -121,7 +121,7 @@ and the safe trade (802), the NPC thieves and hunters (804). Left: the OPEN item
       test, what retail draws for a player killed in view by another.
 - [x] **NPC thieves and hunters** -- round 804 (docs/protocol/jobs.md "NPC thieves and hunters").
       Still OPEN there: FUN_0059e870(+0xa30)'s list (the level term; the level stands in), the
-      kinds the scan's COS list holds (OpenSRO: transports and growth pets nobody rides).
+      kinds the scan's COS list holds (TrueSRO: transports and growth pets nobody rides).
 - [x] **Round 805: the job names, the NPC thieves' bodies, pet potions** (docs/protocol/jobs.md
       "The plate in a suit", "A dropped good's owner", "Their bodies"). Still OPEN there: what fills
       the client's NPC body lists (0xeedf08+0x294 / +0x2bc; the creatable bodies in id order stand
@@ -183,7 +183,7 @@ Find all the effects this applies to and what exact times they trigger."
 ## Round 832 follow-ups (trace, the target menu, the Extra tab; docs/protocol/trace.md)
 
 - [x] **The Game tab's "Activate action short cut"** -- round 834: the target menu is always on.
-- [ ] **What ends a trace that OpenSRO has no system for** (READ, docs/protocol/trace.md): knockdown
+- [ ] **What ends a trace that TrueSRO has no system for** (READ, docs/protocol/trace.md): knockdown
       and knockback on players, `stns` / `pao` / `hide`, arena and flag worlds, the PK
       relation list, and the walker's refusal under a `stns` stun.
 - [x] **A running auto-attack and a new trace**: built -- `ActionHandler` queues the trace behind
@@ -209,7 +209,7 @@ Find all the effects this applies to and what exact times they trigger."
   - The Test Items NPC's three new lines (pets, ability pets and pet items, horses / rides /
     transports) list these goods from their `SN_TAB_*` shop tabs (`SN_TAB_PET_GROWTH`,
     `SN_TAB_PET_FELOW`, `SN_TAB_PET_SILK`, `SN_TAB_PET_STORES`, `SN_TAB_VEHICLE`, `SN_TAB_CART`).
-  - Prices: OpenSRO's shop prices from itemdata's Price column (`shop.go`). The mall's own prices
+  - Prices: TrueSRO's shop prices from itemdata's Price column (`shop.go`). The mall's own prices
     are the shard's `_RefPricePolicyOfItem` (round of 2026-08-22, the shard backup), which no
     exporter or loader reads yet.
   - The client side to build: the F10 mall window (retail's F10, now OURS Hide UI), and the buy
@@ -264,9 +264,9 @@ Find all the effects this applies to and what exact times they trigger."
       change's 0x180e is (round 1107).
 - [ ] **The lobby's avatar u8**: OptLevel assumed (INFERRED), not read from the ShardManager.
 
-## Round 788 lane R follow-ups (the original client logs in to OpenSRO; opcodes/gateway.md)
+## Round 788 lane R follow-ups (the original client logs in to TrueSRO; opcodes/gateway.md)
 
-- [x] **The original client (vSRO 1.188) logs in to OpenSRO's server and shows its character
+- [x] **The original client (vSRO 1.188) logs in to TrueSRO's server and shows its character
       list** -- the retail gateway and agent listeners (`-retail-gateway-addr`), MEASURED under
       Wine on the render box. Start is refused (0xB001 0x40F, then the list again).
 - [ ] **The world for the original client.** Start is refused: the in-world protocol (0x3013 and
@@ -284,7 +284,7 @@ Find all the effects this applies to and what exact times they trigger."
 - [ ] **0x2005 / 0x6005 after the identity** are not sent (the client has no handler for either);
       the u16 in 0x2005 is INFERRED to be the server's id. Revisit if a client version needs them.
 - [ ] **The retail lobby from the real client's create screen** was not driven (the characters
-      in the MEASURED run were made on OpenSRO's own wire); the 0x7007 create and name check from
+      in the MEASURED run were made on TrueSRO's own wire); the 0x7007 create and name check from
       sro_client itself are untested live.
 
 ## Round 720 follow-ups (the teleport structures' effects)
@@ -314,16 +314,16 @@ Find all the effects this applies to and what exact times they trigger."
 - [x] ~~**The retail listener's front door**~~ -- **round 788** (lanes R and S merged): the retail
       gateway decides through `Login` with no session, the agent enters the account in
       `AdmitSession`. Left: the up-to-10 s window between the two, where retail's GlobalManager
-      already holds the account and OpenSRO does not (a second login then fails at the agent with
+      already holds the account and TrueSRO does not (a second login then fails at the agent with
       `[2,2]` instead of at the gateway with `[2,3]`).
 - [x] **Chat and trade blocks (types 4 and 3)** are enforced -- round 840 (`restriction.go`:
       0x3405, the exchange, stalls, chat, the global item; `restriction840_test.go`).
 - [ ] **OPEN, retail:** how `_CertifyTB_User` treats a type-2 punishment (the account database is
-      not on the box; OpenSRO blocks as type 1); whether the wrong-password count expires (OURS: an
+      not on the box; TrueSRO blocks as type 1); whether the wrong-password count expires (OURS: an
       hour); which row `_QueryBlockGuide` returns when several blocks are active (OURS: the one
       ending last); whether the procedure checks the password before the block (OURS: it does).
 - [ ] **The image code (IBUV)** is not built: retail asks it after every right password and clears
-      the wrong-password count only on its success; OpenSRO clears it on the login's success.
+      the wrong-password count only on its success; TrueSRO clears it on the login's success.
 - [ ] **The SMC's other punishment fields** (shard, character name and info, position, sentenced
       time, e-mail template) are not kept; nothing reads them yet.
 - [x] **The wrong-password counts are in memory**: a restart forgets them. READ: GlobalManager
@@ -439,7 +439,7 @@ In order. Each is checked off here when it ships in a release, with its round in
       (round 521)". Still open for the guild store itself (round 530, record): the real server
       does not refuse the store to anyone. It refuses the goods, all of which have a guild-point
       price (PaymentDevice 8). A buyer with no guild, or who is not the master, gets `0x18c4`, and
-      a guild short of points gets `0x18c5`, after the gold flag. OpenSRO charges only the gold,
+      a guild short of points gets `0x18c5`, after the gold flag. TrueSRO charges only the gold,
       so a guildless player who sends the buy is served. Needed: import the goods' device-8
       amounts, add the two refusals, and spend the points (its own item below, "The guild stores'
       guild-point price"; `character_state.md`, "What the server checks at a guild store (round
@@ -482,10 +482,10 @@ In order. Each is checked off here when it ships in a release, with its round in
         every selected NPC (the class test at `0x88b78b` is IsKindOf `CICNPC`). It shows them again
         only for an NPC with interaction 4, and vtable `+0x5c` is show/hide. The server gives id 4 to
         22 codename literals: the town `SMITH`/`ARMOR` NPCs and the fortress smiths
-        (`CGObjNPCNPC::Create`, `0x4c677f` / `0x4c736f`). OpenSRO derives it from the codename
+        (`CGObjNPCNPC::Create`, `0x4c677f` / `0x4c736f`). TrueSRO derives it from the codename
         (`NpcServiceReader.offers_repair`) and hides both buttons at every other store. A headless
         test drives `_show_repair_buttons` on a synthetic store window (check (j) of
-        `npc_service_reader_test.gd`). Not yet seen in a running client: a `OPENSRO_QA_SHOP` run
+        `npc_service_reader_test.gd`). Not yet seen in a running client: a `TRUESRO_QA_SHOP` run
         reading the `STORE` log line.
 - [x] **Item tooltips** with the real stats -- round 140 (weapon attack, pinned against the Copper
       Sword +5 the user sent) and round 170 (armour/shield defence at columns 65-77, grounded from
@@ -504,7 +504,7 @@ In order. Each is checked off here when it ships in a release, with its round in
       `MaxHPFor(StartingStr 20, level 1) = 200` exactly, and a respawn at 80 is the binary's
       `RespawnFraction 0.4` x 200. The two grounded numbers coincide with the old placeholder.
 - [x] ~~Two `internal/session` full-flow tests race under host load~~ -- **not a race in the code**
-      (2026-09-19): eleven packages' tests share the local `opensro_test` PostgreSQL database, and
+      (2026-09-19): eleven packages' tests share the local `truesro_test` PostgreSQL database, and
       two `go test` processes on one host clobbered each other's rows (the trade test's 0x00DE was
       the system cancel from mismatched state). `internal/testdb.Lock` now serialises processes via
       an advisory file lock held in each such package's `TestMain`; two concurrent runs both pass.
@@ -536,7 +536,7 @@ In order. Each is checked off here when it ships in a release, with its round in
       pc+0x2184 starts at zero on every new PC (CGObjPC::vslot_000, 0x4dea77) and FUN_004def90
       (0x4def90, its call to RequestAddGuildPoints at 0x4defbd) flushes any count above zero when
       the PC leaves the world;
-      OpenSRO flushes it on disconnect (`session.GuildPointsDisconnectHandler`) and at a clean stop
+      TrueSRO flushes it on disconnect (`session.GuildPointsDisconnectHandler`) and at a clean stop
       (`FlushAllPending`, its own handling). That stop flush does not wait for the gateway's
       connection goroutines or the keep-up swings, so points booked after it passes a character are
       lost at exit (round 527, disclosed in `guildpoints.go` and `guild.md`). **Levels: done (round
@@ -558,7 +558,7 @@ In order. Each is checked off here when it ships in a release, with its round in
       refuses guild-store goods at payment, not at the store: every good the five
       `STORE_*_GUILD` stores sell has a PaymentDevice 8 row in `refpricepolicyofitem`, which the
       server loads as payment flag 8 with its amount at `+0x20` (`ReferenceData::FUN_006a99c0` ->
-      `0x4b2bd0`, round 531). OpenSRO charges only the itemdata gold, so a guildless player who
+      `0x4b2bd0`, round 531). TrueSRO charges only the itemdata gold, so a guildless player who
       sends the buy gets the crest. To build: (1) import each good's device-8 amount
       (`refpricepolicyofitem` joined through `refscrapofpackageitem`); (2) in `shop.Service.Buy`,
       after the gold test, as `GObjPC::CheckCurrencyRequirement` (`0x617360`) orders them, refuse
@@ -606,14 +606,14 @@ In order. Each is checked off here when it ships in a release, with its round in
       strike only when struck (round 254's cadence cap; the counter is still a synchronous reply in
       the player's attack handler). **Round 537 built the monster AI tick** (`session.RunMonsterAI`,
       `server/internal/session/monsterai.go`) behind cmd/server's `-monster-ai` flag
-      (`OPENSRO_MONSTER_AI`), which is **off by default**: SPAWN -> IDLE -> the 76-in-100 WANDER
+      (`TRUESRO_MONSTER_AI`), which is **off by default**: SPAWN -> IDLE -> the 76-in-100 WANDER
       roll, legs at the walk speed pushed to the zone as `OpMonsterMoved 0x007C`, IDLE never
       stopping a leg under way (`0x559c80`), HOMING at the run speed past a 200-unit roam radius
       (own design), one `OpMonsterMotionList 0x007F` after each monster list, and an interim hold
       that stops a struck monster at the blow and keeps it in BATTLE while a keep-up of any player in
       its zone is on it, released only after two ticks in a row without one (round 539). It stands on round 536's core (the roster's real speeds, `combat.MoverStep` with both
       of the engine's clamps, the hub motion API, the pure rules) and round 533's client, first
-      released in v0.1.435. Every stand-in is in `docs/protocol/monster_ai.md`, "OpenSRO's
+      released in v0.1.435. Every stand-in is in `docs/protocol/monster_ai.md`, "TrueSRO's
       runtime". What is left, in order:
       - **Turn it on for the public server**: once v0.1.435 or later is published with green CI,
         per `deploy/README.md`, "Monster AI (off by default)". The two render-box live checks in
@@ -655,7 +655,7 @@ In order. Each is checked off here when it ships in a release, with its round in
         never answered (the first attacker is the target until it leaves, dies or is out of reach).
       - **mob-player-dead-state -- BOTH halves are BUILT**: the client half in round 548 (the die
         clip held, movement and attack input locked, a Revive button sending `OpRevive 0x0028`,
-        `OpReviveResult 0x0029` decoded, `OPENSRO_QA_REVIVE_AFTER`), the server half in round 549
+        `OpReviveResult 0x0029` decoded, `TRUESRO_QA_REVIVE_AFTER`), the server half in round 549
         behind `-player-dead-state` (off by default; `docs/protocol/monster_ai.md`, "The player's
         dead state: the server half"): a monster's kill leaves life state 2 at HP 0 in the result
         and the push (no `RespawnHP`), the potion queue emptied as `FUN_004e67b0` does and
@@ -666,11 +666,11 @@ In order. Each is checked off here when it ships in a release, with its round in
         the 30 s auto-revive fallback (own design) and revive on entry for a character logged out
         dead (the load path's fraction). **What is left, in order**: (1) tag the client release that
         carries round 548 and confirm its `Release client` run is green BEFORE the flag is ever
-        flipped; (2) the render-box live check (`OPENSRO_PLAYER_DEAD_STATE=1`, `/spawn` a killer,
-        `--attack`, assert HP 0 then "Revived." after the button or `OPENSRO_QA_REVIVE_AFTER`);
+        flipped; (2) the render-box live check (`TRUESRO_PLAYER_DEAD_STATE=1`, `/spawn` a killer,
+        `--attack`, assert HP 0 then "Revived." after the button or `TRUESRO_QA_REVIVE_AFTER`);
         (3) the flag's flip (`deploy/README.md`, "Player dead state (off by default)"). Stand-ins,
         each disclosed at its line: reviving in place above max level 10 (retail returns the
-        character to `_CHAR.AppointedTeleport`, `CGObjPC::ResolveRevivePoint` -- OpenSRO has no
+        character to `_CHAR.AppointedTeleport`, `CGObjPC::ResolveRevivePoint` -- TrueSRO has no
         appointed teleport; its town gates, round 576, move a player but record no return point -- kept since round 686), the empty request against retail 0x7053's u8
         option, the fallback and its 30 s, the refusal wording, the pick-up / duel / zone-change / GM
         refusals (their retail handlers not read for a life-state test), the item kind usable while
@@ -714,7 +714,7 @@ In order. Each is checked off here when it ships in a release, with its round in
         forwarded hate -- 100/50/25 % of the record's **hate**, floored at 1, the victim booking
         1.15f x it (round 537's correction of round 258's "damage": the link zeroes the record's
         damage (+4) at `0x547797`; `CreditAttacker` `0x5473c0`, `OnAttacked` `0x558ebd..0x558ecc`)
-        -- is not carried: OpenSRO's blows have no hate value, and the magnitudes wait on
+        -- is not carried: TrueSRO's blows have no hate value, and the magnitudes wait on
         mob-threat-retarget (carried since round 894). Live check not feasible with one driven client.
       - Then the threat table's retarget rules (round 259, `ai.ThreatTable`, mob-threat-retarget),
         the AI-skill triggers (round 260, mob-ai-skill-triggers; the second attack skill is built,
@@ -723,7 +723,7 @@ In order. Each is checked off here when it ships in a release, with its round in
         legs end at the first wall, the wander's 30-unit probe reverses).
       Background, still true: a monster moves in retail by issuing the client's own movement
       request `0x7021` (`FUN_00540f70`; payload in `docs/protocol/opcodes/movement.md`, round 364),
-      the retail shape OpenSRO's placeholder push will eventually give way to
+      the retail shape TrueSRO's placeholder push will eventually give way to
       (`PROTOCOL_DECISION.md`); the server's unprompted pushes are the 0x3NNN group of
       `docs/protocol/server_senders.tsv` (round 368).
 - [x] **Four roster species are drawn as capsules: their characterdata rows name no model (round
@@ -758,7 +758,7 @@ In order. Each is checked off here when it ships in a release, with its round in
       nests (the original's own source) is the alternative; it would bring the shard's customs in.
 - [ ] **Town teleport gates as server-sent objects** (round 708): retail spawns the gates through the
       same 0x3015/0x3017 path as a `CITeleportGate` (class link 0xef1dac) with its own body reader
-      (CITeleportGate slot 25, not read). OpenSRO still binds them client-side from teleportbuilding
+      (CITeleportGate slot 25, not read). TrueSRO still binds them client-side from teleportbuilding
       (`_bind_region_gates`). Read the gate record, spawn the teleportbuilding rows from the server.
 - [x] **The talk menu from the spawn's interaction set** -- the server's 0xB045 reply carries the
       interaction ids and `World3D._on_npc_selected` shows that set (`_show_talk(node, ids)`).
@@ -797,7 +797,7 @@ In order. Each is checked off here when it ships in a release, with its round in
       moves into `+0x2c`, and phase 3 adds `+0x2c` to the final link's wait, so the final link
       waits up to 500 ms longer (`docs/protocol/auto_command.md`, phase 2). Phase 3 re-enters
       phase 2 with the next link's row, and only the LAST link's `AutoAttackType` decides the
-      hand-off. OpenSRO resolves only the row the player cast, so a row with a non-zero
+      hand-off. TrueSRO resolves only the row the player cast, so a row with a non-zero
       `Basic_ChainCode` resolves one row's blow and does not hand off (round 502's disclosed
       departure). Counted in round 507 on the player rows: 1,246 carry one, 582 true heads that no
       other row names (e.g. `SKILL_CH_SWORD_SMASH_D_01` -> 7140 `..._D2_01`) and 664 intermediate
@@ -882,7 +882,7 @@ In order. Each is checked off here when it ships in a release, with its round in
       the plain-ATTACK tick of `CGCharAutoCommandActor` (the skill tick 0x4ae590 computes the same
       band, but only for a skill that needs a target -- see round 519 below); the keep-up's REPEATS are gated by the reach test (`session.keepUpInReach`) -- a
       repeat out of reach ends the run -- and since the 2026-09-20 playtest the first click and a
-      cast are too. **Round 519 built the walk on the client** (OpenSRO's server does not drive
+      cast are too. **Round 519 built the walk on the client** (TrueSRO's server does not drive
       player movement): `CombatNet.approach_band`/`in_reach`/`approach_point` mirror `combat/reach.go`,
       the BCRadius comes from characterdata col 50 by code name, the weapon's Range from itemdata
       col 94 (0 while broken), a skill's from its level's own skilldata col 21; an out-of-reach
@@ -901,7 +901,7 @@ In order. Each is checked off here when it ships in a release, with its round in
         monster's server position as an `OpMonsterMoved` resync) and the client walks back into reach
         and clicks again, at most 3 times running without a blow; a click inside the base attack's
         re-use delay is armed for when it ends instead of dropped (`combat_presentation.md`);
-      - **a filed server departure**: OpenSRO's server reach-gates the `Target_Required` 0 rows
+      - **a filed server departure**: TrueSRO's server reach-gates the `Target_Required` 0 rows
         that deal damage (the exporter's `ZeroDamage` 0, run over the box's skilldata tables):
         147 China board rows, every level of the
         15 `SKILL_CH_COLD/FIRE/LIGHTNING_GIGONGTA_A..E` skills, all `Basic_Activity` 1. The engine's
@@ -925,7 +925,7 @@ In order. Each is checked off here when it ships in a release, with its round in
         refusal, the walk releases only inside the stop distance (`CombatNet.approach_releases`), a
         margin of at least 3 units (`int(d) <= reach + 2` holds for every d below reach + 3, plus
         whatever the reach exceeds the stop by); and a "too far away" refusal of an attack the walk
-        released walks again, up to `CombatNet.APPROACH_RETRY_CAP` (3, OpenSRO's own) times -- a
+        released walks again, up to `CombatNet.APPROACH_RETRY_CAP` (3, TrueSRO's own) times -- a
         plain swing only since round 534: a refused SKILL is not sent again, since the client plays
         the cast when the request goes out, and the server now charges nothing for a cast refused as
         too far away (`session/skill.go` tests the reach before it spends HP/MP or arms the cooldown,
@@ -1100,7 +1100,7 @@ In order. Each is checked off here when it ships in a release, with its round in
       **read** in round 223: that update is the PC's 1.0-second timer job (`CGObjChar::Create`
       registers it with `fld1`; the timer vector is ticked by `CGObjChar::Update` with the main
       loop's seconds delta), so the stance lasts 20 s -- and berserk's 60 s and regen's 4 s are
-      read in the same pass (`docs/protocol/character_state.md`). Left: OpenSRO's server carries
+      read in the same pass (`docs/protocol/character_state.md`). Left: TrueSRO's server carries
       no battle-state byte, so other players do not see the stance.
 
 ## Next up
@@ -1140,7 +1140,7 @@ does; the server now spawns the NPCs with it (the item above, `docs/protocol/npc
 paragraph used to call facing "settled as a negative" -- true of the client archive only.)
 
 **Blocking is done** (hundred-and-twenty-second round): each NPC carries a capsule sized from its
-own geometry, on the layer the player masks and the camera does not. `OPENSRO_QA_NPCBODY=1`
+own geometry, on the layer the player masks and the camera does not. `TRUESRO_QA_NPCBODY=1`
 reports the capsule and whether a ray is actually stopped — 5 of 5 in Jangan town.
 
 **What is left**: nothing on this item. NPCs stand, animate, are named, and are solid.
@@ -1148,7 +1148,7 @@ reports the capsule and whether a ray is actually stopped — 5 of 5 in Jangan t
 **Animated, and properly skinned** (hundred-and-tenth round). `.bms` does carry per-vertex
 skinning after all -- a bone palette and two weighted influences per vertex, in their own section
 pointed at by header word `0x10`, which is why an audit of the 44-byte vertex record found none.
-NPCs now deform correctly and animate; `OPENSRO_NO_IDLE_ANIM=1` turns animation off.
+NPCs now deform correctly and animate; `TRUESRO_NO_IDLE_ANIM=1` turns animation off.
 
 ### 2. Monsters as real models — **done** (hundred-and-fourteenth round)
 Verified against a live server rather than asserted: `Mangyang -> mob\china\mangnyang.bsr` and
@@ -1254,7 +1254,7 @@ are not drawn.
 
 ### Rendering against a real server
 `qa_shot.sh --server` starts the server in memory on a spare port and signs the client in
-(`OPENSRO_QA_SERVER`, `--say` to send a chat message). Every render before this was of a client
+(`TRUESRO_QA_SERVER`, `--say` to send a chat message). Every render before this was of a client
 with no server, which is why the character was bare, the health bar blank and the panels empty in
 all of them. Use it for anything the server owns.
 
@@ -1394,7 +1394,7 @@ live check is still to run, so this closes when the operator turns it on (`deplo
 "Monster spawn push (off by default)"); (4) ~~`client/docs/RELEASE_NOTES.md`
 is a committed snapshot~~ — done at merge: the release workflow fetches tags and runs
 `bundle_docs.sh` before the export, and `internal/systems/bundled_docs_test.go` keeps the committed
-copies equal to `docs/`; (5) the GM run's `OPENSRO_QA_COMMANDS` verification used frame ticks
+copies equal to `docs/`; (5) the GM run's `TRUESRO_QA_COMMANDS` verification used frame ticks
 because a `SceneTreeTimer` did not fire inside a movie-writer run — worth understanding; (6) ~~**a real bug
 the tools surfaced**: every zone change prints `Trying to assign invalid previously freed instance` from
 `_tick_idle_animations` (World3D.gd:3406) ~125 times~~ — fixed at merge (round 214): the raw
@@ -1406,7 +1406,7 @@ clears the caches and resets the viewport's `debug_draw`, the scene's `Environme
 a batch into a dead world (round 558's one `SCRIPT ERROR` per drop is 0). **What this did not
 settle**: the tester's white ground after a reconnect was not reproduced on the render box (round
 558, Mesa/VirtualGL: pass 2 textured to the fourth decimal of pass 1's frame mean, on both routes
-and both timings); the tester's `user://logs/opensro.log` from a reconnect — the second
+and both timings); the tester's `user://logs/truesro.log` from a reconnect — the second
 `character/item/NPC tables loaded` block's `ground textures for 97\168.m -- N ids, N resolved`
 line, any `pk2: could not open`, any `SCRIPT ERROR`, and whether buildings and water were white too
 — decides it. `qa_shot.sh --reconnect <tick|drain>` is the run to re-measure with. Still open, and
@@ -1494,7 +1494,7 @@ the following:
   Middle -- the user's chosen default -- has it ON; SSAO (OURS) is off.
 - **Compatibility stays available.** It is chosen per install in `override.cfg` beside the game
   (`RendererChoice`), written from `setting/config.yaml`'s `display.renderer` or by the release's
-  `opensro-compatibility.bat` / `.sh`. Godot 4.2.2 does not fall back from Vulkan to OpenGL by
+  `truesro-compatibility.bat` / `.sh`. Godot 4.2.2 does not fall back from Vulkan to OpenGL by
   itself (READ).
 
 **Still open:**
@@ -1686,7 +1686,7 @@ PNG, OGG, WAV) can come later. Everything here is OURS: retail has only `.pk2`.
       the same rules, plus a symlink entry refused).**
 - [x] **A QA/debug command** that answers "which layer served this path?". **Go: `pk2list
       -archives <folder> -which <path>` (round 789).** **Client (round 789): `/layer <path>` in
-      chat, `OPENSRO_QA_WHICH`, `client/tools/which_layer.gd`, the Shift+F3 panel's archive
+      chat, `TRUESRO_QA_WHICH`, `client/tools/which_layer.gd`, the Shift+F3 panel's archive
       lines** (docs/DEBUG_TOOLS.md).
 - [x] **The server names the packs a client needs,** with their hashes (idTech's "pure server"),
       and the auto-updater fetches them. Then every player sees the same content, and a modified
@@ -1728,7 +1728,7 @@ Round 667's spike moved the pk2 reader (the directory's Blowfish decrypt, the na
 path lookup and the file read) and DdjReader's two per-pixel decodes into a GDExtension. The build,
 the parity check, the negative and the Windows cross-build are in native/README.md. The
 measurement, warm and cold, is in WORLD_ISSUES.md, round 667. The rest of the parse time, ranked by
-what the same `OPENSRO_PARSE_PROFILE=1` Jangan entry measured with the native readers ON:
+what the same `TRUESRO_PARSE_PROFILE=1` Jangan entry measured with the native readers ON:
 
 - [x] **`BmsReader.parse`**, with `to_arrays`, `BanReader.parse` and `BskReader.parse`: native
       in round 669 (native/README.md, "The model readers"; the numbers in WORLD_ISSUES.md, round
@@ -1860,7 +1860,7 @@ what the same `OPENSRO_PARSE_PROFILE=1` Jangan entry measured with the native re
         over TLS without a pinned sum. zig comes from ziglang.org, a single host that asks
         heavy users to use mirrors. Both are fine for a few builds a day.
 - [ ] **Low-end hardware.** The user will emulate a slow CPU and slow storage. `perf_gate.sh
-      --ab-env OPENSRO_NATIVE=0 --cold` is the reproducible run (client/tools/README.md,
+      --ab-env TRUESRO_NATIVE=0 --cold` is the reproducible run (client/tools/README.md,
       "Native readers A/B").
 
 ### The 3D title screen (round 678) — **built: retail's intro flown over the world's own regions, the archive's frame and login window at READ positions, the operator's theme; these are left**
@@ -1969,9 +1969,9 @@ front-end's next steps.
   characters' material (an alpha uniform) instead.
 - **The sun's direction from the hour** (`SWorld::vslot_004`) is not applied anywhere (round 678's
   OPEN); a night select keeps the day's light direction.
-- **QA hooks** (round 688, `CharSelectQa`): `OPENSRO_QA_SELECT_RACE`, `OPENSRO_QA_LIZARD_PROBE`,
-  `OPENSRO_QA_SELECT_LUMA` (with each body against its preview), `OPENSRO_QA_SELECT_FRAMES`,
-  `OPENSRO_QA_SELECT_GODOT_LIGHT` (the old materials, for a before/after); `client/tools/frontend_at_scale.tscn` measures every front-end
+- **QA hooks** (round 688, `CharSelectQa`): `TRUESRO_QA_SELECT_RACE`, `TRUESRO_QA_LIZARD_PROBE`,
+  `TRUESRO_QA_SELECT_LUMA` (with each body against its preview), `TRUESRO_QA_SELECT_FRAMES`,
+  `TRUESRO_QA_SELECT_GODOT_LIGHT` (the old materials, for a before/after); `client/tools/frontend_at_scale.tscn` measures every front-end
   button's words against its art at a UI scale.
 
 ### The customize screens (round 685) — **built: China and Europe from their own layouts, every control, the READ ranges and rules, the preview with the READ spin, zoom and idle, the turning 98/168 and 105/79 backdrops; these are left**
@@ -2049,12 +2049,12 @@ refresh, DIVISIONINFO / GATEPORT, the agent hand-off, the edit alignment and mas
       restore rule are READ and agree; Str/Int 20 and HP/MP 200 are READ (were OWN DESIGN).
       charselect.md section 5, "`_AddNewChar`, read".
 - [ ] **Deploy round 692 on opensro-01**: stage the three `_RefCharDefault_*` CSVs and `_RefCharGen.csv`
-      and set `OPENSRO_CHARDEFAULTS_DIR` (deploy/README.md, "Character defaults"). Until then new
+      and set `TRUESRO_CHARDEFAULTS_DIR` (deploy/README.md, "Character defaults"). Until then new
       characters get no defaults; the server says so at boot.
 - [ ] **Default quests are recorded, not given** (round 692; round 785 update): `character_default_quests`
       holds each new character's level-1 default quests by code at Status 1 (China 3, Europe 2). The
       real catalogue exists since round 785 (`docs/protocol/quests.md`), but none of the default codes
-      (`QTUTORIAL_CH`, `QEVENT_GUIDE`, ...) has a setup in the server's scripts or a class OpenSRO can
+      (`QTUTORIAL_CH`, `QEVENT_GUIDE`, ...) has a setup in the server's scripts or a class TrueSRO can
       read, so there is nothing to open (MEASURED, the exporter's `-quest-report`). The higher-level
       default rows (RequiredLevel 5..60) are not given at create and when they are is OPEN.
 - [ ] **Quests, round 785 OPEN items** (`docs/protocol/quests.md` section 7): ~~party kill credit~~
@@ -2065,7 +2065,7 @@ refresh, DIVISIONINFO / GATEPORT, the agent hand-off, the edit alignment and mas
       choice block (refqusetreward cols 5-9), and the second level value (`LuaSetStartCodition`'s last
       argument). Coverage today: 618 of 696 playable, 564 reachable.
 - [ ] **Deploy round 785 on opensro-01**: export the quest catalogue on the render box and set
-      `OPENSRO_QUESTS_DIR` (deploy/README.md, "Quests").
+      `TRUESRO_QUESTS_DIR` (deploy/README.md, "Quests").
 - [ ] **Characters created before round 692** have no default masteries or skills (the procedure runs
       only at create). A one-off backfill is possible (OURS); not done.
 - [ ] **Decisions 10-12 in charselect.md section 8**: the procedure's 2,000,000 gold and 5,000,000 SP
@@ -2083,7 +2083,7 @@ refresh, DIVISIONINFO / GATEPORT, the agent hand-off, the edit alignment and mas
       for character and guild names, the client's 0x8c3cb0 / 0x8c3de0 from Media.pk2 (charselect.md,
       "The name rule: the AbuseFilter test"). Still OPEN: what the deployed client's vPlus DLL sets
       CGame+0x858 to at runtime (the exe jumps over the Vietnam compare); CGame+0x858's constructor
-      value (an unknown Language; OpenSRO uses English); the GameServer's locale map (it loads the
+      value (an unknown Language; TrueSRO uses English); the GameServer's locale map (it loads the
       file for pet names, aliases and a guild function); which of the two retail AbuseFilter
       copies is unmodified. OURS: Windows-1252 for the code page on both sides; the no-file
       charset `[0-9A-Za-z_]` (retail refuses nothing without the file).
@@ -2177,7 +2177,7 @@ commit them on the main thread, and round 567 makes the terrain's collision a he
       surface pinning a capsule at a seam); the camera arm's sphere meeting the terrain from below
       (round 567's sweeps start 30 above the ground); and the 4 slanted rays both shapes miss in
       98/170 and 99/170. A `--walk` across a seam on a region with no navmesh, with
-      `OPENSRO_QA_GROUND_RAYS`, is the check.
+      `TRUESRO_QA_GROUND_RAYS`, is the check.
 - [x] **Round 567's heightfield has no answer on its own grid lines** (found and fixed in round
       572). A vertical ray exactly on a grid line of a `HeightMapShape3D` tests one cell with
       closed barycentric bounds and misses about as often as not (the synthetic grid probe: 6,909
@@ -2222,7 +2222,7 @@ Mountain), tunnels, Jangan's gate soldiers, Constantinople's guides and the two 
         gate offers it; the client still answers "not available yet".
   - [ ] **Return scrolls**: `UseByKind` (`0x49c2b0`) cases 1-3 cast the item's linked skill (ref
         object `+0x2a0`, `FUN_0059b8d0`); the skill effect that moves the player is unread, and
-        OpenSRO refuses every return scroll. When built, it goes to `returnPointFor`.
+        TrueSRO refuses every return scroll. When built, it goes to `returnPointFor`.
   - [ ] **An unknown designated gate** falls back to the race's gate (OURS); retail falls back to
         `LatestRegion` / `Pos`.
   - [ ] **A Europe character's return, live.** Since round 682 is on dev, `characterCountry`
@@ -2238,18 +2238,18 @@ Mountain), tunnels, Jangan's gate soldiers, Constantinople's guides and the two 
       12.19 under its plaza). Left open:
   - [ ] **The pick's 3 x 3 ray grid.** `FUN_0078ee20` casts a 3 x 3 grid around the cursor, the
         step INFERRED to be 1.6 % of the screen; a nearer hit replaces the best, and a centre hit
-        replaces an outer best whatever its distance. OpenSRO casts the centre ray only.
+        replaces an outer best whatever its distance. TrueSRO casts the centre ray only.
   - [ ] **A ray from inside a gate's box** does not take it (Godot's `hit_from_inside` is off). It
         is unknown whether retail's triangle test `FUN_00a5b000` hits back faces. A camera inside
         Alexandria's 140-unit box cannot click that gate until the player steps back.
   - [ ] **The spawn position of a structure** is INFERRED to be its teleportbuilding row. The
         server's structure spawn was not read.
   - [ ] **Retail's arrival height**: the server copies the table's y unchanged (READ). Whether the
-        client or the re-entry snaps it to the navmesh is unread. OpenSRO lands on the graph.
+        client or the re-entry snaps it to the navmesh is unread. TrueSRO lands on the graph.
 - [ ] **Which objects offer id 8 is stood in for.** Retail registers id 8 ("Select teleport area") on
       a link source's object when a byte of the point's record (`+0x34`, the last
       `RefTeleport_ExtractData` reads, `0x6a7f45`) is 1. The client's teleportdata.txt has no column
-      for it. OpenSRO offers the line on every point with an outgoing link, server and client. The
+      for it. TrueSRO offers the line on every point with an outgoing link, server and client. The
       server's database column is the source, and this project has no copy of it.
 - [ ] **Walk-in portals are not served.** 69 retail links leave a point with no associated object:
       64 in and out of the Qin-Shi tomb (`GATE_JINSI_*`), two for the Donwhang cave
@@ -2257,12 +2257,12 @@ Mountain), tunnels, Jangan's gate soldiers, Constantinople's guides and the two 
       moves a player through them from a region event, not a talk: `CGObjPC::vslot_309` (`0x4ef480`) compares its event's string with `"TELEPORT"` and takes the
       link from `GObjPC::FUN_004f88d0`. The server refuses such a point with code 2, and the client
       offers nothing there. MEASURED over the export: 68 of the 69 start or end in a dungeon (a negative
-      region), which OpenSRO cannot place, and the 69th is the Roc gate's return from world 40.
+      region), which TrueSRO cannot place, and the 69th is the Roc gate's return from world 40.
 - [ ] **Instanced destinations are refused** (OURS; code 0, nothing charged): every destination
       whose teleportdata column 12 (`WorldID`) is not 1. That covers the fortress gates (worlds 2,
       4, 7), the Roc gate (40), the Pharaoh tombs (57-59), the desert temples (60) and the survival,
       arena and garden maps. Retail enters the world (`GameWorldMgr_FindByID`, `0x5137ac`);
-      OpenSRO has one world.
+      TrueSRO has one world.
 - [ ] **Open-world gate structures beyond the seven town gates are served but not clickable.** The
       server now serves any point with an associated object. The client still binds only the
       id-7 buildings (round 577's rule). That leaves the Delta, Storm Desert and King's Valley gates
@@ -2279,7 +2279,7 @@ Mountain), tunnels, Jangan's gate soldiers, Constantinople's guides and the two 
       charged (`TestTeleportInteractionRange`). OURS within it: the height term is dropped, and an
       NPC the server has no npcpos row for is not measured.
 - [ ] **The engine's "already teleporting" state** (0x1c14, `IGObj::GetTeleportState`, the first
-      test in `HandleTeleportUse`) is still not modelled: an OpenSRO teleport completes inside one
+      test in `HandleTeleportUse`) is still not modelled: an TrueSRO teleport completes inside one
       request. With the range in place it no longer lets a second request through from the old
       gate; its lifetime is unread.
 - [x] **Donwhang's and Samarkand's gates could not be clicked** (round 650). Round 643's one-object-
@@ -2424,7 +2424,7 @@ interest, the paged list and the sleep"; WORLD_ISSUES.md, round 656). Left:
       the message shows the text before the '#'.
 - [ ] **Round 788 (OPEN): `UIO_MSG_ERROR_THERE_IS_NO_ACCOUNT_INFO`** (0xA102 2/3) also opens a dialog
       in retail (RESEARCH section 1); only its text is shown.
-- [x] **Round 788: 0x6102 on OpenSRO's server** -- both OpLogin 0x0001 and 0x6102 go through
+- [x] **Round 788: 0x6102 on TrueSRO's server** -- both OpLogin 0x0001 and 0x6102 go through
       `session.LoginService` since round 788 (`LoginHandlerFor`, `GatewayLoginHandler`), so the
       inspection, full and GM gates cover the client's login too.
 - [ ] **With `-monster-spawn-push` off (the default), a respawn is never announced.** Its first leg
@@ -2448,7 +2448,7 @@ on opensro-01 (`deploy/README.md`, "Towns"). Left:
       (`0x3009` for a quest row; `Activity 1` without `qest` is let through) by
       `offensiveSkillFromTown` at the skill gate's row 13 position. An aimed skill or a plain attack
       on a monster outside is allowed from a town, as the original's gate does; do not refuse it.
-- [ ] **Whether the nest counts a removal as a loss** (INFERRED yes: OpenSRO re-arms the nest as
+- [ ] **Whether the nest counts a removal as a loss** (INFERRED yes: TrueSRO re-arms the nest as
       for a death). The engine's hook, `AI::CNest::OnHatchedRemoved` 0x560d00, still has no caller
       found.
 - [x] **What the players are sent** for a removal (round 677, READ): the despawn `0x3016`.
@@ -2456,7 +2456,7 @@ on opensro-01 (`deploy/README.md`, "Towns"). Left:
       0x358 (0x4c10b0 -> `CGObjChar::vslot_214` -> `CGObj::vslot_214` 0x484a80) -> slot 0x364 (the
       leave-world 0x485150) -> slot 0x3b0(0, 0, 0) (0x4c1e00 -> 0x485bb0) -> the block's slot 3
       (0x5344b0) -> `FUN_00534050`, `0x3016` with the object's id to the nine blocks' players. The
-      client fades it out over 1.5 s; OpenSRO's `OpMonsterLeft` now draws the same fade.
+      client fades it out over 1.5 s; TrueSRO's `OpMonsterLeft` now draws the same fade.
 - [ ] **A monster whose leg ends exactly on a z region line** is checked only at its next cell
       crossing (OURS: the cell index files the line on the field side, worldmap.FromWorld on the
       town side). Immaterial in play.
@@ -2498,7 +2498,7 @@ Round 660 (`docs/protocol/monster_ai.md`, "Nests on the map"; WORLD_ISSUES.md, r
   - [ ] **MOB_SD_APIS** (rarity 8, region 74/73) has no nest of its own in the shard (its spot's
         nest is the shard's DEADWARRIOR at cap 0); not placed until a real nest is known.
   - [ ] **The Pharaoh temple** (worlds 57-59, `INS_PHARAOH_*`, EXTERNAL): its 90 npcpos rows --
-        the SD elites and the fifteen bosses -- belong to instance worlds OpenSRO does not run.
+        the SD elites and the fifteen bosses -- belong to instance worlds TrueSRO does not run.
 - [ ] **The dungeons.** 1,915 npcpos rows in regions >= 0x8000 are not placed (only 330 of them
       have a shard nest at their spot, round 658).
 - [x] ~~The swapped spots run stand-in nests~~ -- the user's decision (round 660's review): the
@@ -2543,7 +2543,7 @@ Round 660 (`docs/protocol/monster_ai.md`, "Nests on the map"; WORLD_ISSUES.md, r
 
 ### Status effects on monsters and players (round 659) — **built: receive, give, DoT kills, stun/freeze/sleep/root/slow, the 0x3057 mask and its icons; these are left**
 
-Round 659 (`docs/protocol/status_effects.md`, "What OpenSRO does"; WORLD_ISSUES.md round 659).
+Round 659 (`docs/protocol/status_effects.md`, "What TrueSRO does"; WORLD_ISSUES.md round 659).
 Left:
 
 - [ ] **Burn deals 0 a tick.** Its damage is `table[value2]` from the server binary's 0xc63c94 word
@@ -2560,7 +2560,7 @@ Left:
       (11), electric shock's parry (9), the curses (3, 4, 5, 6, 178..181), param 140 under
       frostbite/slow, and all of them on a character. The mask shows; the numbers do not move.
 - [ ] **Unread blocks**: the halving loop the slow, bleeding and stun blocks run on the chance (its
-      count; OpenSRO rolls the base chance, never lower than retail's); the stun block's own guards
+      count; TrueSRO rolls the base chance, never lower than retail's); the stun block's own guards
       (`[esp+0x43]`, the call's fifth argument); 'tb' (+0x474, not applied) and 'csmp' (no
       applier, not applied); the target flags word whose bits 4 and 8 withhold states
       (`0x58f3f4`); fear's AI message 0x14.
@@ -2599,7 +2599,7 @@ Left:
 ### Other bodies' facing (round 637 and its review follow-up) — **built: every body, this player's too, turns to face where it goes at 3 pi rad/s, and an arrival faces the way it last walked; these are left**
 
 READ and measured in `docs/WORLD_ISSUES.md`'s 637th round; the rule is `RemoteFacing`.
-`OPENSRO_QA_FACING_LOG=1` plus `client/tools/facing_measure.py` is the measurement.
+`TRUESRO_QA_FACING_LOG=1` plus `client/tools/facing_measure.py` is the measurement.
 
 - [x] ~~The local player still snaps its own facing~~ -- **done in round 637's review follow-up**:
       it turns at 3 pi rad/s (READ: the echoed `0xB021` -> `FUN_008a5750` -> `FUN_009e0550`), with
@@ -2615,7 +2615,7 @@ READ and measured in `docs/WORLD_ISSUES.md`'s 637th round; the rule is `RemoteFa
         and restored with it. With the flag off, an entry still faces 0.
 - [ ] **The retail re-aim guard is not applied.** `0xB021` aims only when the order is in effect
       (mover `+0xac`, `obj+0x714`) or the destination is more than 5 units (squared 25.0) from the
-      mover's current POSITION (`+0x54/+0x58`). OpenSRO streams positions about 2.5 units apart
+      mover's current POSITION (`+0x54/+0x58`). TrueSRO streams positions about 2.5 units apart
       and has no stop message, so the guard would only drop the first sample of each walk after a
       spawn or placement. Revisit if the move packet becomes a destination (`0x7021`/`0xB021`).
 - [ ] **The cast start's and a standing monster's turns toward a target are OURS snaps.** They
@@ -2673,7 +2673,7 @@ READ and measured in `docs/WORLD_ISSUES.md`'s 673rd round; the name rule is `Nam
 
 ### The click walk's arrival (round 649) — **the /speed stutter fixed: the step is cut to land on the point, as retail's is; these are left**
 
-Measured in `docs/WORLD_ISSUES.md`'s 649th round (`OPENSRO_QA_MOVE_LOG=1`, a trace every tick).
+Measured in `docs/WORLD_ISSUES.md`'s 649th round (`TRUESRO_QA_MOVE_LOG=1`, a trace every tick).
 The rule is `ClickWalk.step`, READ from the mover tick `FUN_009e0e60` (`docs/protocol/opcodes/movement.md`).
 
 - [x] ~~A walk into something solid holds its order and runs in place~~ -- **done in round 649's
@@ -2693,7 +2693,7 @@ The rule is `ClickWalk.step`, READ from the mover tick `FUN_009e0e60` (`docs/pro
         within 0.5 of the one the wall stopped (OURS), the body stands at the wall facing its target
         and the reach is tested every tick. It walks on when the target moves.
     - [ ] **What a retail body shows then** (the client's display of a server-side re-issue every
-          30 ms at most) was not read. OpenSRO's body stands.
+          30 ms at most) was not read. TrueSRO's body stands.
     - [ ] **The pick-up walk** ends at the wall and asks for the item from there
           (`_ask_pickup_after_walk`); the server judges the 10 units. Retail's pick-up approach was
           not read.
@@ -2709,13 +2709,13 @@ The rule is `ClickWalk.step`, READ from the mover tick `FUN_009e0e60` (`docs/pro
 Read in `docs/protocol/opcodes/movement.md`, "The heading move". The code is `SkyRun` and
 `World3D._move_by_pick_ray` / `_start_heading_run`.
 
-- [ ] **The server does not run the heading move itself.** OpenSRO's movement is client-authoritative
+- [ ] **The server does not run the heading move itself.** TrueSRO's movement is client-authoritative
       positions. The server relays each position with the heading form and faces the character that
       way, but it does not step a `CGObjMoverByCmd` of its own.
 - [ ] **Whether retail's server tells the watchers of the stop** (a stop message when its own
-      navmesh ends the run) was not read. OpenSRO's watchers settle on the last position.
+      navmesh ends the run) was not read. TrueSRO's watchers settle on the last position.
 - [x] ~~`+0x6e8`~~ is the mover's `+0x80`, the move kind (round 653's review, READ). The window
-      keeps only a heading run, and OpenSRO tests `_has_move_target and _move_heading_run`.
+      keeps only a heading run, and TrueSRO tests `_has_move_target and _move_heading_run`.
       `+0x65c` bit 9 meaning "moving" is still INFERRED.
 - [ ] **Requests that do not end a run yet** (round 653's review; retail's skill-start and
       pick-up-start paths were not read for a mover stop): a self or ground cast, an attack sent
@@ -2768,14 +2768,14 @@ census of its texture writes).
       arrival within the server's 300 / 800. A monster click selects; the next click (or Ctrl, or
       a double click) attacks.
 - [x] **The server's range on shop and storage** (round 1221). Retail's shop handler (0x510250)
-      measures the player against the NPC (`IsWithinInteractionRange`, 300). OpenSRO's shop and
+      measures the player against the NPC (`IsWithinInteractionRange`, 300). TrueSRO's shop and
       storage requests carry no NPC, so the server measures against the NPC the player has open.
       The teleport request has applied the range since round 642.
 - [x] **A stall's approach** (round 839, StallWorld): a click within 100.0 sends 0x70B3, farther
       walks there and sends it in reach (OURS: the 80 / 20 pending target is INFERRED, not built).
 - [ ] **Who walks a monster attack into reach.** READ: the server (attack tick 0x4ad8e0 ->
-      `GObjPC::MoveTowardObject`; the client sends 0x7074 with no walk). OpenSRO's client walks
-      (OURS) because OpenSRO's server does not chase.
+      `GObjPC::MoveTowardObject`; the client sends 0x7074 with no walk). TrueSRO's client walks
+      (OURS) because TrueSRO's server does not chase.
 - [x] **A held left button does nothing** (round 701, READ: WM_LBUTTONDOWN is the only click,
       0x77c4a7 -> 0x793570; no reader of the left button byte +0x258 walks; timer 7 is the sky
       run's re-plot). Ours clicked on the release and steered toward the cursor while held.
@@ -2841,10 +2841,10 @@ is in `docs/protocol/target_window_buffs.md`. Left open:
       are not built, so the viewer's tooltip is the name, level and description only.
 - [ ] **Monster buffs.** The viewer shows a monster's buffs, but the server starts none
       (`OwnerKind` is always `OwnerCharacter`), so a monster's row is always empty.
-- [ ] **Abnormal states** (the target's `+0x2c4` bits go in the second list). OpenSRO sends no
+- [ ] **Abnormal states** (the target's `+0x2c4` bits go in the second list). TrueSRO sends no
       one's abnormal states to the client.
 - [ ] **0xB0BE**, the type-3 buff that carries a name (the tooltip's "Target :" line). What it is
-      in retail is unread, and OpenSRO sends nothing like it.
+      in retail is unread, and TrueSRO sends nothing like it.
 - [ ] **The byte behind `+0x36c`** (the "Not affected" state; now known to come from 0x9d25e0's
       comparison of two 32-entry arrays, 0x9c7830 / 0x9cdf00). What the arrays are is unread.
 - [ ] **A rarity-2 monster's viewer position.** Retail never writes it; ours hides the viewer.
@@ -3041,7 +3041,7 @@ drag), the channel marks `# @ % & $`, R's `$name ` reply, the sender's echo and 
 refusals, the global chatting item's "Chat to all" window, the GM notice's line and banner, and
 `/notice`.
 
-- **Union and academy chat have no audience**: OpenSRO forms no alliances and has no academy, so
+- **Union and academy chat have no audience**: TrueSRO forms no alliances and has no academy, so
   the server refuses both (the client shows the game's own refusal lines).
 - **Built in the review follow-up**: the size modes and button, bottom-stacked lines, grey idle
   tabs, the hover bar, the client-side group refusals, first-row-wins for the text table.
@@ -3051,9 +3051,9 @@ refusals, the global chatting item's "Chat to all" window, the GM notice's line 
   (round 639; its own list is below).
 - **Open questions**: whether the client strips CSV quote marks from a text row (24 first rows on
   the box's archive keep them since first-row-wins); whether retail's server strips the channel mark from the text; the
-  range of ordinary chat (OpenSRO: the zone bucket); the wheel
+  range of ordinary chat (TrueSRO: the zone bucket); the wheel
   step. The user's screenshot (a private server) draws notices cyan (0, 174, 195) without the
-  "(Notice):" prefix; the binary says pink `0xffffaec3` with the prefix -- OpenSRO follows the
+  "(Notice):" prefix; the binary says pink `0xffffaec3` with the prefix -- TrueSRO follows the
   binary; the private client's source for the cyan is not known.
 - "Remaining turns" in the global window overruns into its count (the authored static is 55 px
   wide; our font draws the caption wider).
@@ -3076,24 +3076,24 @@ text, and CIFRegionView's area banner from regioncode.txt and textzonename.txt.
   (INFERRED, frontend_frame.gd). The IFTVariable lookup that decides it is not read: OPEN.
 - **The area banner under the loading screen** is held and raised when the screen lifts (OURS);
   retail's loading state at `0x786f30` is not read.
-- **The text manager's miss** (`0x8c9bb0` for a key it lacks) is not read; OpenSRO shows nothing.
+- **The text manager's miss** (`0x8c9bb0` for a key it lacks) is not read; TrueSRO shows nothing.
   MEASURED: every one of the box archive's 146 region codes has its `_01` text.
 - **Which notices stack over the area banner** (draw order between interface children 0x14, 0x23
-  and 0x53) is not read; OpenSRO draws the area banner under both notices.
+  and 0x53) is not read; TrueSRO draws the area banner under both notices.
 - **The user's reference pictures** (a private server) show the town title as "Western China
   Donwhang" in (169, 246, 253); the box's archive says "Donwhang" and ifregionview.txt
-  (61, 253, 255). OpenSRO follows the archive.
+  (61, 253, 255). TrueSRO follows the archive.
 
 ### The system message window and the saved quick slots (round 639) — **built; these are left**
 
 What round 639 read and built is in `docs/protocol/system_message.md`.
 
 - **The system window's auto-hide option** (round 641 read it: `settings+7`, the Game options'
-  "System UI Autohide", `Setting\SROptionSet.dat` tag 0x7d8). OpenSRO keeps auto-hide always on at
+  "System UI Autohide", `Setting\SROptionSet.dat` tag 0x7d8). TrueSRO keeps auto-hide always on at
   the user's request, with no option. OPEN: retail's default with no file (the block's initializer
   was not found), and the Game options checkbox itself, if the user later wants the toggle.
 - **Guide lines.** The window shows retail's type-6 "[Guide]" tips (`0x789e53`) when they arrive;
-  OpenSRO's server sends none. (The unique notices are built: round 657.)
+  TrueSRO's server sends none. (The unique notices are built: round 657.)
 - **Unique notices (round 657, open parts).** Built: 0x0C05/0x0C06 in `OpUniqueNotice 0x0110`, the
   top-damage-group killer, the line choice and the blue GDR_WARNING_WND banner
   (`docs/protocol/unique_notice.md`). Round 661's rotation announces each hatch through the spawn
@@ -3102,12 +3102,12 @@ What round 639 read and built is in `docs/protocol/system_message.md`.
   blow clipped to the HP left (ours books it unclipped). A GM-spawned unique's model
   load stalls the frame (round 657's live check); round 661 measured a rotation's respawn in view
   (see its WORLD_ISSUES entry).
-- **Retail's messages for OpenSRO's refusals.** The server sends English text; retail sends a code
+- **Retail's messages for TrueSRO's refusals.** The server sends English text; retail sends a code
   that `0x7b8b40` turns into the UIIT_ message.
 - [x] **Quest EXP** writes a line: `questRuntime.payExp` (`session/quest.go`) sends the 0x3056
       `OpExpGain` notice through `sendExpGainTo`, as a kill's share does.
 - **The quick slots on the server.** Retail saves them with 0x7158 and loads them from the character
-  data (`0x8a7c50`); OpenSRO keeps them client-side at the user's request (OURS,
+  data (`0x8a7c50`); TrueSRO keeps them client-side at the user's request (OURS,
   `user://quickslots.cfg`). A new character's default slots (`0x786f30`) and dragging a slot off the
   bar to clear it (vslot 26 `0x60c1b0`) are still not wired, as before.
 - **The paper doll's step** is 36 degrees a click at the user's request (OURS); a held arrow repeats
@@ -3118,7 +3118,7 @@ What round 639 read and built is in `docs/protocol/system_message.md`.
 - **The EXP line at the level cap** reports what was added (0 once full); what retail's server
   sends there was not read.
 
-### The Additional Quick Slot and the extra bars (round 788) — **built: retail's bar as READ, OpenSRO's extra bars with pages; these are left**
+### The Additional Quick Slot and the extra bars (round 788) — **built: retail's bar as READ, TrueSRO's extra bars with pages; these are left**
 
 `docs/protocol/ext_quick_slot.md` has what is READ and what is OURS.
 
@@ -3269,7 +3269,7 @@ drawing, round 643). Left:
 The user decided on 2026-09-26 that early testing gets no seasonal decorations. Christmas,
 Halloween, the China open-beta (OBT) event set and the summer festival set are left out of every
 region's objects before any model is read (`SeasonalObjects`; `World3D._objects_prepare`). Each set
-comes back on its own with `OPENSRO_SEASONAL=christmas,halloween,obt,summer` (any subset), or with
+comes back on its own with `TRUESRO_SEASONAL=christmas,halloween,obt,summer` (any subset), or with
 `seasonal="christmas,halloween"` under `[world]` in `user://settings.cfg`. The value must be
 quoted: unquoted, the whole file fails to parse, every setting reads as its default, and the next
 save keeps only the keys above the bad line. The two sources are added together. They are read
@@ -3344,14 +3344,14 @@ on cancel, and moves the caster for a Ghost Walk; the wire and every rule's sour
       `dttp` and `efr` kind-2 (`+0x290`) branches, and the book's state bit set that Action_Overlap
       and `ovl2` fill (`SkillBook::SetGroupBits` 0x59dc00 / `FUN_0059db10`). Fire Protection no longer
       stacks; a second Grass Walk variant is refused 0x300c while one runs, as retail refuses it. The
-      whole table is driven by `TestRecastRuleCensus` (`OPENSRO_SKILLS_CSV`). Still open:
+      whole table is driven by `TestRecastRuleCensus` (`TRUESRO_SKILLS_CSV`). Still open:
       - the `lnks` path `FUN_0059dc80` is built (round 636's review and its follow-up: the gate's
         call for the 32 trap rows, the target test's for the 276 Target_Required 1 rows, through
         the caster's link entries). Still open there: retail's link record ending the target's
         record when it ends (a caster's death or logout leaves the target's buff running here);
         whether a trap's record ends with its object;
       - row 16's `hide` rule (the caster's vslot 0x100 state 4: which state is not read);
-      - the running-action half of `FUN_0059db10` (a buff between its cast and its engage; OpenSRO
+      - the running-action half of `FUN_0059db10` (a buff between its cast and its engage; TrueSRO
         engages at the cast);
       - the buff restore through `CTJ_SkillKeeper` slot 12 (`FUN_00650e70`, a SetGroupBits caller);
       - the category end's other callers: movement (mask 1) and berserk (mask 4) end nothing by the
@@ -3368,10 +3368,10 @@ on cancel, and moves the caster for a Ghost Walk; the wire and every rule's sour
       move while its own wall stands; attacks and skills go out where the player stands; a move it
       dropped is answered with the held position). Ghost Walk is refused while walled (READ,
       0x3009). Left open:
-      - summons, mercenary scrolls and mounting while walled (retail refuses them; OpenSRO has
-        none), and knockback/knockdown skipped on a walled target (OpenSRO's blows have none);
+      - summons, mercenary scrolls and mounting while walled (retail refuses them; TrueSRO has
+        none), and knockback/knockdown skipped on a walled target (TrueSRO's blows have none);
       - the attacker's-imbue term of the absorb test;
-      - player-versus-player blows on a wall (OpenSRO has none);
+      - player-versus-player blows on a wall (TrueSRO has none);
       - which sounds retail plays for a kind-7 entry (the monster's blow sound is kept).
 - [ ] **The duration extension** (`ctx+0x24`): `RPBU`/`STDU`/`DTDR` through `FUN_005a0330`'s map at
       book `+0x244` -- needs whatever files entries there (passive skills, INFERRED).
@@ -3380,7 +3380,7 @@ on cancel, and moves the caster for a Ghost Walk; the wire and every rule's sour
       built, round 636.)
 - [x] **Buffs on entering view -- round 646.** READ: retail's spawn record (0x3015 / the group
       spawn) carries the owner's buffs and the client attaches them to the new body with the start
-      effect skipped (skill_buffs.md "Entering view"). OpenSRO's replay of `OpBuffStart`s after the
+      effect skipped (skill_buffs.md "Entering view"). TrueSRO's replay of `OpBuffStart`s after the
       body was already sent; the client now keeps them per connection (`BuffRoster`) and applies
       them whenever a body is built (world entry, a zone change's arrival, `OpEntityEntered`, a
       monster body), and a walled caster's warp landing is taken. Left open:
@@ -3389,12 +3389,12 @@ on cancel, and moves the caster for a Ghost Walk; the wire and every rule's sour
       - `OpEntityEntered` carrying the buff block itself, as retail's spawn does (a contract change;
         the separate replay stands in for it);
       - the `efta` creator byte (the Bard guards and dances, the Cleric group recovery pick a
-        different effect variant for their caster, `FUN_00a53850` `+0xbc`), not on OpenSRO's wire;
+        different effect variant for their caster, `FUN_00a53850` `+0xbc`), not on TrueSRO's wire;
       - the server's own arrival is still the centre region's middle (`worldmap.Landing`), and the
         client moves a Jangan arrival onto its spawn spot itself. Since the review, the server knows
         that spot (`worldmap.LandingSpot`, kept in step with `ZONE_SPAWN_LOCAL` by hand), but it
         does not land there;
-      - view ranges: OpenSRO's server has none (a zone -- under `-single-frame` the whole world --
+      - view ranges: TrueSRO's server has none (a zone -- under `-single-frame` the whole world --
         is one broadcast bucket), so "walks out of view and back" does not occur yet.
 
 ### Berserk's look and mechanics (round 651) -- **the look, the sounds and the view built; the speed is OPEN**
@@ -3409,14 +3409,14 @@ it from NetClient's `body_modes`. Left:
 
 - **skillaniset2's SYSTEM_CH_HWANMODE row**: DamageEfp `hiteffect\hit_4_hwan.efp` and the weapon trail
   (160, 200/255/255/255, ONE, `mirage_texture_hwan.ddj`) while berserk -- where the client swaps
-  them in is not traced; OpenSRO draws neither.
+  them in is not traced; TrueSRO draws neither.
 - **The teleport's first link.** That a zone change ends berserk rests on the re-entry chain
   (CharDataSavingCompleted -> 0x34b5 -> 0x34b6 -> the entry rebuilt, whose world entry sets body
   mode 2/4); the step from `GObjPC::HandleTeleportUse` (0x513590) to the char-data save is not traced.
 - **The flash's starting RGB**: the weather manager's constructor colour (`_DAT_00de523c`) is not
-  read; OpenSRO flashes white.
+  read; TrueSRO flashes white.
 - **The look's light terms.** Retail replaces the material's diffuse and scales the ambient light
-  by the pulse colour (c11/c10/c14); OpenSRO's one albedo stands for both (INFERRED mapping).
+  by the pulse colour (c11/c10/c14); TrueSRO's one albedo stands for both (INFERRED mapping).
 
 ### Berserk potions and Energy of life (round 632 and its review) -- **built**
 
@@ -3430,7 +3430,7 @@ of berserk (param 60); COOLTIME keys are per item for key 0; a GM account skips 
   Their timers end them on real time (OpCompositeEnd), and logout forgets a character's turn,
   charges and expired entries.
 - **FUN_004a0600's movement stop.** `CGObjPC::vslot_300` (`0x4ef340` -> `FUN_004a9430`) runs before
-  AddHwanCount -- INFERRED a movement stop (it may send `0xB023`); no OpenSRO item use stops
+  AddHwanCount -- INFERRED a movement stop (it may send `0xB023`); no TrueSRO item use stops
   movement. Read what `0xB023` carries and what `+0x4c0` tests before mirroring it.
 - **Other composite kinds**: round 838 added the UIU1 premium time (3/3/13/4), BFI1, UQL1 and
   PSU1 (the pet composite, 3/3/13/15); BCS1 and USL1 are still skipped (no mall item uses them).
@@ -3441,7 +3441,7 @@ of berserk (param 60); COOLTIME keys are per item for key 0; a GM account skips 
   (`UI_SILKMALL::FUN_00655ec0`) are not recovered; ours disables it.
 - **Quest items 5921/10491**: the use path's quest gates are item-agnostic -- `0x185f` is
   `CGObjPC::QB_IsBlocked(8)` over a quest-script block mask (`pc+0x217c`), and the event-0xc
-  listener list (`FUN_0063d4a0`/`FUN_0063d190`) can veto -- OpenSRO has neither state, so
+  listener list (`FUN_0063d4a0`/`FUN_0063d190`) can veto -- TrueSRO has neither state, so
   nothing stops their fill. Who registers event-0xc listeners is not traced.
 
 ### Particle effects (`.efp`): **decoder done (round 619), renderer and skill effects (round 620), Link modes (round 621)**
@@ -3539,7 +3539,7 @@ Still open, by the files each would add:
   the driver's per-sector bounds and a held camera leave it almost nothing to do; the saving and the
   split are in WORLD_ISSUES, round 647. What is left:
   - **Drawing the skinned instances.** At the reeds (98/157 at 900, 900, 1280×720) the animated
-    objects still cost +4.94 ms over `OPENSRO_NO_MAP_ANIM=1` (11.11 against 6.17 ms), with 40
+    objects still cost +4.94 ms over `TRUESRO_NO_MAP_ANIM=1` (11.11 against 6.17 ms), with 40
     reeds on one pose. Pausing every pose changes nothing (+0.20, the drift); drawing them unskinned
     takes 4.70 ms off and the GPU time from 3.79 to 1.50 ms at the same 1,013 draws. So it is Godot
     4.2's GL Compatibility cost of drawing skinned instances, pose or no pose (MEASURED; that the
@@ -3659,7 +3659,7 @@ The server will send hundreds of monsters per view (the densest 5 x 5-region win
 spawns holds about 500). Round 655 made the client draw them: one template per species model
 (`MonsterDraw.Templates`), bodies built a frame budget at a time, clips posed only in range and in
 view, no body outside the loaded regions, and no full monster list after a hit, a kill or an own
-attack result. `OPENSRO_QA_MOBS=<N>` and the perf gate's `mobs` site measure it.
+attack result. `TRUESRO_QA_MOBS=<N>` and the perf gate's `mobs` site measure it.
 
 - [ ] **A species seen for the first time is still assembled on the main thread**: 4-14 ms for most
       Chinese field species, 133 ms for the first (cold archive) and 791 ms for
@@ -3692,7 +3692,7 @@ attack result. `OPENSRO_QA_MOBS=<N>` and the perf gate's `mobs` site measure it.
   - [ ] **The corpse's time is the client's.** Retail's server keeps a dead monster in life
         state 2 until `CGObj::Update` (0x484d10) finds its dead time past its DecayTime
         (characterdata column 13; 5 s for most monsters), then deletes it and sends `0x3016`
-        (READ). OpenSRO's server drops the monster at its death and sends nothing more, so the
+        (READ). TrueSRO's server drops the monster at its death and sends nothing more, so the
         client holds the corpse for the species' DecayTime from when it learns of the death and
         fades it then (OURS). A server-sent removal would put it on the server's clock.
   - [ ] **The CICMonster +0x7b0 branch** (a 0 s fade-out for the monster whose ref is the id at
@@ -3783,7 +3783,7 @@ Retail draws water from each `.m` block's PlaneType/PlaneHeight, not from the `.
 83 objects fell to 60 once each `.o2` entry was assigned to the region whose heightmap explains
 its height (eighty-fifth round). Round 643 replaced that height test with the record's own owner
 field (bytes 28-29, READ): every object now stands in its owner region's frame. The 60 have not
-been re-counted under the new rule (`OPENSRO_QA_FLOAT`).
+been re-counted under the new rule (`TRUESRO_QA_FLOAT`).
 
 ### The `cj_s` city wall's copies — **one object since round 643**
 The wall is one key (owner 97/168), listed by five regions; `World3D._placed_objects` places it
@@ -3794,7 +3794,7 @@ recorded is no longer involved.
 It was 232 objects world-wide, not the eight Jangan ones the count named. The graph resolved an
 object by its **first** mesh only, and a building's walkable surface is one piece among many in
 alphabetical order — `cj_luxu_floor.bms` is the fourth of twelve. All of an object's meshes are
-read and merged now. Every region around Jangan places 100% of its objects, and `OPENSRO_QA_SCAN`
+read and merged now. Every region around Jangan places 100% of its objects, and `TRUESRO_QA_SCAN`
 finds none of the eight among the spots that put a player under solid geometry; what it still
 finds is tree canopies and balloons, which is what walking under a canopy looks like.
 

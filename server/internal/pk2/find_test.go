@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/pk2/pk2test"
+	"github.com/TrueSRO/TrueSRO/server/internal/pk2/pk2test"
 )
 
 func buildTree(t *testing.T) *Archive {

@@ -21,10 +21,10 @@ const TITLE_KEY := "UILM_TEXT_MANY_LANGUAGES_SUPPORT"
 
 static var _code := ""
 
-## The language in use: the saved one, OPENSRO_LANGUAGE (QA) before it.
+## The language in use: the saved one, TRUESRO_LANGUAGE (QA) before it.
 static func code() -> String:
 	if _code == "":
-		var env := OS.get_environment("OPENSRO_LANGUAGE")
+		var env := OS.get_environment("TRUESRO_LANGUAGE")
 		_code = known(env if env != "" else str(ClientSettings.get_value(ClientSettings.SECTION_UI, KEY, ENGLISH)))
 	return _code
 

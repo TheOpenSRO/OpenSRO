@@ -8,7 +8,7 @@ class_name GameWorldNet
 ## sro_client.exe (`c:` addresses) unless it says otherwise. The wire is the
 ## original's: these opcodes are retail's own.
 
-## 0x300C, the notice push (handler c:0x874ea0). OpenSRO's server has carried
+## 0x300C, the notice push (handler c:0x874ea0). TrueSRO's server has carried
 ## 0x300C's payload on its own OpUniqueNotice (0x0110) since round 657; the
 ## client takes these two words on either opcode.
 const OP_NOTICE := 0x300C

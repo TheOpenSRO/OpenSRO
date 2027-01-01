@@ -28,7 +28,7 @@ Only `0x793b00` case 1003 writes kind 3. It is reached from:
 - the right-click target menu's Trace button (`CNIFTargetMenu`, button 18, `0x60a3d0`).
 
 Its gates are the UI gate `0x77c8e0(0)` (alchemy window 0xa8 existing, the exchange 0x1a shown, and
-windows and modes OpenSRO does not build) and the busy test `0x77c9b0` (GI+0x620 >= 2). Nothing is
+windows and modes TrueSRO does not build) and the busy test `0x77c9b0` (GI+0x620 >= 2). Nothing is
 tested about the target: a monster, yourself, or no selection at all (id 0) is sent as it is.
 
 The ground click `0x78f8d0` sends the cancel before its walk when GI+0x620 is non-zero and below 2.
@@ -149,9 +149,9 @@ The name box gets the name from the target window's update that the 0xB045 selec
 (`0x699540` → `0x60a4b0`). The select request is not sent for a player already selected with the
 target window up. The box stays empty then: INFERRED from those two READ steps.
 
-## OpenSRO (OURS, disclosed)
+## TrueSRO (OURS, disclosed)
 
-- **The walking.** OpenSRO's server does not move players (`server/internal/session/keepup.go`),
+- **The walking.** TrueSRO's server does not move players (`server/internal/session/keepup.go`),
   so the client runs the walker. `client/scripts/world/trace_follow.gd` (`TraceFollow.step`) is
   `0x4b0490` line by line. World3D `_step_trace` drives it every 100 ms against the target's drawn
   body. Its walks go out as the click walk's 0x7021, and its run as 0x704f `[03]`.
@@ -169,12 +169,12 @@ target window up. The box stays empty then: INFERRED from those two READ steps.
   - freezing, sleep or stun landing (round 832, `status.go`);
   - a trade (`trade.go`);
   - mounting (`cosride.go`).
-- **Push.** The attack, a Basic_Activity 2 cast and a pick-up (OpenSRO's own requests) drop a
+- **Push.** The attack, a Basic_Activity 2 cast and a pick-up (TrueSRO's own requests) drop a
   running trace silently, as Push does. The client drops its copy at the same points.
-- **IDs.** OpenSRO's monster ids overlap its character ids, so the client sends 0 for a selection
+- **IDs.** TrueSRO's monster ids overlap its character ids, so the client sends 0 for a selection
   that is no player. That id names no one, so the trace starts and ends at once, which is what
   IsPC does in retail.
-- **Not modelled**, because OpenSRO lacks the system:
+- **Not modelled**, because TrueSRO lacks the system:
   - knockdown and knockback on players;
   - `stns`, `pao` and `hide`;
   - stalls;

@@ -7,14 +7,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/account"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/mana"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/statuseffect"
+	"github.com/TrueSRO/TrueSRO/server/internal/account"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/mana"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/statuseffect"
 )
 
 // Round 786: the cure pills through UseItemHandler (curepill.go). The rows
@@ -287,16 +287,16 @@ func TestRound786CurePillRule(t *testing.T) {
 }
 
 // TestRound786EveryCurePillRow runs every TypeID 3/3/2 row of a real export
-// (OPENSRO_ITEMS_CSV; skipped without one) through the handler against a
+// (TRUESRO_ITEMS_CSV; skipped without one) through the handler against a
 // character holding all six elemental states and five non-elemental ones at
 // level 1: a universal pill must end every elemental state its Params cover
 // and leave the rest, a purification pill must end exactly one state of its
 // mask, and the pets' pills and the cure bags must be refused and kept. It
 // prints the census.
 func TestRound786EveryCurePillRow(t *testing.T) {
-	path := os.Getenv("OPENSRO_ITEMS_CSV")
+	path := os.Getenv("TRUESRO_ITEMS_CSV")
 	if path == "" {
-		t.Skip("OPENSRO_ITEMS_CSV not set")
+		t.Skip("TRUESRO_ITEMS_CSV not set")
 	}
 	f, err := os.Open(path)
 	if err != nil {

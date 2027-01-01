@@ -83,7 +83,7 @@ READ rule.
   `sro_client.exe` but not by `sro_client_NODLL.exe`. It is packed and carries Microsoft Detours
   sections (`.detourc`, `.detourd`, two `.vsroplu`), so it cannot be read statically here.
 
-Either way OpenSRO reads each user's own archive, and with a stock table it shows the stock wording
+Either way TrueSRO reads each user's own archive, and with a stock table it shows the stock wording
 under the first-row rule.
 
 **Do not change `UiTextTable.keep_first`.** Re-label the spec's OPEN 9 (OPEN 8 in the round notes)
@@ -177,14 +177,14 @@ lines).
 
 ### F8. MINOR (pre-existing, round notes are ambiguous): our builds still read the four undefined branches
 - **Where:** `r725.md` census table.
-- **Evidence:** "Result: the branch is off" describes the original. OpenSRO builds `ginterface.txt`,
+- **Evidence:** "Result: the branch is off" describes the original. TrueSRO builds `ginterface.txt`,
   `ifmessagebox.txt`, `ifquestslot.txt` and `pstitle.txt` read-all-branches, so it builds the
   `EVENT_FESTIVAL`, `PROVIDE_ITEM_BY_COUPON`, `EU_QUESTWINDOW_IMPROVE_SECOND` and
   `APPLY_GNGWC_SYSTEM_2007` branches that the original leaves off.
 - **One build differs from the rest.** The store's and the NPC window's registry entries are parsed
   from `ginterface.txt` with the archive defines, so they come from a different parse than every
   other registry entry.
-- **Fix:** reword the table as "original: off; OpenSRO: read" and keep it under OPEN 11.
+- **Fix:** reword the table as "original: off; TrueSRO: read" and keep it under OPEN 11.
 
 ### F9. MINOR: `archive_defines()` caches an empty result
 - **Where:** `ui_builder.gd` `archive_defines()`.
@@ -227,7 +227,7 @@ lines).
     - window 0xd6.
 
     The store (0xf) and storage (0x13) are not among them.
-  - **No double sound.** OpenSRO's `close("npctalk")` is a plain `hide()`, and `closed` (the close
+  - **No double sound.** TrueSRO's `close("npctalk")` is a plain `hide()`, and `closed` (the close
     button's sound) is emitted only by `_on_close_pressed`. So the store line plays one close sound
     and the warehouse line none, as READ.
 - **Store tab rect (READ and MEASURED).**
@@ -236,7 +236,7 @@ lines).
     edge is at y 373, and the tab art's grey top border at y 411 (blue from 414). 411 − 373 = 38.
   - The caption pixels are 255,255,255.
 - **Rendered frames.** The lane's renders were deleted after measuring, as its notes say, and this
-  review was not allowed to re-render (no `qa_shot.sh`). So OpenSRO's side of the geometry rests on
+  review was not allowed to re-render (no `qa_shot.sh`). So TrueSRO's side of the geometry rests on
   the lane's table plus the fixture tests (386x451, clip 34,71 302x343, scroll 347,59 length 320,
   store 254x370, storage title not retitled).
 - **Regressions checked.**

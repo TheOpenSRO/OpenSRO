@@ -13,25 +13,25 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/cos"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/durability"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/grounditem"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/jobs"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/leveldata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/npctalk"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/shop"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/specialty"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/species"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/timedjob"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/cos"
+	"github.com/TrueSRO/TrueSRO/server/internal/durability"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/grounditem"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/jobs"
+	"github.com/TrueSRO/TrueSRO/server/internal/leveldata"
+	"github.com/TrueSRO/TrueSRO/server/internal/npctalk"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/settings"
+	"github.com/TrueSRO/TrueSRO/server/internal/shop"
+	"github.com/TrueSRO/TrueSRO/server/internal/specialty"
+	"github.com/TrueSRO/TrueSRO/server/internal/species"
+	"github.com/TrueSRO/TrueSRO/server/internal/timedjob"
+	"github.com/TrueSRO/TrueSRO/server/internal/txn"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // Specialty trade (round 801): a trader buys goods into the transport at a
@@ -335,7 +335,7 @@ func tradeAmountOf(ctx context.Context, characterID int64, level int) uint32 {
 	cosWorld.mu.Lock()
 	rarity := o.row.Rarity
 	cosWorld.mu.Unlock()
-	// GetMaxLevel (vslot +0x128): OpenSRO keeps no separate high-water
+	// GetMaxLevel (vslot +0x128): TrueSRO keeps no separate high-water
 	// mark, and a level never falls, so the level stands in (OURS).
 	return specialty.Amount(units, levelTable.GoldMin(specialty.ClampTradeLevel(level)), rarity)
 }
@@ -737,7 +737,7 @@ func handleBuyToCOS(ctx context.Context, sess *gateway.Session, data []byte, d I
 		}
 	}
 	// The price: the store's price for count (FUN_00867480 by payment type,
-	// INFERRED the gold policy's cost; OpenSRO's store prices every good by
+	// INFERRED the gold policy's cost; TrueSRO's store prices every good by
 	// its itemdata Price, which equals refpricepolicyofitem's cost on every
 	// good of the shipped data, MEASURED 4000 / 4000) and its fortress's tax
 	// (round 1055).
@@ -1136,7 +1136,7 @@ func saleRewards(ctx context.Context, characterID int64, state, scale byte, gold
 // every movement step, s:0x4ef300): the owner's step is refused when the
 // owner is already more than 1000 from its transport and the step takes it
 // farther -- both distances 2-D (y ignored) and region-aware; a step back
-// toward the cart always passes. OpenSRO tests the owner's leg once a COS
+// toward the cart always passes. TrueSRO tests the owner's leg once a COS
 // tick (100 ms) against where the leg puts it one tick later (OURS: the
 // engine tests each mover step).
 func transportLeashed(owner world.Position, mv *world.Mover, cart world.Position, now time.Time) bool {
@@ -1184,7 +1184,7 @@ func dist2(a, b world.Position) float64 {
 // transportBagSize is FUN_004d1a50 for a transport row and its owner's
 // level. Retail also grows a transport's bag when its owner's level changes
 // (GObjPC_SetLevel s:0x4e4f0a -> s:0x4fc960, 0x30C9 type 2 with the new
-// size); OpenSRO does not (OURS): with the shipped rows' InventorySize 1 the
+// size); TrueSRO does not (OURS): with the shipped rows' InventorySize 1 the
 // size is 1 at every level, so the growth never fires (round 839,
 // specialty.BagSize).
 func transportBagSize(row species.Row, level int) int {
@@ -1362,7 +1362,7 @@ const NoticeRobberCartTown uint16 = 0x0c01
 
 // thiefEntersTown is CGObjPC::vslot_220's test (s:0x4eb220): a player in
 // job state 2 with a cart whose move takes it from a battlefield region
-// (IsBattleField != 0) into a town (0). OpenSRO's town is the safe-region
+// (IsBattleField != 0) into a town (0). TrueSRO's town is the safe-region
 // table (safezone); without the table nothing is vetoed. Tested once a COS
 // tick against where the leg puts it one tick later (OURS, as the leash).
 func thiefEntersTown(ctx context.Context, owner world.Entity, now world.Position, at time.Time) bool {

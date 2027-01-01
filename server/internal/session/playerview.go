@@ -7,15 +7,15 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/berserk"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/buff"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/npcspawn"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TrueSRO/TrueSRO/server/internal/berserk"
+	"github.com/TrueSRO/TrueSRO/server/internal/buff"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/combat"
+	"github.com/TrueSRO/TrueSRO/server/internal/equipment"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/npcspawn"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/world"
 )
 
 // Players' interest area (round 737, docs/protocol/crowd_scale.md C1).
@@ -29,7 +29,7 @@ import (
 // out, it gets the GROUP DESPAWN of those blocks (FUN_00533e70(2)) and they
 // get its SINGLE DESPAWN (0x3016, FUN_00534050). A move is sent only to the
 // players of the 3 x 3 blocks around the mover (CMsgBlockObject::
-// FUN_00534150). Players included -- until round 737 OpenSRO showed every
+// FUN_00534150). Players included -- until round 737 TrueSRO showed every
 // player to every other in the zone bucket, which under -single-frame is the
 // whole world, and listed them all in one EnterWorldResult, which refused the
 // arriving session past 166 full-kit players (round 736, MEASURED).
@@ -733,7 +733,7 @@ func sortSpawnsByUID(group []playerSpawn) {
 // vector's order and the object's own block last, asm 0x534407; a walk's
 // crossing sends the difference blocks only). The neighbours' own order is
 // the vector's -- the order the blocks were linked when the regions loaded
-// (INFERRED, not geometric) -- for which OpenSRO keeps its sorted one (OURS).
+// (INFERRED, not geometric) -- for which TrueSRO keeps its sorted one (OURS).
 func ownCellLast(cells []combat.Cell, own combat.Cell) []combat.Cell {
 	for i, c := range cells {
 		if c == own {
@@ -797,7 +797,7 @@ func forgetLeftPlayer(hub *world.Hub, characterID int64) {
 
 // buffStateFrames is owner's active buffs as the OpBuffStart packets a
 // client arriving in view is sent (sendBuffsInView's per-owner part, round
-// 616): OpenSRO's buff records ride their own messages, not the spawn
+// 616): TrueSRO's buff records ride their own messages, not the spawn
 // record's buff list (playerRecord writes none).
 func buffStateFrames(owner int64, now time.Time) []*gateway.Frame {
 	recs := buffBooks.Active(owner)

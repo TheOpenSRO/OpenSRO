@@ -32,11 +32,11 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/account"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
+	"github.com/TrueSRO/TrueSRO/server/internal/account"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/inventory"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/txn"
 )
 
 // DefaultCapacity is the warehouse's slot count for every account.
@@ -62,7 +62,7 @@ import (
 // addresses a slot as cell + page*0x1e, client 0x6cd350), so 50 showed as a
 // full page and a second one whose last ten cells took nothing: a size should
 // be a multiple of 30. It is the size of every account whose
-// `accounts.chest_size` is still 0 -- OpenSRO's stand-in for the missing
+// `accounts.chest_size` is still 0 -- TrueSRO's stand-in for the missing
 // `_ChestInfo` row. The warehouse expansion item (round 498, Expand) stores a
 // size from here upwards, capped at MaxCapacity.
 const DefaultCapacity = 150
@@ -77,7 +77,7 @@ const MaxCapacity = inventory.MaxStorageExpansionSlots
 // description, MEASURED from the archive's textdata, round 838). The original
 // gets the limit out of its sizes -- a 150-slot chest (INFERRED: the only
 // 30-slot page count that lets two +30 uses pass the READ 210 bound and refuses
-// a third) -- and keeps no count. OpenSRO starts at 150 too since round 1238;
+// a third) -- and keeps no count. TrueSRO starts at 150 too since round 1238;
 // AdditionCeiling still counts the limit in the size, for any other start.
 const MaxAdditions = 2
 
@@ -217,7 +217,7 @@ func (s *Service) Capacity(ctx context.Context, characterID int64) (int, error) 
 //
 // One divergence, disclosed: kind 3 answers 2 (a plain failure) when the size
 // byte is 0 (0x4e1935 `test al,al`), because a real user always has a
-// `_ChestInfo` row; OpenSRO's 0 means "no row, the default size" and grows
+// `_ChestInfo` row; TrueSRO's 0 means "no row, the default size" and grows
 // from DefaultCapacity instead.
 func (s *Service) Expand(ctx context.Context, characterID int64, amount int) (int, error) {
 	if s.ChestSizes == nil {

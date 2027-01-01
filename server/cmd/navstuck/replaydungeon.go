@@ -5,7 +5,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/navmesh"
+	"github.com/TrueSRO/TrueSRO/server/internal/navmesh"
 )
 
 // replayDungeon checks one line of a dungeon's walks, dungeon space:

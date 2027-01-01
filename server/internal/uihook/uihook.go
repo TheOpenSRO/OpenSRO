@@ -29,12 +29,12 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/wiretext"
+	"github.com/TrueSRO/TrueSRO/server/internal/wiretext"
 )
 
-// The messages (OURS; OpenSRO's own low range, 0x0140..0x0145 free before
+// The messages (OURS; TrueSRO's own low range, 0x0140..0x0145 free before
 // this round). Strings are u16 length + UTF-8 bytes, little-endian, as
-// everywhere on OpenSRO's wire.
+// everywhere on TrueSRO's wire.
 const (
 	// OpHello, C->S {u8 version}: the client can show the hook's menu,
 	// windows and HUD lines, in this version of the document. Sent once

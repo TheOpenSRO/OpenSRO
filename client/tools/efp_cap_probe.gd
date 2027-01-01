@@ -11,7 +11,7 @@ extends SceneTree
 ## archives at run time; prints statistics only.
 ##   godot --headless --path <client> --script res://tools/efp_cap_probe.gd -- \
 ##     --pk2dir=/opt/sro-files/client --n=33 --frames=600 --fps=15
-## OPENSRO_QA_EFP_CAP=<n> (0: none) runs both modes under another cap.
+## TRUESRO_QA_EFP_CAP=<n> (0: none) runs both modes under another cap.
 
 func _arg(flag: String, def: String) -> String:
 	for a in OS.get_cmdline_user_args():

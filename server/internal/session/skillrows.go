@@ -9,7 +9,7 @@ package session
 import (
 	"sync"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
+	"github.com/TrueSRO/TrueSRO/server/internal/refdata"
 )
 
 var activeRows = struct {

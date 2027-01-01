@@ -9,7 +9,7 @@ import (
 	"net"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
+	"github.com/TrueSRO/TrueSRO/server/internal/proto"
 )
 
 // ClientInfo is what a retail client tells the gateway about itself in

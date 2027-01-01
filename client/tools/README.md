@@ -7,7 +7,7 @@ a machine with a display. See each script's header comment for full usage.
 
 `qa_shot.sh` — **the way to look at the world.** Runs the client against real pk2 archives, puts
 the player at a given region-local spot, frames the camera, and collects the rendered frames. It
-drives the QA hooks documented at the top of `client/scripts/World3D.gd` (`OPENSRO_QA_*`), which
+drives the QA hooks documented at the top of `client/scripts/World3D.gd` (`TRUESRO_QA_*`), which
 also cover walking a heading, hiding meshes by name, reporting what the camera is pointing at,
 sweeping a region for spots where a player would stand under the geometry, and firing rays through
 a wall to see which arches are actually open.
@@ -35,10 +35,10 @@ Compatibility. Keep that in mind when reading an older round's picture against a
 `scripts/project_settings_test.gd` fails if the setting stops applying.
 
 **NPC talk renders need `--server` since round 727.** The talk menu is the server's interaction-id
-set (`0xB045`); `OPENSRO_QA_TALK` without a server shows a gate's lines (built from its teleport
+set (`0xB045`); `TRUESRO_QA_TALK` without a server shows a gate's lines (built from its teleport
 point) but an NPC's greeting and end line only. Round 725/726's offline recipes (`docs/rounds/
 r725.md`) no longer show store or storage lines. A `--server` run needs the NPC table:
-`OPENSRO_NPCPOS_CSV` and `OPENSRO_NPCS_CSV` (the server refuses `-npcpos-csv` without
+`TRUESRO_NPCPOS_CSV` and `TRUESRO_NPCS_CSV` (the server refuses `-npcpos-csv` without
 `-npcs-csv`); `/var/tmp/r727/live.sh` on the box is a working recipe, with `/tp` to stand within
 300 of the NPC, since `QA_AT` does not move the server's copy of the player.
 
@@ -64,13 +64,13 @@ showed it -- and under the separate render thread presentation is the render thr
 `QA_SHOT_REALTIME=1` runs `qa_shot.sh` in real time (no `--write-movie`; `--frames` still ends
 it), and `QA_SHOT_XCAPTURE=<dir>` grabs the window as the X server shows it (`xcapture.sh`: xwd,
 each grab named by its unix ns; `QA_XCAPTURE_START` / `_SECONDS` / `_SLEEP` bound it, ~4 ms a grab
-at 640x360, ~0.9 MB each -- delete the directory after). `OPENSRO_QA_FRAMELOG=1` prints a
+at 640x360, ~0.9 MB each -- delete the directory after). `TRUESRO_QA_FRAMELOG=1` prints a
 `QA FRAMELOG frame <n> unix <s> dt <ms> screen up|none` line a frame on the same clock, and
 `xcapture_series.py <dir> <ref> [--from s --to s]` classifies each grab against a reference image
 of the loading screen (`LS` = fraction of pixels within 8 of it; screen, world or black).
 `/var/tmp/r785-load/rt*.sh` on the box are the round's recipes.
 
-`OPENSRO_QA_WATER_SORT=1` (round 780) prints, at every `QA SHOT`, the transparent pass's order
+`TRUESRO_QA_WATER_SORT=1` (round 780) prints, at every `QA SHOT`, the transparent pass's order
 for each region's terrain overlays and water as Godot computes it (`QA WATER SORT` / `QA WATER
 ORDER` lines): a water surface "drawn before" an overlay patch is one that patch paints over.
 
@@ -80,11 +80,11 @@ docs/WORLD_ISSUES.md). `overlay_sort_probe.gd` runs windowed (`xwl_run.sh -s 320
 --script res://tools/overlay_sort_probe.gd`): six synthetic regions from the real builder, a still
 camera, 300 invisible transparent quads of which six are hidden or shown a frame, and a
 `PROBE RESULT ... frames_changed <n> distinct_pictures <n>` line -- any change is the overlays'
-order moving. `OPENSRO_QA_OVERLAY_ORDER=tie` (any run) puts every overlay back at one priority, as
+order moving. `TRUESRO_QA_OVERLAY_ORDER=tie` (any run) puts every overlay back at one priority, as
 before the fix; `=desc` reverses the ranks (which pixels the order touches: `frame_ab.py` of a
-`desc` and a default frame). `OPENSRO_QA_ALPHA_STIR=<n>[,<step>[,<toggle>[,<spread>]]]` puts n
-invisible transparent walkers into a world run (QaAlphaStir; `OPENSRO_QA_ALPHA_STIR_SHOW=1` draws
-them red). `ground_overlap_census.gd` (`OPENSRO_MAP_PK2_PATH`, `CENSUS_REGIONS="x,y;..."` or
+`desc` and a default frame). `TRUESRO_QA_ALPHA_STIR=<n>[,<step>[,<toggle>[,<spread>]]]` puts n
+invisible transparent walkers into a world run (QaAlphaStir; `TRUESRO_QA_ALPHA_STIR_SHOW=1` draws
+them red). `ground_overlap_census.gd` (`TRUESRO_MAP_PK2_PATH`, `CENSUS_REGIONS="x,y;..."` or
 `CENSUS_ALL=1`) counts the quads two or more overlays cover and each region's overlay surfaces.
 
 `QA_SHOT_REAP=0` skips qa_shot's start-up kill of every Godot, Xvfb and weston on the box. Use it
@@ -98,8 +98,8 @@ renderer it runs on: each named `.ddj` is built through `DdjReader` as the game 
 1:1 with the client's alpha test over magenta, and the magenta pixels counted against the CPU
 decode's count (`ALPHA <file> dxt1|game ... expected cut <x> rendered cut <y> MATCH|DIFFERS`;
 `dxt1` forces the pre-695 DXT1 upload). Run it windowed through `xwl_run.sh` (Forward+) or
-VirtualGL (Compatibility); its header has the lines. `OPENSRO_QA_DXT1_KEEP=1` makes a whole run
-keep DXT1 the old way, for a before picture; `OPENSRO_QA_UI_SCALE=<f>` runs the world at a UI
+VirtualGL (Compatibility); its header has the lines. `TRUESRO_QA_DXT1_KEEP=1` makes a whole run
+keep DXT1 the old way, for a before picture; `TRUESRO_QA_UI_SCALE=<f>` runs the world at a UI
 scale (a QA run starts past Boot, so at 1.0 otherwise), and `ViewportPixels:` lines in the log say
 what each 3D preview renders at.
 
@@ -111,7 +111,7 @@ with Bloom off at start, stepped to on and off (the bloom must ADD light over th
 198/255: a pass that read a black screen keeps exactly that), and a second boot with Bloom off
 stepped to Brightness 3 (the brightness pass reads the screen too). About 4 minutes.
 Round 760 removed RetailBloom's 3D anchor (Godot 4.7.2 keeps the back buffer's colour) and
-with it the `OPENSRO_QA_BLOOM_NO_ANCHOR` self-test. Run it after a change to
+with it the `TRUESRO_QA_BLOOM_NO_ANCHOR` self-test. Run it after a change to
 RetailBloom, WorldFog, the brightness pass or any 3D screen or depth read. A Compatibility frame
 must be checked with a 3D view in the scene: round 702's canvas-only measurement passed while the
 game drew black.
@@ -163,7 +163,7 @@ Measure, do not look: the lower 40% of the two `QA SHOT` frames from the same ca
 `QA ENTRY` numbers of pass 2 against pass 1's; and `grep -c 'SCRIPT ERROR\|previously freed'`
 split at the `QA RECONNECT` line. `--reconnect drain` fires while the entry's loading screen is
 still up (the drop that lands on a tester mid-load); it needs the loading-screen drain, which
-`--reconnect` exports (`OPENSRO_QA_FORCE_LOADING=1`), and hides the HUD (`OPENSRO_QA_NOUI=1`)
+`--reconnect` exports (`TRUESRO_QA_FORCE_LOADING=1`), and hides the HUD (`TRUESRO_QA_NOUI=1`)
 because the HUD sits in the measured band:
 
 ```
@@ -171,73 +171,73 @@ qa_shot.sh --out /var/tmp/reconnect --server --region '97\168.m' --radius 1 --fr
   --reconnect 200 --shots "square@1002,1020:0,-25,700"
 ```
 
-**A town teleport is a run too** (round 578). `--teleport <id>` with `OPENSRO_QA_CLICK=gate`
+**A town teleport is a run too** (round 578). `--teleport <id>` with `TRUESRO_QA_CLICK=gate`
 exported clicks the nearest Dimensional Gate, chooses its 'Select teleport area' line through the
 talk box's own handler, and clicks the talk box's destination line for teleportdata id `<id>` (2 is
 Donwhang from Jangan; round 603 -- the client lists destinations in the talk box, there is no
 board), printing the talk box's lines as drawn (`QA TELEPORT: talk line: 1. ...`) and
 `QA TELEPORT: requested <gate> -> <id>`. The server needs the teleport tables
-(`OPENSRO_TELEPORT_DIR`, or `$PK2_DIR/teleport`; `qa_shot.sh` passes `-teleport-dir` when the
+(`TRUESRO_TELEPORT_DIR`, or `$PK2_DIR/teleport`; `qa_shot.sh` passes `-teleport-dir` when the
 CSVs are there). Measure from the log: `World3D: teleport accepted -- ... waiver <w>: <receipt>`,
 a second `region grid loaded`, `World3D: teleport arrival in RealTerrain_<x>_<y> at local (x, z)`,
 and the server's `msg=teleport ... fee=<f> waiver=<w> gm=<b>`. A GM run exports
-`OPENSRO_GM_ACCOUNTS=qa` and `OPENSRO_QA_COMMANDS="/level 30"` (the QA character is level 1, so
-it is waived by level before the GM rule is reached); `OPENSRO_QA_FORCE_LOADING=1` shows the zone
+`TRUESRO_GM_ACCOUNTS=qa` and `TRUESRO_QA_COMMANDS="/level 30"` (the QA character is level 1, so
+it is waived by level before the GM rule is reached); `TRUESRO_QA_FORCE_LOADING=1` shows the zone
 change's loading screen (`LoadingScreen: up at frame ...`). The QA account cannot pay: only a GM
 can raise its level, and a GM is never charged -- the charge and the short-purse refusal are
 `server/internal/session/teleport_test.go`'s.
 
 ```
-OPENSRO_QA_CLICK=gate qa_shot.sh --out /var/tmp/teleport --server --region '97\168.m' --radius 1 \
+TRUESRO_QA_CLICK=gate qa_shot.sh --out /var/tmp/teleport --server --region '97\168.m' --radius 1 \
   --at 1230,1380 --frames 1100 --size 640x360 --teleport 2
 ```
 
-**A hotbar key is a run too** (round 598). `OPENSRO_QA_HOTKEY="<tick>:<key>,..."` pushes
+**A hotbar key is a run too** (round 598). `TRUESRO_QA_HOTKEY="<tick>:<key>,..."` pushes
 real key presses through the viewport at those ticks, so a number key reaches the underbar the way
 a player's does; it prints `QA HOTKEY`, then `QA QUICKSLOT <index> (<label>): skill <id>, target
 <monster>`, `QA CAST: use_skill ...`, and each attack result's `QA BERSERK: gauge <g> ... <n> of 5
 orbs lit` as drawn (or `QA ATTACK RESULT: refused (...)`). The QA character knows no skill, so a
-run learns one first: `OPENSRO_GM_ACCOUNTS=qa`, `OPENSRO_QA_COMMANDS="/level 20;/sp 100000"`
-(tick 60), `OPENSRO_QA_LEARN="257x5;3"` (tick 90: raise Bicheon five times, learn skill 3, each
-reply printed as `QA LEARN`), then `OPENSRO_QA_HOTBAR=<tick>` assigns it through the same path a
-window click takes. `OPENSRO_QA_HOTBAR_SKILLS="3,143"` (round 614) assigns those skill ids
+run learns one first: `TRUESRO_GM_ACCOUNTS=qa`, `TRUESRO_QA_COMMANDS="/level 20;/sp 100000"`
+(tick 60), `TRUESRO_QA_LEARN="257x5;3"` (tick 90: raise Bicheon five times, learn skill 3, each
+reply printed as `QA LEARN`), then `TRUESRO_QA_HOTBAR=<tick>` assigns it through the same path a
+window click takes. `TRUESRO_QA_HOTBAR_SKILLS="3,143"` (round 614) assigns those skill ids
 instead, in order, with the Basic_Code their skilldata row names -- e.g. Smash and the water
-self-heal (`OPENSRO_QA_LEARN="257x5;276x5;3;143"`), whose cast sounds then print as `AUDIO cast
+self-heal (`TRUESRO_QA_LEARN="257x5;276x5;3;143"`), whose cast sounds then print as `AUDIO cast
 READY/...` and `AUDIO cast ACT_S/...` (docs/protocol/SOUND_FORMAT.md, "Combat and skill sounds").
 
 ```
-OPENSRO_GM_ACCOUNTS=qa OPENSRO_QA_COMMANDS="/level 20;/sp 100000" OPENSRO_QA_LEARN="257x5;3" \
-  OPENSRO_QA_HOTBAR=200 OPENSRO_QA_HOTKEY="300:1,420:1,540:1" OPENSRO_QA_ATTACK_FAST=1 \
-  OPENSRO_QA_ATTACK_GOTO=1 qa_shot.sh --server --attack --frames 620 --out /var/tmp/hotbar
+TRUESRO_GM_ACCOUNTS=qa TRUESRO_QA_COMMANDS="/level 20;/sp 100000" TRUESRO_QA_LEARN="257x5;3" \
+  TRUESRO_QA_HOTBAR=200 TRUESRO_QA_HOTKEY="300:1,420:1,540:1" TRUESRO_QA_ATTACK_FAST=1 \
+  TRUESRO_QA_ATTACK_GOTO=1 qa_shot.sh --server --attack --frames 620 --out /var/tmp/hotbar
 ```
 
 **The title screen is a run too** (round 678). `qa_shot.sh --scene res://scenes/Login.tscn` (or a
-lane-safe xvfb run of it) with `OPENSRO_QA_TITLE_SEEK=0,12,26,40` stands the intro's camera at those
+lane-safe xvfb run of it) with `TRUESRO_QA_TITLE_SEEK=0,12,26,40` stands the intro's camera at those
 times, waits for the region window, and logs `QA TITLE SHOT t=<t> frame <n> target (...) pitch ..
 yaw .. dist ..`, then fades the login window in and logs `QA LOGIN SHOT frame <n>`;
-`OPENSRO_QA_TITLE_HOUR=0..3` pins the random hour and `OPENSRO_LOGIN_INTRO=<name>` picks the intro.
+`TRUESRO_QA_TITLE_HOUR=0..3` pins the random hour and `TRUESRO_LOGIN_INTRO=<name>` picks the intro.
 Three tools measure it instead of looking: `check_intro_scripts.gd -- --media=<Media.pk2>` checks
 every intro in an archive (keyframes, length, the path through each keyframe, the clamp, the regions),
 `measure_login_ready.tscn` (run as the main scene) clicks at the screen's first frame and prints how
 long the login takes to become interactable and fully faded in, and its longest frame, and
 `dump_title_layout.gd -- --media=<Media.pk2>` prints pstitle.txt's Title and Login controls as the
-frame reads them. `OPENSRO_QA_FRONT_INPUT="<frame>:<action>;..."` (round 862, `QaFrontInput`) plays
-keys and clicks on the login screen as `OPENSRO_QA_INPUT` does in the world: `key:` / `type:` /
+frame reads them. `TRUESRO_QA_FRONT_INPUT="<frame>:<action>;..."` (round 862, `QaFrontInput`) plays
+keys and clicks on the login screen as `TRUESRO_QA_INPUT` does in the world: `key:` / `type:` /
 `click:x,y` / `clickfield:username_edit`, `skipintro`, `snap:<name>` / `snapfield:<edit>:<name>` (the
-edit's rect grown 20 x 8 px) into `OPENSRO_QA_SNAP_DIR`, and `editstate:<edit>` (`QA FRONT` lines);
+edit's rect grown 20 x 8 px) into `TRUESRO_QA_SNAP_DIR`, and `editstate:<edit>` (`QA FRONT` lines);
 run it with `QA_SHOT_REALTIME=1 QA_SHOT_MAX_FPS=30` so a snap every few frames catches the caret's
 200 ms blink both ways.
 
 **Sounds are logged, not heard** (round 613). The box's Godot runs the dummy audio driver, so every
 animation-fired sound prints one `AUDIO <effect key> t=<key ms> clip <type>:<group> <body> at
 <x,y,z>` line (at most one per key per second, the swallowed count appended), and a silent one
-`AUDIO skip <event> (<why>)`. `OPENSRO_QA_AUDIO_TRACE=1` adds an `AUDIO clip` line each time a
+`AUDIO skip <event> (<why>)`. `TRUESRO_QA_AUDIO_TRACE=1` adds an `AUDIO clip` line each time a
 body starts a clip, saying which entry it is and whether it has a sound set. Footsteps on several
-materials: `OPENSRO_QA_WALK=180 qa_shot.sh --server --region '97\168.m' --radius 1 --at 1002,1020
---frames 1200`; swings, moans and deaths: the attack loop with `OPENSRO_GM_ACCOUNTS=qa
-OPENSRO_QA_COMMANDS="/level 60" OPENSRO_QA_ATTACK_FAST=1 OPENSRO_QA_ATTACK_GOTO=1`.
+materials: `TRUESRO_QA_WALK=180 qa_shot.sh --server --region '97\168.m' --radius 1 --at 1002,1020
+--frames 1200`; swings, moans and deaths: the attack loop with `TRUESRO_GM_ACCOUNTS=qa
+TRUESRO_QA_COMMANDS="/level 60" TRUESRO_QA_ATTACK_FAST=1 TRUESRO_QA_ATTACK_GOTO=1`.
 
-**So is a player's input** (round 605). `OPENSRO_QA_INPUT="<tick>:<action>;..."` plays clicks
+**So is a player's input** (round 605). `TRUESRO_QA_INPUT="<tick>:<action>;..."` plays clicks
 (`click:x,y`, `rclick:x,y`, `node:<control name>`, `drag:x,y,x2,y2`), keys (`key:i`, `key:shift+q`,
 `type:hello`, with the keycode, physical keycode, label and character an OS key carries), hovers
 (`hover:x,y`), `talk` (the NPC talk box) and `census` (every visible focusable control that is not
@@ -261,9 +261,9 @@ had, the steps while it read and after with their cost in microseconds, the long
 two frames while it read, when its first request came, the frame rate, where the character
 stands), the System menu's rows and size when it is open, and the Bot window when it is
 (its place, status, button, file line and the log rows shown). The Bot row is
-`node:OURS_SYSTEM_BTN_BOT`, the window's button `node:BotToggle`. Since round 948 the client prints (`OPENSRO_QA_BOT_LOG=0` turns it off)
+`node:OURS_SYSTEM_BTN_BOT`, the window's button `node:BotToggle`. Since round 948 the client prints (`TRUESRO_QA_BOT_LOG=0` turns it off)
 each of the bot's log lines as `BOT: ...`. The profile is `bot/<account>@<character>.toml` in the user folder (lower case): give the
-run its own (`XDG_DATA_HOME=<dir>`, the file under `<dir>/godot/app_userdata/OpenSRO/`).
+run its own (`XDG_DATA_HOME=<dir>`, the file under `<dir>/godot/app_userdata/TrueSRO/`).
 Round 916 added the Bot window's Profile page: `node:BotPage` changes the page, the field is
 `node:BotProfileText` (click it, then `type:` and `key:` steps go into it), the buttons
 `node:BotProfileSave`, `node:BotProfileCheck`, `node:BotProfileExample`, `node:BotProfileRevert`,
@@ -288,11 +288,11 @@ Round 608 added `key:ctrl+1` (Ctrl held), `down:<key>` / `up:<key>` (hold V, Z o
 ticks) and `whisper_from:<name>` (a whisper arrives, for R's reply), and a `keymap=[...]` field:
 what the key table ran (`KEYMAP <key> -> <action> <arg>: <result>`, also printed as it happens).
 With held V the log prints `QA KEYS: V held -- <n> of <m> monster bodies drawn; the nearest ...
-hovers as '<kind>'`. `OPENSRO_QA_BERSERK=tab` presses Tab through the viewport once the gauge is
+hovers as '<kind>'`. `TRUESRO_QA_BERSERK=tab` presses Tab through the viewport once the gauge is
 full, instead of sending the request itself.
 
 ```
-OPENSRO_QA_INPUT="300:click:220,647;310:type:hello;320:key:enter;330:click:946,689;340:key:k" \
+TRUESRO_QA_INPUT="300:click:220,647;310:type:hello;320:key:enter;330:click:946,689;340:key:k" \
   qa_shot.sh --server --region '97\168.m' --at 1002,1020 --radius 1 --frames 700 --out /var/tmp/input
 ```
 
@@ -300,13 +300,13 @@ OPENSRO_QA_INPUT="300:click:220,647;310:type:hello;320:key:enter;330:click:946,6
 
 The client plays the retail sounds from the player's own archives (round 611;
 `docs/protocol/SOUND_FORMAT.md` is the contract): effects and ambient from `Data.pk2`
-(`OPENSRO_PK2_PATH`), the tables from `Media.pk2` (`OPENSRO_MEDIA_PK2_PATH`), and the music from
-**`Music.pk2`, which `qa_shot.sh` exports as `OPENSRO_MUSIC_PK2_PATH="$PK2_DIR/Music.pk2"`**
+(`TRUESRO_PK2_PATH`), the tables from `Media.pk2` (`TRUESRO_MEDIA_PK2_PATH`), and the music from
+**`Music.pk2`, which `qa_shot.sh` exports as `TRUESRO_MUSIC_PK2_PATH="$PK2_DIR/Music.pk2"`**
 (a downloaded build finds it in the `pk2` folder like the others). A missing archive, file or key
 is silent, with one line each:
 
 ```
-AUDIO: Music.pk2 not found (OPENSRO_MUSIC_PK2_PATH or the pk2 folder) -- its sounds are silent
+AUDIO: Music.pk2 not found (TRUESRO_MUSIC_PK2_PATH or the pk2 folder) -- its sounds are silent
 AUDIO: no prim\snd\env\kk_day.wav in Data.pk2 -- that sound is silent
 AUDIO: no effect row for PLAYER:snd_walk1:-:-:-:- -- silent
 AUDIO: effect table 6004 rows under 5428 keys
@@ -331,7 +331,7 @@ each 8-, 16- and 24-bit kind, and two music files):
 ```
 client/tools/remote_godot.sh sync
 ssh root@192.168.10.78 'su - ghidra -c "cd /opt/opensro-client && P=/opt/sro-files/client; \
-  OPENSRO_PK2_PATH=\$P/Data.pk2 OPENSRO_MEDIA_PK2_PATH=\$P/Media.pk2 OPENSRO_MUSIC_PK2_PATH=\$P/Music.pk2 \
+  TRUESRO_PK2_PATH=\$P/Data.pk2 TRUESRO_MEDIA_PK2_PATH=\$P/Media.pk2 TRUESRO_MUSIC_PK2_PATH=\$P/Music.pk2 \
   /opt/godot-bin/Godot_v4.2.2-stable_linux.x86_64 --headless --path . --script res://tools/probe_audio.gd"'
 ```
 
@@ -386,7 +386,7 @@ client/tools/remote_godot.sh script res://tools/map_object_census.gd -- \
   --pk2=/opt/sro-files/client/Data.pk2 --models=/var/tmp/<lane>/models.tsv [--verbose] [--match=bridge]
 ```
 
-In the world, `OPENSRO_QA_OBJECTS=<fragment>,...` prints at every `--shots` viewpoint one
+In the world, `TRUESRO_QA_OBJECTS=<fragment>,...` prints at every `--shots` viewpoint one
 `QA OBJECT <shot> <node> key <owner>#<uid> held by <region> (listed by N) at world (..)
 region-local (..) of <region>: P piece(s), T triangle(s), visible <b>, in frustum <b>, <d> from
 the camera` per placed object whose node name holds a fragment, or `<fragment>: none placed` --
@@ -415,8 +415,8 @@ every clip running, every clip paused and none placed. Low-processor sleep and v
 default headless loop sleeps 6.9 ms a frame, which swamps the measurement. It can also run with the
 GL renderer, under `xvfb-run` and `vglrun` without `--headless`. `--noskin` and `--nomesh` strip
 the copies' skins or meshes, to split the cost. In the world,
-`OPENSRO_QA_MAPANIM=n` prints the driver's counts and the process time every n frames;
-`OPENSRO_NO_MAP_ANIM=1` is the A/B.
+`TRUESRO_QA_MAPANIM=n` prints the driver's counts and the process time every n frames;
+`TRUESRO_NO_MAP_ANIM=1` is the A/B.
 
 ### Water and ambient effects: the census (round 786)
 
@@ -438,10 +438,10 @@ client/tools/remote_godot.sh script res://tools/water_census.gd -- --pk2=/opt/sr
   --map=/opt/sro-files/client/Map.pk2 --media=/opt/sro-files/client/Media.pk2 --placed-only [--match=fount+turtle]
 ```
 
-In the world, `OPENSRO_QA_WORLD_FX=1` prints `QA WORLDFX` every 120 frames (hosts, in range, built,
+In the world, `TRUESRO_QA_WORLD_FX=1` prints `QA WORLDFX` every 120 frames (hosts, in range, built,
 the effects stepping by file, this frame's decide / build / step cost and the mean a ticked frame
 since the last line) and a `QA WORLDFX placed` line per effect, its place in its object's frame;
-`OPENSRO_QA_WORLD_FX=off` plays none of them (the before frame); `OPENSRO_QA_WORLD_FX_BLEND=linear`
+`TRUESRO_QA_WORLD_FX=off` plays none of them (the before frame); `TRUESRO_QA_WORLD_FX_BLEND=linear`
 drops round 722's display-value twins from them (an A/B of that blend's cost). With
 `QA_SHOT_REALTIME=1` the mean is on the wall clock. `perf_gate.sh --sites alex` stands in Alexandria's library square
 facing the fountain whose sprays and spouts animate.
@@ -462,7 +462,7 @@ cd server && go run ./cmd/efpcensus -pk2 /opt/sro-files/client/Particles.pk2
 # one file's decoded tree
 go run ./cmd/efpcensus -pk2 /opt/sro-files/client/Particles.pk2 -show 'battle\deco_charge_light_a.efp'
 # the same census as a Go test; it is skipped where the variable is unset, which includes CI
-OPENSRO_PARTICLES_PK2=/opt/sro-files/client/Particles.pk2 go test -count=1 -run TestRetailCensus -v ./internal/efp
+TRUESRO_PARTICLES_PK2=/opt/sro-files/client/Particles.pk2 go test -count=1 -run TestRetailCensus -v ./internal/efp
 # GDScript twin (22 s), after a sync
 client/tools/remote_godot.sh script res://tools/efp_census.gd -- --pk2=/opt/sro-files/client/Particles.pk2
 # the two readers value for value: one md5 of a canonical dump per file, diffed (prints IDENTICAL)
@@ -489,11 +489,11 @@ client/tools/remote_godot.sh script res://tools/efp_census.gd -- --pk2=/opt/sro-
 
 **Seeing effects play** (round 620). There are two hooks. The frames show what the renderer did;
 they prove nothing about retail.
-- `OPENSRO_QA_EFFECT="<efp>[;<efp>...]"` plays those files on the player at tick 20, looping.
-  They are spaced `OPENSRO_QA_EFFECT_SPACING` native units apart (default 40). Each file prints
+- `TRUESRO_QA_EFFECT="<efp>[;<efp>...]"` plays those files on the player at tick 20, looping.
+  They are spaced `TRUESRO_QA_EFFECT_SPACING` native units apart (default 40). Each file prints
   `QA EFFECT <path> at x <x>: <n> node(s) drawn, skipped [...]`.
-- `OPENSRO_QA_CAST="<skill id>[,...]"` runs each skill's effect phases on the player in turn,
-  every `OPENSRO_QA_CAST_PERIOD` ticks (default 160):
+- `TRUESRO_QA_CAST="<skill id>[,...]"` runs each skill's effect phases on the player in turn,
+  every `TRUESRO_QA_CAST_PERIOD` ticks (default 160):
   - `SkillEffects.cast` at +0: READY now, then WAIT and SHOT by the skill's timing columns;
   - `shot` and `hit` (SHOT/1) at +30;
   - `act` (ACT_S) at +40;
@@ -503,7 +503,7 @@ they prove nothing about retail.
   giving its ActType, bone and nodes drawn.
 
 ```
-OPENSRO_QA_NOUI=1 OPENSRO_QA_CAST=90,113,114,149,3 qa_shot.sh --out /var/tmp/cast --region '97\168.m' \
+TRUESRO_QA_NOUI=1 TRUESRO_QA_CAST=90,113,114,149,3 qa_shot.sh --out /var/tmp/cast --region '97\168.m' \
   --radius 1 --at 1002,1020 --yaw 30 --pitch -12 --dist 70 --frames 860
 ```
 
@@ -527,7 +527,7 @@ original plays it: the effect moved whole by the frames' offset `--frame=x,y,z`,
 `EfpEffect.shift_effects`, then the host by `--jump`), `walk`, `turn` -- and prints how far the
 drawn particles stand from the placement point against the effect's own still spread, and how
 many of those are still in sight of the body (`DRIFT` / `CENSUS DRIFT` lines); `--equip` adds
-the seal and enchant glows. In the live client, `OPENSRO_QA_FXDRIFT`
+the seal and enchant glows. In the live client, `TRUESRO_QA_FXDRIFT`
 (World3D's header; `FxDriftProbe`) does the same on the player's real effects over a scripted
 stand, walk, turn and gate teleport; `/var/tmp/r786-fx/drift.sh` on the box is the round's recipe.
 
@@ -541,7 +541,7 @@ Round 786's second part: `zigzag` turns the walk 90 degrees every half second (a
 places the effect through the game's tick gate (`EfpEffect.tick_gate`), so `--fps=240 --physics=60`
 with and without it is the gate's A/B. `efp_linkmode_census.gd` holds every node's LinkMode
 controller against its body's follow block (CEFCLinkMode::vslot_005, 0x00cb9370). In the client,
-`OPENSRO_QA_FX_NOGATE=1` turns the gate off and `OPENSRO_QA_PHYSICS_TICKS=24` runs the physics
+`TRUESRO_QA_FX_NOGATE=1` turns the gate off and `TRUESRO_QA_PHYSICS_TICKS=24` runs the physics
 slower than the movie writer's 60 frames, so a render shows a fast screen's case;
 `/var/tmp/r786-fx/play.sh` and `walkshot.sh` on the box are the round's ordinary-play recipes.
 
@@ -563,7 +563,7 @@ su - ghidra -c "flock /var/tmp/godot-lock/lock <dir>/tools/xwl_run.sh -s 640x360
   --rendering-method forward_plus --rendering-driver vulkan --path <dir> --script res://tools/efp_native_draw_check.gd -- --n=74"
 ```
 
-`OPENSRO_EFP_NATIVE=0` keeps the masters in GDScript (the A/B), `OPENSRO_EFP_THREADS=<n>` sets the
+`TRUESRO_EFP_NATIVE=0` keeps the masters in GDScript (the A/B), `TRUESRO_EFP_THREADS=<n>` sets the
 batch's threads (the main thread included; default min(4, cores, Godot's pool)). The crowd probe's
 `QA CROWD split` has `efp_links` (the Link strips' rebuild) beside `efp_draws`.
 
@@ -577,7 +577,7 @@ boots each at fixed views, interleaved base/head, and reads four numbers from th
 | number | from | SLOWER when (OURS) |
 |---|---|---|
 | frame ms | the mean of the last 30 `--print-fps` samples after the first 5, standing still | +max(0.5 ms, 5 %) |
-| entry ms | `region grid loaded in N ms`, the real loading drain (`OPENSRO_QA_FORCE_LOADING=1`) | +max(1 s, 10 %) |
+| entry ms | `region grid loaded in N ms`, the real loading drain (`TRUESRO_QA_FORCE_LOADING=1`) | +max(1 s, 10 %) |
 | freeze ms | the largest `longest work frame W ms` of the run's LoadTimings summaries | +max(100 ms, 25 %) |
 | hitches | the summaries' `H over 100 ms`, summed | +2 |
 
@@ -659,8 +659,8 @@ selector is a name, an address, a tag or `all`, and several machines run at once
 
 What a machine needs once: OpenSSH server with the key, the user signing in to the desktop by
 itself, and the screen and sleep timeouts off on AC (a locked or asleep desktop draws nothing).
-`setup` then makes `<root>` (default `C:\OpenSRO-test`), copies the tools and PresentMon, sets
-WER LocalDumps for `OpenSRO.exe` (full dumps into `<root>\dumps`) and no crash dialog, and
+`setup` then makes `<root>` (default `C:\TrueSRO-test`), copies the tools and PresentMon, sets
+WER LocalDumps for `TrueSRO.exe` (full dumps into `<root>\dumps`) and no crash dialog, and
 registers two tasks of the signed-in user: the runner (elevated, for PresentMon's ETW session)
 and the game (not elevated, as a player starts it). Why tasks: an SSH session is Windows session
 0, which has no desktop, so a game started from it draws nowhere.
@@ -668,7 +668,7 @@ and the game (not elevated, as a player starts it). Why tasks: an SSH session is
 ```
 client/tools/winbox.sh all setup
 client/tools/winbox.sh all pk2 /path/to/pk2dir            # the archives (and sro_client.exe for the cursor)
-client/tools/winbox.sh all build opensro-windows.zip v0.1.662
+client/tools/winbox.sh all build truesro-windows.zip v0.1.662
 client/tools/winbox.sh all info                           # adapter, driver, feature levels, memory
 client/tools/winbox.sh all run jobs/title.job t_cold      # brought back to $WINBOX_OUT/<host>/t_cold/
 ```
@@ -683,12 +683,12 @@ override=none
 # a cold start: Godot's caches and the drivers' per-user shader caches
 fresh_shader_cache=1
 fresh_driver_cache=1
-env=OPENSRO_QA_SERVER=server:1793@N@
-env=OPENSRO_QA_ACCOUNT=account@N@:password
-env=OPENSRO_QA_CHARACTER=Name@N@
-env=OPENSRO_QA_RECONNECT_VIA_LOGIN=1
+env=TRUESRO_QA_SERVER=server:1793@N@
+env=TRUESRO_QA_ACCOUNT=account@N@:password
+env=TRUESRO_QA_CHARACTER=Name@N@
+env=TRUESRO_QA_RECONNECT_VIA_LOGIN=1
 # GM lines, run once at the world's tick 60:
-env=OPENSRO_QA_COMMANDS=/hour 12
+env=TRUESRO_QA_COMMANDS=/hour 12
 args=--print-fps --disable-vsync
 step=wait 300 LoadingScreen: lifted
 step=sleep 15
@@ -710,15 +710,15 @@ Practicalities, all MEASURED in round 890:
   `focus` taps F24, which no screen reads. A shot reads the window, so it needs no focus.
 - The shipped build has path overrides compiled out: a scene argument (`res://scenes/World3D.tscn`)
   makes it quit with "Scene path was specified on the command line ...". Offline sites
-  (`OPENSRO_QA_ZONE`) therefore need a debug export; the shipped build reaches the world through a
-  server and `OPENSRO_QA_RECONNECT_VIA_LOGIN`.
+  (`TRUESRO_QA_ZONE`) therefore need a debug export; the shipped build reaches the world through a
+  server and `TRUESRO_QA_RECONNECT_VIA_LOGIN`.
 - An update check against an address that does not answer costs about 30 s at the title. Point
-  `OPENSRO_QA_UPDATE_URL` at something that answers (a static `{"tag_name": "<version>"}`).
+  `TRUESRO_QA_UPDATE_URL` at something that answers (a static `{"tag_name": "<version>"}`).
 - The log is flushed per line only with `run/flush_stdout_on_print`, which every `override=` value
   writes; `override=keep` adds it when there is no override.cfg.
 - `resolution=` and `fullscreen=` are the game's own saved settings: the runner writes them before the start and puts the file back after the run. (Before it did, one `fullscreen=1` run left every later run on that machine full screen at 2560x1440 -- 89 ms frames that looked like a slow machine.)
 - Without `sro_client.exe` in the pk2 folder the game has no cursor of its own.
-- `chat <line>` types into the game's chat, but only the first chat of a run lands reliably; a later one can find the chat line open, close it with its Enter, and type its letters as hotkeys (Help, the guild window, quick slots). GM lines go in `env=OPENSRO_QA_COMMANDS` instead, one batch per run, so a day, a night and a field view are three runs.
+- `chat <line>` types into the game's chat, but only the first chat of a run lands reliably; a later one can find the chat line open, close it with its Enter, and type its letters as hotkeys (Help, the guild window, quick slots). GM lines go in `env=TRUESRO_QA_COMMANDS` instead, one batch per run, so a day, a night and a field view are three runs.
 - A runner is never overwritten while a run uses it, and `stop` ends the runner, the game and
   PresentMon on a machine.
 ### Crowd probe (rounds 736, 739)
@@ -767,25 +767,25 @@ probe's `FrameSplit` labels name those.
 
 **An arrival (round 756).** Before the arrival line the probe prints `QA CROWD visible`: the frames
 and seconds from the first packet until every lineup body was drawn (dressed, or a CrowdGpu ghost),
-their worst frame and how many were over 100 ms. `OPENSRO_QA_LINEUP_WALKUP=<s>` brings the lineup
+their worst frame and how many were over 100 ms. `TRUESRO_QA_LINEUP_WALKUP=<s>` brings the lineup
 one 320-unit block at a time, nearest first, each as one group spawn (the 0x3017..0x3018 bracket),
 every `<s>` seconds -- the walk-up toward a crowd -- and the probe prints a `QA CROWD page` line per
-block. `OPENSRO_QA_GHOSTS=0` arrives as before round 756 (dressed, no ghosts);
-`OPENSRO_QA_PREP_RUNNING=<n>` lets n template tasks run at once. Round 756's review hooks:
-`OPENSRO_QA_LINEUP_BUFFS=1` sends one OpBuffStart a body right after its page, as the server does
-(`QA BUFFS`), and `OPENSRO_QA_LINEUP_RUNAT=<s>` starts every lineup body walking s seconds after the
+block. `TRUESRO_QA_GHOSTS=0` arrives as before round 756 (dressed, no ghosts);
+`TRUESRO_QA_PREP_RUNNING=<n>` lets n template tasks run at once. Round 756's review hooks:
+`TRUESRO_QA_LINEUP_BUFFS=1` sends one OpBuffStart a body right after its page, as the server does
+(`QA BUFFS`), and `TRUESRO_QA_LINEUP_RUNAT=<s>` starts every lineup body walking s seconds after the
 spawn (`QA RUNAT`, with the ghosts before and after). `crowd_run.sh` counts any lane's
 Godot (`[G]odot_v4|[x]vfb-run`) as an overlap.
 
 **A whole page, and a crowd leaving (round 762).** An arriving page is held at alpha 0 and revealed
 in one frame (`World3D: <n> arriving bod(ies) revealed together` with the template counts);
-`OPENSRO_QA_HOLD=0` shows each ghost as it is made (as before), `OPENSRO_QA_PREWARM=0` skips the
+`TRUESRO_QA_HOLD=0` shows each ghost as it is made (as before), `TRUESRO_QA_PREWARM=0` skips the
 player bodies' background templates. The probe's `leave` step makes every lineup body leave in one
 call (a group despawn) and `back` brings them all back as one group (`QA CROWD back visible`);
 `walk=<dx>/<dz>` and `deck=<dx>/<dz>` click that far from the player (the live walk out of the
-crowd's blocks and back). `OPENSRO_QA_FRAME_LOG=<path>` writes a line a frame (the bodies drawn,
+crowd's blocks and back). `TRUESRO_QA_FRAME_LOG=<path>` writes a line a frame (the bodies drawn,
 held, fading, departing, the bytes received, and the frame's FrameSplit timers), and
-`OPENSRO_QA_DRESS_REPORT_MS` lowers the `QA DRESS` floor. NetClient prints a `QA NET group` line per
+`TRUESRO_QA_DRESS_REPORT_MS` lowers the `QA DRESS` floor. NetClient prints a `QA NET group` line per
 player group spawn (records, bytes, decode and handling ms) while FrameSplit is on.
 `docs/rounds/r762.md` has the recipes and the analysis.
 Round 762's second session: the frame log also carries the crowd budget (`budget_ms` the aim,
@@ -793,43 +793,43 @@ Round 762's second session: the frame log also carries the crowd budget (`budget
 and its opcode (`max_op_ms`, `max_opcode`; 0x3018 is a group's share), the probe's own time
 (`qa_probe`: take it out of `frame_ms` for the client's frame) and the phases of a ghost (`ga_*`,
 `tw_*`), the flush (`gf_*`, `gu_*`), the player's tick (`pp_*`) and the ticks (`pt_*`);
-`OPENSRO_QA_FRAME_LOG_RS=1` adds the render thread's last frame (`rs_cpu`, `rs_setup_ms`) and the
+`TRUESRO_QA_FRAME_LOG_RS=1` adds the render thread's last frame (`rs_cpu`, `rs_setup_ms`) and the
 pipeline compilations (each read waits for the render thread: diagnostics only).
 Round 762's review fixes: the probe's `half` step makes the east half of the lineup leave as one
 group despawn, and `cross` is a walk across a block line -- the bodies still there leave as one group
 despawn and the kept half arrives as one group spawn in the same batch (the despawn read first, as
-NetClient reads one group after the other). `OPENSRO_QA_GHOST_FX=0` gives ghosts no weapon particles
+NetClient reads one group after the other). `TRUESRO_QA_GHOST_FX=0` gives ghosts no weapon particles
 (the A/B of their cost); the census and step lines carry `fx_ghost_hosts`, `fx_ghost_shown` (EquipFx
 holders on ghosts, all within 720 units) and `fx_ghost_far` (the farthest of them). With
-`OPENSRO_QA_LINEUP_STEP_MS` the probe's `leave` and `back` steps hand their group over a frame's share
+`TRUESRO_QA_LINEUP_STEP_MS` the probe's `leave` and `back` steps hand their group over a frame's share
 at a time, as NetClient reads one; without it, in one call (the before tree).
 Round 764: the ghosts' weapon particles are drawn by EquipFxBatch (`docs/rounds/r764.md` section 2):
-`OPENSRO_QA_EQUIPFX_BATCH=0` puts them back on EquipFx's holders (the 64 nearest in view),
-`OPENSRO_QA_EQUIPFX_HOSTS=<n>` sets how many hosts the batches draw (500; 0: every one within 720),
-`OPENSRO_QA_EQUIPFX_RANGE=<units>` draws only within that distance (the GPU's share by distance).
+`TRUESRO_QA_EQUIPFX_BATCH=0` puts them back on EquipFx's holders (the 64 nearest in view),
+`TRUESRO_QA_EQUIPFX_HOSTS=<n>` sets how many hosts the batches draw (500; 0: every one within 720),
+`TRUESRO_QA_EQUIPFX_RANGE=<units>` draws only within that distance (the GPU's share by distance).
 The step lines carry `fx_in_view` (ghost hosts within 720) and `fx_batch_hosts` / `fx_batch_draws` /
 `fx_batch_instances` / `fx_batch_live`; the probe's `fxab` step draws one held frame by the batches,
 by holders for the same hosts, with none, and by the batches again (`fxab_<n>_*.png` in
-`OPENSRO_QA_CROWD_SHOTS`), and prints each pair's difference. `OPENSRO_QA_BUDGET_WORK=0` gives the crowd
-budget round 762's rule (the whole frame, not the main thread's work); `OPENSRO_QA_DRESS_IDLE=1`
+`TRUESRO_QA_CROWD_SHOTS`), and prints each pair's difference. `TRUESRO_QA_BUDGET_WORK=0` gives the crowd
+budget round 762's rule (the whole frame, not the main thread's work); `TRUESRO_QA_DRESS_IDLE=1`
 dresses idle ghosts in the background again.
 Round 764's review: with the library, EquipFxBatch's hosts are chosen, culled and placed natively
-(`SrEfpHosts`); `OPENSRO_QA_EQUIPFX_NATIVE=0` forces the GDScript fallback (the shader composes each
-host's frame). `OPENSRO_QA_EQUIPFX_HOSTS=0` is retail's rule (every host within 720, no limit). A frame
+(`SrEfpHosts`); `TRUESRO_QA_EQUIPFX_NATIVE=0` forces the GDScript fallback (the shader composes each
+host's frame). `TRUESRO_QA_EQUIPFX_HOSTS=0` is retail's rule (every host within 720, no limit). A frame
 in 600 prints `QA FXBATCH` (hosts within reach, chosen, drawn, dressed hosts batched, batches, the frames
 texture's rows); the step line adds `fx_batch_chosen` and `fx_batch_direct`, the split `fxb_native` and
-`fxb_parts`. For `fxab` with the library, run it with `OPENSRO_QA_EQUIPFX_HOSTS=0` and a small crowd: the
+`fxb_parts`. For `fxab` with the library, run it with `TRUESRO_QA_EQUIPFX_HOSTS=0` and a small crowd: the
 holders are made for every host within 720.
 
 **The live crowd and the swarm's gear (round 759).** `CROWD_LIVE=<host:port>` makes `crowd_run.sh`
 sign in to a running server (QaSignIn: register if new, log in, create the character if missing,
-enter) as `OPENSRO_QA_ACCOUNT` / `OPENSRO_QA_CHARACTER` -- never a GM account -- with
-`OPENSRO_QA_LINEUP=none`: the probe (`QaCrowdProbe.live`) waits `OPENSRO_QA_CROWD_LIVE_WAIT`
+enter) as `TRUESRO_QA_ACCOUNT` / `TRUESRO_QA_CHARACTER` -- never a GM account -- with
+`TRUESRO_QA_LINEUP=none`: the probe (`QaCrowdProbe.live`) waits `TRUESRO_QA_CROWD_LIVE_WAIT`
 seconds (90) for the server's players to arrive and dress, takes every other player then in the
 world as its bodies and runs the steps. The player stands where the server keeps it (QA_AT does
-not move the server's copy; walk it there with `OPENSRO_QA_WALK_TO`, whose `deck:<dx>,<dz>`
+not move the server's copy; walk it there with `TRUESRO_QA_WALK_TO`, whose `deck:<dx>,<dz>`
 clicks land on an object's floor, and the server remembers the spot for the next login).
-In live mode, or with `OPENSRO_QA_CROWD_PERSEC=1`, a `QA LIVE sec=<n>` line every second: fps,
+In live mode, or with `TRUESRO_QA_CROWD_PERSEC=1`, a `QA LIVE sec=<n>` line every second: fps,
 mean and worst frame, the engine's draw / object / primitive monitors, `rs_cpu`/`rs_gpu`/
 `rs_setup`, `TIME_PROCESS`/`TIME_PHYSICS_PROCESS`, the frame's phases (FrameSplit), the packets
 received and their read and dispatch time (`net_read`, `net_dispatch`), the bodies (others, near
@@ -837,8 +837,8 @@ or undressed, still to dress), CrowdGpu's far bodies, ghosts and groups (`live_g
 distinct meshes, twins and shaders among them, the groups of 1 and of at most 3 instances),
 EquipFx's hosts, shown holders and kinds, and the batched plates; every 5 s `QA LIVE ops`, the
 opcodes by dispatch time; every 60 s `QA LIVE groups split`, the live groups there would be if a
-group were keyed by less (`CrowdGpu.split_census`). `OPENSRO_QA_LINEUP=swarm` (with
-`OPENSRO_QA_LINEUP_COUNT`) dresses an offline lineup as `server/cmd/swarm` dresses its bots
+group were keyed by less (`CrowdGpu.split_census`). `TRUESRO_QA_LINEUP=swarm` (with
+`TRUESRO_QA_LINEUP_COUNT`) dresses an offline lineup as `server/cmd/swarm` dresses its bots
 (`QaSwarmGear`: its looks, its gear catalogue read from the item table, its pluses), so the live
 crowd's variety is reproducible without the server. `docs/rounds/r759.md` has the recipes.
 
@@ -861,7 +861,7 @@ remote_godot.sh script res://tools/arrival_bench.gd -- --pk2=<Data.pk2> --media=
 - `check_release_zip.sh <zip> windows|linux|macos [--run]`: the zip carries the exe, the `.pck`, the
   native readers' library and (round 915) the built-in bot's next to the exe, and
   `THIRD_PARTY_NOTICES.txt`, which must name oBot at the commit `native/obot.pin` pins; the
-  `.pck` carries `opensro_native.gdextension` and `scripts/bot/obot_godot.gdextension.cfg`.
+  `.pck` carries `truesro_native.gdextension` and `scripts/bot/obot_godot.gdextension.cfg`.
   `--run` (Linux) starts the exported game headless three times: as shipped (`native readers
   ON`, `OBotLibrary: the built-in bot is here`, no extension error); with the bot's library
   renamed to `.off` (not one line about it, everything else as shipped); and with the readers'
@@ -885,15 +885,15 @@ operator's view. For a run on the box:
 
 | Variable | Does |
 |---|---|
-| `OPENSRO_PACK_DIR=<folder>` | read packs from this folder instead of the Data archive's own (`/opt/sro-files/client` holds none; put test packs under `/var/tmp/<lane>/`, never there) |
-| `OPENSRO_ASSET_SOURCE=pk2\|pk3\|mixed` | the source mode (setting/config.yaml's `assets.source` otherwise; `mixed` by default) |
-| `OPENSRO_QA_WHICH="path;path"` | log `QA WHICH <path> -> <layer> (<file>); also in ...` once the set opens |
-| `OPENSRO_PACK_LOG=all` | name every overridden path in the load log, not the first 10 |
+| `TRUESRO_PACK_DIR=<folder>` | read packs from this folder instead of the Data archive's own (`/opt/sro-files/client` holds none; put test packs under `/var/tmp/<lane>/`, never there) |
+| `TRUESRO_ASSET_SOURCE=pk2\|pk3\|mixed` | the source mode (setting/config.yaml's `assets.source` otherwise; `mixed` by default) |
+| `TRUESRO_QA_WHICH="path;path"` | log `QA WHICH <path> -> <layer> (<file>); also in ...` once the set opens |
+| `TRUESRO_PACK_LOG=all` | name every overridden path in the load log, not the first 10 |
 
 `which_layer.gd` answers the same question headless:
 
 ```
-OPENSRO_PK2_PATH=/opt/sro-files/client/Data.pk2 OPENSRO_MEDIA_PK2_PATH=... OPENSRO_PACK_DIR=/var/tmp/k789/packs \
+TRUESRO_PK2_PATH=/opt/sro-files/client/Data.pk2 TRUESRO_MEDIA_PK2_PATH=... TRUESRO_PACK_DIR=/var/tmp/k789/packs \
   godot --headless --path client --script res://tools/which_layer.gd -- 'minimap\168x97.ddj' 'k789\readme.txt'
 # SET packs in /var/tmp/k789/packs: 1 (highest first) ...
 # WHICH minimap\168x97.ddj -> z_k789_test.pk3 (/var/tmp/k789/packs/z_k789_test.pk3); also in base Media
@@ -910,9 +910,9 @@ Lane G's converted retail archives are in `/var/tmp/g789/pk3/` on the box.
 A pack for a test is a plain zip made on the box, e.g. with Python's `zipfile` from a file
 `/var/tmp/pk2list -extract` pulled out; it is game data and never enters the repo. The perf gate
 compares with and without packs as one build two ways: `perf_gate.sh --ab-env
-"OPENSRO_ASSET_SOURCE=pk2" --env "OPENSRO_PACK_DIR=/var/tmp/k789/packs"` (the base side reads the
+"TRUESRO_ASSET_SOURCE=pk2" --env "TRUESRO_PACK_DIR=/var/tmp/k789/packs"` (the base side reads the
 `.pk2` alone; both sides carry the native library, as `--ab-env` needs). `--cold` drops the `.pk3`
-and `.zip` archives from the page cache too, and the packs in `OPENSRO_PACK_DIR` when `--env` sets it.
+and `.zip` archives from the page cache too, and the packs in `TRUESRO_PACK_DIR` when `--env` sets it.
 
 The tests: `scripts/pk2/pk3_reader_test.gd` (the zip reader: stored, deflated, zip64, unsafe names,
 bombs, conflicts, a ZIPPacker zip, threads, and GDScript/native parity) and
@@ -923,14 +923,14 @@ environment's set and `reopen()`), both on synthetic archives written to `user:/
 ### Native readers A/B (round 667)
 
 The pk2 reader and the `.ddj` per-pixel decodes have a native (Rust, GDExtension) twin, set out in
-native/README.md. One build compares both ways. `OPENSRO_NATIVE=0` forces the GDScript path even
+native/README.md. One build compares both ways. `TRUESRO_NATIVE=0` forces the GDScript path even
 when the library loaded, and the client logs which path it took once:
 `NativeAssets: native readers ON|OFF (...)`.
 
 ```
-native/build.sh                                                       # client/native_bin/libopensro_native.so
-PERF_LANE=native667 client/tools/perf_gate.sh --ab-env OPENSRO_NATIVE=0 --sites jangan,mobs          # warm
-PERF_LANE=native667 client/tools/perf_gate.sh --ab-env OPENSRO_NATIVE=0 --sites jangan,mobs --cold   # cold
+native/build.sh                                                       # client/native_bin/libtruesro_native.so
+PERF_LANE=native667 client/tools/perf_gate.sh --ab-env TRUESRO_NATIVE=0 --sites jangan,mobs          # warm
+PERF_LANE=native667 client/tools/perf_gate.sh --ab-env TRUESRO_NATIVE=0 --sites jangan,mobs --cold   # cold
 ```
 
 - `--ab-env "VAR=value ..."` runs the base side on the head's own copy with those variables, so
@@ -948,14 +948,14 @@ PERF_LANE=native667 client/tools/perf_gate.sh --ab-env OPENSRO_NATIVE=0 --sites 
     library on the head only. A run whose log says ON fails the gate.
   - **`--ab-env` ships one copy with the working tree's library.** It refuses `--head REV` (a
     revision carries no library), and refuses a tree without
-    `client/native_bin/libopensro_native.so`. Every head run must log ON and every base run must
+    `client/native_bin/libtruesro_native.so`. Every head run must log ON and every base run must
     not, or the gate fails with
     `FAIL native readers <state>, this side must be <ON|not ON>`.
-  - The self-test is `PERF_SELFTEST_DROP_LIB=1 client/tools/perf_gate.sh --ab-env OPENSRO_NATIVE=0
+  - The self-test is `PERF_SELFTEST_DROP_LIB=1 client/tools/perf_gate.sh --ab-env TRUESRO_NATIVE=0
     --sites jangan --runs 1`. It ships the copy without its library and must fail on the first
     head run.
 
-Per function, `OPENSRO_PARSE_PROFILE=1` makes the client print `PARSEPROF` lines
+Per function, `TRUESRO_PARSE_PROFILE=1` makes the client print `PARSEPROF` lines
 (`client/scripts/pk2/parse_profile.gd`): a table of every reader's time on the main thread and on
 the workers, once after the boot tables and once with the entry's LoadTimings summary. Round 667
 ranked the port by these lines.
@@ -966,7 +966,7 @@ ranked the port by these lines.
 fallback when the library is absent (`NO_NATIVE=1 client/tools/remote_godot.sh tests`).
 
 A box directory synced before round 704 (the rename) keeps its old `srrevamp_native.gdextension`
-beside the new `opensro_native.gdextension`, because a sync only adds files: delete the old one.
+beside the new `truesro_native.gdextension`, because a sync only adds files: delete the old one.
 
 The text tables (round 671) have their own pair: `table_parity.gd` runs every ported reader both
 ways on every `.txt` of every archive (about 70 s; `--max-fails=N` prints more FAIL lines), and
@@ -1023,11 +1023,11 @@ su - ghidra -c "flock <lock> <dir>/tools/xwl_run.sh -s 1920x1080 <godot> --rende
   -- --pk2=$PK2/Media.pk2 [--panel=help ...] [--out=<dir for the magenta frames>]"
 ```
 
-In a real client run the same measure is `OPENSRO_QA_HOLES=LoginWindow,...` (node names, measured
-`OPENSRO_QA_HOLES_AT` seconds after the scene's `_ready`; Login, CharacterSelect, CharacterCreate,
+In a real client run the same measure is `TRUESRO_QA_HOLES=LoginWindow,...` (node names, measured
+`TRUESRO_QA_HOLES_AT` seconds after the scene's `_ready`; Login, CharacterSelect, CharacterCreate,
 Boot and World3D) or the QA input step `holes:<name>` in the world.
 
-`OPENSRO_QA_NOWATER=1` builds no block water, for a pixel diff that measures what the water draws
+`TRUESRO_QA_NOWATER=1` builds no block water, for a pixel diff that measures what the water draws
 (round 648's water-on/off diff). A lane that must not stop other lanes' renders runs its client with
 `xvfb-run -a ... --write-movie` under its own lock instead of `qa_shot.sh`, whose start-up reap
 kills every Godot on the box.
@@ -1095,30 +1095,30 @@ The scripts are `/var/tmp/e789/*.sh` on the box and `docs/rounds/r789e.md` (a se
 `-client-packs`, the CSVs exported through the pack, a GM account, the clients under their own lock).
 The hooks, all QA only and all needing `--server`:
 
-- `OPENSRO_QA_EQUIP_BAG="300:201=78901,330:200=78903"` puts the bag's avatar down on the equipment
-  window (HudPanels' avatar drop, 0x7034 type 0x24); `OPENSRO_QA_AVATAR_OFF="<tick>:<storage slot>"`
+- `TRUESRO_QA_EQUIP_BAG="300:201=78901,330:200=78903"` puts the bag's avatar down on the equipment
+  window (HudPanels' avatar drop, 0x7034 type 0x24); `TRUESRO_QA_AVATAR_OFF="<tick>:<storage slot>"`
   takes one off (0x23).
-- `OPENSRO_QA_AVATAR_LIVE="<tick>:show|hide,..."` opens the inventory in its avatar view over the
+- `TRUESRO_QA_AVATAR_LIVE="<tick>:show|hide,..."` opens the inventory in its avatar view over the
   server's own avatar list and draws every worn avatar's tooltip down the right edge (`QA AVATAR LIVE`,
-  `QA AVATAR TIP`); `OPENSRO_QA_AVATAR_VIEW=1` is the same view with no server.
-- `OPENSRO_QA_GRANT="<tick>:<item id>:<option>[:<confirm tick>]"`, with the blacksmith's grant window
-  open (`OPENSRO_QA_TALK=NPC_CH_SMITH@260 OPENSRO_QA_TALK_PICK=2@320`, standing there by `--at
+  `QA AVATAR TIP`); `TRUESRO_QA_AVATAR_VIEW=1` is the same view with no server.
+- `TRUESRO_QA_GRANT="<tick>:<item id>:<option>[:<confirm tick>]"`, with the blacksmith's grant window
+  open (`TRUESRO_QA_TALK=NPC_CH_SMITH@260 TRUESRO_QA_TALK_PICK=2@320`, standing there by `--at
   330,1380`), puts the bag item down on it, prints every row (`QA GRANT row`), selects the first whose
   code contains `<option>` (`AVATAR_INT`) and presses Confirm, at `<confirm tick>` when given so a
   frame shows the selection; `QA GRANT drawn` lines say what the rows draw.
-- `OPENSRO_QA_SHOTS_FROM=<tick>` holds `--shots` back until the server has dressed the player.
+- `TRUESRO_QA_SHOTS_FROM=<tick>` holds `--shots` back until the server has dressed the player.
 - Loading times: leave `--disable-vsync` out of the job. Players have vsync on, and without it a quad core's login
   window takes the processor from the background loads (round 1192).
-- `OPENSRO_QA_LOGIN_HOLD=<seconds>` with `--reconnect-via-login` keeps the login window up that long before the
+- `TRUESRO_QA_LOGIN_HOLD=<seconds>` with `--reconnect-via-login` keeps the login window up that long before the
   scripted sign-in, as a player typing would (round 1192).
-- `OPENSRO_QA_SELECT_HOLD=<seconds>` with `--reconnect-via-login` keeps the select screen up that
+- `TRUESRO_QA_SELECT_HOLD=<seconds>` with `--reconnect-via-login` keeps the select screen up that
   long (the character selected half way, the camera flying to it) before the scripted start, so the
   lobby record's avatars are on the movie frames (`QA SELECT HOLD` lines name the frames).
-- `OPENSRO_QA_STATS_LOG=1`'s `QA STATS` lines carry STR and INT, for a granted option.
+- `TRUESRO_QA_STATS_LOG=1`'s `QA STATS` lines carry STR and INT, for a granted option.
 
-Two clients: `--second-client "OPENSRO_QA_ACCOUNT=...|OPENSRO_QA_CHARACTER=...|OPENSRO_QA_COMMANDS=/tp
-130 20|OPENSRO_QA_RECONNECT_VIA_LOGIN=1|OPENSRO_QA_SELECT_HOLD=1"` (a `--scene Login.tscn` run must
-pass `OPENSRO_QA_RECONNECT_VIA_LOGIN=1` itself: qa_shot exports it only after the second client
+Two clients: `--second-client "TRUESRO_QA_ACCOUNT=...|TRUESRO_QA_CHARACTER=...|TRUESRO_QA_COMMANDS=/tp
+130 20|TRUESRO_QA_RECONNECT_VIA_LOGIN=1|TRUESRO_QA_SELECT_HOLD=1"` (a `--scene Login.tscn` run must
+pass `TRUESRO_QA_RECONNECT_VIA_LOGIN=1` itself: qa_shot exports it only after the second client
 started). Give a `--reconnect-via-login` run `--region '97\168.m'` too: without it the shots' "region
 under the player" is the palace's, 98/168, and the player is drawn a region away from the server's spot.
 
@@ -1128,8 +1128,8 @@ spot, the monsters and a GM move stand where the server has them; `--at` is a lo
 `--region` itself, wherever the server stood the player. Before, the grid was `--region`'s own
 frame: a login on a spot saved in 96/172 with `--region '96\172.m'` drew the player over 95/176
 (no terrain) and the void recovery and the server's corrections took turns. `--region ""` leaves
-`OPENSRO_MAPM_PATH` empty, and the client takes a player's own entry: the loading screen and the
-grid the server's zone names. `OPENSRO_QA_PROBE_TICKS=<n>` prints the `QA <tick> local` line every
+`TRUESRO_MAPM_PATH` empty, and the client takes a player's own entry: the loading screen and the
+grid the server's zone names. `TRUESRO_QA_PROBE_TICKS=<n>` prints the `QA <tick> local` line every
 n ticks (60), with the world position, frame and clock while the player is off every region.
 
 ### Bodies in the world: clips, T-poses and feet (round 689)
@@ -1142,16 +1142,16 @@ up) in `default` and every weapon group the race can hold, resolves the clip and
 before/after. A clip that does not play prints `TPOSE ...` and `PARITY FAIL`; `FIGURE` lines give
 each body's lowest skinned point at bind and at its stand clip's first frame (`feet`).
 
-In the world, `OPENSRO_QA_LINEUP` (scripts/world/qa_lineup.gd) spawns the Figures through the
+In the world, `TRUESRO_QA_LINEUP` (scripts/world/qa_lineup.gd) spawns the Figures through the
 other-player path and prints a `LINEUP` line per body per phase (`posed yes|TPOSE`, `feet` against
-the walkable surface) and a `LINEUP SUMMARY`; `OPENSRO_QA_LINEUP_SHOTS=<dir>` saves the screen.
+the walkable surface) and a `LINEUP SUMMARY`; `TRUESRO_QA_LINEUP_SHOTS=<dir>` saves the screen.
 It needs a GL context; the lane runs it under its own lock, in real time and without the movie
-writer, e.g. `/var/tmp/world689/gl.sh <out> <env file>` with `OPENSRO_MAPM_PATH=97\168.m`,
-`OPENSRO_QA_AT=1002,1100`, `OPENSRO_QA_LINEUP=all`, `OPENSRO_QA_LINEUP_WEAPONS=each`,
-`OPENSRO_QA_LINEUP_ACTIONS=stand,run,sit,attack`, `OPENSRO_QA_LINEUP_QUIT=1`. With
-`OPENSRO_QA_LINEUP=none` and `OPENSRO_QA_SERVER` it measures the player and the server's other
-players instead (`OPENSRO_QA_CREATE=ref:scale:chest:legs:feet:weapon` makes the character; the
-live pair is `/var/tmp/world689/live.sh`). The world needs `OPENSRO_MAPM_PATH` offline: without it
+writer, e.g. `/var/tmp/world689/gl.sh <out> <env file>` with `TRUESRO_MAPM_PATH=97\168.m`,
+`TRUESRO_QA_AT=1002,1100`, `TRUESRO_QA_LINEUP=all`, `TRUESRO_QA_LINEUP_WEAPONS=each`,
+`TRUESRO_QA_LINEUP_ACTIONS=stand,run,sit,attack`, `TRUESRO_QA_LINEUP_QUIT=1`. With
+`TRUESRO_QA_LINEUP=none` and `TRUESRO_QA_SERVER` it measures the player and the server's other
+players instead (`TRUESRO_QA_CREATE=ref:scale:chest:legs:feet:weapon` makes the character; the
+live pair is `/var/tmp/world689/live.sh`). The world needs `TRUESRO_MAPM_PATH` offline: without it
 the grid builds no cells and the lineup never finds ground.
 
 ### A crowd's animation: the shared skin and the baked poses (round 738)
@@ -1171,7 +1171,7 @@ for about a minute. It measures three things against the real archives:
 - **One frame's motion (A4).** The worst bone motion in 1/60 s, in pixels at 300 and 900 units.
 
 In the world, `QaCrowdProbe`'s `anim=<1i34|->` steps switch the round's rules for one step, and
-`OPENSRO_QA_CROWD_SKINS=own` builds a boot with the old per-piece skins (`docs/rounds/r738.md`).
+`TRUESRO_QA_CROWD_SKINS=own` builds a boot with the old per-piece skins (`docs/rounds/r738.md`).
 
 ### The far crowd on the GPU (round 747)
 
@@ -1194,9 +1194,9 @@ the vertex shader. `crowd_gpu_probe.gd` holds it to the near path on real Figure
   draws on a body, on the first Figure of each race and sex, and every visible surface's draw kind;
   each item with a blended part (which keeps a body near) is printed.
 
-In the world: `OPENSRO_QA_CROWD_GPU=0` (or `[video] gpu_crowd = false` in `user://settings.cfg`) boots without it, `OPENSRO_QA_CROWD_NEAR=<n>` keeps `n`
+In the world: `TRUESRO_QA_CROWD_GPU=0` (or `[video] gpu_crowd = false` in `user://settings.cfg`) boots without it, `TRUESRO_QA_CROWD_NEAR=<n>` keeps `n`
 bodies near (64), `QaCrowdProbe`'s `anim=1i34` step turns it off for one step (`5` is A5), and its
-`ab` step saves the same frame drawn with A5 on and off (`OPENSRO_QA_CROWD_SHOTS=<dir>`), clocks held,
+`ab` step saves the same frame drawn with A5 on and off (`TRUESRO_QA_CROWD_SHOTS=<dir>`), clocks held,
 with the near and far bodies' screen boxes for `frame_ab.py --box`. A step may join switches with `+`
 (`net+sound`); `farsound` silences only the far bodies' clip sounds and `mute` every effect voice. Each `QA CROWD step` line ends
 with `gpu: far=.. groups=.. instances=.. ... kept_near={..}` and `gpu_ms` / `others_ms`.
@@ -1230,7 +1230,7 @@ cost is read from its own line. Three lines carry it:
   (`_terrain_prepare`: plain data) and a *commit* (`_terrain_commit`: everything that owns an RID
   or touches the tree), and the terrain list has two shapes:
   - a cell built on the main thread -- the grid's centre, always, and every cell under
-    `OPENSRO_SYNC_LOAD=1` -- lists all three halves in order: `terrain T [tiletable, objindex,
+    `TRUESRO_SYNC_LOAD=1` -- lists all three halves in order: `terrain T [tiletable, objindex,
     snapshot, read, parse, env, lightmap, textures, mesh, heights, navmesh, walls, navgraph,
     images, upload, setup, collision, wallshape, water, graph]` (`env` the centre's alone;
     `tiletable` and `objindex` are cached after the first call, so only the centre's are
@@ -1265,14 +1265,14 @@ cost is read from its own line. Three lines carry it:
   What the laps are: `read`/`parse` the `.m`; `lightmap` the `.t` decoded to an Image; `textures`
   the ground tiles this world does not hold yet decoded to Images; `mesh` the surfaces as arrays;
   `heights` the collision's data: the region's 97x97 height grid (`TerrainCollision.heights_from_region`,
-  round 567), or under `OPENSRO_TERRAIN_TRIMESH=1` the trimesh's face list
+  round 567), or under `TRUESRO_TERRAIN_TRIMESH=1` the trimesh's face list
   (`MapmTerrainBuilder.surface_faces`, what `create_trimesh_shape()` used to read back out of the
   mesh; the lap was `faces` in rounds 565-566); `navmesh` the `.nvm` read and
   parsed; `walls` the wall triangles; `navgraph` the object navigation meshes and
   `NavGraph.build`; then `images` the ImageTexture uploads; `upload` the ArrayMesh and its
   materials; `setup` the group, the untextured material, the placement and the nodes (round 564's
   lap); `collision` the shape alone -- since round 567 the `HeightMapShape3D` (`TerrainCollision.make_shape`),
-  until then and under `OPENSRO_TERRAIN_TRIMESH=1` the `ConcavePolygonShape3D.set_faces` (round
+  until then and under `TRUESRO_TERRAIN_TRIMESH=1` the `ConcavePolygonShape3D.set_faces` (round
   156's bottleneck, before round 160's archive fix); `wallshape` the walls' shape and body; `water`; `graph` the walkable
   graph's registration. The objects': `snapshot` the job's; `parse` the `.o2` read and parsed,
   and its lists 1 and 2 taken one object per key in the owner's frame (`World3D.region_placements`,
@@ -1290,7 +1290,7 @@ cost is read from its own line. Three lines carry it:
   closing print, unmeasured.
 - `World3D: region grid loaded in N ms (terrain T, objects O, npcs P) at frame f -- C cells S ms,
   D ms outside the cells over A awaited frames` -- the drain's total against the cells' own sum.
-  **The check is `S <= N`, not equality**: under the loading screen (`OPENSRO_QA_FORCE_LOADING=1`)
+  **The check is `S <= N`, not equality**: under the loading screen (`TRUESRO_QA_FORCE_LOADING=1`)
   `_ready` puts the screen up and awaits the frame that draws it before the centre cell (round
   562; the drain built it after the centre cell until then), the HUD is built between the centre
   cell and the drain, and the drain awaits a frame after every batch -- all of that is `D`, and
@@ -1300,7 +1300,7 @@ cost is read from its own line. Three lines carry it:
   tasks -- not in the split or in `S`, which are the main thread's. Cells a frame under the
   screen: threaded (the default), the drain is the only pump while it runs and commits at most
   `LOADING_CELLS_PER_FRAME` = 2 prepared cells a frame, as many as have finished preparing
-  (`TERRAIN_JOBS_IN_FLIGHT` = 2 prepare at once). Under `OPENSRO_SYNC_LOAD=1` it is the
+  (`TERRAIN_JOBS_IN_FLIGHT` = 2 prepare at once). Under `TRUESRO_SYNC_LOAD=1` it is the
   pre-round-565 schedule: a batch is `LOADING_CELLS_PER_FRAME` = 2, but the frame builds three --
   the same frame's physics step runs `_process_stream_queue`, which pops `STREAM_CELLS_PER_FRAME`
   = 1 more from the same `_load_queue` -- the baseline's three `built in` lines a frame at frames
@@ -1319,7 +1319,7 @@ cost is read from its own line. Three lines carry it:
   screen did before), what that open and the backdrop's decode cost, and the screen's whole
   build. Its place in the log is the entry's first check: it comes before the centre cell's
   `ground textures for` and `built in` lines, or the player watched a black window for the
-  centre cell. `OPENSRO_QA_NOUI=1` hides `$UI/Control`, which the screen is a child of, so a
+  centre cell. `TRUESRO_QA_NOUI=1` hides `$UI/Control`, which the screen is a child of, so a
   benchmark run's frames never show it; the log order is the measurement, and a run without
   `NOUI` shows the art from the first drawn frame after the line.
 
@@ -1331,14 +1331,14 @@ round 558's orphaned run (2026-09-25), export `GODOT_LOCK=/var/tmp/<lane>/lock` 
 (a) Entry -- the 5x5 grid a player waits for:
 
 ```
-OPENSRO_QA_FORCE_LOADING=1 OPENSRO_QA_NOUI=1 qa_shot.sh --out /var/tmp/loadbench --server \
+TRUESRO_QA_FORCE_LOADING=1 TRUESRO_QA_NOUI=1 qa_shot.sh --out /var/tmp/loadbench --server \
   --region '97\168.m' --radius 2 --frames 200
 ```
 
 (b) Crossing -- a walk west out of 97/168 into 97/167, so in-play streaming is measured too:
 
 ```
-OPENSRO_QA_FORCE_LOADING=1 OPENSRO_QA_NOUI=1 qa_shot.sh --out /var/tmp/loadcross --server \
+TRUESRO_QA_FORCE_LOADING=1 TRUESRO_QA_NOUI=1 qa_shot.sh --out /var/tmp/loadcross --server \
   --region '97\168.m' --radius 2 --at 120,1020 --walk 270 --frames 600
 ```
 
@@ -1423,7 +1423,7 @@ review):
            longest work frame 144 ms at frame 163 (cell 96/165) over 570 frames; 3 over 100 ms
 ```
 
-With `OPENSRO_SYNC_LOAD=1` the same crossing command reads the old schedule back -- three cells a
+With `TRUESRO_SYNC_LOAD=1` the same crossing command reads the old schedule back -- three cells a
 frame under the screen, the column one a frame at 245-308 ms, `longest work frame 314 ms`.
 
 AFTER round 566 (a streamed cell's objects prepared on the same task as its terrain, committed on
@@ -1486,11 +1486,11 @@ read; its A/B totals, 103 -> 66 and 145 -> 84, are withdrawn):
 The first pair (same code but the counter) read (b) 111 -> 109 ms and (a) p95 1004 -> 947 ms: at
 one run each the order's effect on those frames is inside the run-to-run spread.
 
-Alpha probes in the load path (`OPENSRO_QA_ALPHA_LOG=1` on command (a); BASE through a throwaway
+Alpha probes in the load path (`TRUESRO_QA_ALPHA_LOG=1` on command (a); BASE through a throwaway
 copy that prints the same line at each of its three `get_image()` probe sites): **0 before and 0
 after** -- every layer of every material the 25 cells build is decided by its flag word
 (`ObjectLoader.LAYER_FLAG_MASK`), so the readback path was never reached here. Forced with
-`OPENSRO_QA_MATS=1` as a control (every solid textured material then consults its fraction):
+`TRUESRO_QA_MATS=1` as a control (every solid textured material then consults its fraction):
 690 probes before, all texture readbacks; 690 after, 0 readbacks (449 on decoded Images, 241
 statistics measured earlier), the same 341 texture/statistic pairs consulted the same number of
 times and the same 52 `QA MAT` lines. 327 pairs read identically; 14 differ by at most 0.0002 of
@@ -1501,11 +1501,11 @@ reports).
 AFTER round 567 (a region's terrain collision is a `HeightMapShape3D` over its height grid,
 `TerrainCollision`, instead of a `ConcavePolygonShape3D` of the mesh's triangles), against BASE
 (round 566's code) re-measured the same day on the same box, and the same code with
-`OPENSRO_TERRAIN_TRIMESH=1` (the old trimesh, for A/B); `docs/RE_COMPLETION.md`, round 567, has
+`TRUESRO_TERRAIN_TRIMESH=1` (the old trimesh, for A/B); `docs/RE_COMPLETION.md`, round 567, has
 the full lines, the per-phase sums and the ground probes. The streamed-cell sums are over the
 cells' own lines (the entry's 24 neighbours, the crossing run's 29 streamed cells). Which code:
 BASE ran `git archive f25ab65`; the 567 and TRI runs ran round 567's code before
-`OPENSRO_QA_GROUND_RAYS` was changed to wait for the grid -- a QA-only hook neither run enables
+`TRUESRO_QA_GROUND_RAYS` was changed to wait for the grid -- a QA-only hook neither run enables
 (round 567 says so; its ray runs, `rays3_*`, ran the committed code). The entry's p95 950 -> 914
 ms is inside run-to-run spread (TRI, the old collision on the same code, read 957); the frames over
 100 ms (9 -> 5, TRI 9) and the per-cell `collision` lap are the numbers that moved (round 567's
@@ -1542,12 +1542,12 @@ crossing's 17754 ms with (a)'s 17299, and the review caught it. (b)'s drains wer
 
 The `heights` lap is the prepare's (off the main thread for a streamed cell: 86 ms over the
 entry's 24 against `faces`' 193). The heightfield's `collision` lap reads 0 on every cell line --
-whole-ms truncation, so under 1 ms a cell. `OPENSRO_QA_GROUND_RAYS=n` (World3D.gd's QA header)
+whole-ms truncation, so under 1 ms a cell. `TRUESRO_QA_GROUND_RAYS=n` (World3D.gd's QA header)
 is the regression probe for the ground itself: on an n x n lattice of every loaded region it fires
 vertical and slanted rays at the terrain collision and holds each hit to the drawn mesh's own
 triangle, sweeps the camera arm's sphere down (`cast_motion`, the camera spring's query) and moves
 the player's own body down (`body_test_motion`, move_and_slide's), printing `QA GROUND` lines to
-diff between a run and a `OPENSRO_TERRAIN_TRIMESH=1` run.
+diff between a run and a `TRUESRO_TERRAIN_TRIMESH=1` run.
 
 Rules the off-thread loading items are held to, kept beside the benchmark so the two travel
 together. Round 565 (terrain) implements them, and round 566 (objects) holds to them too.
@@ -1568,7 +1568,7 @@ together. Round 565 (terrain) implements them, and round 566 (objects) holds to 
    lines go in its result, for `commit_object` to report); `objects_prepare_test.gd` and
    `object_loader_test.gd` walk the same way. No texture is read back to decide a material's
    alpha: the probes measure the Image the texture is uploaded from (`ObjectLoader._alpha_stat`),
-   and `OPENSRO_QA_ALPHA_LOG=1` prints one `QA ALPHA:` line per probe consulted -- the count of
+   and `TRUESRO_QA_ALPHA_LOG=1` prints one `QA ALPHA:` line per probe consulted -- the count of
    alpha probes in the load path, each saying it came from the decoded Image or from a statistic
    measured earlier.
 2. **Reads and caches.** The scene tree is not thread-safe, and `Pk2Reader` was not until round
@@ -1596,7 +1596,7 @@ together. Round 565 (terrain) implements them, and round 566 (objects) holds to 
    566). The placement-ownership test's
    neighbour heightmaps are READ ON THE TASK, under the lock, not pre-parsed on the main thread:
    their parse is most of the `own` lap, which pre-parsing would put back in the frame.
-3. **The QA-drain contract.** A QA run (`OPENSRO_MAPM_PATH` set, no `OPENSRO_QA_FORCE_LOADING`)
+3. **The QA-drain contract.** A QA run (`TRUESRO_MAPM_PATH` set, no `TRUESRO_QA_FORCE_LOADING`)
    must still have every cell committed before its first shot, so `_drain_initial_load`'s QA branch
    dispatches, waits for each task (`WorkerThreadPool.wait_for_task_completion`) and commits
    before it returns -- `--shots`, `--radius` and the movie writer keep their contract.
@@ -1607,12 +1607,12 @@ together. Round 565 (terrain) implements them, and round 566 (objects) holds to 
    commit into a freed world. `objects_prepare_test.gd` holds the guard and the drop headless
    since round 568 (no box log of rounds 565-567 carries a `prepared but not committed` line).
 
-`OPENSRO_SYNC_LOAD=1` is the escape hatch for one release after round 565: every cell's terrain
+`TRUESRO_SYNC_LOAD=1` is the escape hatch for one release after round 565: every cell's terrain
 and (round 566) objects are prepared and committed on the main thread on the pre-round-565
 schedule (above), for a tester to fall back to or compare against. It restores the SCHEDULE
 only, not the old code: the terrain still runs `_terrain_prepare` then `_terrain_commit` with
 the collision round 567 gives it (the heightfield; the faces `MapmTerrainBuilder.surface_faces`
-builds under `OPENSRO_TERRAIN_TRIMESH=1`), and the objects `_objects_prepare` then
+builds under `TRUESRO_TERRAIN_TRIMESH=1`), and the objects `_objects_prepare` then
 `_objects_commit`, through the split `ObjectLoader` (`prepare_object` then `commit_object`) and
 the trimesh faces `ObjectLoader._piece_faces` builds -- back to back on the main thread. The
 grid's centre is built on the main thread either way -- its height anchors every neighbour and
@@ -1644,7 +1644,7 @@ name no axis, 2 (the event Jinn pets) read +Z on one weak reading, none +-X -- t
 `MonsterMotion.MODEL_FRONT`, which since round 673 turns every drawn model (the table is gone).
 
 `plate_pixels.py` (round 673) counts a name plate's own pixels in a movie frame where the client
-says it projects: a run with `OPENSRO_QA_SHOTS` and `OPENSRO_QA_PLATES=1` prints one `QA PLATE`
+says it projects: a run with `TRUESRO_QA_SHOTS` and `TRUESRO_QA_PLATES=1` prints one `QA PLATE`
 line per monster at each shot (its distance from the camera and from the player, its screen point),
 and the tool counts cream-beside-black pixels in a 140 x 22 box there. Pure Python (the box has no
 PIL); run it on the box against the run's directory: `python3 plate_pixels.py <dir>` (add `--white`
@@ -1656,7 +1656,7 @@ at 103 (looking straight down) before, and its name at every shot after.
 `probe_seasonal.gd` counts what round 583's seasonal filter leaves out of real regions. It runs
 World3D's own `_objects_job` and `_objects_prepare` over each region (Jangan's nine by default,
 `--region=<y>/<x>` for others) and prints the hidden count per set. It also counts the seasonal
-object records in each region's `.nvm`. `--seasonal=<list>` stands in for `OPENSRO_SEASONAL`,
+object records in each region's `.nvm`. `--seasonal=<list>` stands in for `TRUESRO_SEASONAL`,
 which the remote runner does not pass through. `--full=1` runs the prepare to the end, reading
 every model, and counts the seasonal pieces still among the placements (`DRAWN`). It is headless
 and takes seconds. Ship the working copy first:
@@ -1752,15 +1752,15 @@ reach a method through `has_method`/`call` so a missing one FAILS instead.
 
 ## NPCs in a render (round 708)
 
-Only a server spawns NPCs now. A run without `--server` sets `OPENSRO_QA_LOCAL_NPCS=1` (QA only):
+Only a server spawns NPCs now. A run without `--server` sets `TRUESRO_QA_LOCAL_NPCS=1` (QA only):
 the client builds spawn records from the archive's own `npcpos.txt` and faces them by the
 `NpcFacing` stand-in, as before round 708; `perf_gate.sh` sets it on both sides. A `--server` run
 gives the server NPCs when `npcpos.csv` and `monsters.csv` (or `npcs.csv`) sit beside the pk2s or
-are named by `OPENSRO_NPCPOS_CSV` / `OPENSRO_MONSTERS_CSV` / `OPENSRO_NPCS_CSV`, with
-`OPENSRO_NEST_DB_DIR` for the nest angles; otherwise it falls back to `OPENSRO_QA_LOCAL_NPCS`.
+are named by `TRUESRO_NPCPOS_CSV` / `TRUESRO_MONSTERS_CSV` / `TRUESRO_NPCS_CSV`, with
+`TRUESRO_NEST_DB_DIR` for the nest angles; otherwise it falls back to `TRUESRO_QA_LOCAL_NPCS`.
 **Note:** `-npcpos-csv` and `-monsters-csv` are also the monster roster's inputs, so such a run's
 roster monsters stand at their real npcpos spots with their table numbers, not at the own-design
 anchors a run without them uses -- compare monster views only between runs with the same inputs.
-`OPENSRO_QA_NPC_FACING_AUDIT=1` prints, for each NPC turned by the server's angle, the navigation
+`TRUESRO_QA_NPC_FACING_AUDIT=1` prints, for each NPC turned by the server's angle, the navigation
 graph's open side and the angle between them (`QA NPCFACE`). A shot may name its region:
 `name@x,z,97/168:yaw,pitch,dist`.

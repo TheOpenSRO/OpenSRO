@@ -81,13 +81,13 @@ Three copies of the shop tables were read. None of them is an untouched retail v
 
 | | what | where (outside the repo) | label |
 |---|---|---|---|
-| **A** | the player's archive: `Media.pk2` in `/opt/sro-files/client`, the archive OpenSRO reads at run time. Its client is vSRO 1.188 with `vsroplus_lib.dll`. **Every shop table in it ends in the line `//Copyright ® Pandora Online 2019`** (`refshop`, `refshopgroup`, `refshoptab`, `refshoptabgroup`, `refshopgoods`, `refmappingshop*`, `refpackageitem`, `refscrapofpackageitem`, `refpricepolicyofitem`, `shopgroupdata`, `gachaitemset`). Its shop content is that private server's | extracts in `/var/tmp/r837data/` on the render box | MEASURED |
+| **A** | the player's archive: `Media.pk2` in `/opt/sro-files/client`, the archive TrueSRO reads at run time. Its client is vSRO 1.188 with `vsroplus_lib.dll`. **Every shop table in it ends in the line `//Copyright ® Pandora Online 2019`** (`refshop`, `refshopgroup`, `refshoptab`, `refshoptabgroup`, `refshopgoods`, `refmappingshop*`, `refpackageitem`, `refscrapofpackageitem`, `refpricepolicyofitem`, `shopgroupdata`, `gachaitemset`). Its shop content is that private server's | extracts in `/var/tmp/r837data/` on the render box | MEASURED |
 | **B** | the y0gi vPLUS server package's own copies, `/opt/sro-files/server/y0gi_Easy_vPLUS/SMC_Independent/SMC_Independent/SR_GameRefData/*.txt`. It has no copyright line and about a third of A's rows. It is the closest thing to stock data on the box. Its `refpricepolicyofitem.txt` has 13 columns, without PreviousCost; its other shop files have A's column count | on the box | MEASURED; "closest to stock" INFERRED (smaller, no private marker, retail-style tab ids) |
 | **C** | `SRO_VT_SHARD.bak`, restored in CT 104 `mssql-temp` (`deploy/README.md`, "External shard DB") and exported this round. Every row of A is in C, except that 510 of A's scrap rows name an item whose `_RARE` twin C names. `_RefPricePolicyOfItem`, `_RefPackageItem` and `_RefShop` are identical to A's Service-1 rows, and C has more rows in the rest (table in §1). So it is the same private server's database. **Its value here is the column names and types, and its stored procedures.** The procedures are Joymax code: Korean comments, `상점개편` ("shop revamp") headers, `by kkongs` / `by novice 2010-01-15` notes | `/opt/sro-files/db/csv/r837/export_r837/` on the box (CSV per table, `_schema.tsv`, `procs/*.sql`) | MEASURED |
 
 The engine's STRUCTURE (columns, joins, the payment-device bits, the purchase procedure) is the same
-in all three and is what OpenSRO builds. The CONTENT (which goods, which prices) is whatever the
-player's archive says. For OpenSRO the client and the server must both read the player's A. B's
+in all three and is what TrueSRO builds. The CONTENT (which goods, which prices) is whatever the
+player's archive says. For TrueSRO the client and the server must both read the player's A. B's
 numbers are quoted where an example should not depend on Pandora's edits.
 
 Country is 15 on every row in all three. `_RefShopObject` has one row: `15, SILKROAD_VIETNAM` (READ C).
@@ -570,9 +570,9 @@ both sources; B's server package has its own `ItemData_*.txt`, not compared this
 ## 8. Goods that need the server to do more than add an item
 
 These are flags for the wire and server lane (`item_mall_wire.md`). Each item's TypeID is MEASURED, and the
-OpenSRO state is READ from the code.
+TrueSRO state is READ from the code.
 
-| goods | TypeID | why | OpenSRO today |
+| goods | TypeID | why | TrueSRO today |
 |---|---|---|---|
 | any mall good | | price in silk (own / gift / mileage), §4; the silk balances and `0x3153` | **no silk balance anywhere** |
 | devil's spirit (Nasrun) | 3/1/14/1 | period word, awakening, extension gear 3/3/13/16 | built (`avatars.md`, `avataruse.go`) |
@@ -585,7 +585,7 @@ OpenSRO state is READ from the code.
 | Reverse Return Scroll | 3/3/3/3 | its own cast and destination list | built (`reverse_return_scroll.md`) |
 | global chatting | 3/3/3/5 | the global chat | built (`chat`) |
 | Magic POP card | 3/3/14/1 (`ITEM_MALL_GACHA_CARD`) | the gacha draw (`_RefGachaItemSet`) | not built |
-| character skin change, gender switch tools | 3/3/13/9, 3/3/13/8 | appearance or gender change | OPEN in OpenSRO (not traced) |
+| character skin change, gender switch tools | 3/3/13/9, 3/3/13/8 | appearance or gender change | OPEN in TrueSRO (not traced) |
 | skill edit (restoration) potion | 3/3/13/0 | the server names it (`s:` funcs_003 12063) | OPEN |
 | stall decoration | 3/3/3/4 | the stall's look | OPEN |
 | A only: name change, stat / skill reset, removers, switchers, lotteries, `ITEM_VSROEDITORCOM_VISUAL_*` | various, some with CashItem 0 | the private server's own items | out of scope (OURS if ever built) |
@@ -593,7 +593,7 @@ OpenSRO state is READ from the code.
 Expendable mall potions (3/3/1/1-2) and arrows/bolts (3/3/4/x) need nothing special beyond the
 quantity rule in §6.
 
-## 9. What OpenSRO reads today, and what is missing (READ the code)
+## 9. What TrueSRO reads today, and what is missing (READ the code)
 
 Read today:
 
@@ -615,7 +615,7 @@ Read today:
 Missing:
 
 - `refpackageitem` (SaleTag, ExpandTerm, the good's name / icon) and `refpricepolicyofitem` (all
-  devices, PreviousCost). `character_state.md` already records "OpenSRO imports no price policy".
+  devices, PreviousCost). `character_state.md` already records "TrueSRO imports no price policy".
 - `mallitemmenulistdata` (both sections).
 - The scrap row's Data / OptLevel / Variance / MagParams applied to a bought item. `testnpc` applies
   its own.

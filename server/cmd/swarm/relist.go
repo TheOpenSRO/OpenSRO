@@ -5,7 +5,7 @@ package main
 // An entry expires 60 whole minutes after it was registered or last changed
 // (party.ExpireAfterMinutes, swept every party.SweepInterval), and the owner
 // is not told: the ShardManager's sweep (SM 0x4504c0, READ) sends only 0x386f
-// to the owner's GameServer, which has no case for it, and OpenSRO's
+// to the owner's GameServer, which has no case for it, and TrueSRO's
 // party.Matcher.Sweep sends nothing either -- no 0xb06b delete, no state
 // change. A bot that lists once is gone from the list an hour later, which
 // is what a long run showed ("nothing in party matching").
@@ -29,7 +29,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/party"
+	"github.com/TrueSRO/TrueSRO/server/internal/party"
 )
 
 const (

@@ -192,7 +192,7 @@ func _poll_http() -> void:
 
 func _send_request() -> void:
 	var u := PackManifest.parse_url(_url)
-	var headers := PackedStringArray(["User-Agent: opensro-client", "Accept-Encoding: identity", "Accept: */*"])
+	var headers := PackedStringArray(["User-Agent: truesro-client", "Accept-Encoding: identity", "Accept: */*"])
 	resumed_from = received
 	if received > 0:
 		_any_resume = true

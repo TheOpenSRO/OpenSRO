@@ -75,7 +75,7 @@ const (
 	ExitInteraction   byte = 0x29
 	// RecallJobTimeout is the 0x7519 handler's overlapped job (0x7d1b) and
 	// its 15.0 s (READ s:0xb45f08). MEASURED: the list came back 113 ms after
-	// the request, so the 15 s is the job's limit, not a wait; OpenSRO
+	// the request, so the 15 s is the job's limit, not a wait; TrueSRO
 	// answers at once.
 	RecallJobTimeout = 15 * time.Second
 	// SummonWait is how long a summon stays open: the master's slot waits

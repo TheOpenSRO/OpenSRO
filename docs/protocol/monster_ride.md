@@ -5,7 +5,7 @@ Tiger Woman's blue tiger, Uruchi's dragon, Tahomet's devil -- and others a model
 cut in half, a tombstone in shards) and death effects. Labels: **READ** = from `sro_client.exe` at the
 cited address (decompile `/var/tmp/decomp_client`, asm `/var/tmp/sro_client.asm` on the render box);
 **MEASURED** = counted in the archives; **INFERRED** = a conclusion from read facts, with its basis;
-**OURS** = OpenSRO's own choice; **OPEN** = not settled.
+**OURS** = TrueSRO's own choice; **OPEN** = not settled.
 
 ## The row (READ, `UI_ALCHEMYBOX::FUN_00a9ae80`)
 
@@ -31,7 +31,7 @@ MOB_RM_TAHOMET* and MOB_RM_DEVILSAYTAN (RT_DUMMY, `*_devil.bsr`) -- 17 rows with
 (one of them MOB_TREASURE_BOX's opening box); one Die
 Effect (Nachal) and two DEFFECT_FLASH rows (MOB_TK_BONELORD(_STR)).
 
-OpenSRO: `SoundTable.parse_character_info(bytes, sizes, records)` -> `SoundTable.CharacterInfo`, the one
+TrueSRO: `SoundTable.parse_character_info(bytes, sizes, records)` -> `SoundTable.CharacterInfo`, the one
 parse round 796's Size already used; `AudioService.character_record(code, org)`.
 
 ## The ride (READ, `CICMonster::vslot_025` 0x9d3850, asm 0x9d3a85..0x9d3c51)
@@ -63,10 +63,10 @@ parse round 796's Size already used; `AudioService.character_record(code, org)`.
 - **Gone** with the monster: the same `CIDecoDisappear`, 1.5 s (`FUN_009d3c90`).
 - **Its plate.** The plate's mount path (`FUN_009d0a80`: mount `+0x22c` + 7.0) is taken only while the
   rider's byte `+0x440` is set, and its setters (`0x9ca2f0` from the COS and player spawn paths) are not
-  in the monster's spawn: INFERRED a monster's plate stays over its own height (+2.0). OpenSRO keeps the
+  in the monster's spawn: INFERRED a monster's plate stays over its own height (+2.0). TrueSRO keeps the
   monster's label.
 
-OpenSRO (`client/scripts/world/monster_ride.gd`, World3D's "Monster rides and deaths"):
+TrueSRO (`client/scripts/world/monster_ride.gd`, World3D's "Monster rides and deaths"):
 - the ride is assembled as a monster template (`MonsterDraw.Templates`, off the main thread) and the body
   waits for it, so the two fade in together; it hangs under the monster's body (node "Ride") -- OURS: it
   fades, culls and frees with the body;
@@ -95,14 +95,14 @@ OpenSRO (`client/scripts/world/monster_ride.gd`, World3D's "Monster rides and de
   for DEFFECT_FLASH `FUN_00a42d20(&{255,255,255,128}, 0.2, 0.5)`, a CGWeatherManager colour: INFERRED a
   white screen flash at alpha 128/255; what 0.2 and 0.5 time is OPEN.
 
-OpenSRO: `_swap_to_die_model` (the die template is asked for when the body is built; one not assembled
-by the death is skipped, OURS), then the existing death (type 4 held, OpenSRO's death pose);
+TrueSRO: `_swap_to_die_model` (the die template is asked for when the body is built; one not assembled
+by the death is skipped, OURS), then the existing death (type 4 held, TrueSRO's death pose);
 `_schedule_death_effects` fires at the type-4 entry's first type-1 key (MEASURED live: Nachal at 3272 ms,
 Bone Lord at 4028 ms); the flash rises over 0.2 s and falls over 0.5 s (OURS).
 
 ## QA
 
-`OPENSRO_QA_MOBS_ACT="<tick>:walk|run|stand|attack|die[;...]"` acts on every QA monster. Offline renders
-(Karakoram 85/130, `OPENSRO_QA_MOBS=1 OPENSRO_QA_MOBS_CODES=<code>`): Hashade in her crystal, Tiger Woman
+`TRUESRO_QA_MOBS_ACT="<tick>:walk|run|stand|attack|die[;...]"` acts on every QA monster. Offline renders
+(Karakoram 85/130, `TRUESRO_QA_MOBS=1 TRUESRO_QA_MOBS_CODES=<code>`): Hashade in her crystal, Tiger Woman
 on the tiger (stand and run), Uruchi on the dragon, Tahomet under the devil; Mangnyang dies cut in two
 and the tombstone in shards. Tests: `client/scripts/world/monster_ride_test.gd`.

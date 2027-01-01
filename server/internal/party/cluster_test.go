@@ -3,7 +3,7 @@ package party
 import (
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
+	"github.com/TrueSRO/TrueSRO/server/internal/gateway"
 )
 
 // Two processes' hubs: a formation, a join and a leave on one reach the

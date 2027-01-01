@@ -5,7 +5,7 @@ import (
 )
 
 // Value is the current value of the series name{labels} on Registry (name
-// without the "opensro_" prefix for the server's own families, or a full name
+// without the "truesro_" prefix for the server's own families, or a full name
 // like "go_goroutines"), summed over every series whose labels include the
 // given pairs ("dir", "in", ...). A histogram's value is its sample count.
 // For tests and the QA scripts' assertions; 0 when nothing matches.

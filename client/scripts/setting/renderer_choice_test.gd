@@ -64,7 +64,7 @@ func _file() -> void:
 	_check(ra == PackedStringArray(["--rendering-driver", "opengl3", "--render-thread", "safe", "--verbose", "--", "--x=1"]),
 		"F1: the restart's arguments: GL and the default thread, the start's own less its renderer flags, its user arguments (%s)" % str(ra))
 	var text := FileAccess.get_file_as_string(p)
-	_check(text.begins_with("; Written by OpenSRO"), "the file says whose it is")
+	_check(text.begins_with("; Written by TrueSRO"), "the file says whose it is")
 	_check(text.contains("[rendering]") and text.contains("renderer/rendering_method=\"gl_compatibility\""),
 		"in the section and key Godot reads: %s" % text.c_escape())
 	_check(RendererChoice.choose("mobile", p) == ERR_INVALID_PARAMETER, "only the two renderers are accepted")
@@ -170,7 +170,7 @@ func _drivers() -> void:
 	_check(RendererChoice.choose_driver("vulkan", p, "Linux") == ERR_INVALID_PARAMETER, "Linux records no driver")
 	_check(RendererChoice.choose_driver("vulkan", p, "Windows") == OK and RendererChoice.chosen_driver(p, "Windows") == "vulkan", "Vulkan is recorded and read back")
 	var text := FileAccess.get_file_as_string(p)
-	_check(text.contains("[rendering]") and text.contains("rendering_device/driver.windows=\"vulkan\"") and text.begins_with("; Written by OpenSRO"),
+	_check(text.contains("[rendering]") and text.contains("rendering_device/driver.windows=\"vulkan\"") and text.begins_with("; Written by TrueSRO"),
 		"as Godot's own key under [rendering], with the header")
 	# Alongside a Compatibility choice: both kept, each removed on its own.
 	RendererChoice.choose(RendererChoice.COMPATIBILITY, p)
@@ -204,7 +204,7 @@ func _drivers() -> void:
 	_chip_default()
 
 
-## Round 891: the graphics chip's default (the native library's OPENSRO_GPU_DRIVER).
+## Round 891: the graphics chip's default (the native library's TRUESRO_GPU_DRIVER).
 func _chip_default() -> void:
 	var hd630 := "Intel(R) HD Graphics 630 [8086:5912]"
 	_check(RendererChoice.project_default_driver("Windows") == "d3d12" and RendererChoice.project_default_driver("Linux") == "",

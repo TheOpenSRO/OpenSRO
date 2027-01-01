@@ -14,11 +14,11 @@ class_name CameraPlanes
 ## The camera arm sweeps a radius-3 sphere with a 5-unit margin
 ## (World3D.tscn), so nothing with a collider comes within the 1.0 plane's
 ## reach (its corners stand ~1.6 out at a 1.92 aspect).
-## OPENSRO_QA_CAMERA_NEAR=<n> overrides it, for before/after measurement only.
+## TRUESRO_QA_CAMERA_NEAR=<n> overrides it, for before/after measurement only.
 const NEAR := 1.0
 
 static func near() -> float:
-	var qa := OS.get_environment("OPENSRO_QA_CAMERA_NEAR")
+	var qa := OS.get_environment("TRUESRO_QA_CAMERA_NEAR")
 	if qa != "" and qa.is_valid_float() and float(qa) > 0.0:
 		return float(qa)
 	return NEAR

@@ -202,7 +202,7 @@ func select(who: String) -> void:
 
 # --- the server list ----------------------------------------------------------
 
-## The list at world entry (0x3013's block section; OpenSRO's 0x00E0).
+## The list at world entry (0x3013's block section; TrueSRO's 0x00E0).
 func set_server_list(list: Array) -> void:
 	server_names = list.duplicate()
 	refresh()

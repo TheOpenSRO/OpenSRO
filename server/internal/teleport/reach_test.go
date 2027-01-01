@@ -28,7 +28,7 @@ func TestReach(t *testing.T) {
 		{"two dungeons compare plainly", Place{-32767, 0, 0, 0}, Place{-32767, 100, 0, 0}, RangeNPC, true, 1},
 		{"one dungeon spelt signed and unsigned", Place{0x8001, 0, 0, 0}, Place{-32767, 100, 0, 0}, RangeNPC, true, 1},
 		{"two different dungeons", Place{0x8002, 0, 0, 0}, Place{-32767, 0, 0, 0}, RangeNPC, true, ErrInteractionTarget},
-		// The height counts in retail's 3-D length and not in OpenSRO's
+		// The height counts in retail's 3-D length and not in TrueSRO's
 		// horizontal mode (OURS, Reach's doc).
 		{"3-D: a tower above", Place{jangan, 100, 0, 100}, Place{jangan, 100, 350, 100}, RangeNPC, false, ErrTooFar},
 		{"horizontal: the same tower", Place{jangan, 100, 0, 100}, Place{jangan, 100, 350, 100}, RangeNPC, true, 1},

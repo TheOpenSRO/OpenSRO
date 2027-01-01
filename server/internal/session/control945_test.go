@@ -10,7 +10,7 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/berserk"
+	"github.com/TrueSRO/TrueSRO/server/internal/berserk"
 )
 
 func TestControl945BerserkReadUnseeded(t *testing.T) {

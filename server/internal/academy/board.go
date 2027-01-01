@@ -37,7 +37,7 @@ const BoardPageRows = 12
 // has been cancelled.", not {01 02}).
 const MatchJoinWaitSeconds = 15
 
-// MatchJoinBackstop is OpenSRO's own wait for a guardian's answer before it
+// MatchJoinBackstop is TrueSRO's own wait for a guardian's answer before it
 // answers the requester "no reply" (OURS): the shard's 15 s plus 2 s, so the
 // guardian's box, whose 15 s start when the question arrives, answers first
 // as it did in the original, and the backstop only ends a request the

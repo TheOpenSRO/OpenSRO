@@ -21,14 +21,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/account"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/announce"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/device"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/events"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gm"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/metrics"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
+	"github.com/TrueSRO/TrueSRO/server/internal/account"
+	"github.com/TrueSRO/TrueSRO/server/internal/announce"
+	"github.com/TrueSRO/TrueSRO/server/internal/character"
+	"github.com/TrueSRO/TrueSRO/server/internal/device"
+	"github.com/TrueSRO/TrueSRO/server/internal/events"
+	"github.com/TrueSRO/TrueSRO/server/internal/gm"
+	"github.com/TrueSRO/TrueSRO/server/internal/metrics"
+	"github.com/TrueSRO/TrueSRO/server/internal/settings"
 )
 
 // Synthetic secrets and ids.
@@ -475,10 +475,10 @@ func TestControl906MuteAndBans(t *testing.T) {
 		t.Error("a read was audited")
 	}
 	if n := countMetric(t, "mute", "ok"); n < 1 {
-		t.Errorf("opensro_control_requests_total{mute,ok} %v", n)
+		t.Errorf("truesro_control_requests_total{mute,ok} %v", n)
 	}
 	if n := countMetric(t, "mute", "refused"); n < 1 {
-		t.Errorf("opensro_control_requests_total{mute,refused} %v", n)
+		t.Errorf("truesro_control_requests_total{mute,refused} %v", n)
 	}
 }
 
@@ -489,7 +489,7 @@ func countMetric(t *testing.T, endpoint, result string) float64 {
 		t.Fatal(err)
 	}
 	for _, mf := range mfs {
-		if mf.GetName() != "opensro_control_requests_total" {
+		if mf.GetName() != "truesro_control_requests_total" {
 			continue
 		}
 		for _, m := range mf.GetMetric() {

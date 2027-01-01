@@ -1,7 +1,7 @@
 extends RefCounted
 class_name FxDriftProbe
 
-## Round 786 (QA, OPENSRO_QA_FXDRIFT): where the effects on a body draw their
+## Round 786 (QA, TRUESRO_QA_FXDRIFT): where the effects on a body draw their
 ## particles against where each effect is placed, sampled over a scripted
 ## stand / walk / turn / teleport. The user's report: "Seal and skill effects
 ## will float or fly off from that character" -- a Chinese character just

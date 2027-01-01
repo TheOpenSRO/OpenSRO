@@ -4,7 +4,7 @@ A server can have NPCs that the original game does not: a trader with your price
 to a hunting ground, or someone who only says hello. You describe them in one JSON file. Players need no
 download; a client from v0.1.200 or later shows them.
 
-Start the server with `-custom-npcs /path/to/npcs.json`, or set `OPENSRO_CUSTOM_NPCS`. The file is read when the
+Start the server with `-custom-npcs /path/to/npcs.json`, or set `TRUESRO_CUSTOM_NPCS`. The file is read when the
 server starts, so a change needs a restart. The log has a line `custom NPC` for each one, and says what is
 wrong with one it left out. The server starts either way.
 

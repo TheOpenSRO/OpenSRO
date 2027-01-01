@@ -3,7 +3,7 @@ class_name MonsterMotion
 
 ## How a server-driven monster move is drawn: the leg an OpMonsterMoved push
 ## or an OpMonsterMotionList entry starts (docs/protocol/monster_ai.md,
-## "OpenSRO's own monster protocol (placeholders)"), stepped every physics
+## "TrueSRO's own monster protocol (placeholders)"), stepped every physics
 ## frame by the engine's own mover, with the walk or run clip and the body
 ## turned along its path. Pure and static so a headless test can hold every
 ## rule to account; World3D._on_monster_moved, _on_monster_motion_list and
@@ -35,23 +35,23 @@ const MOVER_STEP_CAP := 160.0
 ## c:0x9e1236..0x9e1260; a monster's is 0), then the 50.0 test (FUN_009e1050)
 ## -- and its destination through FUN_009e0550 (the catch-up factor), with no
 ## test of the class at all; the MOVE state (c:0xa59680) is every
-## character's. Rounds 533-852 kept OpenSRO's own 32.0 here (from the fastest
+## character's. Rounds 533-852 kept TrueSRO's own 32.0 here (from the fastest
 ## roster run, Earth Ghost's 75 u/s, over a 0.3 s round trip: 22.5, rounded
 ## up) with no catch-up: a body drawn behind stayed behind by its lag for the
 ## whole leg, and one 32-50 units off was put back where the original walks it.
-## How far a walking body moves between two height resolves. OpenSRO's own
+## How far a walking body moves between two height resolves. TrueSRO's own
 ## number; the height comes from the region's walkable graph, with the
 ## terrain-only ray where no loaded region covers the body
 ## (World3D._moving_monster_height_at, round 557; before it the ray alone).
 const HEIGHT_RESOLVE_STEP := 2.0
 ## At most this many height resolves a frame across every walking body; the
-## rest keep their height until a later frame. OpenSRO's own number.
+## rest keep their height until a later frame. TrueSRO's own number.
 const MAX_HEIGHT_RESOLVES_PER_FRAME := 32
 ## A move for a monster the client has not been told about asks for the list,
-## but no more than once in this many seconds. OpenSRO's own number.
+## but no more than once in this many seconds. TrueSRO's own number.
 const UNKNOWN_MOVE_PULL_SECONDS := 5.0
 ## A motion-list entry re-aims a body only when its destination differs from
-## the one being walked to by more than this. OpenSRO's own number.
+## the one being walked to by more than this. TrueSRO's own number.
 const REAIM_EPSILON := 0.5
 
 const MODE_WALK := 0
@@ -146,7 +146,7 @@ static func leg_place(msg: CombatNet.MonsterMoved, seconds: float) -> Vector2:
 static func step_state(state: Dictionary, delta: float) -> Vector2:
 	return step(state["pos"], state["dest"], float(state["speed"]) * float(state.get("mult", 1.0)), delta)
 
-## Where a listed monster's body is placed on a list refresh (OpenSRO's own
+## Where a listed monster's body is placed on a list refresh (TrueSRO's own
 ## list, which the original has no counterpart of). A standing body goes where
 ## the list says (the server's word). A walking one keeps its drawn position --
 ## the list is a snapshot of where the server had it, which a body drawn one
@@ -207,7 +207,7 @@ static func front_yaw(front: String) -> float:
 			return -PI / 2.0
 	return 0.0
 
-## The ground direction (x, z) a server heading points along. OpenSRO's
+## The ground direction (x, z) a server heading points along. TrueSRO's
 ## headings are radians in its world frame, measured from +x toward +z
 ## (server/internal/ai/wander.go): the unit heading the engine's SetHeading
 ## writes to an object's +0x24/+0x28/+0x2c is (cos a, 0, sin a) --
@@ -242,7 +242,7 @@ static func gait_clip(archive: Pk2Reader, assembled: SkinnedBsrAssembler.Assembl
 ## new gait. A death hold (entry[7] true, set by World3D._play_once for a
 ## death) keeps its last frame: nothing is swapped. A one-shot that is NOT a
 ## hold but has nothing to resume -- a hit on a body whose idle was never
-## registered (a clip of one frame, OPENSRO_NO_IDLE_ANIM) -- is given the new
+## registered (a clip of one frame, TRUESRO_NO_IDLE_ANIM) -- is given the new
 ## loop to resume (round 534; it used to be taken for a death and never got a
 ## walk clip). A skeleton with no entry gets one. Never a second loop: a swap
 ## that appended whenever it found no loop entry would, beside a one-shot,
@@ -328,7 +328,7 @@ static func needs_height(last_xz: Vector2, pos: Vector2) -> bool:
 ## (World3D._step_heights). Until round 572 the items had only what the
 ## monsters left, and from MAX_HEIGHT_RESOLVES_PER_FRAME monster bodies that
 ## can never resolve (listed outside every loaded region) they had nothing.
-## The even split is OpenSRO's own design, not a tuned number.
+## The even split is TrueSRO's own design, not a tuned number.
 static func monster_height_share(budget: int, item_wants: int) -> int:
 	return budget - mini(maxi(item_wants, 0), budget / 2)
 

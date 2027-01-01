@@ -41,7 +41,7 @@ func appendString(b []byte, s string) []byte {
 //	  u32 war deaths, str grant name, u32 RefObjID, u8 siege role,
 //	  u8 offline (record +0x26: 0 draws gil_contact_on, 1 gil_contact_off,
 //	  the row fill 0x5b6b40)},
-//	u8 n x {u32, u8, u32} (FUN_0099d7e0; OpenSRO sends none).
+//	u8 n x {u32, u8, u32} (FUN_0099d7e0; TrueSRO sends none).
 //
 // live answers a member's level, model and presence.
 func EncodeBlock(g *Guild, live func(characterID int64) MemberLive) []byte {

@@ -76,10 +76,10 @@ func _on_request_box(requester_uid: int, guild_name: String) -> void:
 		NetClient.union_ops.answer(false))
 	box.expired.connect(func() -> void: NetClient.union_ops.forget_request())
 
-## OPENSRO_QA_UNION_ANSWER="yes:<frames>" / "no:<frames>" (QA only): that many
+## TRUESRO_QA_UNION_ANSWER="yes:<frames>" / "no:<frames>" (QA only): that many
 ## frames after box 0x1d opens, a real left click on its OK / Cancel.
 func _qa_answer(box: GuildMsgBox) -> void:
-	var spec := OS.get_environment("OPENSRO_QA_UNION_ANSWER")
+	var spec := OS.get_environment("TRUESRO_QA_UNION_ANSWER")
 	if spec == "":
 		return
 	var parts := spec.split(":")

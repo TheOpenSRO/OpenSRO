@@ -4,7 +4,7 @@ class_name QuestNet
 ## The quest messages (round 785), the contract in server/internal/quest/
 ## wire.go. Layouts READ from sro_client.exe's handlers and senders
 ## (docs/protocol/quests.md, "Messages"); every string is a u16 length and
-## its bytes (FUN_004f7a70). Before round 785 this file held OpenSRO's own
+## its bytes (FUN_004f7a70). Before round 785 this file held TrueSRO's own
 ## 0x00B0..0x00B4 list/accept/completed messages, which are gone.
 
 ## 0x30D5: add (1), change (2) or remove (3, 4) one quest (FUN_008812b0; the
@@ -13,7 +13,7 @@ const OP_UPDATE := 0x30D5
 ## 0x30D4: an NPC talk page (FUN_00889d90 -> FUN_006fc1c0).
 const OP_TALK_PAGE := 0x30D4
 ## The talk answer {u8 response}. The client builds it with 0x30D4
-## (0x7026be..0x702732); the server's handler is index 0x0d4 and OpenSRO's
+## (0x7026be..0x702732); the server's handler is index 0x0d4 and TrueSRO's
 ## server accepts 0x70D4, the request form (npc_gui.md section 8).
 const OP_TALK_ANSWER := 0x70D4
 ## 0x30D6 / 0x30D7: a mark over an object, and its removal.
