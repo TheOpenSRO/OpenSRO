@@ -601,6 +601,12 @@ it can walk to a free portal on this map, wait for the server to relocate the
 character, then plan the next leg. Changing floors, using a gate that requires
 interaction and entering a scripted instance still need the player.
 
+**What a server delivers** (round 1327). `setting/bot/profile.toml` beside the game is the
+profile of a character that has none of its own, in the window and at a start. It is left
+out when `check_profile` refuses it or when it is longer than 256 KB. The library gets the
+game's folder (`set_folder`, oBot v0.2.18): a plugin named as `plugins/hello.wasm` is read
+from there, and its words come back with `take_lines()`.
+
 **Go Here** sends a travel order to a running macro. In the field with hunting on, its
 session hunting circle follows that order. If the macro was off, the client asks the
 server about a built-in bot as usual, starts it with an empty profile, and sends the

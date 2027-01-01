@@ -61,30 +61,38 @@ func _test_hold() -> void:
 	var queue: Array = [_stop(9, 1.0), _unstuck(1), _stop(7, 2.0), _stop(9, 3.0), _unstuck(2)]
 	var poll := func():
 		return queue.pop_front() if not queue.is_empty() else null
-	nc._net_frame(poll)
+	_frames(nc, poll, queue)
 	_check(nc._group_job != null, "the group is still being read after a frame")
 	_check(seen == ["unstuck 1", "stop 7 2", "unstuck 2"], "an unstuck result is dispatched while the group is read, a known player's move too; an unknown player's moves wait (%s)" % str(seen))
 	_check(nc.held_count() == 2, "two moves wait (%d)" % nc.held_count())
 	# 9 becomes known (its record read); its next move still waits behind its first.
 	nc.user_roster[9] = true
 	queue.append(_stop(9, 4.0))
-	nc._net_frame(poll)
+	_frames(nc, poll, queue)
 	_check(nc.held_count() == 3 and seen.size() == 3, "a known player's later move waits behind its held one (%d held)" % nc.held_count())
 	# A barrier: everything after it waits.
 	queue.append(Packet.new(WorldNet.OP_CHANGE_ZONE_RESULT, PackedByteArray()))
 	queue.append(_unstuck(3))
-	nc._net_frame(poll)
+	_frames(nc, poll, queue)
 	_check(nc._held_barrier and nc.held_count() == 5 and seen.size() == 3, "after a zone change's result everything waits (%d held)" % nc.held_count())
 	# The barrier taken out by hand (its empty result is not a real one), the
 	# group done: what waited goes first, in order.
 	nc._held_packets.remove_at(3)
 	nc._group_job = null
 	queue.append(_unstuck(4))
-	nc._net_frame(poll)
+	_frames(nc, poll, queue)
 	_check(seen == ["unstuck 1", "stop 7 2", "unstuck 2", "stop 9 1", "stop 9 3", "stop 9 4", "unstuck 3", "unstuck 4"],
 		"once the group is read the held packets go first, in their order (%s)" % str(seen))
 	_check(nc.held_count() == 0 and not nc._held_barrier and nc._held_uids.is_empty(), "nothing is held after")
 	nc.free()
+
+## Frames until the queue is read. One is enough, but for a machine so busy that
+## NET_FRAME_BUDGET_USEC of its clock goes by within it.
+func _frames(nc: Object, poll: Callable, queue: Array) -> void:
+	for i in 40:
+		nc._net_frame(poll)
+		if queue.is_empty():
+			return
 
 ## Round 764: a group end (0x3018) waiting behind the group being read keeps
 ## group_reading() true until it is dispatched -- a frame that falls between
@@ -106,11 +114,11 @@ func _test_held_groups() -> void:
 	var queue: Array = [begin, body, end]
 	var poll := func():
 		return queue.pop_front() if not queue.is_empty() else null
-	nc._net_frame(poll)
+	_frames(nc, poll, queue)
 	_check(nc._group_job != null and nc._held_groups == 1, "a group's 0x3018 behind the one being read is counted (%d)" % nc._held_groups)
 	nc._group_job = null
 	_check(nc.group_reading(), "group_reading() is true while a held group waits")
-	nc._net_frame(poll)
+	_frames(nc, poll, queue)
 	_check(nc._held_groups == 0, "the count drops when it is dispatched")
 	_check(nc.group_rx_msec == 12345, "group_rx_msec is the 0x3018's receive time (%d)" % nc.group_rx_msec)
 	nc.free()

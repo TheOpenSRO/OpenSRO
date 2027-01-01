@@ -42,6 +42,7 @@ func _run() -> void:
 	_test_no_library()
 	_test_verdicts()
 	_test_start()
+	_test_server_profile()
 	_test_profile_of_each_character()
 	_test_packs()
 	_test_frames_and_requests()
@@ -145,6 +146,9 @@ class FakeBot:
 	extends FakeBot919
 	var example := "# The stand-in's example.\n".repeat(40) + "[hunt]\nmonsters = \"any\"\n\n[loot]\n"
 	var check_args: Array = []
+	var folder := ""
+	func set_folder(path: String) -> void:
+		folder = path
 	var verdict_for := {}
 	func example_profile() -> String:
 		return example
@@ -699,6 +703,45 @@ func _test_start() -> void:
 # --- frames in, requests out -------------------------------------------------------------------
 
 ## Round 1187: a profile is one account's and one character's.
+## Round 1327: the profile a server delivers, and the folder its plugins are in.
+func _test_server_profile() -> void:
+	_setup()
+	var dir := OS.get_user_data_dir().path_join("server_setting_test")
+	OS.set_environment("TRUESRO_SETTING_DIR", dir)
+	DirAccess.make_dir_recursive_absolute(dir.path_join("bot"))
+	var write := func(path: String, text: String) -> void:
+		var f := FileAccess.open(path, FileAccess.WRITE)
+		f.store_string(text)
+		f.close()
+	_check(_b.server_profile() == "" and _b.example_profile() == FakeBot.new().example, "no server's profile: the library's example")
+	write.call(BotBuiltin.server_profile_path(), "[loot]
+")
+	_check(_b.example_profile() == "[loot]
+", "the window begins with the server's")
+	var bot := _on()
+	_check(bot.start_args[0] == "[loot]
+" and _b.lines[0] == Locale.t("bot.starts_with_servers"), "the bot of a character without one starts with it, and says so")
+	_check(bot.folder == GameFolder.dir(), "the library is told the game's folder")
+	_check(not FileAccess.file_exists(PROFILE), "nothing is saved for the character by that")
+	_b.turn_off()
+	write.call(PROFILE, "[hunt]
+")
+	_check(_on().start_args[0] == "[hunt]
+", "the player's own comes first")
+	_b.turn_off()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PROFILE))
+	write.call(BotBuiltin.server_profile_path(), "[wrong
+")
+	_check(_b.server_profile() == "" and _on().start_args[0] == "", "one the library would refuse is left out")
+	_b.turn_off()
+	write.call(BotBuiltin.server_profile_path(), "#".repeat(BotBuiltin.SERVER_PROFILE_MAX + 1))
+	_check(_b.server_profile() == "", "and one too long to be a profile")
+	DirAccess.remove_absolute(BotBuiltin.server_profile_path())
+	DirAccess.remove_absolute(dir.path_join("bot"))
+	DirAccess.remove_absolute(dir)
+	OS.set_environment("TRUESRO_SETTING_DIR", "")
+	_teardown()
+
 func _test_profile_of_each_character() -> void:
 	_check(BotBuiltin.path_for("Ann", "Asha") == "user://bot/ann@asha.toml" and BotBuiltin.path_for("ann", "") == "",
 		"a character's profile is named by its account and itself, whatever the case; none without a character")

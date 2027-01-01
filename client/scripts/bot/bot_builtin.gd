@@ -59,6 +59,12 @@ class_name BotBuiltin
 ## read and written for every character of the PC, so one character's macro
 ## ran another's. That file is left where it is; a character without a
 ## profile is asked once whether to start from it (BotWindow).
+##
+## Round 1327 (OURS): what a server delivers with the game. `setting/bot/profile.toml`
+## is the profile of a character without one of its own, in the window and at
+## a start; the player's own comes first and is never written over. A plugin
+## the profile names by a path that is not a whole one (`plugins/hello.wasm`)
+## is looked for in the game's folder (the library's set_folder, oBot 0.2.18).
 
 const NODE_NAME := "BotBuiltin"
 ## The on-screen label while the bot is on (the bridge's label mechanism).
@@ -66,6 +72,9 @@ const LABEL_TEXT := "bot.label_on"
 ## The folder of the profiles: oBot's docs/PROFILE.md, without [server] and
 ## [bridge].
 const PROFILE_DIR := "user://bot"
+## The server's profile, in the setting folder, and the most of it that is read.
+const SERVER_PROFILE := "bot/profile.toml"
+const SERVER_PROFILE_MAX := 256 * 1024
 ## The one profile every character shared before round 1187.
 const OLD_PROFILE_PATH := "user://obot.toml"
 ## The lines kept for the window's log; the oldest go first.
@@ -104,6 +113,10 @@ var _map_pending := ""
 var _map_region := 0
 var _map_point := Vector2i.ZERO
 var _map_sent := false
+
+## server_profile()'s last text and whether the library would take it.
+var _server_text := ""
+var _server_good := false
 
 ## What every host of a bot does: the server's verdict, the requests, the
 ## ARRIVAL payload, the view asked again, the label.
@@ -575,7 +588,13 @@ func _start(knows: bool) -> void:
 		if editor_unsaved():
 			_say(Locale.t("bot.starts_with_saved"))
 	else:
-		_say(Locale.t("bot.nothing_to_do", {"file": where}))
+		profile = server_profile()
+		where = server_profile_path()
+		if profile == "":
+			where = ProjectSettings.globalize_path(profile_path)
+			_say(Locale.t("bot.nothing_to_do", {"file": where}))
+		else:
+			_say(Locale.t("bot.starts_with_servers"))
 	var made: Object = make_bot.call() if make_bot.is_valid() else null
 	if made == null or not made.has_method("api") or int(made.api()) != OBotLibrary.API:
 		_off(Rest.ENDED, Locale.t("bot.wrong_library"), "no usable library")
@@ -583,6 +602,8 @@ func _start(knows: bool) -> void:
 	var t0 := Time.get_ticks_usec()
 	if made.has_method("set_packs"):
 		made.set_packs(packs_over(AssetArchives.current()))
+	if made.has_method("set_folder"):
+		made.set_folder(GameFolder.dir())
 	var ok: bool = made.start(in_english(profile), payload, _archive_for(made, Pk2Config.media_path()), _archive_for(made, Pk2Config.data_path()))
 	start_usec = Time.get_ticks_usec() - t0
 	if not ok:
@@ -732,8 +753,33 @@ func can_check() -> bool:
 	var t := _profile_tool()
 	return t != null and t.has_method("check_profile")
 
-## The library's example, "" when it has none.
+## The profile the server delivered with the game; "" when there is none, and
+## when the library would not take it: a player can do nothing about that,
+## and the bot is theirs all the same.
+func server_profile() -> String:
+	var path := server_profile_path()
+	var f := FileAccess.open(path, FileAccess.READ) if FileAccess.file_exists(path) else null
+	if f == null or f.get_length() > SERVER_PROFILE_MAX:
+		return ""
+	var text := f.get_as_text().replace("\r\n", "\n")
+	if text == _server_text:
+		return text if _server_good else ""
+	_server_text = text
+	var why := check_profile(text)
+	_server_good = why == ""
+	if why != "":
+		push_warning("BotBuiltin: %s is not used: %s" % [path, why])
+	return text if _server_good else ""
+
+static func server_profile_path() -> String:
+	return ClientConfig.setting_dir().path_join(SERVER_PROFILE)
+
+## What a character without a profile begins with: the server's, else the
+## library's example, "" when there is neither.
 func example_profile() -> String:
+	var servers := server_profile()
+	if servers != "":
+		return servers
 	return String(_profile_tool().example_profile()).replace("\r\n", "\n") if has_example() else ""
 
 ## What is wrong with `text` as a profile, in the library's words on one

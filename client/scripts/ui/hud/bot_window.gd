@@ -657,7 +657,7 @@ func macro_load() -> void:
 	if why != "":
 		_macro_say(why)
 	elif no_file:
-		_macro_say(Locale.t("bot.example_settings"))
+		_macro_say(Locale.t("bot.example_settings" if String(bot.server_profile()) == "" else "bot.servers_settings"))
 		_offer_old_profile()
 	else:
 		_macro_say(Locale.t("bot.saved_at_once", {"when": _next_start_words()}))

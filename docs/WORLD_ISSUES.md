@@ -7483,6 +7483,21 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1327 — A server delivers plugins and a bot profile with the game
+
+**What.** Asked for by the project's owner: the launcher is to bring plugins and settings files too, beside updates of the bot. It could
+already put any file into the game's folder; the game did not look there.
+
+**OURS.** `setting/bot/profile.toml` is the bot's profile for a character that has none of its own: shown in the Macro and Profile pages, and
+used at a start. The player's own comes first; a change in the window saves one. A file the library would refuse, or longer than 256 KB, is
+left out. A plugin named by a path that is not a whole one, `plugins/hello.wasm`, is looked for in the game's folder, and what plugins say is
+in the Bot window's log (oBot v0.2.18, `set_folder`). Plugins stay in oBot's sandbox.
+
+**Before.** A plugin in a profile was looked for where the game had been started, which is not its folder on macOS, and its words went to a
+console nobody sees.
+
+**Where.** `bot_builtin.gd`, `bot_window.gd`; test `_test_server_profile` in `bot_builtin_test.gd`, and oBot's own.
+
 ## Round 1326 — A launcher comes with the game
 
 **What.** Asked for by the project's owner: the release zips carry a launcher, as they carry oBot. OURS, in the original's manner: version,

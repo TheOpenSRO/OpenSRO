@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.915**, updated 2027-01-01.
+Client **v0.1.916**, updated 2027-01-01.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -440,7 +440,7 @@ Extend the server and the bot, and customize game data, branding and asset packs
 | Feature | Status | Notes |
 |---|---|---|
 | Server plugins | ✅ Supported | Run your own programs beside the server through the [control API](docs/CONTROL_API.md). They can follow game events, give rewards, and show players menus and windows. OpenFilter works this way. |
-| Client plugins | 🟡 Partial | [oBot plugins](https://github.com/TrueSRO/oBot/blob/dev/docs/PLUGINS.md) run in a sandbox and act for your character. Name them in the built-in macro’s profile, or in oBot’s when it plays beside the client. They can’t add their own windows yet. |
+| Client plugins | 🟡 Partial | [oBot plugins](https://github.com/TrueSRO/oBot/blob/dev/docs/PLUGINS.md) run in a sandbox and act for your character. Name them in the built-in macro’s profile, or in oBot’s when it plays beside the client. A server can deliver plugins and a starting profile with the game. They can’t add their own windows yet. |
 | Plugin API and SDK | ✅ Supported | Write oBot plugins in Rust or Python, [OpenFilter rules](https://github.com/TrueSRO/OpenFilter/blob/dev/docs/EXTENDING.md) in Rust, or use the control API from any language. |
 | Data-driven game tables | ✅ Supported | Customize items, monsters, skills, shops, teleports and quests through data files. |
 | Server options | ✅ Supported | Choose which gameplay systems your server runs. |
