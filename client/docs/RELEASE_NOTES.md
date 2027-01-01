@@ -1,5 +1,14 @@
 # Release notes
 
+## v0.1.912 (2026-12-31)
+
+The game checks the signature of every update
+
+- Every new version is now signed by the project. The game checks that signature before it offers an update, and checks the file again after the download.
+- v0.1.911 was built but never offered in the game, because its signature was missing. This version takes its place.
+- For you nothing else changes, and you don't have to set up anything. The check starts with the update after this one.
+- Only the game changed. Your server doesn't need an update for this.
+
 ## v0.1.911 (2026-12-31)
 
 The game now checks the signature of every update
@@ -173,14 +182,3 @@ More room for many players on one server
 - For server owners: the server read most of its item, skill and equipment data by copying it each time. It now shares one copy. With 10,000 players in a test, the monsters' part of the work also takes a third less time.
 - Nothing changes in the game itself.
 - Only the server changed. Your v0.1.892 game works with it as it is.
-
-## v0.1.892 (2026-12-29)
-
-The game in Korean and Arabic
-
-- Korean (한국어) and Arabic (العربية) are new choices under the globe on the login screen. Menus, items, quests, OpenSRO's own windows and the help are in both; what the game has no text for stays in English.
-- Arabic text runs from right to left everywhere, in the chat and while you type too. The windows keep their places, as in the original.
-- Texts that are damaged in the game's Korean files are shown in English, and brackets that are the wrong way round in its Arabic texts are put right.
-- The macro understands Korean and Arabic names. Where two skills have the same name in your language, the one you pick in the Macro window is now the one it uses.
-- Korean and Arabic letters use the font the game asks for, or a font of your computer. If there is none, that language is not in the list.
-- Only the game changed. It works with the servers that are running now.

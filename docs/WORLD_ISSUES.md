@@ -7494,7 +7494,8 @@ have gone by. The rest loads on another thread; then the title begins, its music
 
 **OURS.** The system's scaling (400 x 148 at 100 %), a limit of 100 s, no reaction to clicks and keys. Pictures that cannot be read are left
 out; a server's own (`setting/start_window`, `startWindow:` in `config.yaml`) come first, and `client/start_window.png` last, drawn for this
-project. An update that is offered ends the small window.
+project. An update that is offered ends the small window. That last picture is also the engine's own start picture: MEASURED on a slow
+Windows machine, the window was there for about 5 s before the first script ran, and black without it.
 
 **Also OURS.** "<name> Ver <version>" bottom left, from `setting/release.json` (a launcher's) or the game's own; "Powered by TrueSRO
 (version)" bottom right, which opens truesro.com. The Windows program has our icon and says TrueSRO; before, it said "Godot Engine" (MEASURED:

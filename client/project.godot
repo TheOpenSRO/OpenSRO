@@ -19,10 +19,12 @@ config/use_custom_user_dir.oldname=true
 config/custom_user_dir_name.oldname="Godot/app_userdata/TrueSRO"
 config/description="TrueSRO: a clean-room Silkroad Online-style MMO client. Requires user-supplied *.pk2 data files at runtime."
 ; Round 1324: our own icon for the program and its window (a player's sro_client.exe gives the
-; window the original's, GameIcon), and no start picture of the engine: StartWindow shows the
-; original's loading window instead.
+; window the original's, GameIcon). The engine's start picture is ours: it stands in the small
+; window until the first script runs, up to seconds on a slow computer, and then StartWindow shows
+; the server's or the original's pictures in the same place.
 config/icon="res://icon.png"
-boot_splash/show_image=false
+boot_splash/image="res://start_window.png"
+boot_splash/stretch_mode=1
 boot_splash/bg_color=Color(0, 0, 0, 1)
 run/main_scene="res://scenes/Boot.tscn"
 ; Round 754 (the 4.7.2 spike): "4.7", as the 4.7 editor writes it on a save
