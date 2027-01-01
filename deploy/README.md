@@ -16,6 +16,11 @@ SOURCE=<git address> deploy/update.sh          # another source than origin
 
 What it refuses to do, and says so in the journal:
 
+- **Take what the project did not sign** (round 1330). The newest commit of the branch has to
+  carry a signature by a key in `client/update_keys`, as that folder is in the commit that is
+  running: a new key comes in with a commit the old one signed. It needs `gpg` (package `gnupg`).
+  For a checkout of another repository the check is off; `UPDATE_KEYS=<folder with *.asc>` turns
+  it on with your own keys, and `UPDATE_KEYS=` turns it off for this one. `update_test.sh` tests it.
 - **Throw away local edits.** Uncommitted changes to tracked files stop the update until they
   are committed or stashed. Untracked files are left alone — the deployment's own
   `docker-compose.override.yml` (which pins Postgres to `127.0.0.1`) lives there.

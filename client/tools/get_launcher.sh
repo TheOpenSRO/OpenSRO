@@ -71,7 +71,7 @@ case "${1:-}" in
     check
     settings="$(mktemp)"
     printf '{"name":"%s","game":"%s","version":"%s"}' "$name" "$game" "${shown#v}" > "$settings"
-    "$dir/$tool" build --launcher "$dir/$from" --config "$settings" --out "$out"
+    "$dir/$tool" build --launcher "$dir/$from" --config "$settings" --icon "$here/../icon.png" --out "$out"
     rm -f "$settings"
     [ "$kind" != linux ] || chmod +x "$out"
     # What it is made of, with the licence texts, at the end of the game's own notices.

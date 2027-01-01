@@ -1,5 +1,28 @@
 # Release notes
 
+## v0.1.918 (2027-01-01)
+
+Monster names and distant fog
+
+- Names now sit above Yeoha, Decayed Yeoha and other monsters whose bodies hid their names. This also applies to monster disguises.
+- Distant ground blends into the fog without a dark strip where the map ends.
+
+Your server doesn't need an update.
+
+## v0.1.917 (2027-01-01)
+
+The launcher looks like the original and can install from your server
+
+- **TrueSRO Launcher** now looks like the original launcher when your own game files include its pictures. Otherwise it keeps the TrueSRO look.
+- It can install and update the whole game from a patch server set in `setting/config.yaml`. It downloads only what changed. Without that setting it downloads nothing, as before.
+- Home, Guide and Movie can open your own pages, set in the same file.
+- The top left shows the server's name and version, the same line as on the login screen.
+- With a patch server set, the game no longer looks for TrueSRO's own updates, so the two can't get in each other's way.
+
+For server owners: the lines to add are in the [client setup guide](https://github.com/TrueSRO/TrueSRO/blob/dev/docs/CLIENT_SETUP.md#the-launcher).
+
+Your server doesn't need an update.
+
 ## v0.1.916 (2027-01-01)
 
 Servers can deliver plugins and a bot profile
@@ -172,22 +195,3 @@ NPC names and circular quest markers
 - A yellow question mark means a new quest is available. A gray question mark means a quest is in progress. A yellow exclamation mark means you can turn one in. Older game files without the circles still show scrolls.
 - Thanks to Zeidev for documenting the fortress war commands in #95.
 - Only the client needs an update.
-
-## v0.1.898 (2026-12-30)
-
-The town banner names the guild that holds the fortress
-
-- When you walk into Jangan or the Hotan Palace, the banner now also names the guild that holds the town's fortress, and its guild master. That is how the original shows it.
-- If nobody holds the fortress, the line is still there with empty names, also as in the original.
-- Thanks to Zeidev for #94.
-- Only the game changed. The server doesn't need an update for it.
-
-## v0.1.897 (2026-12-30)
-
-Copy and paste in the chat
-
-- Paste into the chat with Ctrl+V or Shift+Insert, on a Mac with Cmd+V. A text of several lines becomes one line, and nothing is sent before you press Enter.
-- Ctrl+C copies the line you are typing, Ctrl+X cuts it and Ctrl+A marks it.
-- Right-click a message in the chat to copy all of it. A left click still starts a whisper.
-- This works in the chat line and in the window for a message to all players.
-- Only the game changed. It works with the servers that are running now.

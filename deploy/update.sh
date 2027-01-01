@@ -13,6 +13,12 @@
 #   journalctl -u truesro-update                  # what it did, and why
 #   FORCE=1 deploy/update.sh                       # rebuild even if unchanged
 #
+# Only what the project signed is taken: the branch's newest commit has to carry a
+# signature by one of the keys in client/update_keys, as they are in the commit that
+# is running. A commit names everything before it, so the one signature stands for
+# all of it. A checkout of another repository has keys of its own or none:
+# UPDATE_KEYS names a folder with them (*.asc), and UPDATE_KEYS= turns this off.
+#
 # Local edits to tracked files stop the update (loudly) rather than being
 # thrown away; untracked files such as docker-compose.override.yml are fine.
 set -euo pipefail
@@ -26,9 +32,13 @@ PORT=${PORT:-15779}
 if [ -z "${SOURCE:-}" ]; then
 	SOURCE=$(git -C "$REPO" remote get-url origin)
 	case ${SOURCE%.git} in
-	https://github.com/TrueSRO/TrueSRO | https://github.com/TheOpenSRO/OpenSRO) SOURCE=https://opensro.org/git/opensro.git ;;
+	https://github.com/TrueSRO/TrueSRO | https://github.com/TheOpenSRO/OpenSRO)
+		SOURCE=https://opensro.org/git/opensro.git
+		UPDATE_KEYS=${UPDATE_KEYS-$REPO/client/update_keys}
+		;;
 	esac
 fi
+UPDATE_KEYS=${UPDATE_KEYS:-}
 HOLD="$REPO/.git/update-held"
 
 cd "$REPO"
@@ -47,6 +57,28 @@ if git status --porcelain | grep -qv '^??'; then
 	echo "the working tree has local changes; not updating until they are committed or stashed:" >&2
 	git status --short | grep -v '^??' >&2
 	exit 1
+fi
+
+# Whether a commit is signed by a key in UPDATE_KEYS, and by no other the machine knows.
+signed() {
+	local ring ok=1
+	ring=$(mktemp -d)
+	if gpg --homedir "$ring" --batch --quiet --import "$UPDATE_KEYS"/*.asc 2>/dev/null; then
+		GNUPGHOME=$ring git -c gpg.format=openpgp -c gpg.program=gpg -c gpg.minTrustLevel=undefined \
+			verify-commit "$1" 2>/dev/null && ok=0
+	fi
+	rm -rf "$ring"
+	return $ok
+}
+if [ -n "$UPDATE_KEYS" ] && [ "$running" != "$wanted" ]; then
+	if ! command -v gpg >/dev/null; then
+		echo "gpg is missing, so nobody can say whether $wanted is the project's; not updating (install gnupg)" >&2
+		exit 1
+	fi
+	if ! signed "$wanted"; then
+		echo "$wanted is not signed by a key in $UPDATE_KEYS; not updating, still at $running" >&2
+		exit 1
+	fi
 fi
 
 # The gateway is up when the port answers twice, ten seconds apart -- one
