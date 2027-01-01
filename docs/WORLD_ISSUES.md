@@ -7483,6 +7483,25 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1330 — The launcher with a full-size game, its icon and Arabic; signed server updates
+
+**What.** Asked for by the project's owner. A rehearsal with a whole game of 6.5 GB: one launcher in an empty folder installed it from an
+OpenFilter, started it and led to the character selection. All of this round is OURS.
+
+**MEASURED on Windows, 1 Gbit, 4 cores.** First install 65 to 100 s, about 170 MB of memory. A second release with 2 MB changed in `Media.pk2`
+and a new launcher: 39 MB, 16 s. OpenFilter's store for it is 2.5 GB; taking the files in costs up to 200 MB of memory. Also tried: the server
+away for 30 s, the launcher killed and started again, a damaged pack and a deleted file. All ended with the right files.
+
+**Found and mended in OpenLauncher v0.4.2 and v0.5.0.** It asked for twice the space the game takes, seemed to hang while the disk caught up,
+waited at the start while Windows filled files with zeros, and gave up when the line was away for a few seconds. It has the game's icon now
+(before, none) and speaks Arabic. In OpenFilter v0.5.0: a game without a macOS version can be published with a launcher for all systems, and the
+panel says when a release does not tell the game its server.
+
+**The server's updater** (`deploy/update.sh`) takes only a commit signed by a key in `client/update_keys` of the commit that is running. Before,
+whoever could write to the repository could change every server that follows `dev`.
+
+**Where.** `native/openlauncher.pin`, `client/tools/get_launcher.sh` (`--icon`), `deploy/update.sh`; test `deploy/update_test.sh`, in CI.
+
 ## Round 1329 — Monster names and the outdoor horizon
 
 **Names.** READ at 0x9d3a22, 0x9c7740, 0x9c7780 and 0x9d0b92. The monster takes its

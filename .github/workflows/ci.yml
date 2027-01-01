@@ -212,6 +212,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
+      - name: The server's updater takes only what the project signed (round 1330)
+        run: deploy/update_test.sh
       - name: Fail if any pk2/original asset files are committed
         run: |
           if git ls-files | grep -iE '\.(pk2|gr2|ddj|bms|bsr|bmt|ban|bsk|efp)$'; then
