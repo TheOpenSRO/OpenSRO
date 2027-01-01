@@ -78,8 +78,8 @@ func _init() -> void:
 	_check(UpdateInstaller.is_native_library("Contents/Frameworks/libtruesro_native.dylib"), "the macOS readers' library is a native library to the installer")
 	# Round 1319: every installed client asks this address for good, whatever
 	# the project or its repository is called one day.
-	_check(AutoUpdater.RELEASES_URL == "https://opensro.org/updates/client.json",
-		"the update address is the website's (got %s)" % AutoUpdater.RELEASES_URL)
+	_check(AutoUpdater.releases_url() == "https://opensro.org/updates/client.json",
+		"the update address is the website's (got %s)" % AutoUpdater.releases_url())
 	# Round 885: a token GitHub refuses (expired: 401) is dropped and the
 	# check asked again without it; the shipped builds carry none.
 	_check(AutoUpdater.should_retry_without_token(true, 401), "a refused token (401) is retried without it")

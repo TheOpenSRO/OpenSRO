@@ -40,6 +40,7 @@ func _initialize() -> void:
 	for f in DirAccess.get_files_at(_dir):
 		DirAccess.remove_absolute(_dir.path_join(f))
 	DirAccess.remove_absolute(_dir)
+	_updates()
 	if _failures == 0:
 		print("ALL PASS")
 	else:
@@ -291,3 +292,17 @@ func _scripts_with_bom(dir: String) -> PackedStringArray:
 		if text.find(char(0xFEFF), 1) >= 0:
 			out.append(dir.path_join(f))
 	return out
+
+## Round 1322: updates.url and updates.verify.
+func _updates() -> void:
+	var w := PackedStringArray()
+	var c := ClientConfig.from_text("updates:\n  url: https://example.org/updates.json\n  verify: false\n", "t", w)
+	_check(c.update_url == "https://example.org/updates.json" and c.update_verify == 0 and w.is_empty(), "updates.url and updates.verify are read: %s" % [w])
+	c = ClientConfig.from_text("updates:\n  verify: true\n", "t", w)
+	_check(c.update_url == "" and c.update_verify == 1 and w.is_empty(), "each alone too")
+	c = ClientConfig.from_text("global:\n  region: US\n", "t", w)
+	_check(c.update_url == "" and c.update_verify == -1, "both are unset without the key")
+	for bad in ["url: http://example.org/u.json", "url: example.org", "url: 'https://a b'", "verify: maybe", "verify: 0", "keys: here"]:
+		w = PackedStringArray()
+		c = ClientConfig.from_text("updates:\n  %s\n" % bad, "t", w)
+		_check(c.update_url == "" and c.update_verify == -1 and w.size() == 1, "'%s' is ignored with a warning" % bad)

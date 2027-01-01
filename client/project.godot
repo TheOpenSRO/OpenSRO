@@ -76,6 +76,17 @@ window/size/enable_toggle_fullscreen_shortcut=false
 ; (1 = left to right). The original mirrors none for Arabic either; Godot would.
 rendering/root_node_layout_direction=1
 
+[truesro]
+
+; Round 1322 (UpdateTrust, docs/SIGNED_UPDATES.md): where this build looks for updates, whether an
+; update must be signed, and the folder with the public keys it trusts. A project that builds its
+; own client changes them here; an operator changes them in setting/config.yaml and
+; setting/update_keys. The address is the website's and never a repository's (round 1319):
+; installed clients know no other, so the published project's must not change.
+updates/url="https://opensro.org/updates/client.json"
+updates/verify=true
+updates/keys="res://update_keys"
+
 [rendering]
 
 ; Forward+ (Vulkan) is the default from round 693 (the user, 2026-10-02:

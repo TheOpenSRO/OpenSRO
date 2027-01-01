@@ -7483,6 +7483,22 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1322 — The client installs only signed updates
+
+**What.** OURS, asked for by the project's owner. A release carries `SHA3-384SUMS` (its version and every zip's SHA3-384) and a GnuPG signature
+over it. The client checks the signature, the version and then the download; an unsigned update is not offered. The update address, the
+check and the trusted keys are settings. `docs/SIGNED_UPDATES.md` has the whole of it, also how to sign, change the key or use one's own.
+
+**Where.** `native/src/core/release_sig.rs` (rPGP and RustCrypto's SHA-3; Godot has neither), `client/scripts/update/update_trust.gd`,
+`auto_updater.gd`, `[truesro]` in `project.godot`, `updates:` in `setting/config.yaml`, `client/update_keys`, `client/tools/sign_release.sh`.
+
+**The key.** NIST P-384, `EBE6DBA19FFA2E65DFCABEE68137272D52E3BB04`. The code knows no kind of key: what rPGP can verify is accepted, and more
+than one key can be trusted at once, so that another kind can follow without cutting installed clients off.
+
+**rPGP judges no expiry and no revocation** (its own documentation, READ), so `usable` does, at the signature's time and not at the computer's.
+
+**Tests.** `release_sig.rs` (GnuPG's own keys and signatures: four kinds of key; changed data, other, expired and revoked keys, SHA-1, every
+cut of a signature), `update_trust_test.gd`, `client_config_test.gd`.
 ## Round 1321 — The data tools read existing catalog packs again
 
 **What.** v0.1.910's rename also changed the folder that `catalog-pilot` and `export-refdata -stack-baseline` look for inside a catalog pack,

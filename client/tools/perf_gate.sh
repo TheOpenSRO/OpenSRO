@@ -212,7 +212,7 @@ for s in ${sites//,/ }; do view "$s" >/dev/null; done
 
 files="client/scripts client/tools client/scenes client/docs client/project.godot"
 # The texts (round 1272), where the revision has them ('' = working tree).
-files_of() { echo "$files"; for d in client/locale client/fonts; do if [ -z "$1" ] || git -C "$repo_root" cat-file -e "$1:$d" 2>/dev/null; then echo "$d"; fi; done; }
+files_of() { echo "$files"; for d in client/locale client/fonts client/update_keys; do if [ -z "$1" ] || git -C "$repo_root" cat-file -e "$1:$d" 2>/dev/null; then echo "$d"; fi; done; }
 # The native readers, when the working tree has them built (round 667).
 # Only in --ab-env mode (see the rule in the header).
 native_files=""

@@ -3,7 +3,8 @@ class_name AutoUpdater
 
 ## The self-update flow (2026-08-26; rebuilt in round 668): ask opensro.org
 ## for a newer version than this build, download the matching
-## platform zip, check it against the SHA-256 the release lists, install it
+## platform zip, check it against the SHA-256 the release lists and against
+## the SHA3-384 the project signed (UpdateTrust, round 1322), install it
 ## over this install from inside the running game (UpdateInstaller: anything in
 ## use is renamed aside, never overwritten -- truesro_native.dll is loaded by
 ## this very process), then start the new executable once this process has
@@ -35,13 +36,9 @@ signal check_failed(reason: String)
 signal download_progress(fraction: float)
 signal update_failed(reason: String)
 
-## Round 1319: the project's own address, never a repository's. The website
-## keeps the file (GitHub's "latest release" shape, with every download on
-## opensro.org too) and redirects to where the zips really are, so a renamed
-## or moved repository cuts no installed client off. It must not change.
-const RELEASES_URL := "https://opensro.org/updates/client.json"
 ## QA hook (round 668): a different "latest release" endpoint, so the whole
-## update can be run against a local server. OURS.
+## update can be run against a local server. OURS. It changes only the address:
+## what comes from there has to pass the same checks (UpdateTrust).
 const QA_URL_ENV := "TRUESRO_QA_UPDATE_URL"
 const STAGING_DIR := "truesro_update_staging"
 const RELAUNCH_BAT := "truesro_update_relaunch.bat"
@@ -59,12 +56,21 @@ var _download_request: HTTPRequest
 var _pending_asset_name := ""
 var _pending_tag := ""
 var _pending_digest := ""
+## Round 1322: the SHA3-384 a trusted key signed for the pending zip, "" when
+## this install does not ask for a signature.
+var _pending_sha3 := ""
+var _trust_request: HTTPRequest
 
 func _ready() -> void:
 	_check_request = HTTPRequest.new()
 	_check_request.timeout = CHECK_TIMEOUT_S
 	add_child(_check_request)
 	_check_request.request_completed.connect(_on_check_completed)
+
+	_trust_request = HTTPRequest.new()
+	_trust_request.timeout = CHECK_TIMEOUT_S
+	_trust_request.body_size_limit = UpdateTrust.MAX_BYTES
+	add_child(_trust_request)
 
 	_download_request = HTTPRequest.new()
 	add_child(_download_request)
@@ -74,7 +80,7 @@ func _ready() -> void:
 
 static func releases_url() -> String:
 	var qa := OS.get_environment(QA_URL_ENV)
-	return qa if qa != "" else RELEASES_URL
+	return qa if qa != "" else UpdateTrust.url()
 
 ## Round 885: whether this run still sends the embedded token. GitHub
 ## answers 401 "Bad credentials" to a request carrying an expired or revoked
@@ -113,6 +119,10 @@ func check_for_update() -> void:
 		print("TrueSRO: launcher manages updates, skipping public releases")
 		up_to_date.emit()
 		return
+	if releases_url() == "":
+		print("TrueSRO: no update address is set, skipping the check")
+		up_to_date.emit()
+		return
 	var err := _check_request.request(releases_url(), _auth_headers())
 	if err != OK:
 		check_failed.emit("could not start request: %s" % err)
@@ -144,9 +154,7 @@ func _on_check_completed(result: int, response_code: int, _headers: PackedString
 	# A private repo's browser_download_url does not work unauthenticated; the
 	# asset's API "url" (with Authorization and "Accept:
 	# application/octet-stream", begin_download) does.
-	var url := UpdateChecker.find_asset_api_url(assets, asset_name) if _use_token else ""
-	if url == "":
-		url = UpdateChecker.find_asset_url(assets, asset_name)
+	var url := _asset_url(assets, asset_name)
 	if url == "":
 		check_failed.emit("release %s has no %s asset" % [tag, asset_name])
 		return
@@ -154,7 +162,42 @@ func _on_check_completed(result: int, response_code: int, _headers: PackedString
 	_pending_asset_name = asset_name
 	_pending_tag = tag
 	_pending_digest = UpdateChecker.find_asset_digest(assets, asset_name)
+	# Round 1322: an update that nobody trusted signed is never offered.
+	_pending_sha3 = ""
+	if not UpdateTrust.wanted():
+		print("TrueSRO update: %s is offered without a signature check (updates.verify is off)" % tag)
+	else:
+		var problem := await _check_signature(assets)
+		if problem != "":
+			check_failed.emit("%s is not offered: %s" % [tag, problem])
+			return
 	update_available.emit(tag, url)
+
+func _asset_url(assets: Array, asset_name: String) -> String:
+	var url := UpdateChecker.find_asset_api_url(assets, asset_name) if _use_token else ""
+	return url if url != "" else UpdateChecker.find_asset_url(assets, asset_name)
+
+## Fetches the release's checksum file and its signature and keeps the
+## SHA3-384 they vouch for. Why not, or "".
+func _check_signature(assets: Array) -> String:
+	var files: Array[PackedByteArray] = []
+	for file in [UpdateTrust.SUMS_NAME, UpdateTrust.SIGNATURE_NAME]:
+		var url := _asset_url(assets, file)
+		if url == "":
+			return "it has no %s" % file
+		var err := _trust_request.request(url, _auth_headers(["Accept: application/octet-stream"]))
+		if err != OK:
+			return "could not ask for %s: %s" % [file, err]
+		var answer: Array = await _trust_request.request_completed
+		if answer[0] != HTTPRequest.RESULT_SUCCESS or answer[1] != 200:
+			return "%s: HTTP %d (result %d)" % [file, answer[1], answer[0]]
+		files.append(answer[3])
+	var found := UpdateTrust.expected(files[0], files[1], _pending_tag, _pending_asset_name, UpdateTrust.keys(), UpdateTrust.native())
+	if found.has("error"):
+		return found["error"]
+	_pending_sha3 = found["sha3"]
+	print("TrueSRO update: %s is signed with the trusted key %s" % [_pending_tag, found["key"]])
+	return ""
 
 func begin_download(download_url: String) -> void:
 	_download_request.download_file = _download_target_path()
@@ -173,6 +216,13 @@ func _on_download_completed(result: int, response_code: int, _headers: PackedStr
 		DirAccess.remove_absolute(zip_path)
 		update_failed.emit("the download is damaged or not the release's file (%s)" % problem)
 		return
+	if _pending_sha3 != "":
+		problem = UpdateTrust.file_problem(zip_path, _pending_sha3, UpdateTrust.native())
+		if problem != "":
+			DirAccess.remove_absolute(zip_path)
+			update_failed.emit("the download is not the file that was signed (%s)" % problem)
+			return
+		print("TrueSRO update: %s is the signed file, sha3-384 %s" % [_pending_asset_name, _pending_sha3])
 	if _pending_digest == "":
 		print("TrueSRO update: %s downloaded, NOT verified (the release lists no SHA-256), sha256 %s" % [_pending_asset_name, actual])
 	else:

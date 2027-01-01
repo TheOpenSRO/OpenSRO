@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.910**, updated 2026-12-31.
+Client **v0.1.911**, updated 2026-12-31.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -474,5 +474,5 @@ Play on Windows, Linux or macOS with your own game files.
 | Vulkan renderer (Forward+) | ✅ Supported | The default on Linux and an option on Windows. |
 | OpenGL renderer (Compatibility) | ✅ Supported | Use OpenGL if DirectX 12 and Vulkan are unavailable. |
 | Black 3D view notice | ✅ Supported | If the world renders black, the game offers to switch to OpenGL at the next start. |
-| Auto-updater | ✅ Supported | Check opensro.org for new releases at startup and choose whether to update. |
+| Auto-updater | ✅ Supported | Check opensro.org for new releases at startup and choose whether to update. Only updates signed by the project are offered; the address, the check and the trusted keys can be changed. |
 | Bring your own game files | ✅ Supported | Use your own Data, Map and Media archives in the pk2 folder. |
