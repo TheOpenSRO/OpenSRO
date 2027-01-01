@@ -17,7 +17,9 @@ import (
 	"github.com/TrueSRO/TrueSRO/server/internal/pk2"
 )
 
-const prefix = "truesro/migration/v1/"
+// The folder inside the packs. It keeps the project's old name: packs made before the
+// rename (round 1320) hold it. export-refdata reads the same folder.
+const prefix = "opensro/migration/v1/"
 
 func sortedKeys[K ~int | ~string, V any](m map[K]V) []K { return slices.Sorted(maps.Keys(m)) }
 

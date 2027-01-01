@@ -1,6 +1,42 @@
 package main
 
-import "testing"
+import (
+	"bytes"
+	"io"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/TrueSRO/TrueSRO/server/internal/assetfs"
+)
+
+// Packs made before the project's rename hold the limits under its old name.
+func TestPrepareStacksReadsAnExistingPack(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "pilot.zip")
+	f, err := os.Create(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := assetfs.NewPackWriter(f, assetfs.DefaultPolicy(), 1, 1<<20)
+	raw := []byte("target_id,code,keep_max_stack,official_max_stack\n8,TEST,5000,50\n")
+	err = w.AddFile("opensro/migration/v1/stack_limits.csv", int64(len(raw)), func() (io.ReadCloser, error) {
+		return io.NopCloser(bytes.NewReader(raw)), nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err = w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err = f.Close(); err != nil {
+		t.Fatal(err)
+	}
+	// No item table is given, so the one limit the pack holds stays unused.
+	err = prepareStacks(path, nil)
+	if err == nil || err.Error() != "found 0 of 1 expected stack entries, check the item index" {
+		t.Fatalf("the pack's limits were not read: %v", err)
+	}
+}
 
 func TestBaseline(t *testing.T) {
 	header := "target_id,code,keep_max_stack,official_max_stack\n"

@@ -7483,6 +7483,12 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1321 — The data tools read existing catalog packs again
+
+**What.** v0.1.910's rename also changed the folder that `catalog-pilot` and `export-refdata -stack-baseline` look for inside a catalog pack,
+to `truesro/migration/v1/`. Packs that exist hold `opensro/migration/v1/`, so both tools refused them. The folder has its old name again.
+Neither the server nor the client reads it. `TestPrepareStacksReadsAnExistingPack` writes such a pack and reads it.
+
 ## Round 1320 — The project is called TrueSRO
 
 **Why.** Another project is called OpenSRO. The user renamed the organization and the repository on 2026-12-31
@@ -7500,6 +7506,7 @@ letters, so no column, length or golden size moved. Published release notes keep
 | `opensro-device-id-v1:`, `opensro-bot-bridge-v1:` | hashed: another text gives every player another device id, and bots another proof |
 | `OPENSRO-LINK/1` | the first bytes between OpenFilter and the server; either may be the older one |
 | Compose project, volume and database `opensro` | a renamed volume is an empty database at the next update |
+| The folder `opensro/migration/v1/` in the catalog packs (round 1321: v0.1.910 looked for `truesro/`) | packs that exist hold it; `catalog-pilot` and `export-refdata` read it |
 | Item codes `ITEM_MALL_AVATAR_*_OPENSRO_*`, `opensro_akatsuki*`, `*data_opensro_extensions` | rows and files in databases and packs |
 | `com.opensro.*`, `opensro-01`, `OpenSROTest-*`, folders such as `/opt/opensro-*` and `~/opensro` | services, hosts and folders that exist under these names |
 

@@ -49,7 +49,8 @@ func prepareStacks(pack string, paths []string) error {
 		return err
 	}
 	defer fs.Close()
-	raw, err := fs.ReadFile("truesro/migration/v1/stack_limits.csv")
+	// catalog-pilot's folder; packs hold it under the project's old name.
+	raw, err := fs.ReadFile("opensro/migration/v1/stack_limits.csv")
 	if err != nil {
 		return err
 	}

@@ -27,7 +27,7 @@ and gameplay differences before attempting a conversion.
 
 ## Reading the pack
 
-All entries live under `truesro/migration/v1/`. Nothing shadows a game
+All entries live under `opensro/migration/v1/`. Nothing shadows a game
 table or path. CSV files use UTF-8. Column numbers refer to zero-based
 source fields, including Service.
 
