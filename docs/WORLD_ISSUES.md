@@ -7488,8 +7488,8 @@ stays on the box for older revisions through `GODOT_BIN`).
 **What.** Asked for by the project's owner: the release zips carry a launcher, as they carry oBot. OURS, in the original's manner: version,
 options and language before the game, then Start.
 
-**How.** `native/openlauncher.pin` names a release of OpenLauncher. `client/tools/get_launcher.sh` fetches it, checks the signature against
-`client/update_keys` and every file's hash, and builds a launcher for each zip with the program to start and the version in it. It has no
+**How.** `native/openlauncher.pin` names a release of OpenLauncher. `client/tools/get_launcher.sh` fetches it, checks every file
+against the signed list whose hash the pin holds, and builds a launcher for each zip with the program to start and the version in it. It has no
 address: it downloads nothing. The game's own updater goes on as before and replaces the launcher too. A server's own launcher, which installs
 and updates, is built in OpenFilter.
 
