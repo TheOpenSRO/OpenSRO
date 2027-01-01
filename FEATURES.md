@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.914**, updated 2027-01-01.
+Client **v0.1.915**, updated 2027-01-01.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -23,12 +23,12 @@ Client **v0.1.914**, updated 2027-01-01.
 | [UI / HUD](#ui--hud) | 25 |  |  |  | 25 |
 | [Graphics & effects](#graphics--effects) | 16 |  |  |  | 16 |
 | [Audio](#audio) | 5 |  |  |  | 5 |
-| [OpenFilter](#openfilter) | 17 |  |  |  | 17 |
+| [OpenFilter](#openfilter) | 18 |  |  |  | 18 |
 | [Server / ops](#server--ops) | 16 |  |  |  | 16 |
 | [Plugins & customization](#plugins--customization) | 7 | 1 |  |  | 8 |
 | [Bots](#bots) | 7 |  |  |  | 7 |
-| [Client platforms](#client-platforms) | 9 |  |  |  | 9 |
-| **All** | 285 | 1 | 0 | 0 | 286 |
+| [Client platforms](#client-platforms) | 10 |  |  |  | 10 |
+| **All** | 287 | 1 | 0 | 0 | 288 |
 
 ## Biggest gaps
 
@@ -397,6 +397,7 @@ OpenFilter is an optional web panel and proxy for TrueSRO servers.
 | Live maps | ✅ Supported | Follow players on world and dungeon maps, using your own game files. |
 | Discord and webhook alerts | ✅ Supported | Get a message about bans, kicks, GM commands or any event you choose. |
 | Audit trail | ✅ Supported | See who banned, muted or kicked a player, or changed a server rule, and when. |
+| Releases and launcher | ✅ Supported | Publish signed releases of your game, and design and build a launcher that installs them, updates only what changed and updates itself. |
 
 <details>
 <summary>See OpenFilter screenshots</summary>
@@ -474,5 +475,6 @@ Play on Windows, Linux or macOS with your own game files.
 | Vulkan renderer (Forward+) | ✅ Supported | The default on Linux and an option on Windows. |
 | OpenGL renderer (Compatibility) | ✅ Supported | Use OpenGL if DirectX 12 and Vulkan are unavailable. |
 | Black 3D view notice | ✅ Supported | If the world renders black, the game offers to switch to OpenGL at the next start. |
+| Launcher | ✅ Supported | Set graphics, sound and language, then start the game, in the manner of the original’s launcher. |
 | Auto-updater | ✅ Supported | Check opensro.org for new releases at startup and choose whether to update. Only updates signed by the project are offered; the address, the check and the trusted keys can be changed. |
 | Bring your own game files | ✅ Supported | Use your own Data, Map and Media archives in the pk2 folder. |

@@ -1,5 +1,14 @@
 # Release notes
 
+## v0.1.914 (2027-01-01)
+
+The game takes over what you choose in the launcher
+
+- This prepares the game for the coming launcher. Resolution, brightness, graphics, sound and language chosen there are used when the game starts.
+- What you change later in the game stays, and the launcher shows it the next time.
+- A game that a launcher keeps up to date no longer looks for updates itself.
+- Without the launcher nothing changes, and your server doesn't need an update.
+
 ## v0.1.913 (2026-12-31)
 
 The game opens with the original's loading window
@@ -176,11 +185,3 @@ Lights and glows no longer vanish when partly covered
 - Nothing glows through walls: what stands in front covers exactly what is behind it.
 - The sun's flare fades step by step behind a roof or a tree. Before, it went out at once.
 - Only the game changed. It works with the servers that are running now.
-
-## v0.1.894 (2026-12-29)
-
-Thousands of players over a few connections
-
-- For server owners: OpenFilter v0.3.6 can carry all players to the server over a few shared connections, where each player had one of their own. In a test with 10,000 players, sending took the server a third less processor time. With a few hundred players there is little difference.
-- It is off until you set `shared_links` in OpenFilter's settings. Everything works as before without it.
-- Only the server changed. Your v0.1.892 game works with it as it is.

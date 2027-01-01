@@ -64,12 +64,12 @@ fail=0
 bad() { echo "FAIL $*"; fail=1; }
 
 case "$kind" in
-  windows) top=$low-windows; exe=$name.exe; lib=truesro_native.dll; bot=obot_godot.dll; extra=truesro-compatibility.bat ;;
-  linux) top=$low-linux; exe=$name.x86_64; lib=libtruesro_native.so; bot=libobot_godot.so; extra=truesro-compatibility.sh ;;
+  windows) top=$low-windows; exe=$name.exe; lib=truesro_native.dll; bot=obot_godot.dll; extra=truesro-compatibility.bat; launcher="$name Launcher.exe" ;;
+  linux) top=$low-linux; exe=$name.x86_64; lib=libtruesro_native.so; bot=libobot_godot.so; extra=truesro-compatibility.sh; launcher="$name Launcher" ;;
   macos) top=$low-macos; app=$name.app/Contents; exe=$app/MacOS/$name; pck=$app/Resources/$name.pck
     lib=$app/Frameworks/libtruesro_native.dylib; bot=$app/Frameworks/libobot_godot.dylib
     extra="$app/Info.plist $app/_CodeSignature/CodeResources pk2/PUT_YOUR_PK2_FILES_HERE.txt"
-    where="inside $name.app (Contents/Frameworks)" ;;
+    where="inside $name.app (Contents/Frameworks)"; launcher="Launcher/$name Launcher.app/Contents/MacOS/launcher" ;;
   *) echo "usage: $0 <zip> windows|linux|macos [--run]" >&2; exit 2 ;;
 esac
 pck="${pck:-$name.pck}"
@@ -82,6 +82,10 @@ for f in "$exe" "$pck" "$lib" "$bot" THIRD_PARTY_NOTICES.txt $extra; do
   grep -qx "$top/$f" <<< "$listing" || bad "$zip has no $top/$f"
 done
 echo "$zip: $(grep -c . <<< "$listing") entries"
+# Round 1326: the launcher that comes with the game (client/tools/get_launcher.sh). On macOS
+# never beside the game's .app: see the count of .app below.
+grep -qx "$top/$launcher" <<< "$listing" || bad "$zip has no $top/$launcher"
+[ "$kind" = windows ] || unzip -Z "$zip" "$top/$launcher" 2>/dev/null | grep -q '^-rwx' || bad "$launcher is not marked executable in the zip"
 
 tmp=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/var/tmp}}/check_release_zip.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
@@ -159,6 +163,7 @@ if [ -f "$dir/THIRD_PARTY_NOTICES.txt" ]; then
   grep -q '^Mozilla Public License Version 2.0' "$notices" || bad "THIRD_PARTY_NOTICES.txt lacks the MPL-2.0 text"
   grep -q '^FULL LICENCE TEXTS OF THE CRATES' "$notices" || bad "THIRD_PARTY_NOTICES.txt lacks the crates' licence texts"
   grep -q '^THE RUST STANDARD LIBRARY' "$notices" || bad "THIRD_PARTY_NOTICES.txt lacks the Rust standard library's texts"
+  grep -qF "OpenLauncher $(sed -n 's/^version *= *//p' "$here/../../native/openlauncher.pin"), MIT" "$notices" || bad "THIRD_PARTY_NOTICES.txt does not name the launcher's pinned release"
   grep -q '^GODOT ENGINE 4\.' "$notices" || bad "THIRD_PARTY_NOTICES.txt lacks Godot Engine's licence and notices"
   if [ -n "$engine" ] && ! grep -q "^GODOT ENGINE ${engine}" "$notices"; then
     bad "THIRD_PARTY_NOTICES.txt names another Godot release than the executable's $engine"

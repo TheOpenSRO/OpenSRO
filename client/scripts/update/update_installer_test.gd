@@ -444,6 +444,19 @@ func _test_cleanup_scan() -> void:
 	_check(fs.files.get(I + "/" + DLL) == "old", "a file killed between its two renames is put back, from the newest aside")
 	_check(fs.files.get(I + "/docs/a.md") == "old doc", "in subfolders too")
 	_check(fs.files.has(I + "/pk2/Data.pk2.old-update"), "pk2/ is never touched")
+	# Round 1326: the launcher that comes with the game, as an older client unpacks it.
+	fs = FakeFs.new()
+	fs.windows = false
+	var launcher := I + "/TrueSRO Launcher"
+	fs.files[launcher] = "launcher"
+	fs.files[I + "/README.md"] = "text"
+	UpdateInstaller.new(fs).cleanup(I)
+	_check(fs.permissions(launcher) == 493 and fs.permissions(I + "/README.md") == 420, "the launcher becomes a program, and nothing else does")
+	_check(UpdateInstaller.new(fs).cleanup(I).is_empty(), "once")
+	fs.files[S + "/TrueSRO Launcher"] = "newer"
+	fs.perms.clear()
+	UpdateInstaller.new(fs).install(S, I, PackedStringArray(["TrueSRO Launcher"]), "TrueSRO.x86_64")
+	_check(fs.files.get(launcher) == "newer" and fs.permissions(launcher) == 493, "an update brings it in as one")
 
 ## The review's H1: nothing is installed unless every file was unpacked whole.
 func _test_stage() -> void:

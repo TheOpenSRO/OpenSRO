@@ -7483,6 +7483,24 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1326 — A launcher comes with the game
+
+**What.** Asked for by the project's owner: the release zips carry a launcher, as they carry oBot. OURS, in the original's manner: version,
+options and language before the game, then Start.
+
+**How.** `native/openlauncher.pin` names a release of OpenLauncher. `client/tools/get_launcher.sh` fetches it, checks the signature against
+`client/update_keys` and every file's hash, and builds a launcher for each zip with the program to start and the version in it. It has no
+address: it downloads nothing. The game's own updater goes on as before and replaces the launcher too. A server's own launcher, which installs
+and updates, is built in OpenFilter.
+
+**macOS.** It is in `Launcher/`, one folder down. `AutoUpdater.staged_app` takes an update only when there is exactly one `.app` beside the
+notices, in every client released so far; a second one there would end their updates. So an updated Mac gets no launcher, a new download does.
+
+**Linux.** An unpacked update does not say who may run a file. `UpdateInstaller` marks the launcher as a program when it installs it, and
+`cleanup()` at the start, for the update a client from before this round makes.
+
+**Checks.** `check_release_zip.sh` asks for it in all six zips, `check_release_zip_test.sh` takes it out again, `update_installer_test.gd`.
+
 ## Round 1325 — The launcher's options reach the game
 
 **What.** The original's launcher sets resolution, brightness, two graphics sets, sound and language before the game starts (MEASURED: its

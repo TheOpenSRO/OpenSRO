@@ -32,7 +32,7 @@ which runs without a Godot installation.
 1. **Unzip the download** into a folder you can write to.
 2. **Copy your game files** into the included `pk2` folder. At minimum, copy `Data.pk2`,
    `Map.pk2` and `Media.pk2`. On macOS, keep `pk2` beside `TrueSRO.app`.
-3. **Launch TrueSRO.** Choose a server from **LIST** or enter the address from your
+3. **Launch TrueSRO**, or open **TrueSRO Launcher** to set options and the language first. Choose a server from **LIST** or enter the address from your
    server operator. The default port is `15779`.
 4. **Sign in** and create or select a character. For a new account, enter a username and
    password and select **Register** first.

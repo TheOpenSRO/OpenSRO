@@ -1,0 +1,5 @@
+# The launcher that comes with the game: which OpenLauncher the release zips carry (round
+# 1326, OURS). client/tools/get_launcher.sh fetches this release of
+# https://github.com/TrueSRO/OpenLauncher, checks its signature against client/update_keys
+# and puts a launcher into each zip that starts the game beside it and knows no server.
+version = v0.2.0

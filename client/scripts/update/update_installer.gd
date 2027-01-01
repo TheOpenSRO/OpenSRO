@@ -46,6 +46,11 @@ const OWN_FILES := ["truesro_update.zip", "truesro_update_relaunch.bat", CLEANUP
 const RETRIES := 5
 const RETRY_MS := 200
 
+## The launcher that comes with the game (round 1326, client/tools/get_launcher.sh). An
+## unpacked zip says nothing about who may run a file, and a client from before
+## the round brings it in with its update: on Linux it is then no program yet.
+const LAUNCHERS := ["TrueSRO Launcher", "OpenSRO Launcher"]
+
 var fs: UpdateFs
 ## Human-readable outcome lines, in order, for the log.
 var lines := PackedStringArray()
@@ -141,7 +146,7 @@ func _put(src: String, dst: String, executable: bool) -> Dictionary:
 			_restore(r.aside, dst)
 		r.error = "could not be written whole (blocked by antivirus, or the disk is full?)"
 		return r
-	if executable:
+	if executable or dst.get_file() in LAUNCHERS:
 		perms = (perms if perms >= 0 else 420) | 73  # 0644 | 0111: rwx for everyone who could read it
 	fs.set_permissions(dst, perms)
 	return r
@@ -203,6 +208,12 @@ func cleanup(install_dir: String) -> PackedStringArray:
 	for rel in OLD_LIBRARIES:
 		if fs.exists(install_dir.path_join(rel)) and fs.remove(install_dir.path_join(rel)):
 			out.append("removed %s: this version's library has another name" % rel.get_file())
+	for name in LAUNCHERS:
+		var launcher := install_dir.path_join(name)
+		var perms := fs.permissions(launcher) if fs.exists(launcher) else -1
+		if perms >= 0 and perms & 73 != 73:
+			fs.set_permissions(launcher, perms | 73)
+			out.append("%s can be started now" % name)
 	var asides: Array[String] = []
 	for rel in fs.list_files(install_dir):
 		if not (rel == "pk2" or rel.begins_with("pk2/")) and rel.get_file().contains(ASIDE_SUFFIX):

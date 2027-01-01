@@ -12,10 +12,11 @@ zip="${1:?zip path}"
 kind="${2:?windows|linux|macos}"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 case "$kind" in
-  windows) top=truesro-windows; lib=truesro_native.dll; bot=obot_godot.dll ;;
-  linux) top=truesro-linux; lib=libtruesro_native.so; bot=libobot_godot.so ;;
+  windows) top=truesro-windows; lib=truesro_native.dll; bot=obot_godot.dll; launcher="TrueSRO Launcher.exe" ;;
+  linux) top=truesro-linux; lib=libtruesro_native.so; bot=libobot_godot.so; launcher="TrueSRO Launcher" ;;
   macos) top=truesro-macos; app=TrueSRO.app/Contents; exe=$app/MacOS/TrueSRO; pck=$app/Resources/TrueSRO.pck
-    lib=$app/Frameworks/libtruesro_native.dylib; bot=$app/Frameworks/libobot_godot.dylib ;;
+    lib=$app/Frameworks/libtruesro_native.dylib; bot=$app/Frameworks/libobot_godot.dylib
+    launcher="Launcher/TrueSRO Launcher.app/Contents/MacOS/launcher" ;;
   *) echo "usage: $0 <zip> windows|linux|macos" >&2; exit 2 ;;
 esac
 pck="${pck:-TrueSRO.pck}"
@@ -60,6 +61,12 @@ no_description() {  # a .pck made without the presets' include filter: the name 
 }
 
 negative "no $bot" "has no $top/$bot" rm "$bot"
+other_launcher() {
+  sed -i -E 's/OpenLauncher v[0-9.]+, MIT/OpenLauncher v0.0.0, MIT/' THIRD_PARTY_NOTICES.txt
+}
+negative "notices of another launcher" "does not name the launcher's pinned release" other_launcher
+negative "no launcher" "has no $top/$launcher" rm "$launcher"
+[ "$kind" = windows ] || negative "a launcher without its executable bit" "$launcher is not marked executable" chmod a-x "$launcher"
 negative "$bot with another entry symbol (the readers' library under its name)" "does not export obot_godot_init" cp "$lib" "$bot"
 negative "notices without the bot's library" "does not name the built-in bot's library" cut_bot_notice
 negative "notices of another commit of oBot" "does not name oBot's pinned commit" other_commit

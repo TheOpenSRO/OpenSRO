@@ -137,6 +137,12 @@ jobs:
           bash client/tools/check_native_library.sh client/native_bin/obot_godot.dll windows obot_godot_init
           bash client/tools/check_native_library.sh client/native_bin/libobot_godot.so linux obot_godot_init
 
+      # Round 1326: the launcher that comes with the game, from OpenLauncher's signed
+      # release at native/openlauncher.pin (nothing of it is built or kept here).
+      - name: Fetch the launcher (OpenLauncher at the pin)
+        timeout-minutes: 5
+        run: bash client/tools/get_launcher.sh fetch
+
       - name: Import project
         working-directory: client
         run: |
@@ -184,6 +190,7 @@ jobs:
           cp -r dist/truesro-windows dist/opensro-windows
           mv dist/opensro-windows/TrueSRO.exe dist/opensro-windows/OpenSRO.exe
           mv dist/opensro-windows/TrueSRO.pck dist/opensro-windows/OpenSRO.pck
+          for n in TrueSRO OpenSRO; do bash tools/get_launcher.sh put windows "dist/${n,,}-windows" $n; done
           cd dist && zip -qr truesro-windows.zip truesro-windows && zip -qr opensro-windows.zip opensro-windows
 
       - name: Export Linux
@@ -207,6 +214,7 @@ jobs:
           cp -r dist/truesro-linux dist/opensro-linux
           mv dist/opensro-linux/TrueSRO.x86_64 dist/opensro-linux/OpenSRO.x86_64
           mv dist/opensro-linux/TrueSRO.pck dist/opensro-linux/OpenSRO.pck
+          for n in TrueSRO OpenSRO; do bash tools/get_launcher.sh put linux "dist/${n,,}-linux" $n; done
           cd dist && zip -qr truesro-linux.zip truesro-linux && zip -qr opensro-linux.zip opensro-linux
 
       # macOS, Apple silicon (round 1013). The game is TrueSRO.app; the pk2 and
@@ -238,6 +246,7 @@ jobs:
           sed -i "s/TrueSRO\.app/OpenSRO.app/g" dist/opensro-macos/THIRD_PARTY_NOTICES.txt
           godot --headless --path . --export-release "macOS (old name)" build/macos/OpenSRO.zip
           unzip -q build/macos/OpenSRO.zip -d dist/opensro-macos
+          for n in TrueSRO OpenSRO; do bash tools/get_launcher.sh put macos "dist/${n,,}-macos" $n; done
           cd dist && zip -qr truesro-macos.zip truesro-macos && zip -qr opensro-macos.zip opensro-macos
 
       - name: Verify the signed Mac bundle reports the release version

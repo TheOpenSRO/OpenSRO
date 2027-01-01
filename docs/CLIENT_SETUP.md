@@ -14,6 +14,7 @@ For example, a Windows installation includes these files.
 
 ```text
 truesro-windows/
+├── TrueSRO Launcher.exe
 ├── TrueSRO.exe
 ├── TrueSRO.pck
 └── pk2/
@@ -27,6 +28,13 @@ truesro-windows/
   The client [reads the cursors](protocol/CURSOR.md) from that file. Otherwise it uses the system pointer.
 - **Missing files.** Check the filenames and capitalization, particularly on Linux.
   Keep the archives intact. TrueSRO reads them directly.
+
+### The launcher
+
+**TrueSRO Launcher** sets the resolution, brightness, graphics, sound and language, then starts
+the game. You can also start the game directly. On macOS the launcher is in the `Launcher` folder;
+leave that folder beside `TrueSRO.app`. This launcher downloads nothing. A server may offer its own,
+which installs the game and keeps it up to date.
 
 ### First launch on macOS
 
