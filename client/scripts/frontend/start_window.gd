@@ -14,7 +14,8 @@ extends CanvasLayer
 ##
 ## Here the title's whole scene is what it waits for (TitleIntro), which a 2D
 ## still covered before. The pictures are the player's own (Media.pk2);
-## nothing of them ships. OURS: on a screen scaled by the system the window is
+## nothing of them ships. Those that are missing or damaged are left out, and
+## without a single good one it is OWN_PICTURE, drawn for this project. OURS: on a screen scaled by the system the window is
 ## that much larger; a click or a key does nothing while it is up.
 ##
 ## Only an exported game opens like this: project.godot gives those builds the
@@ -29,6 +30,7 @@ const SIZE := Vector2i(400, 148)
 const PICTURES := 10
 const PICTURE_PATH := "interface\\loading\\start_loading_%02d.ddj"
 const NEXT_MS := 2000
+const OWN_PICTURE := "res://start_window.png"
 ## OURS: the game is never held back by this window for longer, whatever
 ## the loading does (TitleIntro gives up after 30 s and 60 s itself).
 const LIMIT_MS := 100000
@@ -67,24 +69,44 @@ static func open(root: Window, media: Pk2Reader, apply: Callable) -> void:
 	w._apply = apply
 	_current = w
 	_was_small = true
-	for i in range(1, PICTURES + 1):
-		var entry := ObjectLoader.find_file(media, PICTURE_PATH % i) if media != null else null
-		var parsed := DdjReader.parse(media.read_file(entry)) if entry != null else null
-		if parsed != null:
-			w._pictures.append(DdjReader.to_texture(parsed))
+	w._pictures = pictures(func(path: String) -> PackedByteArray:
+		var entry := ObjectLoader.find_file(media, path) if media != null else null
+		return media.read_file(entry) if entry != null else PackedByteArray())
 	w._place(root)
 	w.add_child(FrontEndUi.ground(Color.BLACK))
 	w._picture = TextureRect.new()
 	w._picture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	w._picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	w._picture.stretch_mode = TextureRect.STRETCH_SCALE
-	if not w._pictures.is_empty():
-		w._picture.texture = w._pictures[0]
+	w._picture.texture = w._pictures[0]
 	w.add_child(w._picture)
 	w._started_ms = Time.get_ticks_msec()
 	w._shown_ms = w._started_ms
 	root.add_child.call_deferred(w)
 	print("StartWindow: up at %d ms, %s, %d picture(s)" % [w._started_ms, str(root.size), w._pictures.size()])
+
+## The pictures to show, never none. `read` gives a file's bytes by its path in
+## the archive, empty when it is not there.
+static func pictures(read: Callable) -> Array[Texture2D]:
+	var out: Array[Texture2D] = []
+	for i in range(1, PICTURES + 1):
+		var texture := picture_of(read.call(PICTURE_PATH % i))
+		if texture != null:
+			out.append(texture)
+	if out.is_empty():
+		print("StartWindow: no loading picture in the archive that can be read -- our own instead")
+		out.append(load(OWN_PICTURE) as Texture2D)
+	return out
+
+## A picture file's texture, or null: absent, damaged, or cut short.
+static func picture_of(bytes: PackedByteArray) -> Texture2D:
+	if bytes.is_empty():
+		return null
+	var parsed := DdjReader.parse(bytes)
+	if parsed == null:
+		return null
+	var texture := DdjReader.to_texture(parsed)
+	return texture if texture != null and texture.get_width() > 1 and texture.get_height() > 1 else null
 
 ## The game can be shown: the window gets its real size. A no-op without one.
 static func finish(why: String) -> void:
@@ -121,7 +143,7 @@ static func system_scale(said: float, dpi: int) -> float:
 
 func _process(_delta: float) -> void:
 	var now := Time.get_ticks_msec()
-	if now > _shown_ms + NEXT_MS and not _pictures.is_empty():
+	if now > _shown_ms + NEXT_MS and _pictures.size() > 1:
 		_shown_ms = now
 		_shown = next_picture(_shown, _pictures.size())
 		_picture.texture = _pictures[_shown - 1]

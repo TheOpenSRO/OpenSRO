@@ -100,6 +100,11 @@ fi
 if [ -f "$dir/$pck" ]; then
   in_pck=$(LC_ALL=C grep -aoE 'res://truesro_native\.gdextension|truesro_native\.gdextension|\.godot/extension_list\.cfg' "$dir/$pck" | sort -u || true)
   grep -q 'truesro_native.gdextension' <<< "$in_pck" || bad "$name.pck does not carry truesro_native.gdextension"
+  # Round 1324: what the game itself brings and would miss only when it is needed: the
+  # start window's own picture, and the keys an update is checked with (round 1322).
+  for f in 'start_window\.png' 'update_keys/[A-Za-z0-9_.-]+\.asc'; do
+    LC_ALL=C grep -aqE "$f" "$dir/$pck" || bad "$name.pck does not carry $f"
+  done
   grep -q 'extension_list.cfg' <<< "$in_pck" || bad "$name.pck does not carry .godot/extension_list.cfg"
   # Round 915: the bot's library is described by a file the engine does not list
   # (OBotLibrary.CONFIG); it reaches the .pck only through the presets' include filter.

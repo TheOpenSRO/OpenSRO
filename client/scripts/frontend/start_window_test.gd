@@ -12,6 +12,21 @@ func _check(cond: bool, msg: String) -> void:
 		print("FAIL " + msg)
 		_failures += 1
 
+## A picture as the archives have them: the 20-byte JMXVDDJ head, then a DDS of
+## 32-bit pixels.
+func _picture(w: int, h: int) -> PackedByteArray:
+	var dds := PackedInt32Array([0x20534444, 124, 0x100F, h, w, w * 4, 0, 1])
+	dds.resize(19)
+	dds.append_array(PackedInt32Array([32, 0x41, 0, 32, 0xFF0000, 0xFF00, 0xFF, -16777216, 0x1000, 0, 0, 0, 0]))
+	var out := "JMXVDDJ 1000".to_ascii_buffer()
+	out.append_array(PackedInt32Array([128 + w * h * 4 + 8, 3]).to_byte_array())
+	out.append_array(dds.to_byte_array())
+	var pixels := PackedByteArray()
+	pixels.resize(w * h * 4)
+	pixels.fill(200)
+	out.append_array(pixels)
+	return out
+
 func _init() -> void:
 	_check(StartWindow.wanted(Vector2i(400, 148), "windows", ""), "a start in the small window shows it")
 	_check(not StartWindow.wanted(Vector2i(1280, 720), "windows", ""), "a start with its own size does not")
@@ -28,6 +43,15 @@ func _init() -> void:
 	_check(StartWindow.system_scale(2.0, 110) == 2.0 and StartWindow.system_scale(1.0, 72) == 1.0 and StartWindow.system_scale(1.0, 0) == 1.0, "what the system says counts first; never below 1")
 	_check(ProjectSettings.get_setting("display/window/size/window_width_override.template") == StartWindow.SIZE.x
 		and ProjectSettings.get_setting("display/window/size/window_height_override.template") == StartWindow.SIZE.y, "an exported game starts in exactly that size")
+	# Missing, damaged and cut pictures: what is good is shown, else our own.
+	var good := _picture(16, 8)
+	_check(StartWindow.picture_of(good) != null, "a good picture is read")
+	for bad in [PackedByteArray(), "not a picture at all".to_ascii_buffer(), good.slice(0, 60), good.slice(0, 200)]:
+		_check(StartWindow.picture_of(bad) == null, "%d bytes of a damaged one are not" % bad.size())
+	var own := StartWindow.pictures(func(_p: String) -> PackedByteArray: return PackedByteArray())
+	_check(own.size() == 1 and own[0] != null and own[0].get_width() == 3 * StartWindow.SIZE.x and own[0].get_height() == 3 * StartWindow.SIZE.y, "without any it is our own picture, sharp up to three times the size")
+	_check(StartWindow.pictures(func(_p: String) -> PackedByteArray: return good.slice(0, 200)).size() == 1, "also when all are damaged")
+	_check(StartWindow.pictures(func(p: String) -> PackedByteArray: return good if p.ends_with("_03.ddj") or p.ends_with("_10.ddj") else PackedByteArray()).size() == 2, "the good ones of a set are shown")
 	var ran := [0]
 	StartWindow.after(func() -> void: ran[0] += 1)
 	_check(ran[0] == 1, "without the window nothing waits for it")
