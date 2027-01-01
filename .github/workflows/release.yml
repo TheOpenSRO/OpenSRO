@@ -60,6 +60,9 @@ jobs:
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
           sed -i "s/const CLIENT_VERSION := \"v0.0.0\"/const CLIENT_VERSION := \"v$version\"/" scripts/update/update_checker.gd
           grep -F "const CLIENT_VERSION := \"v$version\"" scripts/update/update_checker.gd
+          # The program's own details on Windows (round 1324): four numbers.
+          sed -i "s/_version=\"0.0.0.0\"/_version=\"$version.0\"/" export_presets.cfg
+          grep -F "application/file_version=\"$version.0\"" export_presets.cfg
           # Finder reads the bundle metadata. Set both fields before Godot signs it.
           sed -i -e "s|^application/short_version=\"\"$|application/short_version=\"$version\"|" \
                  -e "s|^application/version=\"\"$|application/version=\"$version\"|" export_presets.cfg

@@ -194,6 +194,7 @@ func _ready() -> void:
 	if _media == null or _layout == null or not _layout.sections.has("Title") or not _layout.sections.has("Login"):
 		_query.abandon("no title layout to build")
 		_query = null
+		StartWindow.finish("the plain login screen")
 		_build_ui()
 		_finish_ready()
 		return
@@ -226,7 +227,8 @@ func _finish_ready() -> void:
 	# through them (INFERRED).
 	var svc := AudioService.instance()
 	if svc != null and svc.music != null:
-		svc.music.play_intro(_title_music())
+		# With the game's window, not under the small one (round 1324).
+		StartWindow.after(svc.music.play_intro.bind(_title_music()))
 	# A listed server's name, read-only (LIST chooses another); else the
 	# server that last answered, so a tester is not retyping host:port every
 	# launch, with the account name.
@@ -497,7 +499,7 @@ func _build_title_ui(custom_dir: String) -> void:
 	_frame = FrontEndFrame.new()
 	_frame.name = "FrontEndFrame"
 	add_child(_frame)
-	_frame.build(_media, _theme, custom_dir, Locale.t("login.version", {"version": UpdateChecker.CLIENT_VERSION.trim_prefix("v")}), _layout)
+	_frame.build(_media, _theme, custom_dir, ReleaseInfo.line(), _layout)
 	_build_login_controls()
 	if _languages.size() > 1:
 		_language_button = LanguageButton.new()

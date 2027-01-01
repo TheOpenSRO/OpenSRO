@@ -85,6 +85,12 @@ const VERSION_FROM_BOTTOM := 0x19
 const VERSION_SIZE := Vector2(0x50, 0x14)
 const VERSION_COLOR := Color(1.0, 0x80 / 255.0, 0x80 / 255.0, 1.0)
 const VERSION_FONT_INDEX := 0
+## Round 1324 (OURS): the title's bottom right corner, as far from its edges as
+## the version line is from the left: what the game is built on. It opens the
+## project's page.
+const POWERED_URL := "https://truesro.com"
+const POWERED_COLOR := Color(1.0, 1.0, 1.0, 0.8)
+const POWERED_OVER_COLOR := Color(1.0, 0.86, 0.5, 1.0)
 ## The operator's copyright line (OURS, FrontEndTheme) in font 0 (12 px), the
 ## size of the title's own drawn text nearest it -- the version line above,
 ## READ -- in white, the colour of the archive's own copyright line it
@@ -124,6 +130,7 @@ var big_logo: TextureRect
 var logo: TextureRect
 var version_label: Label
 var copyright_label: Label
+var powered_label: Label
 ## Whether the logo is the operator's (keeps its own aspect ratio).
 var custom_logo := false
 
@@ -179,6 +186,9 @@ func build(media: Pk2Reader, theme: FrontEndTheme, custom_dir: String, version_t
 	version_label = text_line(version_text, VERSION_COLOR, VERSION_FONT_INDEX)
 	version_label.name = "Version"
 	add_child(version_label)
+	if section == "Title":
+		powered_label = _powered()
+		add_child(powered_label)
 	copyright_label = text_line(theme.copyright if theme != null else "", COPYRIGHT_COLOR, COPYRIGHT_FONT_INDEX)
 	copyright_label.name = "Copyright"
 	copyright_label.visible = copyright_label.text != ""
@@ -202,6 +212,17 @@ static func text_line(text: String, colour: Color, font_index: int) -> Label:
 	l.clip_text = false
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	UiBuilder.crisp_text(l)
+	return l
+
+static func _powered() -> Label:
+	var l := text_line(Locale.t("login.powered", {"version": UpdateChecker.CLIENT_VERSION}), POWERED_COLOR, VERSION_FONT_INDEX)
+	l.name = "PoweredBy"
+	l.mouse_filter = Control.MOUSE_FILTER_STOP
+	l.mouse_entered.connect(func() -> void: l.add_theme_color_override("font_color", POWERED_OVER_COLOR))
+	l.mouse_exited.connect(func() -> void: l.add_theme_color_override("font_color", POWERED_COLOR))
+	l.gui_input.connect(func(e: InputEvent) -> void:
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+			OS.shell_open(POWERED_URL))
 	return l
 
 func def(id: int) -> UiLayoutParser.ControlDef:
@@ -304,7 +325,11 @@ func relayout() -> void:
 	var s := size if size.x > 0 else get_viewport_rect().size
 	if version_label != null:
 		version_label.position = Vector2(VERSION_POS_X, s.y - VERSION_FROM_BOTTOM)
-		version_label.size = VERSION_SIZE
+		# A server's own name can need more than the original's 80 (round 1324).
+		version_label.size = Vector2(maxf(VERSION_SIZE.x, version_label.get_minimum_size().x), VERSION_SIZE.y)
+	if powered_label != null:
+		powered_label.size = Vector2(powered_label.get_minimum_size().x, VERSION_SIZE.y)
+		powered_label.position = Vector2(s.x - VERSION_POS_X - powered_label.size.x, s.y - VERSION_FROM_BOTTOM)
 	# OURS: the operator's line centred in the bottom band where the
 	# archive's own line sits in its art -- MEASURED on the 1600x172
 	# blackbar_down_copyright.ddj (thresholded at 70 % grey): the line's

@@ -41,6 +41,14 @@ func _ready() -> void:
 	# archives, any refused entries -- logged once at startup, on the main
 	# thread (AssetArchives; the base archives open when first asked for).
 	AssetArchives.current()
+	# Round 1324: the small window with the original's loading pictures, up
+	# until the title's scene is loaded; without one the game's window is set
+	# up here and now.
+	StartWindow.open(get_window(), AssetArchives.media(), _show_game_window)
+	if StartWindow.active():
+		# It is drawn before the rest of the start keeps this thread busy.
+		await get_tree().process_frame
+		await get_tree().process_frame
 	# Round 763: whether EquipFx's effect masters simulate in Rust (the same
 	# library), and on how many threads.
 	EfpSimNative.available()
@@ -50,17 +58,6 @@ func _ready() -> void:
 		"decoded to RGBA8 (a RenderingDevice renderer drops DXT1's alpha)" if DdjReader.dxt1_needs_alpha_format() else "kept as DXT1"])
 	# A previous update's summary and leftovers (round 668, UpdateInstaller).
 	AutoUpdater.after_update_startup()
-	# Before any screen draws, so the login screen is already the size the
-	# player asked for last time (the debug panel changes it live).
-	# Round 854: the saved scale as far as the size the saved Resolution will
-	# give the window allows (UiScaleChoices), so the display below places
-	# the window for that scale and never raises a saved size for a larger
-	# one; apply_saved after it fits the result.
-	var saved_video := VideoOptions.in_force()
-	var scale_target := get_window().size
-	if not saved_video.fullscreen and saved_video.resolution.x > 0:
-		scale_target = saved_video.resolution
-	ClientSettings.apply_ui_scale(get_window(), UiScaleChoices.effective(UiScaleChoices.saved_percent(), scale_target) / 100.0)
 	# The game's cursor from the first screen on (round 697): retail's first
 	# process state sets resource cursor 0x95 before the login screen
 	# (CPSVersionCheck::vslot_011 0x86d150, READ), read here from the
@@ -71,20 +68,6 @@ func _ready() -> void:
 	# Round 780: the game's own icon on the window and the taskbar, from the
 	# same exe, in memory only (GameIcon).
 	GameIcon.apply_once()
-	# The Option window's Video tab (round 694): the window mode and size and
-	# the brightness pass from the start, the login screen included; the
-	# world applies the rest when it loads.
-	var video := VideoOptions.in_force()
-	VideoOptions.apply_display(get_window(), video)
-	# Round 854: the saved UI scale, or the largest of the Option window's
-	# list that fits the window the display left (UiScaleChoices); re-fitted
-	# whenever the window changes size from now on.
-	UiScaleChoices.apply_saved(get_window())
-	VideoOptions.apply_brightness(get_tree().root, video.current().brightness)
-	print("TrueSRO video: graphic %d, quality %d, brightness %d, fullscreen %s, resolution %s" % [
-		video.active + 1, video.current().quality, video.current().brightness, str(video.fullscreen),
-		VideoOptions.format_resolution(video.resolution) if video.resolution.x > 0 else "(as started)"])
-
 	# Round 1320: the Mac build with the old program name has the old title too.
 	if OS.has_feature("oldname"):
 		get_window().title = "TrueSRO"
@@ -101,6 +84,40 @@ func _ready() -> void:
 	if OS.get_environment("TRUESRO_QA_QUIT_AT_LOGIN") != "1":
 		_login = load(LOGIN_SCENE) as PackedScene
 		FrontEndBackdrop.preload_world()
+
+## The game's own window: its frame, size, mode and UI scale.
+static func _show_game_window() -> void:
+	var window := (Engine.get_main_loop() as SceneTree).root
+	if StartWindow.was_small():
+		# Before the Option window's choice: the size a start without the
+		# small window has, in the middle of the screen.
+		window.borderless = false
+		window.size = Vector2i(ProjectSettings.get_setting("display/window/size/viewport_width"), ProjectSettings.get_setting("display/window/size/viewport_height"))
+		window.move_to_center()
+	# Before any screen draws, so the login screen is already the size the
+	# player asked for last time (the debug panel changes it live).
+	# Round 854: the saved scale as far as the size the saved Resolution will
+	# give the window allows (UiScaleChoices), so the display below places
+	# the window for that scale and never raises a saved size for a larger
+	# one; apply_saved after it fits the result.
+	var saved_video := VideoOptions.in_force()
+	var scale_target := window.size
+	if not saved_video.fullscreen and saved_video.resolution.x > 0:
+		scale_target = saved_video.resolution
+	ClientSettings.apply_ui_scale(window, UiScaleChoices.effective(UiScaleChoices.saved_percent(), scale_target) / 100.0)
+	# The Option window's Video tab (round 694): the window mode and size and
+	# the brightness pass from the start, the login screen included; the
+	# world applies the rest when it loads.
+	var video := VideoOptions.in_force()
+	VideoOptions.apply_display(window, video)
+	# Round 854: the saved UI scale, or the largest of the Option window's
+	# list that fits the window the display left (UiScaleChoices); re-fitted
+	# whenever the window changes size from now on.
+	UiScaleChoices.apply_saved(window)
+	VideoOptions.apply_brightness(window, video.current().brightness)
+	print("TrueSRO video: graphic %d, quality %d, brightness %d, fullscreen %s, resolution %s" % [
+		video.active + 1, video.current().quality, video.current().brightness, str(video.fullscreen),
+		VideoOptions.format_resolution(video.resolution) if video.resolution.x > 0 else "(as started)"])
 
 func _on_update_check_failed(reason: String) -> void:
 	# A real update check failing (no network, GitHub unreachable, etc.)
@@ -120,6 +137,7 @@ func _on_update_available(tag: String, download_url: String) -> void:
 		print("TrueSRO: downloading update %s (accepted by TRUESRO_QA_UPDATE_ACCEPT)..." % tag)
 		_updater.begin_download(download_url)
 		return
+	StartWindow.finish("an update is offered")
 	# Round 848: the question in the client's own message box (FrontMessageBox,
 	# MsgBoxINIF's art and YES / NO), not Godot's ConfirmationDialog. OURS:
 	# the retail client has no update prompt.

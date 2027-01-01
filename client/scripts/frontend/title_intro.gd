@@ -402,6 +402,7 @@ func _exit_tree() -> void:
 
 func _fall_back(why: String) -> bool:
 	state = State.FALLBACK
+	StartWindow.finish("no 3D intro")
 	print("TITLE: no 3D intro -- %s; the 2D still stays and the login comes in at once" % why)
 	fell_back.emit(why)
 	show_login()
@@ -424,6 +425,11 @@ func _start_flying(why: String) -> void:
 		print("TITLE: the scene was held before it was built (%d cell(s) built) -- the still stays" % backdrop.cells_loaded())
 		return
 	state = State.FLYING
+	# Round 1324: with the small window the load was behind it, and the game's
+	# window opens on the intro itself, as the original's does.
+	if StartWindow.active() and _still != null:
+		_still.visible = false
+	StartWindow.finish("the intro starts")
 	print("TITLE: flying from %d ms (load %.2f s; %s; %d cell(s) built, %d pending)" % [
 		Time.get_ticks_msec() - _started_ms, _loading_s, why, backdrop.cells_loaded(), backdrop.cells_pending()])
 	if _still != null and _frame != null:

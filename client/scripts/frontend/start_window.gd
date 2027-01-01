@@ -1,0 +1,136 @@
+class_name StartWindow
+extends CanvasLayer
+
+## The small window the client opens with, until the title's scene is loaded
+## (round 1324). READ (sro_client.exe, FUN around 0x10119e1 and the frame
+## function 0x1011c90):
+## - the client's window is a WS_POPUP (0x82000000 at 0x72c027: no frame) and
+##   is set to 0x190 x 0x94 (400 x 148), centred on the desktop;
+## - it shows Media.pk2's interface\loading\start_loading_%02d.ddj: all ten are
+##   loaded first, picture 1 is shown, and once more than 2000 ms (0x7d0)
+##   have gone by the next one, 1 again after 10;
+## - the client's tables and regions load on another thread meanwhile; when
+##   that is done the window gets the game's size and the title begins.
+##
+## Here the title's whole scene is what it waits for (TitleIntro), which a 2D
+## still covered before. The pictures are the player's own (Media.pk2);
+## nothing of them ships. OURS: on a screen scaled by the system the window is
+## that much larger; a click or a key does nothing while it is up.
+##
+## Only an exported game opens like this: project.godot gives those builds the
+## small frameless window from the first moment ("template" settings), with
+## Godot's own start picture off. A start with --resolution, a headless one and
+## one from the editor's binary keep their window; TRUESRO_QA_START_WINDOW=1
+## shows it there too.
+
+signal finished
+
+const SIZE := Vector2i(400, 148)
+const PICTURES := 10
+const PICTURE_PATH := "interface\\loading\\start_loading_%02d.ddj"
+const NEXT_MS := 2000
+## OURS: the game is never held back by this window for longer, whatever
+## the loading does (TitleIntro gives up after 30 s and 60 s itself).
+const LIMIT_MS := 100000
+
+static var _current: StartWindow = null
+static var _was_small := false
+
+var _pictures: Array[Texture2D] = []
+var _picture: TextureRect
+var _shown := 1
+var _shown_ms := 0
+var _started_ms := 0
+var _apply := Callable()
+
+## Whether the game's window follows a small one and needs a size of its own.
+static func was_small() -> bool:
+	return _was_small
+
+static func active() -> bool:
+	return _current != null
+
+## Whether the process came up in the small window.
+static func wanted(window_size: Vector2i, display: String, qa: String) -> bool:
+	return display != "headless" and (window_size == SIZE or qa == "1")
+
+## Opens it when this start has one. `apply` gives the window its real size
+## and frame; without a small window it runs now.
+static func open(root: Window, media: Pk2Reader, apply: Callable) -> void:
+	if not wanted(root.size, DisplayServer.get_name(), OS.get_environment("TRUESRO_QA_START_WINDOW")):
+		root.borderless = false
+		apply.call()
+		return
+	var w := StartWindow.new()
+	w.name = "StartWindow"
+	w.layer = 128
+	w._apply = apply
+	_current = w
+	_was_small = true
+	for i in range(1, PICTURES + 1):
+		var entry := ObjectLoader.find_file(media, PICTURE_PATH % i) if media != null else null
+		var parsed := DdjReader.parse(media.read_file(entry)) if entry != null else null
+		if parsed != null:
+			w._pictures.append(DdjReader.to_texture(parsed))
+	w._place(root)
+	w.add_child(FrontEndUi.ground(Color.BLACK))
+	w._picture = TextureRect.new()
+	w._picture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	w._picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	w._picture.stretch_mode = TextureRect.STRETCH_SCALE
+	if not w._pictures.is_empty():
+		w._picture.texture = w._pictures[0]
+	w.add_child(w._picture)
+	w._started_ms = Time.get_ticks_msec()
+	w._shown_ms = w._started_ms
+	root.add_child.call_deferred(w)
+	print("StartWindow: up at %d ms, %s, %d picture(s)" % [w._started_ms, str(root.size), w._pictures.size()])
+
+## The game can be shown: the window gets its real size. A no-op without one.
+static func finish(why: String) -> void:
+	var w := _current
+	if w == null:
+		return
+	_current = null
+	print("StartWindow: closed after %d ms (%s)" % [Time.get_ticks_msec() - w._started_ms, why])
+	w._apply.call()
+	w.finished.emit()
+	w.queue_free()
+
+## Runs `what` once the game is shown: now, when there is no small window.
+static func after(what: Callable) -> void:
+	if _current == null:
+		what.call()
+	else:
+		_current.finished.connect(what, CONNECT_ONE_SHOT)
+
+func _place(root: Window) -> void:
+	root.borderless = true
+	root.content_scale_factor = 1.0
+	var screen := DisplayServer.window_get_current_screen(root.get_window_id())
+	var size := Vector2i((Vector2(SIZE) * system_scale(DisplayServer.screen_get_scale(screen), DisplayServer.screen_get_dpi(screen))).round())
+	var area := Rect2i(DisplayServer.screen_get_position(screen), DisplayServer.screen_get_size(screen))
+	root.size = size
+	root.position = area.position + (area.size - size) / 2
+
+## The system's scaling of a screen: what it says, else its dots per inch over
+## 96 (Windows), in quarter steps, never under 1.
+static func system_scale(said: float, dpi: int) -> float:
+	var s := said if said > 1.0 else dpi / 96.0
+	return clampf(snappedf(s, 0.25), 1.0, 4.0)
+
+func _process(_delta: float) -> void:
+	var now := Time.get_ticks_msec()
+	if now > _shown_ms + NEXT_MS and not _pictures.is_empty():
+		_shown_ms = now
+		_shown = next_picture(_shown, _pictures.size())
+		_picture.texture = _pictures[_shown - 1]
+	if now > _started_ms + LIMIT_MS:
+		finish("the loading took too long")
+
+static func next_picture(shown: int, count: int) -> int:
+	return shown + 1 if shown < count else 1
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventKey or event is InputEventMouseButton:
+		get_viewport().set_input_as_handled()

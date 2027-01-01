@@ -18,6 +18,12 @@ config/name.oldname="OpenSRO"
 config/use_custom_user_dir.oldname=true
 config/custom_user_dir_name.oldname="Godot/app_userdata/TrueSRO"
 config/description="TrueSRO: a clean-room Silkroad Online-style MMO client. Requires user-supplied *.pk2 data files at runtime."
+; Round 1324: our own icon for the program and its window (a player's sro_client.exe gives the
+; window the original's, GameIcon), and no start picture of the engine: StartWindow shows the
+; original's loading window instead.
+config/icon="res://icon.png"
+boot_splash/show_image=false
+boot_splash/bg_color=Color(0, 0, 0, 1)
 run/main_scene="res://scenes/Boot.tscn"
 ; Round 754 (the 4.7.2 spike): "4.7", as the 4.7 editor writes it on a save
 ; (ProjectSettings::save_custom adds the renderer's name); "4.8" from round 888. Below "4.6" Godot
@@ -69,6 +75,12 @@ file_logging/max_log_files=10
 ; (scripts/ui/help_tips.gd, toggle_fullscreen_key) takes the key, flips the
 ; Option window's Full screen choice and applies it.
 window/size/enable_toggle_fullscreen_shortcut=false
+
+; Round 1324: an exported game comes up as the original does, in a frameless 400 x 148 window
+; (StartWindow.SIZE), and gets its own size once the title is loaded.
+window/size/window_width_override.template=400
+window/size/window_height_override.template=148
+window/size/borderless.template=true
 
 [internationalization]
 

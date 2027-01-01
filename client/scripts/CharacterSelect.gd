@@ -213,7 +213,7 @@ func _build_ui() -> void:
 	_frame.name = "FrontEndFrame"
 	add_child(_frame)
 	var framed := _layout != null and _frame.build(_media, theme, custom_dir,
-		Locale.t("login.version", {"version": UpdateChecker.CLIENT_VERSION.trim_prefix("v")}), _layout, "Select", FrontEndFrame.SELECT_ROLES)
+		ReleaseInfo.line(), _layout, "Select", FrontEndFrame.SELECT_ROLES)
 	if not framed:
 		print("SELECT: no %s -- a plain frame" % FrontEndFrame.SELECT_LAYOUT_PATH)
 	# READ: the version line is CPSTitle's own window (0x86bc1d); the select
