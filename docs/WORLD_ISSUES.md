@@ -7483,6 +7483,20 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1325 — The launcher's options reach the game
+
+**What.** The original's launcher sets resolution, brightness, two graphics sets, sound and language before the game starts (MEASURED: its
+Option window; the lists are the game's own). The coming launcher, OpenLauncher, does the same.
+
+**OURS.** The file between them, `setting/launcher.json`. `chosen` names what the player touched; only that is taken over, once for each
+`changed`, before anything reads `settings.cfg` (`UserDataMigration`, the first autoload). Then, and whenever the Option window or the
+language is saved, the file gets what the game uses, so the launcher shows that. "Do not change" changes nothing; a set made row by row is
+shown as that. Sound off mutes the three sliders and keeps their volumes. A `settings.cfg` that does not parse is left alone.
+
+`setting/release.json` may also say `"managed": true`: then the game does not look for updates, as with `truesro/updates/managed`.
+
+**Where.** `launcher_options.gd`, `release_info.gd`, `auto_updater.gd`; tests `launcher_options_test.gd`, `update_checker_test.gd`.
+
 ## Round 1324 — The game opens with the original's loading window
 
 **What.** Asked for by the project's owner. The program comes up in a small frameless window with a picture, and the game's window opens with

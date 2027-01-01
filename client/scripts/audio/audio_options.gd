@@ -96,7 +96,10 @@ func save(path: String = ClientSettings.PATH) -> bool:
 		print("AUDIO options: %s does not parse (error %d) -- not saved, so its other settings are not lost" % [path, err])
 		return false
 	write_to(file)
-	return file.save(path) == OK
+	var saved := file.save(path) == OK
+	if path == ClientSettings.PATH:
+		LauncherOptions.tell()
+	return saved
 
 func duplicate_options() -> AudioOptions:
 	var o := AudioOptions.new()

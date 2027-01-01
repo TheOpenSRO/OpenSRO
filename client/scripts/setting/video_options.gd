@@ -559,7 +559,10 @@ func save(path: String = ClientSettings.PATH) -> bool:
 	# The old key follows the record in force, so a client before round 694
 	# reading this file draws the same water.
 	file.set_value(ClientSettings.SECTION_WORLD, ClientSettings.KEY_WATER_REFLECTION, value(WATER_REFLECTION) == 1)
-	return file.save(path) == OK
+	var saved := file.save(path) == OK
+	if path == ClientSettings.PATH:
+		LauncherOptions.tell()
+	return saved
 
 static func format_resolution(r: Vector2i) -> String:
 	return "" if r.x <= 0 or r.y <= 0 else "%dx%d" % [r.x, r.y]

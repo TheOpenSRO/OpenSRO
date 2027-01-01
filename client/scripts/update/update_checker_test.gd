@@ -29,6 +29,23 @@ func _init() -> void:
 	updater.free()
 	ProjectSettings.set_setting(key, previous)
 
+	# Round 1325: the same from the file a launcher writes beside the game.
+	_check(ReleaseInfo.says_managed('{"name": "A", "version": "1.0.0", "managed": true}') and ReleaseInfo.says_managed('{"managed": true}'), "a launcher's release.json manages the installation")
+	for other in ["", "[]", "{}", '{"name": "A", "version": "1.0.0"}', '{"managed": "true"}', '{"managed": 1}', '{"managed": false}']:
+		_check(not ReleaseInfo.says_managed(other), "%s does not" % other)
+	var dir := OS.get_user_data_dir().path_join("managed_test_%d" % OS.get_process_id())
+	var before := OS.get_environment("TRUESRO_SETTING_DIR")
+	DirAccess.make_dir_recursive_absolute(dir)
+	OS.set_environment("TRUESRO_SETTING_DIR", dir)
+	_check(not AutoUpdater.managed_install(), "no file, public releases")
+	var f := FileAccess.open(dir.path_join("release.json"), FileAccess.WRITE)
+	f.store_string('{"name": "A", "version": "1.0.0", "managed": true}')
+	f.close()
+	_check(AutoUpdater.managed_install(), "with it, the launcher's")
+	DirAccess.remove_absolute(dir.path_join("release.json"))
+	DirAccess.remove_absolute(dir)
+	OS.set_environment("TRUESRO_SETTING_DIR", before)
+
 	_check(UpdateChecker.parse_version("v1.2.3") == [1, 2, 3], "parses a real vMAJOR.MINOR.PATCH tag")
 	_check(UpdateChecker.parse_version("1.2.3") == [1, 2, 3], "parses without a leading v too")
 	_check(UpdateChecker.parse_version("v1.2") == [], "rejects a tag with too few components")

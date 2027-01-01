@@ -50,6 +50,9 @@ const SKIPPED_DIRS := ["logs", "shader_cache", "vulkan"]
 
 func _init() -> void:
 	run()
+	# Round 1325: the launcher's options, before anything reads the settings.
+	LauncherOptions.take()
+	LauncherOptions.tell()
 
 ## The old user folder beside `new_dir`: the newest of OLD_APP_NAMES that
 ## exists in the same app_userdata, or "" when there is none.

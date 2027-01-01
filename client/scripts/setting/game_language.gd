@@ -73,6 +73,7 @@ static func choose(c: String) -> void:
 		return
 	_code = c
 	ClientSettings.set_value(ClientSettings.SECTION_UI, KEY, c)
+	LauncherOptions.tell()
 	print("LANGUAGE: %s" % c)
 
 ## Falls back to English, unsaved, when the archive lacks the saved language.

@@ -3,7 +3,7 @@ extends RefCounted
 
 ## The server's own name and version (round 1324, OURS): a launcher, or an
 ## operator by hand, puts setting/release.json beside the game,
-##   {"name": "My Server", "version": "1.4.2"}
+##   {"name": "My Server", "version": "1.4.2", "managed": true}
 ## and the login screen's corner says "My Server Ver 1.4.2". Without the file,
 ## or with one that says something else, it is the game's own name and version.
 
@@ -33,6 +33,17 @@ static func parse(text: String) -> Dictionary:
 		if n == "" or n.length() > 6 or not n.is_valid_int() or n[0] in ["-", "+"]:
 			return {}
 	return {"name": name, "version": version}
+
+## Whether `text` says that a launcher keeps this installation up to date
+## (round 1325, AutoUpdater), however unusable its name or version is.
+static func says_managed(text: String) -> bool:
+	var json := JSON.new()
+	return json.parse(text) == OK and json.data is Dictionary and json.data.get("managed") is bool and json.data["managed"]
+
+static func managed() -> bool:
+	var path := ClientConfig.setting_dir().path_join(FILE)
+	var raw := FileAccess.get_file_as_bytes(path) if FileAccess.file_exists(path) else PackedByteArray()
+	return not raw.is_empty() and raw.size() <= MAX_BYTES and says_managed(raw.get_string_from_utf8())
 
 static func read() -> Dictionary:
 	var path := ClientConfig.setting_dir().path_join(FILE)

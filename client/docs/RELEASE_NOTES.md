@@ -1,5 +1,15 @@
 # Release notes
 
+## v0.1.913 (2026-12-31)
+
+The game opens with the original's loading window
+
+- While the game loads, you now see the original's small window with its changing pictures. The game window opens once the intro is ready.
+- The Godot start picture is gone. On Windows the program now has its own icon and is called TrueSRO in the Task Manager.
+- The login screen shows the server's name and version at the bottom left. At the bottom right it says "Powered by TrueSRO"; a click opens truesro.com.
+- For server owners: you can show your own name, version and start pictures. deploy/README.md explains how.
+- Only the game changed. Your server doesn't need an update for this.
+
 ## v0.1.912 (2026-12-31)
 
 The game checks the signature of every update
@@ -173,12 +183,4 @@ Thousands of players over a few connections
 
 - For server owners: OpenFilter v0.3.6 can carry all players to the server over a few shared connections, where each player had one of their own. In a test with 10,000 players, sending took the server a third less processor time. With a few hundred players there is little difference.
 - It is off until you set `shared_links` in OpenFilter's settings. Everything works as before without it.
-- Only the server changed. Your v0.1.892 game works with it as it is.
-
-## v0.1.893 (2026-12-29)
-
-More room for many players on one server
-
-- For server owners: the server read most of its item, skill and equipment data by copying it each time. It now shares one copy. With 10,000 players in a test, the monsters' part of the work also takes a third less time.
-- Nothing changes in the game itself.
 - Only the server changed. Your v0.1.892 game works with it as it is.
