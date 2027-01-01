@@ -1509,6 +1509,12 @@ startWindow:                       # round 1324; your own pictures go into setti
 updates:                           # round 1322; docs/SIGNED_UPDATES.md, also for your own keys
   url: https://example.org/updates/client.json
   verify: true                     # an update must be signed by a trusted key
+launcher:                          # round 1328; the launcher installs and updates the game from here
+  address: https://patch.example.org   # your OpenFilter's launcher port; or a list with mirrors
+  key: signing-key.asc             # your releases' public key, beside this file
+  home: https://example.org        # what Home, Guide and Movie open, with or without an address
+  guide: https://example.org/guide
+  movie: https://example.org/movie
 servers:
   MyServer:                        # the name the login screen shows
     type: truesro                 # this project's server
@@ -1524,6 +1530,7 @@ servers:
 | `global.loginScreen` | The title intro: a retail name (`roc`, `constantinople`, `china_wharf`, `jupiter_login`, `rm`, `ruby_baghdad`, ...) or your own `custom/intro/<name>.txt`. The server's `-login-intro` wins over it (below). |
 | `global.region` | Kept and reserved: a short code (letters, digits, `_`, `-`). vSRO's client reads no region: its `DIVISIONINFO.TXT` starts with a locale byte (22 in vSRO's archive) that the client's own loader skips, and the iSRO "Located In" bar's art is in the archive but no code names it. A later round may use it for the language or the content id. |
 | `assets.source` | Round 789: which archive types the client reads -- `pk2`, `pk3` or `mixed` (the default). See "Asset packs in the client" below. `TRUESRO_ASSET_SOURCE` overrides it. |
+| `launcher` | Round 1328: a patch server for TrueSRO Launcher. Without it the launcher only starts the game. With it, it installs and updates the whole game, itself included, from your releases, and the game stops looking for TrueSRO's own updates. A launcher, this file and the key are enough for a new player. Put the same lines into the `config.yaml` of your releases. `home`, `guide` and `movie` are the pages of those buttons. Every key, also for mTLS: [OpenLauncher's page](https://github.com/TrueSRO/OpenLauncher/blob/dev/docs/PATCH_SERVER.md). |
 | `servers.<name>` | One server. `<name>` is what the Server field and the list show (1-32 characters). The file's order is the list's order. |
 | `servers.<name>.type` | **Required** (round 681): the protocol the server speaks. `truesro` -- this project's server: its status is asked with this project's own question. `legacy` -- the original gateway protocol (a retail-style private server): the client asks it for its shard list the way the original client does (the handshake, then the patch check and the list) and shows each shard's real status; it is never sent this project's own messages, the login screen keeps its own intro for it (no theme question). Round 788: logging in works the original way (the image code included) as far as the character list; entering the world there is not supported yet. An entry without a type, or with another word, is skipped with a `SETTING:` line naming the server and the two values. Once this project's server also speaks the original protocol (the superset plan in `docs/protocol/PROTOCOL_DECISION.md`), `truesro` will mean "also has our extensions" rather than a different wire. |
 | `servers.<name>.gateway` | Where the client connects: `address` (a host name or IP address) and `port` (default 15779). Required. It plays the part of retail's `DIVISIONINFO.TXT` host and `GATEPORT.TXT` port. |

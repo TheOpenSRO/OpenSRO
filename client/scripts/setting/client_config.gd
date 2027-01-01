@@ -72,6 +72,9 @@ class_name ClientConfig
 ## - `startWindow.width`, `.height` (together) and `.seconds` (round 1324, OURS):
 ##   the small window at the start, whose pictures a server puts into
 ##   setting/start_window (StartWindow). The original's 400 x 148 and 2 when unset.
+## - `launcher.address` and the keys beside it (round 1328, OURS): a patch server
+##   the LAUNCHER installs and updates this game from; it reads and judges them
+##   itself. The game only learns that somebody else updates it (AutoUpdater).
 ## - `global.region` is parsed and kept, reserved: what it may drive is in
 ##   deploy/README.md ("Configuring the client").
 ##
@@ -124,6 +127,8 @@ var update_verify := -1
 ## startWindow (round 1324): ZERO and 0.0 when unset.
 var start_window_size := Vector2i.ZERO
 var start_window_seconds := 0.0
+## launcher (round 1328): whether it names a patch server.
+var launcher_updates := false
 var servers: Array = [] # of ServerEntry, in the file's order
 ## Where it was read from ("" when no file).
 var source := ""
@@ -170,7 +175,7 @@ static func from_text(text: String, where: String, warnings: PackedStringArray =
 	c.source = where
 	var root: Dictionary = parsed["data"]
 	for k in root.keys():
-		if not (str(k) in ["global", "servers", "display", "assets", "updates", "startWindow"]):
+		if not (str(k) in ["global", "servers", "display", "assets", "updates", "startWindow", "launcher"]):
 			warnings.append("%s: unknown top-level key '%s' -- ignored" % [where, k])
 	var g = root.get("global", null)
 	if g != null and not (g is Dictionary):
@@ -264,6 +269,12 @@ static func from_text(text: String, where: String, warnings: PackedStringArray =
 				c.start_window_seconds = float(seconds)
 			else:
 				warnings.append("%s: startWindow.seconds '%s' is not a whole number from 1 to 60 -- ignored" % [where, seconds])
+	var l = root.get("launcher", null)
+	if l != null and not (l is Dictionary):
+		warnings.append("%s: 'launcher' is not a map -- ignored" % where)
+	elif l is Dictionary:
+		var address = l.get("address", null)
+		c.launcher_updates = (address is String and address != "") or (address is Array and not address.is_empty())
 	var s = root.get("servers", null)
 	if s != null and not (s is Dictionary):
 		warnings.append("%s: 'servers' is not a map of name -> server -- ignored" % where)

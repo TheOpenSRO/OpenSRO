@@ -109,9 +109,10 @@ static func should_retry_without_token(sent_token: bool, response_code: int) -> 
 
 ## A launcher-managed installation pins a matching client and asset pack.
 ## Its local override.cfg opts out of public releases before any request, or
-## setting/release.json says `managed` (round 1325: OpenLauncher writes it).
+## setting/release.json says `managed` (round 1325: OpenLauncher writes it), or
+## setting/config.yaml names a patch server for the launcher (round 1328).
 static func managed_install() -> bool:
-	if ReleaseInfo.managed():
+	if ReleaseInfo.managed() or ClientConfig.load_default().launcher_updates:
 		return true
 	# The second key is the one a launcher wrote before the rename.
 	return ProjectSettings.get_setting("truesro/updates/managed", false) == true \

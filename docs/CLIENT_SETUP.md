@@ -33,8 +33,21 @@ truesro-windows/
 
 **TrueSRO Launcher** sets the resolution, brightness, graphics, sound and language, then starts
 the game. You can also start the game directly. On macOS the launcher is in the `Launcher` folder;
-leave that folder beside `TrueSRO.app`. This launcher downloads nothing. A server may offer its own,
-which installs the game and keeps it up to date.
+leave that folder beside `TrueSRO.app`. This launcher downloads nothing unless
+`setting/config.yaml` names a patch server:
+
+```yaml
+launcher:
+  address: https://patch.example.org
+  key: signing-key.asc
+```
+
+With the address and the key file from your server, both in `setting`, the launcher installs the
+game and keeps it up to date. A server may also offer a launcher of its own that needs neither.
+
+The launcher looks like the original when your archives (`.pk2` or `.pk3`) hold all of the original
+launcher's pictures. Under `launcher:`, `home`, `guide` and `movie` set the pages those buttons
+open, each with `https://` or `http://`. They don't need a patch server.
 
 ### First launch on macOS
 

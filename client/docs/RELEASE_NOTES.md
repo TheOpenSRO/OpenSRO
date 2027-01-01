@@ -1,5 +1,28 @@
 # Release notes
 
+## v0.1.916 (2027-01-01)
+
+Servers can deliver plugins and a bot profile
+
+- A server's launcher can now bring bot plugins with the game. They go into the game's `plugins` folder, and what they say appears in the Bot window's log.
+- A server can also bring a starting profile for the built-in bot. It is used by characters that have no profile yet. A profile you saved is never changed.
+- Plugins run in a sandbox: they act for your character and can't reach your files.
+
+For server owners: OpenFilter's [operator guide](https://github.com/TrueSRO/OpenFilter/blob/dev/docs/OPERATOR_GUIDE.md) shows where the files go.
+
+Your server doesn't need an update.
+
+## v0.1.915 (2027-01-01)
+
+A launcher comes with the game
+
+- **TrueSRO Launcher** is now in the download. It sets resolution, brightness, graphics, sound and language as the original's does, then starts the game. You can still start the game directly.
+- On Windows and Linux an update brings it in by itself. On macOS it is in the `Launcher` folder of a new download.
+- This launcher downloads nothing and points to no server. The game keeps updating itself as before.
+- Server owners can build a launcher of their own, which installs and updates the whole game, with [OpenFilter v0.4.0](https://github.com/TrueSRO/OpenFilter/releases/tag/v0.4.0).
+
+Your server doesn't need an update.
+
 ## v0.1.914 (2027-01-01)
 
 The game takes over what you choose in the launcher
@@ -167,21 +190,4 @@ Copy and paste in the chat
 - Ctrl+C copies the line you are typing, Ctrl+X cuts it and Ctrl+A marks it.
 - Right-click a message in the chat to copy all of it. A left click still starts a whisper.
 - This works in the chat line and in the window for a message to all players.
-- Only the game changed. It works with the servers that are running now.
-
-## v0.1.896 (2026-12-30)
-
-Dead monsters no longer stay standing
-
-- In rare cases a monster killed just as you came near it stayed on your screen, and could not be attacked. It now always falls.
-- For server owners with OpenFilter's `shared_links`: the server puts more messages into each send. In a test with 10,000 players over four links, sending took it about 15% less processor time, with no added delay.
-- Only the server changed. Your v0.1.895 game works with it as it is.
-
-## v0.1.895 (2026-12-30)
-
-Lights and glows no longer vanish when partly covered
-
-- The glow of a lamp, burner or teleport gate stays when a post, an arch or a person covers part of it. Before, the whole glow went out as soon as its middle was covered, or left the screen.
-- Nothing glows through walls: what stands in front covers exactly what is behind it.
-- The sun's flare fades step by step behind a roof or a tree. Before, it went out at once.
 - Only the game changed. It works with the servers that are running now.

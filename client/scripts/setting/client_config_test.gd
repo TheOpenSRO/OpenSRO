@@ -42,6 +42,7 @@ func _initialize() -> void:
 	DirAccess.remove_absolute(_dir)
 	_updates()
 	_start_window()
+	_launcher()
 	if _failures == 0:
 		print("ALL PASS")
 	else:
@@ -303,6 +304,14 @@ func _start_window() -> void:
 		w = PackedStringArray()
 		c = ClientConfig.from_text("startWindow:\n  %s\n" % bad, "t", w)
 		_check(c.start_window_size == Vector2i.ZERO and c.start_window_seconds == 0.0 and w.size() == 1, "'%s' is ignored with a warning" % bad.replace("\n  ", ", "))
+
+## Round 1328: a patch server the launcher uses; the game takes no update of its own then.
+func _launcher() -> void:
+	for good in ["address: https://patch.example.org\n  key: signing-key.asc", "address: [\"https://a.example\", \"https://b.example\"]\n  unsigned: true", "address:\n    - 'https://a.example'\n    - 'https://b.example'\n  key: signing-key.asc"]:
+		var w := PackedStringArray()
+		_check(ClientConfig.from_text("launcher:\n  %s\n" % good, "t", w).launcher_updates and w.is_empty(), "a patch server is no surprise: %s" % [w])
+	for none in ["global:\n  region: US\n", "launcher:\n", "launcher:\n  key: signing-key.asc\n", "launcher:\n  address: []\n"]:
+		_check(not ClientConfig.from_text(none, "t").launcher_updates, "no patch server in %s" % none.c_escape())
 
 ## Round 1322: updates.url and updates.verify.
 func _updates() -> void:

@@ -7483,6 +7483,25 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1328 — A patch server for the launcher in setting/config.yaml
+
+**What.** Asked for by the project's owner. OURS: `launcher:` in `setting/config.yaml` names a patch server, and the launcher in the release zips
+installs and updates the game from it, itself included. A launcher, that file and the key are enough to set the game up.
+
+**Also asked for.** Without a design of its own the launcher takes the original's look from the game's archives, `.pk2` or `.pk3`, when they
+hold every picture its layout needs (folders `launcher`, `launcher_europe`; packs over `Media`); otherwise it keeps ours. `home`, `guide` and
+`movie` under `launcher:` are the buttons' pages. The top left shows the login screen's line (`setting/release.json`), and the bottom has
+"Powered by TrueSRO", which opens truesro.com. OURS: the original has a copyright line there and a number only at the top.
+
+**How.** OpenLauncher v0.4.1 reads and judges the file (`docs/PATCH_SERVER.md` there). Without the lines it downloads nothing, as before; no
+address is in any file of ours. A release needs a signature by the key the file names, unless it says `unsigned: true`. A launcher built for a
+server asks the file's addresses first but keeps its own key. When a release brings a `config.yaml` without the lines, the launcher goes on with
+the server it knew. The game knows the lines too: with an address it no longer looks for this project's updates, which would put other files
+over the server's.
+
+**Where.** `client_config.gd` (`launcher_updates`), `auto_updater.gd` (`managed_install`), `native/openlauncher.pin`; tests `_launcher` in
+`client_config_test.gd`, and OpenLauncher's own.
+
 ## Round 1327 — A server delivers plugins and a bot profile with the game
 
 **What.** Asked for by the project's owner: the launcher is to bring plugins and settings files too, beside updates of the bot. It could
