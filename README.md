@@ -1,4 +1,4 @@
-# ![OpenSRO](docs/images/opensro.jpg)
+# ![TrueSRO](docs/images/truesro.jpg)
 
 <p align="center">
   <a href="https://discord.gg/kFeVtDX35"><img alt="Join OpenSRO on Discord" src="https://img.shields.io/badge/Discord-5865F2?style=for-the-badge&amp;logo=discord&amp;logoColor=white"></a>
