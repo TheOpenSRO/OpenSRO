@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.917**, updated 2027-01-01.
+Client **v0.1.918**, updated 2027-01-01.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -93,7 +93,7 @@ Explore the world on foot, by mount or through teleport gates.
 | World map | ✅ Supported | Look up towns, dungeons, NPCs and monsters. Hover over an icon for its name. |
 | Time of day | ✅ Supported | Watch daylight fade, lanterns light up and the sky change through the night. |
 | Weather (rain, snow) | ✅ Supported | Rain and snow come and go by region when the server enables weather. |
-| Fog and water | ✅ Supported | See fog and animated water. Reflections are optional. |
+| Fog and water | ✅ Supported | Distant terrain fades into the horizon. Water moves and can reflect the scenery. |
 | Seasonal decorations | ✅ Supported | Celebrate Christmas, Halloween, summer, Lunar New Year and the China open beta, with event NPCs in town. |
 
 ## NPCs
@@ -122,7 +122,7 @@ Hunt field monsters, party mobs and uniques.
 |---|---|---|
 | Field spawns from nests | ✅ Supported | Monsters and uniques appear at about 12,000 spawn points. |
 | Respawn timing | ✅ Supported | Each nest's own retail respawn window. Monsters wander back into a place you keep hunting in. |
-| Monster models and animations | ✅ Supported | Monsters idle, walk, attack and die with their original animations. |
+| Monster models and animations | ✅ Supported | Monsters use their original animations. Name height adjusts to each monster’s size and rank. |
 | Wander, chase and leash | ✅ Supported | Monsters roam, chase you and return home if pulled too far. |
 | Aggro on sight | ✅ Supported | Aggressive monsters attack nearby players. Their detection range is approximate. |
 | Linked aggro | ✅ Supported | Nearby monsters can join the fight when a party member attacks. |

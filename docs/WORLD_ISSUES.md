@@ -7483,6 +7483,50 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1329 — Monster names and the outdoor horizon
+
+**Names.** READ at 0x9d3a22, 0x9c7740, 0x9c7780 and 0x9d0b92. The monster takes its
+species and rank scale before the name goes two units above the scaled characterInfo height
+(Size × 10). The client used the highest bone of the unposed skeleton plus 15%. MEASURED
+on Yeoha, that put the name at 16.87 inside an idle model 22.43 units tall. It now sits at
+23. Mangyang moved from 13.81 to 17 above a 14.83-unit body.
+
+OURS. If that name still intersects the idle skin, keep at least the old clearance and two
+units above its measured top. A champion Decayed Yeoha, for instance, stands 33.65 tall
+and the original rule alone gives 33.5. The name now sits at 35.65. The idle bounds are
+already cached for picking. Name heights do not change the click shape or culling radius.
+A monster disguise uses the same rule.
+
+MEASURED. Of 2,559 monster rows with usable idle bounds, 974 across 107 model paths had
+a name at or below the idle top at normal rank. The size rule clears 810 of those and the
+guard clears the other 164. Across four rank scales all 10,236 checks cleared the idle top.
+Seven rows without an assembled character were excluded. Clicks still hit all three bodies
+in the rendered test, with unchanged bounds. This checks the idle pose, not every animation.
+
+**Fog.** READ at 0xa1fdb0, 0xa18d10, 0xa19020 and 0xa1e530. Fully fogged terrain and
+objects reach channel 9. The old pass stopped at the square root used by each of two
+terrain passes that multiply together. Where the terrain ended, the darker lower sky was
+visible. The final sky draw after the clouds (0xa3fc10, 0xa3de90, 0xa3f570) fades from the
+same colour at the equator to transparent one mesh row above. See ENVIRONMENT_FORMAT.md.
+OURS. The combined terrain keeps its single linear fade between the same two planes. The
+horizon shares the final colour through night scaling and tone mapping. Below the horizon
+an empty depth sample also gets that colour to cover multisampled terrain edges.
+
+MEASURED. At night outside Jangan two samples on opposite sides of the gap changed from
+RGB (56,72,120) and (105,124,158) to (38,47,74) and (38,47,73) on Forward+. Compatibility
+gave (36,46,74) and (36,46,73). The gap between the hills near Donwhang also closed.
+The front end keeps its clear view and dungeons retain their own fog.
+
+**Tests.** All 548 client suites passed. Frame times in Jangan on the RX 7600 with
+Forward+ at 1280 × 720, medians of three runs of 40,000 frames per build.
+
+| Metric | v0.1.917 | Updated | Result |
+| --- | ---: | ---: | --- |
+| frame ms | 3.66 | 2.61 | SAME |
+| entry ms | 6606 | 6714 | SAME |
+| freeze ms | 688 | 725 | SAME |
+| hitches | 3 | 2 | SAME |
+
 ## Round 1328 — A patch server for the launcher in setting/config.yaml
 
 **What.** Asked for by the project's owner. OURS: `launcher:` in `setting/config.yaml` names a patch server, and the launcher in the release zips
