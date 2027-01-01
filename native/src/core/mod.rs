@@ -15,6 +15,8 @@
 /// of it, so a library without it is refused rather than probed.
 /// 7: round 1272: `ui_text_rows` reads another language only where a row has the languages'
 /// columns, and English where that language has no text.
+/// Round 1322 added `SrNativeRelease` (core::release_sig) without a bump: only the updater uses it,
+/// and it refuses an update when the class is missing.
 /// 8: round 1297: `ui_text_rows` gives the English text for one whose letters are lost ("?? ???").
 pub const API: i64 = 8;
 
@@ -35,5 +37,6 @@ pub mod gdmath;
 pub mod pk2;
 pub mod pk3;
 pub mod pool;
+pub mod release_sig;
 pub mod tables;
 pub mod terrain;

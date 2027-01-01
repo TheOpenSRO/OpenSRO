@@ -1,5 +1,15 @@
 # Release notes
 
+## v0.1.910 (2026-12-31)
+
+The game is now called TrueSRO
+
+- OpenSRO is now TrueSRO. It is the same game and the same project, under a new name.
+- Your game updates as usual. Your settings, hotkeys, saved login name and screenshots come along.
+- If you already have the game, its program keeps the file name OpenSRO, so your shortcuts still work. New downloads are called TrueSRO.
+- For server owners: settings are now called TRUESRO_*. The old OPENSRO_* names still work. Your database keeps its name.
+- For server owners: the metrics are now called truesro_*. Update your dashboards and alerts together with the server.
+
 ## v0.1.909 (2026-12-31)
 
 Updates now come from opensro.org
@@ -174,11 +184,3 @@ Help in German, Spanish and Turkish, and the macro works in every language
 - You can write monster and skill names in a macro profile in your own language or in English.
 - More texts are translated, such as "Bot on", Auto-Party and the messages of Go to.
 - Only the game changed. It works with the servers that are running now.
-
-## v0.1.890 (2026-12-29)
-
-The gifts for new players can be changed while the server runs
-
-- Server owners can now switch the gifts for new players on or off and change the silk, gold and items without a restart. OpenFilter v0.3.5 has them on its Game server page.
-- The start options from v0.1.889 still work. They now set what the server begins with.
-- Only the server changed. Your v0.1.888 game works with it as it is.

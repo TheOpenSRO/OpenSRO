@@ -28,6 +28,10 @@ miniz_oxide = { version = "=0.9.1", default-features = false, features = ["with-
 # The CRC-32 check of every inflated pack entry (round 789): "MIT OR Apache-2.0", its one
 # dependency cfg-if too. Runtime-detected SIMD (std).
 crc32fast = { version = "=1.5.2", default-features = true }
+# Round 1322 (core::release_sig): the OpenPGP signature over a release's checksum file, and the
+# SHA3-384 in it. Plain Rust, "MIT OR Apache-2.0". Without bzip2 (only for compressed messages).
+pgp = { version = "=0.23.1", default-features = false }
+sha3 = { version = "=0.12.0", default-features = false }
 godot = { version = "=0.5.5", default-features = false, features = ["api-4-7", "experimental-threads"], optional = true }
 
 [profile.release]

@@ -1497,6 +1497,9 @@ global:
   region: US                       # kept, reserved (see below)
 assets:
   source: mixed                    # pk2, pk3 or mixed (round 789; "Asset packs in the client")
+updates:                           # round 1322; docs/SIGNED_UPDATES.md, also for your own keys
+  url: https://example.org/updates/client.json
+  verify: true                     # an update must be signed by a trusted key
 servers:
   MyServer:                        # the name the login screen shows
     type: truesro                 # this project's server

@@ -66,6 +66,9 @@ class_name ClientConfig
 ##   packs over the base archives). Read at the first archive open
 ##   (Pk2Config.source_mode); TRUESRO_ASSET_SOURCE overrides it. The operator
 ##   steps are deploy/README.md's "Asset packs".
+## - `updates.url`, `updates.verify` (round 1322, OURS): where updates come
+##   from and whether they must be signed by a key this install trusts
+##   (UpdateTrust; docs/SIGNED_UPDATES.md). The build's own when unset.
 ## - `global.region` is parsed and kept, reserved: what it may drive is in
 ##   deploy/README.md ("Configuring the client").
 ##
@@ -112,6 +115,9 @@ var renderer := ""
 var graphics_api := ""
 ## assets.source (round 789): "pk2", "pk3", "mixed", or "" when unset.
 var asset_source := ""
+## updates.url (round 1322), "" when unset; updates.verify: 1, 0, or -1 when unset.
+var update_url := ""
+var update_verify := -1
 var servers: Array = [] # of ServerEntry, in the file's order
 ## Where it was read from ("" when no file).
 var source := ""
@@ -158,7 +164,7 @@ static func from_text(text: String, where: String, warnings: PackedStringArray =
 	c.source = where
 	var root: Dictionary = parsed["data"]
 	for k in root.keys():
-		if not (str(k) in ["global", "servers", "display", "assets"]):
+		if not (str(k) in ["global", "servers", "display", "assets", "updates"]):
 			warnings.append("%s: unknown top-level key '%s' -- ignored" % [where, k])
 	var g = root.get("global", null)
 	if g != null and not (g is Dictionary):
@@ -213,6 +219,25 @@ static func from_text(text: String, where: String, warnings: PackedStringArray =
 				warnings.append("%s: assets.source '%s' is not pk2, pk3 or mixed -- ignored" % [where, src])
 			else:
 				c.asset_source = m
+	var u = root.get("updates", null)
+	if u != null and not (u is Dictionary):
+		warnings.append("%s: 'updates' is not a map -- ignored" % where)
+	elif u is Dictionary:
+		for k in u.keys():
+			if not (str(k) in ["url", "verify"]):
+				warnings.append("%s: unknown key 'updates.%s' -- ignored" % [where, k])
+		var url = u.get("url", null)
+		if url != null:
+			var address := str(url).strip_edges()
+			if address.begins_with("https://") and address.length() > 8 and not address.contains(" ") and _printable(address):
+				c.update_url = address
+			else:
+				warnings.append("%s: updates.url '%s' is not an https:// address -- ignored" % [where, url])
+		var verify = u.get("verify", null)
+		if verify is bool:
+			c.update_verify = 1 if verify else 0
+		elif verify != null:
+			warnings.append("%s: updates.verify '%s' is not true or false -- ignored" % [where, verify])
 	var s = root.get("servers", null)
 	if s != null and not (s is Dictionary):
 		warnings.append("%s: 'servers' is not a map of name -> server -- ignored" % where)

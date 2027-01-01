@@ -15,6 +15,8 @@ mod gd_efp_hosts;
 #[cfg(feature = "godot-binding")]
 mod gd_models;
 #[cfg(feature = "godot-binding")]
+mod gd_release;
+#[cfg(feature = "godot-binding")]
 mod gd_tables;
 #[cfg(feature = "godot-binding")]
 mod gd_terrain;
