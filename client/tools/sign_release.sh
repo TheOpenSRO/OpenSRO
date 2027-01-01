@@ -1,7 +1,8 @@
 #!/bin/bash
-# Signs a published release for the client's update check (round 1322, docs/SIGNED_UPDATES.md).
-#   client/tools/sign_release.sh v0.1.911            # makes, checks and uploads both files
+# Signs a release that the workflow left as a draft, and publishes it, for the client's update check (round 1322, docs/SIGNED_UPDATES.md).
+#   client/tools/sign_release.sh v0.1.911            # makes, checks and uploads both files, publishes
 #   DRY_RUN=1 client/tools/sign_release.sh v0.1.911  # leaves them in $OUT, uploads nothing
+# A published release cannot be signed: GitHub's immutable releases take no more files.
 # Run it where the private key is, never on a build machine: whoever can change a release on
 # GitHub must not be able to sign one. It downloads the release's zips, compares each with the
 # SHA-256 GitHub lists, writes SHA3-384SUMS (the version and every zip's SHA3-384), signs it, and
@@ -21,12 +22,16 @@ keys="${KEYS_DIR:-$here/client/update_keys}"
 [ -n "$key" ] || { echo "no signing key: set SIGN_KEY" >&2; exit 2; }
 out="${OUT:-$(mktemp -d)}"; mkdir -p "$out/zips"; cd "$out"
 
-gh api "repos/$repo/releases/tags/$tag" > release.json
-python3 -I - > wanted.txt <<'PY'
-import json, re, sys
-r = json.load(open("release.json"))
-if r["draft"]:
-    sys.exit("the release is a draft")
+# By the list: the address by tag knows no drafts.
+gh api "repos/$repo/releases?per_page=30" > releases.json
+TAG="$tag" python3 -I - > wanted.txt <<'PY'
+import json, os, re, sys
+found = [r for r in json.load(open("releases.json")) if r["tag_name"] == os.environ["TAG"]]
+if len(found) != 1:
+    sys.exit(f"{len(found)} releases for {os.environ['TAG']}")
+r = found[0]
+if not r["draft"] and os.environ.get("DRY_RUN") != "1":
+    sys.exit("the release is published already: it takes no more files")
 zips = [a for a in r["assets"] if re.fullmatch(r"[a-z0-9-]+\.zip", a["name"])]
 if not zips:
     sys.exit("the release has no zip")
@@ -53,4 +58,12 @@ gpg --homedir "$ring" --batch --trust-model always --verify SHA3-384SUMS.asc SHA
 cat SHA3-384SUMS
 [ "${DRY_RUN:-}" = 1 ] && { echo "nothing uploaded; the files are in $out"; exit 0; }
 gh release upload "$tag" -R "$repo" --clobber SHA3-384SUMS SHA3-384SUMS.asc
-echo "$tag of $repo is signed"
+# "Latest" only for the highest version, as the workflow decides it for a fork.
+highest="$(git -C "$here" ls-remote --tags --refs origin 'v*' | sed 's#.*refs/tags/##' | sort -V | tail -1)"
+latest=false; [ "$highest" = "$tag" ] && latest=true
+gh release edit "$tag" -R "$repo" --draft=false --latest="$latest" > /dev/null
+gh api "repos/$repo/releases/tags/$tag" | python3 -I -c '
+import json, sys
+r = json.load(sys.stdin); names = {a["name"] for a in r["assets"]}
+sys.exit(0 if not r["draft"] and {"SHA3-384SUMS", "SHA3-384SUMS.asc"} <= names else "the release is not as it should be")'
+echo "$tag of $repo is signed and published"

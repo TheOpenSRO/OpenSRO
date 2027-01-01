@@ -61,13 +61,16 @@ can use `https://api.github.com/repos/OWNER/NAME/releases/latest` directly.
 
 ## Signing a release
 
-On the machine that holds the private key, after the release is published:
+The release workflow leaves the release as a draft. On the machine that holds the private key:
 
     client/tools/sign_release.sh v0.1.911
 
 It downloads the zips, compares them with the SHA-256 GitHub lists, writes and signs the checksum file,
-checks the signature against `client/update_keys`, and uploads both files. `DRY_RUN=1` uploads
-nothing. `SIGN_KEY`, `REPO` and `KEYS_DIR` choose another key, repository and key folder.
+checks the signature against `client/update_keys`, uploads both files and publishes the release. The order
+matters: GitHub's immutable releases take no file once published. `DRY_RUN=1` uploads nothing. `SIGN_KEY`, `REPO` and `KEYS_DIR` choose another key, repository and key folder.
+
+A fork that does not sign sets the repository variable `UNSIGNED_RELEASES` to `true`; its workflow then
+publishes by itself.
 
 Never give a build machine or GitHub the private key. The signature is worth something because
 whoever can change a release cannot sign one. The website offers a release only once it has both files.

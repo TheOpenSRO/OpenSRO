@@ -1,5 +1,15 @@
 # Release notes
 
+## v0.1.911 (2026-12-31)
+
+The game now checks the signature of every update
+
+- Every new version is now signed by the project. Before the game offers an update, it checks that signature, and after the download it checks the file again. An update that isn't ours is never installed.
+- For you nothing else changes: the game still asks before it updates, and you don't have to set up anything.
+- This version itself still arrives the old way. The check starts with the next one.
+- For server owners who hand out their own client: you can change the update address, turn the check off and use your own keys. docs/SIGNED_UPDATES.md explains how.
+- Only the game changed. Your server doesn't need an update for this.
+
 ## v0.1.910 (2026-12-31)
 
 The game is now called TrueSRO
@@ -173,14 +183,4 @@ The game in Korean and Arabic
 - Texts that are damaged in the game's Korean files are shown in English, and brackets that are the wrong way round in its Arabic texts are put right.
 - The macro understands Korean and Arabic names. Where two skills have the same name in your language, the one you pick in the Macro window is now the one it uses.
 - Korean and Arabic letters use the font the game asks for, or a font of your computer. If there is none, that language is not in the list.
-- Only the game changed. It works with the servers that are running now.
-
-## v0.1.891 (2026-12-29)
-
-Help in German, Spanish and Turkish, and the macro works in every language
-
-- The Help window's Playing and Macro pages are now in German, Spanish and Turkish.
-- The macro now finds the skills you choose when the game is in German, Spanish or Turkish. Before, it only knew their English names and could not use them.
-- You can write monster and skill names in a macro profile in your own language or in English.
-- More texts are translated, such as "Bot on", Auto-Party and the messages of Go to.
 - Only the game changed. It works with the servers that are running now.

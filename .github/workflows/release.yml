@@ -331,10 +331,15 @@ jobs:
             echo "make_latest=false" >> "${GITHUB_OUTPUT}"
           fi
 
-      - name: Publish GitHub Release
+      # A draft: client/tools/sign_release.sh adds the signature, on the machine that has
+      # the key, and publishes it (round 1323; docs/SIGNED_UPDATES.md). A published release
+      # takes no more files. A fork that does not sign sets the repository variable
+      # UNSIGNED_RELEASES to true and publishes here.
+      - name: Put the release on GitHub
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
+          draft: ${{ vars.UNSIGNED_RELEASES != 'true' }}
           make_latest: ${{ steps.latest.outputs.make_latest }}
           files: |
             client/dist/truesro-windows.zip

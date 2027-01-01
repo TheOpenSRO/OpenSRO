@@ -7483,6 +7483,12 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1323 — A release is signed before it is published
+
+v0.1.911 was built and published, and then refused its signature: the repository's releases are immutable (MEASURED, HTTP 422 "Cannot upload
+assets to an immutable release"). The website did not offer it, as it should with an unsigned release. The workflow now leaves a draft, and
+`client/tools/sign_release.sh` signs it and publishes it. v0.1.911 stays as it is and is never offered; v0.1.912 is the same game.
+
 ## Round 1322 — The client installs only signed updates
 
 **What.** OURS, asked for by the project's owner. A release carries `SHA3-384SUMS` (its version and every zip's SHA3-384) and a GnuPG signature
