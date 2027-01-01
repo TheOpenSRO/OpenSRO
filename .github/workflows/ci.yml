@@ -205,6 +205,15 @@ jobs:
           grep -q '^EfpSimNative: native effect simulation ON' /tmp/native_status.log || { echo "::error::the library has no effect simulation"; exit 1; }
           bash tools/run_gd_tests.sh
 
+  updater:
+    name: The server's updater takes only what the project signed
+    # GitHub's machine: the test needs gpg, which ours do not have (round 1330).
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - run: deploy/update_test.sh
+
   no-assets-check:
     name: Guard against committed pk2/game assets
     runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-24.04' || fromJSON('["self-hosted", "truesro-test"]') }}
@@ -212,8 +221,6 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
-      - name: The server's updater takes only what the project signed (round 1330)
-        run: deploy/update_test.sh
       - name: Fail if any pk2/original asset files are committed
         run: |
           if git ls-files | grep -iE '\.(pk2|gr2|ddj|bms|bsr|bmt|ban|bsk|efp)$'; then
