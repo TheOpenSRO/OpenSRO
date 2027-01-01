@@ -3,7 +3,7 @@
 <p align="center">
   <a href="https://discord.gg/kFeVtDX35"><img alt="Join TrueSRO on Discord" src="https://img.shields.io/badge/Discord-5865F2?style=for-the-badge&amp;logo=discord&amp;logoColor=white"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/License-MIT-257749?style=for-the-badge"></a>
-  <a href="https://opensro.org/"><img alt="TrueSRO website" src="https://img.shields.io/badge/Website-B8301F?style=for-the-badge"></a>
+  <a href="https://truesro.com/"><img alt="TrueSRO website" src="https://img.shields.io/badge/Website-B8301F?style=for-the-badge"></a>
   <a href="https://github.com/TrueSRO/TrueSRO/releases"><img alt="Total downloads across all TrueSRO releases" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FTrueSRO%2FTrueSRO%2Fbadges%2Fdownloads.json&amp;style=for-the-badge"></a>
 </p>
 
@@ -11,12 +11,12 @@ TrueSRO is an independent, open-source implementation of Silkroad Online, built 
 Play on an existing server, host a world for friends, or contribute to the Godot client and Go server.
 
 **[Download](https://github.com/TrueSRO/TrueSRO/releases/latest)** ·
-[Screenshots](https://opensro.org/#gameplay) ·
+[Screenshots](https://truesro.com/#gameplay) ·
 [Features](FEATURES.md)
 
 Lead a trade caravan between towns, guard it as a hunter, or raid it as a thief.
-Form a party to explore Forgotten World, hunt [unique monsters](https://opensro.org/#uniques),
-or compete in [Capture the Flag and Battle Arena](https://opensro.org/#events).
+Form a party to explore Forgotten World, hunt [unique monsters](https://truesro.com/#uniques),
+or compete in [Capture the Flag and Battle Arena](https://truesro.com/#events).
 
 ## Play on a server
 

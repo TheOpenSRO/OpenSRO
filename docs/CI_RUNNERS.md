@@ -7,7 +7,7 @@ a 20-minute test run never holds up a release or the website:
 |---|---|---|
 | `truesro-test` | `.github/workflows/ci.yml` (every push to main/dev; not pull requests) | `gh-test-1`, `gh-test-2` |
 | `truesro-release` | `.github/workflows/release.yml` (tags and manual dev builds) | `pve-runner-1`, `pve-runner-2` |
-| `truesro-web` | TrueSRO/website `deploy.yml` (opensro.org) | `gh-web-1` |
+| `truesro-web` | TrueSRO/website `deploy.yml` (truesro.com, opensro.org) | `gh-web-1` |
 | `obot` | TrueSRO/oBot (its own workflows) | `gh-obot-1` |
 | `openfilter` | TrueSRO/OpenFilter (its own workflows) | `gh-openfilter-1` |
 
