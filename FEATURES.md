@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.924**, updated 2027-01-02.
+Client **v0.1.925**, updated 2027-01-02.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -125,7 +125,7 @@ Hunt field monsters, party mobs and uniques.
 | Respawn timing | ✅ Supported | Each nest's own retail respawn window. Monsters wander back into a place you keep hunting in. |
 | Monster models and animations | ✅ Supported | Monsters use their original animations. Name height follows size and rank, even when wings rise above the name. |
 | Wander, chase and leash | ✅ Supported | Monsters roam, chase you and return home if pulled too far. |
-| Aggro on sight | ✅ Supported | Aggressive monsters attack nearby players. Their detection range is approximate. |
+| Aggro on sight | ✅ Supported | Aggressive monsters attack nearby players. In mapped dungeons they check walls and floors before attacking. Detection range is approximate. |
 | Linked aggro | ✅ Supported | Nearby monsters can join the fight when a party member attacks. |
 | Threat / hate retarget | ✅ Supported | Monsters can switch to the player dealing the most damage. |
 | Monster skills | ✅ Supported | Monsters attack in circles, lines and chains. Windups, projectiles and individual hits use each skill’s effects. |
