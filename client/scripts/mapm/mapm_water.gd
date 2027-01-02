@@ -322,14 +322,16 @@ static func set_water_color(mat: StandardMaterial3D, water_color: Color) -> void
 ## The still surface's material (READ, same function): colour SELECTARG1
 ## TEXTURE (water201 unmodulated), alpha SELECTARG1 TFACTOR (0xB4), the same
 ## blending, no culling.
-static func still_material(tex: Texture2D) -> StandardMaterial3D:
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.albedo_texture = tex
-	mat.albedo_color = Color(1, 1, 1, STILL_ALPHA)
-	mat.render_priority = WorldFog.UNDER_PASS_PRIORITY
+## The ice is above the lake bed. Use the same fog and display conversion
+## as reflective ice, without creating a mirror or sampling its texture.
+static func still_material(tex: Texture2D) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = WaterReflection.ice_shader()
+	mat.set_shader_parameter("still", true)
+	mat.set_shader_parameter("plain_ice", true)
+	mat.set_shader_parameter("ice_opacity", STILL_ALPHA)
+	mat.set_shader_parameter("still_tex", tex)
+	mat.render_priority = WorldFog.ICE_PRIORITY
 	return mat
 
 ## How many of a mesh's triangles face up by Godot's own front-face rule

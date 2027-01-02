@@ -49,9 +49,9 @@ class_name WorldFog
 ## blends the fog colour at `(depth - start) / (end - start)` -- D3D's linear
 ## fog factor, `(end - d) / (end - start)` of the surface kept. Transparent
 ## surfaces that lie ON opaque ones (the terrain's feathered overlays, the
-## water) are drawn before the pass (UNDER_PASS_PRIORITY) and so are fogged
-## with what they cover; a transparent MTRL mod is drawn after it and fogs
-## itself with the same values (SHADER_FN, the `srr_fog_*` shader globals in
+## animated water) are drawn before the pass (UNDER_PASS_PRIORITY) and so are fogged
+## with what they cover. Ice and transparent MTRL mods follow it and fog
+## themselves with the same values (SHADER_FN, the `srr_fog_*` shader globals in
 ## project.godot). Name plates, the blob and the markers are not fogged (they
 ## are near the player). Particles are not fogged in the original; since
 ## round 807 they fade by the same values (OURS, the user's report: effects
@@ -79,12 +79,13 @@ const GLOBAL_HEIGHT := &"srr_fog_height"
 ## The pass's place in the transparent sort: after the sky (-128..-125),
 ## the surfaces it must fog (GROUND_OVERLAY_PRIORITY, then
 ## UNDER_PASS_PRIORITY) and Detail's terrain
-## shadow catcher (ShadowCatcher.PRIORITY, -2), before every other
+## shadow catcher (ShadowCatcher.PRIORITY), before ice and every other
 ## transparent surface (priority 0 and up). Godot sorts the transparent list
 ## by priority before depth in both renderers (render_list
 ## sort_by_reverse_depth_and_priority).
-const PASS_PRIORITY := -1
-const UNDER_PASS_PRIORITY := -3
+const ICE_PRIORITY := -1
+const PASS_PRIORITY := -2
+const UNDER_PASS_PRIORITY := -4
 ## The terrain's feathered overlays (round 780): under the pass like the
 ## water, and BEFORE the water. Retail draws every terrain pass
 ## (`Map::FUN_00a1fdb0`) before the water (`Map::FUN_00a220b0`, or
@@ -116,8 +117,8 @@ const UNDER_PASS_PRIORITY := -3
 ## one more for each next, never above GROUND_OVERLAY_PRIORITY (still under
 ## the water, the catcher and the pass). The sky holds -128..-125; a
 ## region has at most 38 overlays (MEASURED over all 4,704 regions of the map
-## archive, tools/ground_overlap_census.gd), against the 121 ranks here.
-const GROUND_OVERLAY_PRIORITY := -4
+## archive, tools/ground_overlap_census.gd), against the 120 ranks here.
+const GROUND_OVERLAY_PRIORITY := -5
 const GROUND_OVERLAY_PRIORITY_FIRST := -124
 
 ## The render priority of a region's overlay of rank `rank` (0 = the lowest
@@ -524,6 +525,9 @@ static func build_pass(compatibility: bool) -> MeshInstance3D:
 	mat.set_shader_parameter("reverse_z", reverse_z())
 	var mi := MeshInstance3D.new()
 	mi.name = "WorldFogPass"
+	# The mirrored landscape also draws fog (0xa2de45). The pass uses
+	# the depth buffer and projection of whichever camera is drawing it.
+	mi.layers |= WaterReflection.REFLECTED_BIT
 	mi.mesh = quad
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

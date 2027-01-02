@@ -2425,7 +2425,6 @@ func _ready() -> void:
 	# The Water Reflection option (round 628): the node always exists, so
 	# TRUESRO_QA_WATER_TIMING can time a run with the option off too.
 	_water_reflection_on = WaterReflection.enabled()
-	WaterReflection.ensure_globals()
 	# The mirror-only terrain copies are the reflection's, never the screen's.
 	camera_3d.cull_mask &= ~WaterReflection.MIRROR_TERRAIN_BIT
 	_water_reflection = WaterReflection.new()
@@ -5050,7 +5049,7 @@ func _set_water_color(c: Color) -> void:
 		MapmWater.set_water_color(_water_material, c)
 	if _water_reflection != null:
 		_water_reflection.set_water_color(c)
-var _water_still_material: StandardMaterial3D = null
+var _water_still_material: ShaderMaterial = null
 ## The EnvironmentID the water's colour was last taken from (-1 none).
 var _water_env_id := -1
 
@@ -5095,7 +5094,7 @@ func _water_surface_material(anim: AnimatedTexture) -> StandardMaterial3D:
 		_water_material = MapmWater.water_material(anim, _env_water_color)
 	return _water_material
 
-func _water_still_surface_material(tex: Texture2D) -> StandardMaterial3D:
+func _water_still_surface_material(tex: Texture2D) -> ShaderMaterial:
 	if _water_still_material == null:
 		_water_still_material = MapmWater.still_material(tex)
 	return _water_still_material
@@ -45889,7 +45888,6 @@ func _title_ready() -> void:
 	camera_3d.top_level = true
 	camera_3d.make_current()
 	_water_reflection_on = WaterReflection.enabled()
-	WaterReflection.ensure_globals()
 	camera_3d.cull_mask &= ~WaterReflection.MIRROR_TERRAIN_BIT
 	_water_reflection = WaterReflection.new()
 	_water_reflection.name = "WaterReflection"

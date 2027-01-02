@@ -37,9 +37,7 @@ class_name WaterReflection
 ## - Both sides are drawn, blended SRCALPHA / INVSRCALPHA.
 ##
 ## What is OURS:
-## - No user clip plane. Godot 4.2 has none, so geometry below the plane is
-##   kept out of the mirror only by back-face culling. The terrain culls its
-##   underside, but a two-sided prop below the water still shows.
+## - Mirror terrain and scenery clip in their shaders at the water plane.
 ## - The target is 512 rows high and as wide as the screen's aspect needs.
 ##   Retail's is 512x512 stretched over its frustum; a Godot camera cannot
 ##   stretch.
@@ -70,6 +68,16 @@ const REFLECTED_BIT := 1 << 18
 const MIRROR_TERRAIN_BIT := 1 << 17
 
 const SHADER := preload("res://scripts/mapm/water_reflection.gdshader")
+
+## The ice writes its depth (0xa24ed2) so effects below it cannot draw on
+## top afterwards. Keep animated water's existing depth mode.
+static var _ice_shader: Shader
+
+static func ice_shader() -> Shader:
+	if _ice_shader == null:
+		_ice_shader = Shader.new()
+		_ice_shader.code = SHADER.code.replace("depth_draw_never", "depth_draw_always")
+	return _ice_shader
 
 var _viewport: SubViewport
 var _camera: Camera3D
@@ -188,23 +196,11 @@ static func clip_plane(h: float, under: bool) -> Vector4:
 ## No clipping.
 const CLIP_NONE := Vector4(0.0, 1.0, 0.0, 1.0e9)
 
-## The global uniform every mirror-only material clips against. Added at run
-## time, before any shader that names it compiles.
+## Shared by the terrain and scenery shaders, declared in project.godot.
 const CLIP_GLOBAL := "water_clip_plane"
 
-static var _globals_added := false
-
-## Once per process (the list/get calls that could ask are editor-only).
-static func ensure_globals() -> void:
-	if _globals_added:
-		return
-	_globals_added = true
-	RenderingServer.global_shader_parameter_add(CLIP_GLOBAL, RenderingServer.GLOBAL_VAR_TYPE_VEC4, CLIP_NONE)
-
-## Marks every visual under `root` as drawn into the reflection too
-## (REFLECTED_BIT) -- the scenery objects, which retail's reflection render
-## keeps (the landscape pass), unclipped here (OPEN: their materials are
-## ObjectLoader's).
+## The mirror draws the scenery too. Its camera mask selects the clip in
+## object.gdshaderinc so the buildings beneath the ice stay in the main view.
 static func mark_reflected(root: Node) -> void:
 	if root == null:
 		return
@@ -313,7 +309,6 @@ void fragment() {
 """ % [", ".join(modes), ShaderColour.DECODE_FN, ShaderColour.DECODE_COLOR, ao_lines, "\tALPHA = c.a;\n" if blend else ""]
 
 func _ready() -> void:
-	ensure_globals()
 	_viewport = SubViewport.new()
 	_viewport.name = "WaterReflectionTarget"
 	_viewport.size = Vector2i(target_rows, target_rows)
@@ -342,10 +337,9 @@ func _ready() -> void:
 ## A material for one kind of surface, fed every frame by this node.
 func make_material(still: bool, bump: Texture2D, still_tex: Texture2D, water_color: Color) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
-	# Drawn before the fog pass, so it is fogged with the ground it covers
-	# (round 702, WorldFog.UNDER_PASS_PRIORITY).
-	m.render_priority = WorldFog.UNDER_PASS_PRIORITY
-	m.shader = SHADER
+	# The still plane and the sunken buildings behind it have different depths.
+	m.render_priority = WorldFog.ICE_PRIORITY if still else WorldFog.UNDER_PASS_PRIORITY
+	m.shader = ice_shader() if still else SHADER
 	m.set_shader_parameter("still", still)
 	m.set_shader_parameter("bump_tex", bump)
 	m.set_shader_parameter("still_tex", still_tex)

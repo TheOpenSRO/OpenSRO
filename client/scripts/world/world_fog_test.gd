@@ -83,8 +83,9 @@ func _initialize() -> void:
 	# The transparent order: cloud layer, then what lies on opaque ground, then the pass, then the rest.
 	_check(-128 < WorldFog.GROUND_OVERLAY_PRIORITY and WorldFog.GROUND_OVERLAY_PRIORITY < WorldFog.UNDER_PASS_PRIORITY
 		and WorldFog.UNDER_PASS_PRIORITY < ShadowCatcher.PRIORITY
-		and ShadowCatcher.PRIORITY < WorldFog.PASS_PRIORITY and WorldFog.PASS_PRIORITY < 0,
-		"the transparent order: cloud layer (-126), the ground's overlays (%d), the water (%d), Detail's catcher (%d), the fog pass (%d), every default transparent (0)" % [
+		and ShadowCatcher.PRIORITY < WorldFog.PASS_PRIORITY and WorldFog.PASS_PRIORITY < WorldFog.ICE_PRIORITY
+		and WorldFog.ICE_PRIORITY < 0,
+		"the transparent order: cloud layer (-126), the ground's overlays (%d), the water (%d), Detail's catcher (%d), the fog pass (%d), ice, every default transparent (0)" % [
 			WorldFog.GROUND_OVERLAY_PRIORITY, WorldFog.UNDER_PASS_PRIORITY, ShadowCatcher.PRIORITY, WorldFog.PASS_PRIORITY])
 	var pass_mi := WorldFog.build_pass(false)
 	var pmat := pass_mi.material_override as ShaderMaterial
@@ -93,6 +94,7 @@ func _initialize() -> void:
 	var code := WorldFog.pass_shader_code()
 	_check(code.contains("hint_depth_texture") and code.contains("depth_test_disabled") and code.contains("blend_mix") and code.contains("discard") and code.contains("INV_VIEW_MATRIX * vec4(view.xyz, 0.0)"),
 		"the pass distinguishes empty sky above the horizon from gaps below it")
+	_check((pass_mi.layers & WaterReflection.REFLECTED_BIT) != 0, "the mirror fogs the scenery it reflects")
 	pass_mi.free()
 	# Round 705: Forward+ mixes in display values, as Direct3D 9 and Compatibility do -- without
 	# reading the screen (Godot's copy cost +1.4 ms at 4K, MEASURED).
@@ -144,8 +146,8 @@ func _initialize() -> void:
 		"project.godot declares the fog's shader globals")
 	var water := MapmWater.water_material(null, Color(0.3, 0.6, 0.6))
 	var still := MapmWater.still_material(null)
-	_check(water.render_priority == WorldFog.UNDER_PASS_PRIORITY and still.render_priority == WorldFog.UNDER_PASS_PRIORITY,
-		"both water surfaces are drawn before the pass, so it fogs them with the ground below")
+	_check(water.render_priority == WorldFog.UNDER_PASS_PRIORITY and still.render_priority == WorldFog.ICE_PRIORITY,
+		"animated water follows the ground, ice fogs at its own depth")
 	# Round 780: after every terrain overlay, whatever the depth sort says
 	# (retail draws the terrain's passes, then the water: Map::FUN_00a24e30).
 	_check(water.render_priority > WorldFog.GROUND_OVERLAY_PRIORITY and still.render_priority > WorldFog.GROUND_OVERLAY_PRIORITY,

@@ -159,6 +159,12 @@ timers/tooltip_delay_sec=1e+06
 
 [shader_globals]
 
+; The mirror clips both scenery and terrain. The main view keeps both sides.
+water_clip_plane={
+"type": "vec4",
+"value": Vector4(0, 1, 0, 1e9)
+}
+
 ; The world's distance fog (round 702, WorldFog): x the fog start, y the fog
 ; end (view depth, world units), z 1 while the fog is drawn; READ from the
 ; client's environment step (docs/protocol/ENVIRONMENT_FORMAT.md). The colour

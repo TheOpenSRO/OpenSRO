@@ -280,7 +280,21 @@ vec3 srr_glow_row(vec3 srr_item, vec2 srr_uv, float srr_time, vec4 srr_g1, vec4 
 #endif
 #endif
 
+// Only WaterReflection's camera sees exactly the mirror terrain and
+// reflected scenery (layers 18 and 19). Interpolate signed height so a
+// tower crossing the ice is clipped at the surface, even on a long face.
+#ifndef CROWD_GPU
+global uniform vec4 water_clip_plane;
+varying float srr_water_side;
+#endif
+
 void vertex() {
+#ifndef CROWD_GPU
+	srr_water_side = 1.0;
+	if (CAMERA_VISIBLE_LAYERS == ((1u << 17u) | (1u << 18u))) {
+		srr_water_side = dot(MODEL_MATRIX * vec4(VERTEX, 1.0), water_clip_plane);
+	}
+#endif
 #ifdef CROWD_GPU
 	// A far other player's part, drawn as a GPU instance (round 747,
 	// CrowdGpu.twin_shader): skinned and placed here first.
@@ -310,6 +324,11 @@ void vertex() {
 }
 
 void fragment() {
+#ifndef CROWD_GPU
+	if (srr_water_side < 0.0) {
+		discard;
+	}
+#endif
 #ifdef MULTITEX
 	vec4 tex;
 	vec4 srr_t1;

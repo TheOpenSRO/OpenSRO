@@ -247,9 +247,13 @@ func _initialize() -> void:
 	_check(mat.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA and mat.vertex_color_use_as_albedo,
 		"the water blends by its vertex (shoreline) alpha")
 	_check(mat.albedo_color.is_equal_approx(Color(0.2, 1.0, 0.0, 1.0)), "WaterColor is clamped to [0, 1] and alpha stays 1 (got %s)" % mat.albedo_color)
-	var still_mat: StandardMaterial3D = W.still_material(tex)
-	_check(still_mat.cull_mode == BaseMaterial3D.CULL_DISABLED, "the still surface culls neither side")
-	_check(absf(still_mat.albedo_color.a - 180.0 / 255.0) < 0.0001, "the still surface's alpha is 0xB4")
+	var still_mat: ShaderMaterial = W.still_material(tex)
+	_check(still_mat.shader.code.contains("cull_disabled") and still_mat.shader.code.contains("depth_draw_always"),
+		"ice is two-sided and writes its own depth")
+	_check(still_mat.get_shader_parameter("still") and still_mat.get_shader_parameter("plain_ice")
+		and still_mat.get_shader_parameter("still_tex") == tex and still_mat.get_shader_parameter("reflection_tex") == null,
+		"plain ice uses water201 without a mirror")
+	_check(absf(still_mat.get_shader_parameter("ice_opacity") - 180.0 / 255.0) < 0.0001, "the still surface's alpha is 0xB4")
 
 	_finish()
 

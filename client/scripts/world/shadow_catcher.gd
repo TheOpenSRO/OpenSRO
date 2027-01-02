@@ -41,10 +41,10 @@ class_name ShadowCatcher
 ##
 ## The order (render priority, transparent pass): the terrain's overlays
 ## (WorldFog.GROUND_OVERLAY_PRIORITY), the water (WorldFog.UNDER_PASS_PRIORITY),
-## then this, then the fog pass.
+## then this, the fog pass and the ice.
 
 const K_DISPLAY := 1.0 - 150.0 / 255.0
-const PRIORITY := -2
+const PRIORITY := -3
 
 const SHADER := """
 shader_type spatial;

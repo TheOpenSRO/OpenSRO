@@ -130,6 +130,13 @@ func _initialize() -> void:
 	var mat: ShaderMaterial = node.make_material(false, tex2, tex2, Color(0.5, 0.6, 0.7))
 	_check(mat.shader != null and mat.get_shader_parameter("reflection_tex") != null, "a water material samples the reflection target")
 	_check(mat.shader.code.contains("SCREEN_UV"), "and samples it by screen position")
+	var ice: ShaderMaterial = node.make_material(true, tex2, tex2, Color.WHITE)
+	_check(ice.render_priority == WorldFog.ICE_PRIORITY and mat.render_priority == WorldFog.UNDER_PASS_PRIORITY
+		and ice.get_shader_parameter("still") and not ice.get_shader_parameter("plain_ice")
+		and ice.get_shader_parameter("reflection_tex") == mat.get_shader_parameter("reflection_tex")
+		and ice.get_shader_parameter("still_tex") == tex2, "reflective ice samples both textures after the fog pass")
+	_check(ice.shader.code.contains("mix(refl, texture(still_tex, UV.yx * 0.25).rgb, 200.0 / 255.0)")
+		and ice.shader.code.contains("-VERTEX.z - srr_fog_params.x"), "ice uses one transposed tile and the plane's view depth")
 	node.set_water_color(Color(2, 0.5, -1))
 	var wc: Vector3 = mat.get_shader_parameter("water_color")
 	_check(wc.is_equal_approx(Vector3(1, 0.5, 0)), "WaterColor is clamped into the material (got %s)" % wc)

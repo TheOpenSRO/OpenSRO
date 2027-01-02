@@ -1,4 +1,4 @@
-// The water surface with the Water Reflection option on (round 628): what
+// Water with reflection on (round 628) and ice with either setting. What
 // sro_client's Map::FUN_00a2df70 draws. WaterReflection (water_reflection.gd)
 // holds the READ rules and feeds the uniforms each frame.
 shader_type spatial;
@@ -20,6 +20,11 @@ uniform vec4 bump_mat = vec4(0.04, 0.0, 0.0, 0.04);
 uniform bool underwater = false;
 // A PlaneType-1 block (pass B).
 uniform bool still = false;
+uniform bool plain_ice = false;
+uniform float ice_opacity;
+global uniform vec4 srr_fog_params;
+global uniform vec4 srr_fog_color;
+global uniform vec4 srr_obj_tonemap;
 // The screen's tone map, undone so the modulate happens on displayed values.
 uniform float tonemap_exposure = 1.0;
 uniform float tonemap_white = 1.0;
@@ -44,8 +49,8 @@ float filmic_raw(float x) {
 }
 
 // The x >= 0 the filmic curve maps to t (t in [0, 1]).
-float filmic_inverse(float t) {
-	float u = clamp(t, 0.0, 0.999) * filmic_raw(tonemap_white) + TE / TF;
+float filmic_inverse(float t, float white) {
+	float u = clamp(t, 0.0, 0.999) * filmic_raw(white) + TE / TF;
 	float a = TA * (u - 1.0);
 	float b = TB * (u - TC);
 	float c = TD * (TF * u - TE);
@@ -61,17 +66,17 @@ vec3 linear_to_srgb(vec3 c) {
 	return mix(1.055 * pow(max(c, vec3(0.0)), vec3(1.0 / 2.4)) - vec3(0.055), c * 12.92, lessThan(c, vec3(0.0031308)));
 }
 
-// The ALBEDO an unshaded material needs for the screen to show d. MEASURED
+// The linear value needed for the screen to show d. MEASURED
 // on the box (a grey ramp written as ALBEDO, read back from the screen,
 // round 628 review follow-up): this renderer shows srgb(T(lin(a) *
 // exposure)) for an unshaded ALBEDO a, T Godot 4.2's filmic curve (rms 1.7
 // of 255 over 19 steps). So a = srgb(T^-1(lin(d)) / exposure).
-vec3 undo_output(vec3 d) {
+vec3 unshown(vec3 d, vec3 tm) {
 	vec3 lin = srgb_to_linear(clamp(d, 0.0, 1.0));
-	if (tonemap_filmic) {
-		lin = vec3(filmic_inverse(lin.r), filmic_inverse(lin.g), filmic_inverse(lin.b));
+	if (tm.z > 0.5) {
+		lin = vec3(filmic_inverse(lin.r, tm.y), filmic_inverse(lin.g, tm.y), filmic_inverse(lin.b, tm.y));
 	}
-	return linear_to_srgb(lin / max(tonemap_exposure, 0.0001));
+	return lin / max(tm.x, 0.0001);
 }
 
 void fragment() {
@@ -91,25 +96,53 @@ void fragment() {
 	float yz = (0.5 - SCREEN_UV.y) * V_SQUEEZE / 0.8;
 	float u = SCREEN_UV.x;
 	vec3 disp;
-	if (underwater) {
+	if (plain_ice) {
+		disp = texture(still_tex, UV).rgb;
+		ALPHA = ice_opacity;
+	} else if (underwater) {
 		vec3 refl = texture(reflection_tex, vec2(u, 0.52 - 0.8 * yz) + off).rgb;
 		disp = refl * water_color * (128.0 / 255.0);
 		ALPHA = 200.0 / 255.0;
 	} else if (still) {
 		// Pass B has no bump stage: stage 0 is water201.
 		vec3 refl = texture(reflection_tex, vec2(u, 0.48 + 0.8 * yz)).rgb;
-		disp = mix(refl, texture(still_tex, UV * 0.25).rgb, 200.0 / 255.0);
+		disp = mix(refl, texture(still_tex, UV.yx * 0.25).rgb, 200.0 / 255.0);
 		ALPHA = 200.0 / 255.0;
 	} else {
 		vec3 refl = texture(reflection_tex, vec2(u, 0.48 + 0.8 * yz) + off).rgb;
 		disp = refl * water_color;
 		ALPHA = COLOR.a;
 	}
-	ALBEDO = qa_output_mode == 1 ? disp : undo_output(disp);
-	// ALBEDO is a display value, as Compatibility decodes it; Forward+ takes
-	// it as linear, so decode it there (ShaderColour, round 693).
+	vec3 tm = plain_ice ? srr_obj_tonemap.xyz : vec3(tonemap_exposure, tonemap_white, float(tonemap_filmic));
+	vec3 fog_shown = vec3(0.0);
+	if (still) {
+		// Map::0xa24e30 draws ice with linear fog at the plane's own
+		// view depth, over the independently fogged lake bed.
+		float span = max(srr_fog_params.y - srr_fog_params.x, 0.001);
+		float fog = srr_fog_params.z * clamp((-VERTEX.z - srr_fog_params.x) / span, 0.0, 1.0);
+		vec3 f = srr_fog_color.rgb * tm.x;
+		if (tm.z > 0.5) {
+			f = vec3(filmic_raw(f.r), filmic_raw(f.g), filmic_raw(f.b)) / filmic_raw(tm.y);
+		}
+		fog_shown = linear_to_srgb(f);
+		disp = mix(disp, fog_shown, fog);
+	}
+	vec3 src = unshown(disp, tm);
+	ALBEDO = qa_output_mode == 1 ? disp : linear_to_srgb(src);
 	if (!OUTPUT_IS_SRGB) {
-		ALBEDO = srgb_to_linear(clamp(ALBEDO, 0.0, 1.0));
+		ALBEDO = qa_output_mode == 1 ? srgb_to_linear(disp) : src;
+		if (still && qa_output_mode == 0) {
+			// Forward+ blends before the tone map. As in WorldFog, fit
+			// the display-space blend at two backgrounds, here the fogged
+			// ruins and the ice colour itself. One alpha serves all RGB.
+			vec3 at_fog = unshown(mix(fog_shown, disp, ALPHA), tm);
+			vec3 span = src - srr_fog_color.rgb;
+			float len2 = dot(span, span);
+			if (len2 > 0.000001) {
+				ALPHA = clamp(dot(at_fog - srr_fog_color.rgb, span) / len2, 0.001, 1.0);
+				ALBEDO = max(srr_fog_color.rgb + (at_fog - srr_fog_color.rgb) / ALPHA, vec3(0.0));
+			}
+		}
 	}
 	if (qa_output_mode == 2) {
 		ALBEDO = vec3(SCREEN_UV.x);
