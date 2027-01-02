@@ -3,5 +3,5 @@
 # https://github.com/TrueSRO/OpenLauncher and puts a launcher into each zip that starts the
 # game beside it and knows no server. `list` is the SHA3-384 of the release's SHA3-384SUMS:
 # `get_launcher.sh pin <version>` writes both, for a list signed by a key in client/update_keys.
-version = v0.5.1
-list = 51e76cfded619d2bdef233e71a352446f3199496a0c9708fe2c9fbf03da34c3f59775c290395c6ef28659536c04c329a
+version = v0.5.2
+list = a7d4dce64a60d43d9d76cbca10b0c158067d27ef472a9e1e67af4aeb72d4dab201f28810045292c25cedeb84299ee4e6

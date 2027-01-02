@@ -7483,6 +7483,14 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1334 — Sunset launcher fallback
+
+OURS. The client bundles OpenLauncher v0.5.2. A custom design takes priority,
+then complete launcher artwork from the game archives. If neither is available,
+Sunset supplies the artwork and controls. The notices pane shows localized help
+until there is news to read. Checked all three paths with a packaged launcher,
+including an incomplete archive, and exercised language and graphics choices.
+
 ## Round 1333 — Additional Quick Slot settings background
 
 OURS. The extra bars add a 30-pixel row at y=175. Moving the footer

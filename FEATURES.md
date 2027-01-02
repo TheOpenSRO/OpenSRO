@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.922**, updated 2027-01-02.
+Client **v0.1.923**, updated 2027-01-02.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -471,7 +471,7 @@ Install, update and start the game. Server owners can design their own.
 |---|---|---|
 | Comes with the game | ✅ Supported | Start the game from the launcher in the download for Windows, Linux or macOS. It needs no server and downloads nothing by itself. |
 | Options before the start | ✅ Supported | Set the resolution, brightness, graphics, sound and language before the game starts. |
-| The original’s look | ✅ Supported | It takes the original launcher’s look from your own game archives when they have all of it. Otherwise it has a look of its own. |
+| The original’s look | ✅ Supported | A custom design comes first. Otherwise the launcher uses the original artwork from your game files, or the built-in Sunset design if any artwork is missing. |
 | The whole game from one file | ✅ Supported | A server can hand out the launcher alone. In an empty folder it downloads everything the server offers, from the game’s program to its archives. |
 | Downloads only what changed | ✅ Supported | Several pieces load at once. A download that was cut off goes on where it stopped, and a failed update leaves the old game as it was. |
 | Updates itself | ✅ Supported | A new launcher in a release replaces the old one. |
