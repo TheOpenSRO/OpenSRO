@@ -1279,7 +1279,7 @@ func combatHandler(
 			// trader or hunter does not hit an NPC hunter, a thief an NPC
 			// thief, a player out of a job neither.
 			if m, ok := monsters.Get(req.TargetMonsterID); ok {
-				if !maySwingAt(characterID, m) {
+				if !maySwingAt(characterID, m) || dungeonTargetBlocked(hub.For(sess), characterID, m) {
 					return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: (&AttackResult{Error: monsterStrikeRefusal(characterID, m), MonsterID: m.ID}).Encode()})
 				}
 				if code := jobs.MonsterAttackCode(jobStateNow(ctx, characterID), jobMobKind(m.CodeName)); code != 0 {

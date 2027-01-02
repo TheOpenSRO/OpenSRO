@@ -541,8 +541,7 @@ func LevelScaledRadius(base float64, monsterLevel, targetLevel int) int {
 // stored as a float, is AT MOST the radius (`fStack_48 <= fStack_58`, the
 // radius an int the routine widens to a float), nearest first, at most
 // AggroLinkMaxHelpers of them (the pop loop's `< 10`). TrueSRO's own,
-// disclosed: the ground-plane distance (the engine's sums three axes and
-// TrueSRO's monsters carry no height, as acquire measures), and ties broken
+// disclosed: planar field distances as in Nearest, and ties broken
 // by id (the engine's sorted container keeps the region walk's order).
 func GatherWithin(cands []Candidate, x, z float64, radius int) []Candidate {
 	type at struct {
@@ -552,7 +551,7 @@ func GatherWithin(cands []Candidate, x, z float64, radius int) []Candidate {
 	limit := float32(radius)
 	var in []at
 	for _, c := range cands {
-		if d := float32(math.Hypot(c.X-x, c.Z-z)); d <= limit {
+		if d := float32(c.distance(x, z)); d <= limit {
 			in = append(in, at{c, d})
 		}
 	}

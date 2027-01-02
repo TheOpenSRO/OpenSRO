@@ -145,6 +145,15 @@ func Aggressive(rng *rand.Rand, mode uint8, pct int) bool {
 type Candidate struct {
 	ID   int64
 	X, Z float64
+	DY   float64 // height above the scanner, zero for planar scans
+}
+
+func (c Candidate) distance(x, z float64) float64 {
+	d := math.Hypot(c.X-x, c.Z-z)
+	if c.DY != 0 {
+		return math.Hypot(d, c.DY)
+	}
+	return d
 }
 
 // Nearest is AITactics_Select_Nearest (0x5464e0, selector 2 of the ctx+0x128
@@ -171,9 +180,9 @@ type Candidate struct {
 //     `cmp [edx],ebx`), so any later candidate in range replaces it.
 //     Carried as read.
 //
-// The distance TrueSRO measures is the ground plane's, the one battleTick
-// uses; GObj_DistanceBetween (0x53d7a0) sums three axes across regions, and
-// TrueSRO's monsters carry no height. The candidates' order is the caller's;
+// GObj_DistanceBetween (0x53d7a0) sums three axes. Dungeon scans supply
+// the vertical separation. Field scans retain planar distance.
+// The candidates' order is the caller's;
 // the engine's is the region's player list, which TrueSRO does not have.
 //
 // Not modelled, read closer in round 555: the PC branch (0x546563..0x546675)
@@ -193,7 +202,7 @@ func Nearest(cands []Candidate, x, z, radius float64) (best Candidate, dist floa
 	limit := math.Trunc(radius)
 	stored := 0
 	for _, c := range cands {
-		d := math.Hypot(c.X-x, c.Z-z)
+		d := c.distance(x, z)
 		if d > limit {
 			continue
 		}

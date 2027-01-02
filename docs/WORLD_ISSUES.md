@@ -7483,6 +7483,30 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1336 — Donwhang Cave walls and floors
+
+**READ.** The nearest-target scan uses three axes (0x5464e0, 0x53d7a0).
+Attack reach uses the integer part of that distance with two units of
+slack (0x4ad4a0, 0x430ba0). Dungeon pursuit can probe a route and look
+for another waypoint (0x549460, 0x542030). The interrupted-path check
+at 0x58e3c7 applies to player casts. **OPEN.** An equivalent check on
+every monster swing has not been established.
+
+**OURS.** Monsters could select and hit a player by horizontal distance
+alone. Knockback also placed a monster at the full push distance, even
+through a wall. Dungeon scans and attack range now include height.
+On mapped dungeons, the walk through linked cells must reach the target
+floor. We apply this safeguard before selecting a target, before swinging,
+and when delivering hits, including area hits and hits on pets. Players
+also need a clear path to attack a monster. Knockback stops at the wall
+and checks the integer landing sent to players. Field combat is unchanged.
+Monsters can drop a blocked target. Pursuit still lacks alternate routing.
+
+**Checked.** Synthetic rooms cover a dividing wall, stacked floors, an
+open seam, off-floor movement, a target moving behind cover, area limits
+and knockback. A separate check on cave geometry exercised both a blocked
+attack and a successful attack in the open. No asset export is needed.
+
 ## Round 1335 — Karakoram ice and name heights
 
 **READ.** Map 0xa24e30 draws the ice with depth writes (0xa24ed2)

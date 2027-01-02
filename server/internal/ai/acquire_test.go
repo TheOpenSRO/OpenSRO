@@ -144,3 +144,13 @@ func TestDetectionRadiusUnderTheStandIn(t *testing.T) {
 		}
 	}
 }
+
+func TestScanHeight(t *testing.T) {
+	c := []Candidate{{ID: 1, X: 1, DY: 20}, {ID: 2, X: 3, DY: 4}}
+	if got, d, ok := Nearest(c, 0, 0, 5); !ok || got.ID != 2 || d != 5 {
+		t.Fatalf("nearest %+v distance %v", got, d)
+	}
+	if got := GatherWithin(c, 0, 0, 5); len(got) != 1 || got[0].ID != 2 {
+		t.Fatalf("helpers %+v", got)
+	}
+}

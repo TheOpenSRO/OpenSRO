@@ -98,7 +98,7 @@ func (a *monsterAI) targetEntity(id int64) (world.Entity, bool) {
 }
 
 // cosCandidates adds the COS a scan of b's tactics may take (mask bit 4).
-func (a *monsterAI) cosCandidates(ctx context.Context, b *brain, cands []ai.Candidate) []ai.Candidate {
+func (a *monsterAI) cosCandidates(ctx context.Context, b *brain, from *world.Position, cands []ai.Candidate) []ai.Candidate {
 	side := cosScanSide(b.m.Tactics)
 	if side == 0 {
 		return cands
@@ -106,7 +106,7 @@ func (a *monsterAI) cosCandidates(ctx context.Context, b *brain, cands []ai.Cand
 	type seen struct {
 		uid   uint32
 		owner int64
-		x, z  float64
+		at    world.Position
 	}
 	var list []seen
 	now := time.Now()
@@ -116,7 +116,7 @@ func (a *monsterAI) cosCandidates(ctx context.Context, b *brain, cands []ai.Cand
 			continue
 		}
 		p := o.at(now)
-		list = append(list, seen{o.uid, o.owner, p.X, p.Z})
+		list = append(list, seen{o.uid, o.owner, p})
 	}
 	cosWorld.mu.Unlock()
 	for _, s := range list {
@@ -124,7 +124,7 @@ func (a *monsterAI) cosCandidates(ctx context.Context, b *brain, cands []ai.Cand
 		if !sideKeeps(side, job) || !jobMobMayTarget(b.m.CodeName, int64(s.uid)) {
 			continue
 		}
-		cands = append(cands, ai.Candidate{ID: int64(s.uid), X: s.x, Z: s.z})
+		cands = a.scanCandidate(b, from, cands, int64(s.uid), s.at)
 	}
 	return cands
 }
@@ -139,7 +139,11 @@ func (a *monsterAI) runCOSStrike(id int64, job strikeJob) bool {
 	owner := o.owner
 	dead := o.dead || o.rec.HP <= 0
 	row := o.combatStatsLocked()
+	zone, at := o.zone, o.at(time.Now())
 	cosWorld.mu.Unlock()
+	if _, dungeon := dungeonOf(job.m.Zone); dungeon && (zone != job.m.Zone || !dungeonLineClear(a.world, zone, monsterOrigin(job.m), at)) {
+		return false
+	}
 	if dead {
 		a.tracef("ai: monster %d swing at COS %d dropped: it is dead", id, job.target)
 		return false

@@ -33,6 +33,13 @@ func TestSprintCastStopsAtADungeonWall(t *testing.T) {
 	if mv.X < 117 || mv.X > 120.3 || mv.Z != 100 {
 		t.Fatalf("put at %v, %v; the wall is at 120.3", mv.X, mv.Z)
 	}
+	ar, err := DecodeAttackResult(w.next(t, OpAttackResult).Data)
+	if err != nil || ar.Error == "" {
+		t.Fatalf("expected blocked blow after sprint, got %+v (%v)", ar, err)
+	}
+	if m, ok := w.monsters.Get(id); !ok || m.HP != 100000 {
+		t.Fatal("sprint hit through the wall")
+	}
 }
 
 // Round 1042: a sprint in a dungeon stops at the wall on its way, and the
@@ -71,14 +78,7 @@ func TestSprintStopsAtADungeonWall(t *testing.T) {
 // oneRoomDungeon installs dungeon 0x8009 as one square room of half side h.
 func oneRoomDungeon(t *testing.T, h float32) {
 	t.Helper()
-	mesh := &navmesh.CollisionMesh{
-		Vertices: []navmesh.CVertex{{X: -h, Z: -h}, {X: h, Z: -h}, {X: h, Z: h}, {X: -h, Z: h}},
-		Cells:    []navmesh.CCell{{A: 0, B: 1, C: 2}, {A: 0, B: 2, C: 3}},
-		Outline: []navmesh.CEdge{
-			{V0: 0, V1: 1, CellFrom: 0, CellTo: navmesh.NoCell, Flags: 3}, {V0: 1, V1: 2, CellFrom: 0, CellTo: navmesh.NoCell, Flags: 3},
-			{V0: 2, V1: 3, CellFrom: 1, CellTo: navmesh.NoCell, Flags: 3}, {V0: 3, V1: 0, CellFrom: 1, CellTo: navmesh.NoCell, Flags: 3}},
-		Internal: []navmesh.CEdge{{V0: 0, V1: 2, CellFrom: 0, CellTo: 1, Flags: 4}},
-	}
+	mesh := roomMesh(h)
 	w := navmesh.NewWorld(nil, nil)
 	w.SetDungeons(&navmesh.DungeonSet{
 		Rooms:  map[int][]navmesh.DungeonRoom{0x8009: {{Path: "r", X: 100, Z: -100}}},
@@ -86,4 +86,15 @@ func oneRoomDungeon(t *testing.T, h float32) {
 	old := navWorld.Load()
 	navWorld.Store(w)
 	t.Cleanup(func() { navWorld.Store(old) })
+}
+
+func roomMesh(h float32) *navmesh.CollisionMesh {
+	return &navmesh.CollisionMesh{
+		Vertices: []navmesh.CVertex{{X: -h, Z: -h}, {X: h, Z: -h}, {X: h, Z: h}, {X: -h, Z: h}},
+		Cells:    []navmesh.CCell{{A: 0, B: 1, C: 2}, {A: 0, B: 2, C: 3}},
+		Outline: []navmesh.CEdge{
+			{V0: 0, V1: 1, CellFrom: 0, CellTo: navmesh.NoCell, Flags: 3}, {V0: 1, V1: 2, CellFrom: 0, CellTo: navmesh.NoCell, Flags: 3},
+			{V0: 2, V1: 3, CellFrom: 1, CellTo: navmesh.NoCell, Flags: 3}, {V0: 3, V1: 0, CellFrom: 1, CellTo: navmesh.NoCell, Flags: 3}},
+		Internal: []navmesh.CEdge{{V0: 0, V1: 2, CellFrom: 0, CellTo: 1, Flags: 4}},
+	}
 }

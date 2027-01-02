@@ -623,9 +623,10 @@ type brain struct {
 // strikeJob is one swing handed to a monster's strike worker: the monster as
 // the tick saw it and the character it swings at.
 type strikeJob struct {
-	extra  []monsterVictim
-	m      combat.Monster
-	target int64
+	extra   []monsterVictim
+	m       combat.Monster
+	arrival uint64
+	target  int64
 	// skill is the attack skill the swing fires (round 554): the brain's
 	// armed pick, whose 'att' block the blow rolls; the zero value is a
 	// species with no skill list, whose blow is the monster's primary fields.
@@ -1146,6 +1147,10 @@ func (a *monsterAI) indexPlayers() {
 	}
 	a.everyone = all
 	for i, e := range all {
+		if _, dungeon := dungeonOf(e.Zone); dungeon {
+			e.Pos = dungeonTargetPosition(e)
+			all[i].Pos = e.Pos
+		}
 		a.targets[e.CharacterID] = &all[i]
 		if e.Held {
 			// Out of the world (round 786): no target, and no window kept
@@ -1475,7 +1480,11 @@ func (a *monsterAI) linkAggro(b *brain, rec blowRecord) bool {
 		if m.ID == b.id || a.brains[m.ID] == nil {
 			continue
 		}
-		cands = append(cands, ai.Candidate{ID: m.ID, X: m.X, Z: m.Z})
+		c := ai.Candidate{ID: m.ID, X: m.X, Z: m.Z}
+		if _, dungeon := dungeonOf(m.Zone); dungeon {
+			c.DY = m.Y - b.m.Y
+		}
+		cands = append(cands, c)
 	}
 	gathered := ai.GatherWithin(cands, b.m.X, b.m.Z, radius)
 	members := 0
@@ -1726,6 +1735,11 @@ func (a *monsterAI) acquire(b *brain) bool {
 	// pass's player index (indexPlayers), not a copy of the zone's entities
 	// per scan; Nearest drops anything past the radius either way.
 	cands := a.candBuf[:0]
+	var from *world.Position
+	if _, dungeon := dungeonOf(b.m.Zone); dungeon {
+		at := b.standing()
+		from = &at
+	}
 	home := combat.CellOf(b.m.Zone, b.m.X, b.m.Z)
 	reach := combat.CellsWithin(b.detection)
 	for x := home.X - reach; x <= home.X+reach; x++ {
@@ -1743,12 +1757,12 @@ func (a *monsterAI) acquire(b *brain) bool {
 				if !jobMobMayTarget(b.m.CodeName, e.CharacterID) {
 					continue
 				}
-				cands = append(cands, ai.Candidate{ID: e.CharacterID, X: e.Pos.X, Z: e.Pos.Z})
+				cands = a.scanCandidate(b, from, cands, e.CharacterID, e.Pos)
 			}
 		}
 	}
 	// Round 804 (mobcos.go): the COS, for a row whose flags scan them.
-	cands = a.cosCandidates(context.Background(), b, cands)
+	cands = a.cosCandidates(context.Background(), b, from, cands)
 	a.candBuf = cands
 	sort.Slice(cands, func(i, j int) bool { return cands[i].ID < cands[j].ID })
 	pick, dist, ok := ai.Nearest(cands, b.m.X, b.m.Z, b.detection)
@@ -1821,6 +1835,15 @@ func (a *monsterAI) battleTick(b *brain) {
 		return
 	}
 	dist := math.Hypot(e.Pos.X-b.m.X, e.Pos.Z-b.m.Z)
+	_, dungeon := dungeonOf(b.m.Zone)
+	var from world.Position
+	if dungeon {
+		from = b.standing()
+		if a.laneOf == nil {
+			e.Pos = dungeonTargetPosition(e)
+		}
+		dist = dist3(from, e.Pos)
+	}
 	fromHome := math.Hypot(b.m.X-b.m.HomeX, b.m.Z-b.m.HomeZ)
 	// Round 813: the target's place at the last BATTLE pass, for the reach
 	// test over the step (reachedDuringStep); this pass's is kept for the next.
@@ -1905,14 +1928,22 @@ func (a *monsterAI) battleTick(b *brain) {
 	// never swung. The step's closest approach answers what the frames
 	// would have.
 	if !inReach && prevOK && b.stepTick == a.tickN && b.stepMoving {
-		inReach = combat.InReach(reachedDuringStep(b.stepFromX, b.stepFromZ, b.m.X, b.m.Z, b.m.Moving, b.m.MoveSpeed,
-			prevX, prevZ, e.Pos.X, e.Pos.Z, a.dt), reach)
+		closest := reachedDuringStep(b.stepFromX, b.stepFromZ, b.m.X, b.m.Z, b.m.Moving, b.m.MoveSpeed,
+			prevX, prevZ, e.Pos.X, e.Pos.Z, a.dt)
+		if dungeon {
+			closest = math.Hypot(closest, from.Y-e.Pos.Y)
+		}
+		inReach = combat.InReach(closest, reach)
 		if inReach {
 			a.tracef("ai: monster %d reached its target during the step (%.1f away at the pass)", b.id, dist)
 		}
 	}
 	if !inReach {
 		a.chase(b, e.Pos, dist, stop)
+		return
+	}
+	if dungeon && !dungeonLineClear(a.world, b.m.Zone, from, e.Pos) {
+		a.dispatch(b, ai.MsgCombatEnded)
 		return
 	}
 	// Round 812: standing too deep inside its target, it backs off first
@@ -2123,7 +2154,11 @@ func (a *monsterAI) queueStrike(b *brain, target world.Entity, skill combat.Mons
 	if a.deps.chars == nil || a.deps.eq == nil || a.deps.items == nil {
 		return
 	}
-	a.handoffs = append(a.handoffs, strikeHandoff{b: b, job: strikeJob{m: b.m, target: target.CharacterID, skill: skill, extra: a.monsterAreaTargets(b.m, skill, target)}})
+	m := b.m
+	if _, dungeon := dungeonOf(m.Zone); dungeon {
+		m.Y = b.standing().Y
+	}
+	a.handoffs = append(a.handoffs, strikeHandoff{b: b, job: strikeJob{m: m, target: target.CharacterID, arrival: target.Arrival, skill: skill, extra: a.monsterAreaTargets(m, skill, target)}})
 }
 
 // handStrike hands a swing to the monster's strike worker, started on its
@@ -2227,6 +2262,11 @@ func (a *monsterAI) runStrikeTarget(id int64, job strikeJob, victim monsterVicti
 	level, inWorld := 0, false
 	if a.world != nil {
 		if e, ok := a.world.EntityByCharacterID(victim.id); ok {
+			if _, dungeon := dungeonOf(job.m.Zone); dungeon {
+				if e.Zone != job.m.Zone || (!secondary && job.arrival != e.Arrival) || !dungeonLineClear(a.world, job.m.Zone, monsterOrigin(job.m), dungeonTargetPosition(e)) {
+					return false
+				}
+			}
 			if secondary {
 				if e.Zone != job.m.Zone || e.Arrival != victim.arrival || !jobMobMayTarget(job.m.CodeName, victim.id) {
 					return false
@@ -2256,7 +2296,7 @@ func (a *monsterAI) runStrikeTarget(id int64, job strikeJob, victim monsterVicti
 		}
 	}
 	if !inWorld {
-		if secondary {
+		if _, dungeon := dungeonOf(job.m.Zone); secondary || dungeon {
 			return false
 		}
 		if c, err := a.deps.chars.GetByID(ctx, victim.id); err == nil && c != nil {
@@ -2976,4 +3016,29 @@ func (a *monsterAI) tracef(format string, args ...any) {
 	if a.trace && a.logger != nil {
 		a.logger.Info(fmt.Sprintf(format, args...))
 	}
+}
+
+// A leg can carry the height of its destination while the mover is on a ramp.
+func dungeonTargetPosition(e world.Entity) world.Position {
+	if at, ok := world.LegGround(e); ok {
+		return at
+	}
+	return e.Pos
+}
+
+func monsterOrigin(m combat.Monster) world.Position {
+	return world.Position{X: m.X, Y: m.Y, Z: m.Z}
+}
+
+// Drop obstructed candidates before choosing the nearest. A player behind
+// a wall must not hide a second player standing in the monster's room.
+func (a *monsterAI) scanCandidate(b *brain, from *world.Position, cands []ai.Candidate, id int64, to world.Position) []ai.Candidate {
+	c := ai.Candidate{ID: id, X: to.X, Z: to.Z}
+	if from != nil {
+		if dist3(*from, to) > b.detection || !dungeonLineClear(a.world, b.m.Zone, *from, to) {
+			return cands
+		}
+		c.DY = to.Y - from.Y
+	}
+	return append(cands, c)
 }
