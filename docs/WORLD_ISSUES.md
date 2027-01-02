@@ -7483,6 +7483,62 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1335 — Karakoram ice and name heights
+
+**READ.** Map 0xa24e30 draws the ice with depth writes (0xa24ed2)
+and linear fog (0xa25050, 0xa276fc). The plain pass (0xa22347–0xa22390)
+draws water201 with alpha 180/255. With Water Reflection above the
+surface (0xa2ec02–0xa2ee84), the first 200/255 mixes water201 over the
+mirror and the second mixes the result over the lake bed. This leaves
+61.51% ice, 16.92% mirror and 21.57% scenery below. The reflective pass
+uses a single transposed tile. The mirror clips scenery at the plane
+and draws fog (0xa2dc20, 0xa2de45).
+
+**OURS.** The fog pass used the opaque depth behind the ice. Distant ruins
+painted a solid silhouette over the near surface. Both ice materials now
+draw after that pass and fog at their own depth. The mirror draws the
+fog pass too. Only the mirror camera clips scenery. Compatibility blends
+the displayed values. Forward+ fits that blend at the fog and surface
+colours with one alpha, an approximation for other backgrounds.
+
+**READ.** Size is halved at 0xa9afbe. The height at 0x9c7740 and
+0x9c7780 is 20 times that half, scaled by the row and rank, with an
+ordinary two-unit lift at 0x9d0b92. Players use the same height. The
+height slider affects the model (0x9dade0, 0xa5b960, 0xc25460).
+The pet owner line keeps its 20-pixel offset (0x9c68b4).
+
+**MEASURED.** Maong's wing tips triggered a minimum based on the resting
+skeleton. Removing it moved the ordinary name from 40.77 to 26 and the
+champion's from 61.16 to 38. All 10,236 checks on 2,559 assembled monster
+codes at four ranks matched the formula. The old minimum applied in
+4,275 cases. Seven entries using a teleport model were excluded. Model
+bounds still cover picking, culling and missing sizes. The rider's saddle
+minimum and temporary transformation adjustments stay in place.
+
+**Checks.** Rendered the lake at noon and dusk on Compatibility and
+Forward+, with reflections off and on. In a 50 by 20 pixel area over
+distant ruins, mean daytime RGB without reflections was (162, 175, 189)
+on both. With reflections it was (165, 178, 193) and (166, 178, 194).
+Checked Maong, Yeoha, pets, mounted names and player height settings.
+
+All 548 client suites passed. Forward+ on the RX 7600 at 1280 × 720,
+medians of three runs of 40,000 frames per build and view.
+
+| View | Metric | v0.1.923 | Updated | Result |
+| --- | --- | ---: | ---: | --- |
+| jangan | frame ms | 2.54 | 2.56 | SAME |
+| jangan | entry ms | 6550 | 6594 | SAME |
+| jangan | freeze ms | 712 | 719 | SAME |
+| jangan | hitches | 2 | 2 | SAME |
+| reeds | frame ms | 1.46 | 1.48 | SAME |
+| reeds | entry ms | 5478 | 5387 | SAME |
+| reeds | freeze ms | 655 | 671 | SAME |
+| reeds | hitches | 2 | 2 | SAME |
+| cross | frame ms | 3.53 | 3.54 | SAME |
+| cross | entry ms | 6952 | 6833 | SAME |
+| cross | freeze ms | 695 | 681 | SAME |
+| cross | hitches | 2 | 2 | SAME |
+
 ## Round 1334 — Sunset launcher fallback
 
 OURS. The client bundles OpenLauncher v0.5.2. A custom design takes priority,
