@@ -93,16 +93,15 @@ static func in_range(origin: Vector3, radius: float, eye: Vector3, pose_range: f
 ## READ: CICMonster applies the species and rank scale, then calls slot 28
 ## (0x9d3a22..5f). Like an NPC, its name sits two units above the scaled
 ## characterInfo height (0x9c7740, 0x9c7780, 0x9d0a80).
-## OURS: some sizes put the name inside the idle skin, especially on giants
-## and flying bodies. Keep the old clearance there and at least two units
-## above the skin. Both the idle top and the fallback are already scaled.
+## The tips of wings and other moving parts can extend above the name.
+## Only use the model bounds when there is no usable Size. The idle top
+## and the fallback already include the body scale.
 static func name_height(info: SoundTable.CharacterInfo, body_scale: float, idle_top: float, fallback: float) -> float:
-	var y := fallback
-	if info != null and info.size > 0.0:
-		y = GuildWarMark.star_height(info.size) * body_scale + QuestMarks.NAME_RAISE
-	if idle_top > 0.0 and y <= idle_top:
-		return maxf(fallback, idle_top + QuestMarks.NAME_RAISE)
-	return y
+	if info != null and info.size > 0.0 and is_finite(info.size):
+		return GuildWarMark.star_height(info.size) * body_scale + QuestMarks.NAME_RAISE
+	if idle_top > 0.0 and fallback <= idle_top:
+		return idle_top + QuestMarks.NAME_RAISE
+	return fallback
 
 ## Fallback when the Size is missing, also used by culling and picking:
 ## the skeleton's highest bone in the bind pose plus 15 %.

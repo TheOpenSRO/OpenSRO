@@ -728,7 +728,8 @@ func _test_class_scale(world: Node) -> void:
 ## class scale; an ordinary row without it keeps 1.0.
 func _test_row_scale(world: Node) -> void:
 	var rows := []
-	for pair in [["MOB_A", "150"], ["MOB_B", "100"], ["MOB_TQ_SNAKEWOMAN", "500"], ["MOB_TQ_SNAKEMAN", "34"]]:
+	for pair in [["MOB_A", "150"], ["MOB_B", "100"], ["MOB_TQ_SNAKEWOMAN", "500"], ["MOB_TQ_SNAKEMAN", "34"],
+			["CHAR_TEST", "105"], ["NPC_TEST", "50"]]:
 		var cols := PackedStringArray()
 		cols.resize(60)
 		for i in range(60):
@@ -736,8 +737,8 @@ func _test_row_scale(world: Node) -> void:
 		cols[1] = "1"
 		cols[2] = pair[0]
 		cols[9] = "1"
-		cols[10] = "2"
-		cols[11] = "1"
+		cols[10] = "1" if pair[0] == "CHAR_TEST" else "2"
+		cols[11] = "2" if pair[0] == "NPC_TEST" else "1"
 		cols[48] = pair[1]
 		rows.append("\t".join(cols))
 	var bytes := PackedByteArray([0xFF, 0xFE])
@@ -745,6 +746,8 @@ func _test_row_scale(world: Node) -> void:
 	var scales := NpcTableReader.parse_monster_scale(bytes, {})
 	_check(int(scales.get("MOB_A", 0)) == 150 and not scales.has("MOB_B"),
 		"parse_monster_scale keeps only a non-default Scale (150; 100 omitted)")
+	_check(scales.get("CHAR_TEST") == 105 and scales.get("NPC_TEST") == 50,
+		"the same lookup includes non-default player and NPC row scales")
 	_check(not scales.has("MOB_TQ_SNAKEWOMAN") and int(scales.get("MOB_TQ_SNAKEMAN", 0)) == 34,
 		"the Tomb Snake Mistress is of her sisters' size (round 1203); the others keep the table's")
 	await _clear_monsters(world)
@@ -774,9 +777,17 @@ func _test_name_height(world: Node) -> void:
 	var info := SoundTable.CharacterInfo.new()
 	info.size = 2.6
 	_check(is_equal_approx(MonsterDraw.name_height(info, 1.0, 27.5, 20.0), 28.0), "a name above the skin stays at the authored height")
-	_check(is_equal_approx(MonsterDraw.name_height(info, 3.0, 82.0, 60.0), 84.0), "a giant whose skin overtops the name clears it")
-	_check(is_equal_approx(MonsterDraw.name_height(info, 1.0, 36.0, 42.0), 42.0), "a high flying skin keeps its existing clearance")
+	_check(is_equal_approx(MonsterDraw.name_height(info, 3.0, 82.0, 60.0), 80.0), "a giant scales the body height but not the two-unit raise")
+	_check(is_equal_approx(MonsterDraw.name_height(info, 1.0, 36.0, 42.0), 28.0), "a high flying skin cannot lift the name")
+	info.size = 2.4
+	for pair in [[1.0, 26.0], [1.5, 38.0], [1.7, 42.8], [3.0, 74.0]]:
+		var scale: float = pair[0]
+		var y := MonsterDraw.name_height(info, scale, 27.5 * scale, 40.8 * scale)
+		_check(is_equal_approx(y, pair[1]), "wing tips above a Maong's name leave it at the authored height at scale %.1f" % scale)
 	_check(is_equal_approx(MonsterDraw.name_height(null, 3.0, 0.0, 51.0), 51.0), "without data the fallback is already scaled")
+	info.size = 0.0
+	_check(is_equal_approx(MonsterDraw.name_height(info, 1.0, 20.0, 18.0), 22.0), "a missing Size still clears the skin")
+	info.size = 2.6
 	var old_org: Dictionary = world.get("_monster_org_by_code")
 	world.set("_monster_org_by_code", {"MOB_TEST_2": "MOB_PROTO"})
 	world.set("_char_records_override", {"MOB_PROTO": info})

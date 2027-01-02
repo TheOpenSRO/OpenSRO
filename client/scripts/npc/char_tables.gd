@@ -67,7 +67,7 @@ class Entry:
 	## Round 809: monster code -> its non-zero TextureType (characterdata
 	## col 93; NpcTableReader.parse_texture_types).
 	var mob_texture := {}
-	## Monster code -> characterdata column 48 (Scale, percent) when it is not
+	## Monster, NPC or player code -> characterdata column 48 (Scale, percent) when it is not
 	## the default 100 (NpcTableReader.parse_monster_scale).
 	var mob_scale := {}
 	var mob_skill := {}
