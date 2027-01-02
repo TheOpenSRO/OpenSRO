@@ -23,12 +23,13 @@ Client **v0.1.920**, updated 2027-01-01.
 | [UI / HUD](#ui--hud) | 25 |  |  |  | 25 |
 | [Graphics & effects](#graphics--effects) | 16 |  |  |  | 16 |
 | [Audio](#audio) | 5 |  |  |  | 5 |
-| [OpenFilter](#openfilter) | 18 |  |  |  | 18 |
+| [OpenFilter](#openfilter) | 17 |  |  |  | 17 |
 | [Server / ops](#server--ops) | 16 |  |  |  | 16 |
 | [Plugins & customization](#plugins--customization) | 7 | 1 |  |  | 8 |
 | [Bots](#bots) | 7 |  |  |  | 7 |
-| [Client platforms](#client-platforms) | 10 |  |  |  | 10 |
-| **All** | 287 | 1 | 0 | 0 | 288 |
+| [Launcher](#launcher) | 13 |  |  |  | 13 |
+| [Client platforms](#client-platforms) | 9 |  |  |  | 9 |
+| **All** | 298 | 1 | 0 | 0 | 299 |
 
 ## Biggest gaps
 
@@ -397,7 +398,6 @@ OpenFilter is an optional web panel and proxy for TrueSRO servers.
 | Live maps | ✅ Supported | Follow players on world and dungeon maps, using your own game files. |
 | Discord and webhook alerts | ✅ Supported | Get a message about bans, kicks, GM commands or any event you choose. |
 | Audit trail | ✅ Supported | See who banned, muted or kicked a player, or changed a server rule, and when. |
-| Releases and launcher | ✅ Supported | Publish signed releases of your game, and design and build a launcher that installs them, updates only what changed and updates itself. |
 
 <details>
 <summary>See OpenFilter screenshots</summary>
@@ -462,6 +462,26 @@ Automate hunting and town trips where the server allows it.
 | Built-in bot (oBot inside the client) | ✅ Supported | Set up automatic combat and looting. Track kills, EXP, gold and deaths per hour. |
 | Practice fortress war | ✅ Supported | Run a practice battle between bot guilds on a test server with `swarm war`. `swarm dungeon` and `swarm temple` send bot parties through the Jupiter and Job temples. |
 
+## Launcher
+
+Install, update and start the game. Server owners can design their own.
+
+| Feature | Status | Notes |
+|---|---|---|
+| Comes with the game | ✅ Supported | Start the game from the launcher in the download for Windows, Linux or macOS. It needs no server and downloads nothing by itself. |
+| Options before the start | ✅ Supported | Set the resolution, brightness, graphics, sound and language before the game starts. |
+| The original’s look | ✅ Supported | It takes the original launcher’s look from your own game archives when they have all of it. Otherwise it has a look of its own. |
+| The whole game from one file | ✅ Supported | A server can hand out the launcher alone. In an empty folder it downloads everything the server offers, from the game’s program to its archives. |
+| Downloads only what changed | ✅ Supported | Several pieces load at once. A download that was cut off goes on where it stopped, and a failed update leaves the old game as it was. |
+| Updates itself | ✅ Supported | A new launcher in a release replaces the old one. |
+| Signed releases | ✅ Supported | Every file is checked against the server’s signature before it is installed. Server owners use their own key, or can switch the check off. |
+| Any patch server | ✅ Supported | Name one in the game’s settings or build it into the launcher: any address and port, over HTTP, HTTPS or HTTPS with client certificates. The [format](https://github.com/TrueSRO/OpenLauncher/blob/dev/docs/FORMAT.md) is open, and any web server can host the files. |
+| Bot, plugins and settings | ✅ Supported | A release can bring oBot, its plugins and starting settings along. Settings that players changed stay theirs. |
+| Notices | ✅ Supported | Write news in OpenFilter, with colors and bold text. Players read it in the launcher. |
+| Launcher designer | ✅ Supported | Arrange pictures, texts and buttons in OpenFilter, choose the icon and build the launcher for Windows, Linux and macOS. |
+| Releases in OpenFilter | ✅ Supported | Add files, choose the version or let it count up, and publish. Only the newest release is stored. |
+| Six languages and sharp text | ✅ Supported | English, Arabic, German, Spanish, Korean and Turkish, at the size your display is set to. |
+
 ## Client platforms
 
 Play on Windows, Linux or macOS with your own game files.
@@ -475,6 +495,5 @@ Play on Windows, Linux or macOS with your own game files.
 | Vulkan renderer (Forward+) | ✅ Supported | The default on Linux and an option on Windows. |
 | OpenGL renderer (Compatibility) | ✅ Supported | Use OpenGL if DirectX 12 and Vulkan are unavailable. |
 | Black 3D view notice | ✅ Supported | If the world renders black, the game offers to switch to OpenGL at the next start. |
-| Launcher | ✅ Supported | Set graphics, sound and language, then start the game, in the manner of the original’s launcher. With a patch server named in `setting/config.yaml`, it also installs and updates the game. It takes the original’s look from your own archives when they have all of it, and shows the server’s name and version. It speaks the game’s languages, Arabic among them. |
-| Auto-updater | ✅ Supported | Check opensro.org for new releases at startup and choose whether to update. Only updates signed by the project are offered; the address, the check and the trusted keys can be changed. |
+| Auto-updater | ✅ Supported | Check for new releases at startup and choose whether to update. Only updates signed by the project are offered; the address, the check and the trusted keys can be changed. |
 | Bring your own game files | ✅ Supported | Use your own Data, Map and Media archives in the pk2 folder. |
