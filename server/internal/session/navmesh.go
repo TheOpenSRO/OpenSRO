@@ -376,12 +376,38 @@ func GroundAt(region int, x float64, near *float64, z float64) (float64, bool) {
 	return h, ok
 }
 
+// dungeonLineClear follows a straight line through linked room cells. The walk
+// takes only horizontal destination coordinates, so check its final floor too.
+// TrueSRO applies this extra guard to monster attacks, including queued hits.
+func dungeonLineClear(hub *world.Hub, zone string, from, to world.Position) bool {
+	rid, ok := dungeonOf(zone)
+	w := navWorld.Load()
+	if !ok || w == nil {
+		return true
+	}
+	d := w.Dungeon(rid)
+	if d == nil {
+		return true
+	}
+	x, y, z := worldmap.WorldToDungeon(from.X, from.Y, from.Z)
+	tx, ty, tz := worldmap.WorldToDungeon(to.X, to.Y, to.Z)
+	r := d.WalkGated(shutIn(hub), from.Foot, x, y, z, tx, tz)
+	if !r.Checked || r.Blocked {
+		return false
+	}
+	end, ok := d.Resolve(tx, ty, tz)
+	return ok && math.Abs(end.Y-r.Y) <= claimReachSlack
+}
+
 // navLegEnd is a leg's end after the walk (round 812: where the first wall
 // stops it, or the destination) and the height the walk ends at (round 879,
 // for a monster that carries its height), with its footing: NaN when no mesh
 // walked it.
 func navLegEnd(zone string, from world.Position, tx, tz float64) (end world.Position, clipped bool) {
 	r, ok := navWalk(MoverMonster, zone, from, tx, tz)
+	if !ok && r.Blocked { // a dungeon exists but the mover has no floor
+		return from, true
+	}
 	if !ok || !r.Checked {
 		return world.Position{X: tx, Y: math.NaN(), Z: tz}, false
 	}

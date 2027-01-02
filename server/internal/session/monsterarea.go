@@ -78,6 +78,9 @@ func (a *monsterAI) monsterAreaTargets(m combat.Monster, sk combat.MonsterSkill,
 				if _, no := a.untouchable[id]; no || downedTargetWaits(id, sk, a.now) || !jobMobMayTarget(m.CodeName, id) {
 					continue
 				}
+				if !dungeonLineClear(a.world, m.Zone, from, e.Pos) {
+					continue
+				}
 				list = append(list, candidate{id, e.Arrival, d})
 			}
 		}

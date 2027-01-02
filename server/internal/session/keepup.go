@@ -592,6 +592,9 @@ func armMonsterSwing(sess *gateway.Session, deps combatDeps, characterID, target
 		if !ok || attacker.CharacterID != characterID || attacker.Zone != m.Zone || attacker.Life == world.LifeDead || scrollHolds(sess) || attackerUntouchable(deps.hub, characterID) {
 			return 0, false
 		}
+		if dungeonCastBlocked(deps.hub, attacker, m) {
+			return 0, false
+		}
 		// Check before reach. A weapon breaking also removes its range,
 		// and a "too far" reply would send the player walking into melee.
 		base, refusal := baseAttackOf(ctx, characterID, deps.eq, deps.items)

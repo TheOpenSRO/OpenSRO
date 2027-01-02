@@ -172,6 +172,9 @@ func (c *castContext) rowValue(code string, i int) (int, bool) {
 
 // mayStrike is whether the cast may hurt m: a plain attack or any other.
 func (c *castContext) mayStrike(m combat.Monster) bool {
+	if dungeonCastBlocked(c.d.hub, c.attacker, m) {
+		return false
+	}
 	if c.plain {
 		return maySwingAt(c.casterID, m)
 	}
@@ -359,8 +362,16 @@ func (c *castContext) knock(i int, m combat.Monster, flags, recoverMs int) *pend
 
 func (c *castContext) place(h *ActionHit, m combat.Monster, kind uint8, dist float64, k knockState) {
 	dest := knockDestination(c.attacker.Pos, m, dist)
+	var y *float64
+	if _, dungeon := dungeonOf(m.Zone); dungeon {
+		var ok bool
+		dest, y, ok = dungeonKnock(c.d.hub, m, dest)
+		if !ok {
+			return
+		}
+	}
 	landing, region, ix, iy, iz := truncatedLanding(m.Zone, dest)
-	if placeMonster(c.d.monsters, m.ID, landing.X, landing.Z) {
+	if placeMonster(c.d.monsters, m.ID, landing.X, landing.Z, y) {
 		h.Kind = h.Kind&HitDied | kind
 		h.Region, h.X, h.Y, h.Z = region, ix, iy, iz
 		setKnock(m.ID, k)
@@ -372,13 +383,13 @@ func (c *castContext) place(h *ActionHit, m combat.Monster, kind uint8, dist flo
 // crossing was dropped, so a watcher at the window's edge missed the
 // monster entering or leaving it). It reports whether the monster was
 // there to move.
-func placeMonster(monsters *combat.Hub, id int64, x, z float64) bool {
+func placeMonster(monsters *combat.Hub, id int64, x, z float64, y *float64) bool {
 	v := aoiFor(monsters)
 	if v == nil {
-		_, _, _, ok := monsters.Place(id, x, z)
+		_, _, _, ok := monsters.PlaceAt(id, x, z, y)
 		return ok
 	}
-	evs, ok := v.place(id, x, z)
+	evs, ok := v.place(id, x, z, y)
 	for _, ev := range evs {
 		v.deliverViewEvents(ev)
 	}
@@ -519,7 +530,11 @@ func performSkillAttack(ctx context.Context, d combatDeps, sess *gateway.Session
 			action.Flags |= ActionFlagMove
 			action.MoveRegion, action.MoveX, action.MoveY, action.MoveZ = region, ix, iy, iz
 			attacker.Pos = landing
+			attacker.Move = nil
 		}
+	}
+	if dungeonCastBlocked(hub, attacker, primary) {
+		return refuse(monsterStrikeRefusal(characterID, primary))
 	}
 
 	cc := newCastContext(ctx, d, characterID, attacker, castRow, terms)
@@ -846,4 +861,49 @@ func restoreFromDamage(ctx context.Context, d combatDeps, caster world.Entity, r
 	if hp > 0 || mp > 0 {
 		healCharacter(ctx, d.hub, d.chars, d.eq, d.items, d.skills, d.mp, caster, hp, mp)
 	}
+}
+
+// Recheck the integer position carried in the hit. Truncating just inside a
+// diagonal wall can put the actual landing on the other side of it.
+func dungeonKnock(hub *world.Hub, m combat.Monster, dest world.Position) (world.Position, *float64, bool) {
+	from := monsterOrigin(m)
+	caster := world.Entity{Zone: m.Zone, Pos: from}
+	dest.X, dest.Z, _ = doorStop(hub, caster, from.X, from.Z, dest.X, dest.Z)
+	shut := shutIn(hub)
+	r, ok := navWalkGated(shut, MoverMonster, m.Zone, from, dest.X, dest.Z)
+	if !ok {
+		return dest, nil, !r.Blocked
+	}
+	dx, dz := r.X-from.X, r.Z-from.Z
+	length := math.Hypot(dx, dz)
+	for back := 0.0; back <= length; back += 0.5 {
+		k := 1.0
+		if length > 0 {
+			k -= back / length
+		}
+		p, _, _, _, _ := truncatedLanding(m.Zone, world.Position{X: from.X + dx*k, Z: from.Z + dz*k})
+		if _, _, blocked := doorStop(hub, caster, from.X, from.Z, p.X, p.Z); blocked {
+			continue
+		}
+		if at, ok := navWalkGated(shut, MoverMonster, m.Zone, from, p.X, p.Z); ok && !at.Blocked {
+			p.Y = at.Y
+			return p, &p.Y, true
+		}
+	}
+	return from, nil, false
+}
+
+// Check before committing a player attack and again for each resolved hit.
+// The original's interrupted-path refusal is 0x3010 (s:0x58e3c7).
+func dungeonTargetBlocked(hub *world.Hub, id int64, m combat.Monster) bool {
+	if _, dungeon := dungeonOf(m.Zone); !dungeon || hub == nil {
+		return false
+	}
+	e, ok := hub.EntityByCharacterID(id)
+	return ok && e.Zone == m.Zone && dungeonCastBlocked(hub, e, m)
+}
+
+func dungeonCastBlocked(hub *world.Hub, e world.Entity, m combat.Monster) bool {
+	_, dungeon := dungeonOf(m.Zone)
+	return dungeon && !dungeonLineClear(hub, m.Zone, dungeonTargetPosition(e), monsterOrigin(m))
 }

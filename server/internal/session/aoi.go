@@ -462,10 +462,10 @@ func (v *monsterAOI) step(dt float64, awake *combat.Awake, dst []combat.CellChan
 // cell crossing owes each watcher, under the view lock held for reading as
 // step's crossings are, so no view moves between the move and the
 // difference.
-func (v *monsterAOI) place(id int64, x, z float64) ([]viewEvents, bool) {
+func (v *monsterAOI) place(id int64, x, z float64, y *float64) ([]viewEvents, bool) {
 	v.mu.RLock()
 	defer v.mu.RUnlock()
-	_, ch, crossed, ok := v.monsters.Place(id, x, z)
+	_, ch, crossed, ok := v.monsters.PlaceAt(id, x, z, y)
 	if !ok || !crossed {
 		return nil, ok
 	}

@@ -1128,7 +1128,13 @@ func useSkillHandler(
 				if m.Structure {
 					return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: echoed(req, &AttackResult{Error: invalidTargetRefusal}).Encode()})
 				}
-				if !mayStrikeMonster(characterID, m) {
+				// Sprint moves up to the wall first. Check its blow from the landing.
+				blocked := dungeonTargetBlocked(hub.For(sess), characterID, m)
+				if blocked {
+					_, sprint := sprintLimit(castRow)
+					blocked = !sprint
+				}
+				if !mayStrikeMonster(characterID, m) || blocked {
 					return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: echoed(req, &AttackResult{Error: monsterStrikeRefusal(characterID, m)}).Encode()})
 				}
 				if code := jobs.MonsterAttackCode(jobStateNow(ctx, characterID), jobMobKind(m.CodeName)); code != 0 {
