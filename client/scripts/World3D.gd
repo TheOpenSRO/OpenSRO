@@ -10824,24 +10824,12 @@ func _load_npc_tables() -> void:
 		_teleport_reader.summary()])
 	_qa_feed_local_npcs()
 
-## A floating name over an NPC's head.
-##
-## Height comes from the assembled skeleton's own bones rather than a fixed
-## offset: NPC models vary a great deal in size (the same reason the monster
-## labels measure their skeleton), and one number puts a label through a
-## tall NPC's face and far above a short one.
-
 ## The alias and job level the own plate was last built with (round 805).
 var _plate_alias := ""
 var _plate_job_level := -1
 
 ## Puts (or replaces) the local player's name plate, the same one every other
 ## entity carries.
-##
-## The guild line the original draws ABOVE the name is not here: the client is
-## not told its own guild yet, and a plate is not the place to invent one. It
-## goes in as soon as the server sends it -- see docs/PLAYTEST_2026_09_20.md
-## item 18.
 func _refresh_player_name_plate() -> void:
 	if player == null or not is_instance_valid(player):
 		return
@@ -10873,7 +10861,8 @@ func _refresh_player_name_plate() -> void:
 	if _player_skeleton != null and _player_skeleton.has_meta(BerserkLook.SCALE_META):
 		var base: Vector3 = _player_skeleton.get_meta(BerserkLook.SCALE_META)
 		top *= absf(base.y / _player_skeleton.scale.y)
-	var plate := _name_plate(job_plate_text(who, js), top)
+	var code := String(_player_skeleton.get_meta("body", _player_body)) if _player_skeleton != null else _player_body
+	var plate := _name_plate_at(job_plate_text(who, js), _player_name_height(code, top))
 	plate.set_meta(GameOptions.PLATE_META, GameOptions.Plate.OWN)
 	_init_character_plate(player, plate)
 	# Round 811: the original's plate (_retail_plate_look), white (c:0x9cfd50).
@@ -10901,12 +10890,21 @@ func _refresh_player_name_plate() -> void:
 func _name_plate(text: String, above: float, swept: bool = true) -> Label3D:
 	return _name_plate_at(text, above * (1.0 + NAME_PLATE_CLEARANCE_FRACTION), swept)
 
+## READ: CICPlayer and CICUser both use 0x9c7780 for slot 28. The row's
+## Scale is set before that call (0x9c1da2..0x9c1de1). The height slider
+## changes the rendered model (0x9dade0, 0xa5b960, 0xc25460), not that scale.
+func _player_name_height(code: String, top: float) -> float:
+	var scale := float(_monster_scale_by_code.get(code, 100)) / 100.0
+	return MonsterDraw.name_height(_monster_char_record(code), scale, 0.0, top * (1.0 + NAME_PLATE_CLEARANCE_FRACTION))
+
 ## READ: CICharactor sets +0x228 from characterInfo Size (009c7780).
 ## Ordinary NPCs use that height for the * attachment and the name's
 ## settled height (+0x22c), with two extra units for the name (009d0a80).
 ## A seated NPC's unposed mesh can extend well above its actual head.
 func _npc_overhead(holder: Node3D, npc_name: String, info: SoundTable.CharacterInfo, fallback: float) -> void:
-	var height := GuildWarMark.star_height(info.size) if info != null and info.size > 0.0 else fallback
+	var code := String(holder.get_meta("npc_code", ""))
+	var scale := float(_monster_scale_by_code.get(code, 100)) / 100.0
+	var height := GuildWarMark.star_height(info.size) * scale if info != null and info.size > 0.0 and is_finite(info.size) else fallback
 	holder.set_meta(QuestMarks.HEIGHT_META, height)
 	if npc_name.is_empty():
 		return
@@ -12504,7 +12502,8 @@ func _add_other_plate_now(node: Node3D, char_name: String, top: float) -> void:
 	var job: Dictionary = NetClient.user_jobs.get(int(node.get_meta("character_id", -1)), {})
 	var js := int(job.get("state", UserSpawnNet.JOB_STATE_NONE))
 	node.set_meta("plate_job", js)
-	var plate := _name_plate(job_plate_text(char_name, js), top, not batched)
+	var y := _player_name_height(String(node.get_meta("body", "")), top)
+	var plate := _name_plate_at(job_plate_text(char_name, js), y, not batched)
 	plate.set_meta(GameOptions.PLATE_META, GameOptions.Plate.OTHER)
 	_init_character_plate(node, plate)
 	# Round 811: the original's plate; a batched one's box is the batch's.
@@ -29514,7 +29513,7 @@ func _replace_plate_and_click(node: Node3D, top: float, pick: AABB = AABB()) -> 
 			# top is put back at the dismount), and the job mark and title
 			# move with it.
 			var rid := int(node.get_meta("character_id", -1))
-			var y := top * (1.0 + NAME_PLATE_CLEARANCE_FRACTION)
+			var y := _player_name_height(String(node.get_meta("body", "")), top)
 			c.set_meta(PLATE_REST_Y, y)
 			if rid >= 0 and _rider_plate_y.has(rid):
 				_rider_plate_y[rid] = y
@@ -35590,8 +35589,8 @@ var _monster_models_by_name: Dictionary = {}
 ## {code name -> OrgObjCodeName} (round 655): the row a `_CLON` takes its
 ## model from (NpcTableReader.parse_org_codes / model_with_org).
 var _monster_org_by_code: Dictionary = {}
-## Characterdata column 48 (Scale, percent) for monster rows whose value is
-## not the default 100 (CharTables, NpcTableReader.parse_monster_scale).
+## Characterdata Scale for monsters, players and NPCs when it differs
+## from 100 (CharTables, NpcTableReader.parse_monster_scale).
 var _monster_scale_by_code: Dictionary = {}
 ## Code -> its first skill, what a character in its shape swings (round 1152).
 var _monster_skill_by_code: Dictionary = {}
@@ -46366,12 +46365,13 @@ func _cos_build_body(rec: CosSpawnNet.Record, at: Vector3) -> void:
 	body.set_meta("cos_rec", rec)
 	body.set_meta("cos_height", height)
 	body.add_child(_monster_collider(height, pick))
-	var label := _name_plate("", height / (1.0 + NAME_PLATE_CLEARANCE_FRACTION))
+	var name_height := _cos_plate_height(body, QuestMarks.NAME_RAISE)
+	var label := _name_plate_at("", name_height)
 	label.name = "Label"
 	# Round 811: both lines in the original's plate (_retail_plate_look).
 	_retail_plate_look(label, COS_NAME_COLOUR)
 	body.add_child(label)
-	var owner_label := _name_plate("", height / (1.0 + NAME_PLATE_CLEARANCE_FRACTION))
+	var owner_label := _name_plate_at("", name_height)
 	owner_label.name = "OwnerLabel"
 	_retail_plate_look(owner_label, Color.WHITE)
 	owner_label.offset.y = _cos_owner_offset(owner_label)
@@ -46727,15 +46727,16 @@ func _cos_seat_height(mount: Node3D) -> float:
 
 ## A COS's +0x228 (see COS_RIDER_PLATE_RAISE): its characterInfo Size x 10 x
 ## its Scale (+0xc4, READ FUN_009c7740);
-## its measured height when no table is loaded.
-func _cos_plate_height(mount: Node3D) -> float:
+## its measured height when no table is loaded. Both COS lines use the
+## ordinary two-unit raise. The rider adds its own seven units separately.
+func _cos_plate_height(mount: Node3D, raise_by: float = 0.0) -> float:
 	var rec = (mount.get_meta("cos_rec") if mount.has_meta("cos_rec") else null)
 	var row := _cos_table.row(rec.ref_id) if rec != null and _cos_table != null else null
 	var svc := AudioService.instance()
 	if row != null and svc != null:
 		var size := svc.character_size(row.code, row.org)
-		if size > 0.0:
-			return size * COS_SIZE_HEIGHT * float(row.scale) / 100.0
+		if size > 0.0 and is_finite(size):
+			return size * COS_SIZE_HEIGHT * float(row.scale) / 100.0 + raise_by
 	return float(mount.get_meta("cos_height", 0.0))
 
 ## The owner line's offset in its plate's own offset units, so that it is

@@ -126,6 +126,12 @@ func _test_world(world: Node, archive: Pk2Reader) -> void:
 		table.by_id[row.id] = row
 		table.by_code[row.code] = row
 	world.set("_cos_table", table)
+	var svc := AudioService.instance()
+	_check(svc != null, "the audio service with the characterInfo sizes is there")
+	if svc == null:
+		return
+	svc.set("_character_info_loaded", true)
+	svc.set("_character_sizes", {"": "FIRST", "FIRST": 2.0})
 	var base := _world_body(world, table, 2191, 0x7e000011)
 	var big := _world_body(world, table, 2192, 0x7e000012)
 	_check(base != null and big != null, "the COS bodies are built")
@@ -139,15 +145,13 @@ func _test_world(world: Node, archive: Pk2Reader) -> void:
 	_check(is_equal_approx(absf(bs.scale.y), 1.0) and is_equal_approx(absf(ss.scale.y), 1.5),
 		"the row's Scale is applied to the drawn COS body (100 -> 1.0, 150 -> 1.5)")
 	_check(is_equal_approx(float(big.get_meta("cos_height")) / float(base.get_meta("cos_height")), 1.5),
-		"the body's plate and click height scale with it")
+		"the body's bounds still scale with it")
 	_check(is_equal_approx(float((ss.get_meta(MonsterDraw.META_RADIUS) as float)) / float((bs.get_meta(MonsterDraw.META_RADIUS) as float)), 1.5),
 		"its cull radius scales with it")
-	var svc := AudioService.instance()
-	_check(svc != null, "the audio service with the characterInfo sizes is there")
-	if svc == null:
-		return
-	svc.set("_character_info_loaded", true)
-	svc.set("_character_sizes", {"": "FIRST", "FIRST": 2.0})
+	for line in ["Label", "OwnerLabel"]:
+		_check(is_equal_approx((base.get_node(line) as Label3D).position.y, 22.0)
+			and is_equal_approx((big.get_node(line) as Label3D).position.y, 32.0),
+			"both COS lines use the default Size, row scale and a fixed raise: " + line)
 	_check(is_equal_approx(float(world.call("_cos_plate_height", base)), 20.0)
 		and is_equal_approx(float(world.call("_cos_plate_height", big)), 30.0),
 		"the height a rider's plate goes by is Size x 10 x the Scale (20 -> 30)")

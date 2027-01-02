@@ -196,6 +196,16 @@ func _test_plates(world: Node) -> void:
 	world.call("_replace_plate_and_click", body, 20.0)
 	_check(plate.position.y < 32.0 and is_equal_approx(mark.position.y, plate.position.y) and is_equal_approx(title.position.y, plate.position.y),
 		"on foot, a re-dress moves the name and its mark and title together")
+	var info := SoundTable.CharacterInfo.new()
+	info.size = 2.0
+	body.set_meta("body", "CHAR_TEST")
+	world.set("_char_records_override", {"CHAR_TEST": info})
+	world.call("_replace_plate_and_click", body, 17.0)
+	_check(is_equal_approx(plate.position.y, 22.0), "the player's plate uses Size above a short body")
+	world.call("_replace_plate_and_click", body, 24.0)
+	_check(is_equal_approx(plate.position.y, 22.0) and is_equal_approx(mark.position.y, 22.0)
+		and is_equal_approx(title.position.y, 22.0), "height slider and gear do not move a player's name, mark or title")
+	world.set("_char_records_override", null)
 	# Round 810: a rider's plate is the mount's height + 7 over the ground
 	# (READ), not over the seat (round 809's, a rider's height too high), and
 	# at least COS_SEATED_PLATE over the seat (its `saddle` bone at rest).

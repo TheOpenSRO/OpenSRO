@@ -358,7 +358,7 @@ static func parse_slope_tilt(data: PackedByteArray, into: Dictionary = {}) -> Di
 
 ## Characterdata column 48 (Scale, percent): the model's own scale, read by
 ## the retail spawn as scale / 100 (docs/protocol/characterdata.md, +0x110).
-## Parses one part into {code -> percent} for monster rows (TypeID 1/2/1)
+## Parses one part into {code -> percent} for monsters, NPCs and players
 ## whose value is not the default 100, merging into `into`.
 const COL_SCALE := 48
 ## OURS (round 1203, the user's decision): sizes kept instead of the table's.
@@ -367,17 +367,22 @@ const COL_SCALE := 48
 const SCALE_OURS := {"MOB_TQ_SNAKEWOMAN": 100}
 static func parse_monster_scale(data: PackedByteArray, into: Dictionary = {}) -> Dictionary:
 	for line in _lines(data):
-		if not line.contains("\tMOB_"):
+		if not line.contains("\tMOB_") and not line.contains("\tNPC_") and not line.contains("\tCHAR_"):
 			continue
 		var cols := line.split("\t")
 		if cols.size() <= COL_SCALE:
 			continue
-		if cols[COL_TYPE_ID1].strip_edges() != "1" or cols[COL_TYPE_ID2].strip_edges() != "2" \
-				or cols[COL_TYPE_ID3].strip_edges() != "1":
+		if cols[COL_TYPE_ID1].strip_edges() != "1":
 			continue
 		var code := cols[COL_CODE_NAME].strip_edges()
+		var t2 := cols[COL_TYPE_ID2].strip_edges()
+		var t3 := cols[COL_TYPE_ID3].strip_edges()
+		if not ((t2 == "2" and t3 == "1" and code.begins_with("MOB_")) \
+				or (t2 == "2" and t3 == "2" and code.begins_with("NPC_")) \
+				or (t2 == "1" and code.begins_with("CHAR_"))):
+			continue
 		var v := cols[COL_SCALE].strip_edges()
-		if not code.begins_with("MOB_") or not v.is_valid_int():
+		if not v.is_valid_int():
 			continue
 		var scale: int = SCALE_OURS.get(code, int(v))
 		if scale > 0 and scale != 100:
