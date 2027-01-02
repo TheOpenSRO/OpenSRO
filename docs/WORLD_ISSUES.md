@@ -7483,6 +7483,14 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1333 — Additional Quick Slot settings background
+
+OURS. The extra bars add a 30-pixel row at y=175. Moving the footer
+tile along with Confirm and Apply exposed the world behind Bars and Pages.
+The tile now starts at the same height and covers both rows. The original
+bar keeps its 32-pixel footer. Checked both windows together with toolbar
+transparency on and off. The layout test checks both footer rectangles.
+
 ## Round 1332 — Standalone server downloads
 
 OURS. The release builds server ZIPs for Windows and Linux x64 and macOS arm64.

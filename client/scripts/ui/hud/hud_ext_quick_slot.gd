@@ -510,8 +510,8 @@ func set_option_check(id: int, on: bool) -> void:
 ## OURS: the extra bars' count row -- "Bars" and "Pages", each a value
 ## between the quick slot art's left and right arrows (qsl_left_arrow /
 ## qsl_right_arrow, 12x20, referenced by nothing in retail) -- in a band
-## inserted at y 175 (the frame's bottom), the authored button band and
-## buttons moved down by its height. The values take effect on Apply or
+## inserted at y 175 (the frame's bottom), the button background extended and
+## the buttons moved down by its height. The values take effect on Apply or
 ## Confirm. No text-table row names them: the captions are texts of our own.
 const COUNT_CAPTIONS := ["hud.bars", "hud.pages"]
 const COUNT_LABEL_X := [46, 160]
@@ -526,9 +526,16 @@ func _add_count_row(w: HudWindow, create: UiLayoutParser.SectionDef) -> void:
 				var n := w.node(c.name) as Control
 				if n != null:
 					var r: Rect2 = n.get_meta(UiBuilder.AUTHORED_RECT_META, Rect2(n.position, n.size))
-					r.position.y += COUNT_ROW_HEIGHT
+					# Keep the footer tile anchored under the frame. Moving it
+					# with the buttons exposes the world behind Bars and Pages.
+					if c.type == "CIFNormalTile" and c.rect.position.y == COUNT_ROW_Y:
+						r.size.y += COUNT_ROW_HEIGHT
+						n.custom_minimum_size = r.size
+						n.size = r.size
+					else:
+						r.position.y += COUNT_ROW_HEIGHT
+						n.position = r.position
 					n.set_meta(UiBuilder.AUTHORED_RECT_META, r)
-					n.position = r.position
 	var row := Control.new()
 	row.name = "CountRow"
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE

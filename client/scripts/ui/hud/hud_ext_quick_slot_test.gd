@@ -311,6 +311,8 @@ func _bars() -> void:
 		var screen := Vector2(1152, 648)
 		_check(w.global_position == ExtQuickSlotLayout.option_position(Rect2(bar0.global_position, bar0.size), true, w.size, screen),
 			"placed beside the header (0x65eb10; got %s)" % [w.global_position])
+		_check(_local(w, w.node("GDR_EXT_QUICKSLOT_OPT_BG2") as Control) == Rect2(16, 175, 258, 32),
+			"the original bar keeps its footer")
 		var ok_btn := w.node("GDR_EXT_QUICKSLOT_OK_BTN") as Control
 		_check(ok_btn != null and _local(w, ok_btn).position == Vector2(63, 185),
 			"Confirm at 63,185 from its three-number rect (got %s)" % [_local(w, ok_btn) if ok_btn != null else null])
@@ -399,6 +401,10 @@ func _bars() -> void:
 	if w1 != null:
 		_check(_local(w1, w1.node("GDR_EXT_QUICKSLOT_OK_BTN") as Control).position == Vector2(63, 215),
 			"its buttons move down by the row")
+		var tile := w1.node("GDR_EXT_QUICKSLOT_OPT_BG2") as TextureRect
+		_check(tile != null and _local(w1, tile) == Rect2(16, 175, 258, 62)
+			and tile.get_meta(UiBuilder.AUTHORED_RECT_META) == Rect2(16, 175, 258, 62),
+			"the footer covers the count row and buttons after layout settles")
 		bar1.step_count(0, 1)
 		bar1.confirm_option()
 		await process_frame

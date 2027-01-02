@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.921**, updated 2027-01-02.
+Client **v0.1.922**, updated 2027-01-02.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -317,7 +317,7 @@ Scale the HUD for high-DPI displays, customize hotbars and track quests, buffs a
 | High-DPI scaling | ✅ Supported | Enlarge menus, chat and the HUD with UI Scale in Video settings. |
 | Hotbar | ✅ Supported | Switch between four pages with F1–F4. Use skills, items or gear from a slot. |
 | Drag to hotbar | ✅ Supported | Drag skills, actions and items onto a bar, then swap or clear slots. |
-| Additional quick slot bars | ✅ Supported | Move, rotate, collapse or make extra bars transparent. Use Space or Alt with number keys. |
+| Additional quick slot bars | ✅ Supported | Use up to five movable bars alongside your main hotbar. The four extra bars each have up to five pages. |
 | Saved hotbar | ✅ Supported | Each character’s layout is kept on the server and follows it to another PC. |
 | Character window | ✅ Supported | See how buffs change your combat stats and spend points on Strength or Intelligence. |
 | Player info (HP/MP/Berserk) | ✅ Supported | Track HP, MP and Berserk orbs beside your portrait. |
