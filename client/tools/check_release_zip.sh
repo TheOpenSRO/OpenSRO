@@ -51,11 +51,12 @@
 # (Contents/_CodeSignature/CodeResources) lists the .pck and both libraries -- a file put
 # into the bundle after the export is not in it, and macOS then calls the app damaged. The
 # signature itself cannot be verified here (no Apple tool on a Linux runner). Nothing is run.
-# Round 1320: GAME_NAME=OpenSRO checks the zips for installs from before the rename: the same
-# build under the old program name, in opensro-<kind>/.
+# Round 1331: every zip also carries oBot's own programs (client/tools/get_obot.sh): beside the
+# executable, on macOS in oBot/; marked executable where that is written down; and the notices
+# name their release.
 # Exits 1 on any failure.
 set -euo pipefail
-name="${GAME_NAME:-TrueSRO}"; low="$(tr '[:upper:]' '[:lower:]' <<< "$name")"
+name=TrueSRO; low=truesro
 zip="${1:?zip path}"
 kind="${2:?windows|linux|macos}"
 run="${3:-}"
@@ -64,12 +65,12 @@ fail=0
 bad() { echo "FAIL $*"; fail=1; }
 
 case "$kind" in
-  windows) top=$low-windows; exe=$name.exe; lib=truesro_native.dll; bot=obot_godot.dll; extra=truesro-compatibility.bat; launcher="$name Launcher.exe" ;;
-  linux) top=$low-linux; exe=$name.x86_64; lib=libtruesro_native.so; bot=libobot_godot.so; extra=truesro-compatibility.sh; launcher="$name Launcher" ;;
+  windows) top=$low-windows; exe=$name.exe; lib=truesro_native.dll; bot=obot_godot.dll; extra=truesro-compatibility.bat; launcher="$name Launcher.exe"; programs="obot.exe obot-gui.exe" ;;
+  linux) top=$low-linux; exe=$name.x86_64; lib=libtruesro_native.so; bot=libobot_godot.so; extra=truesro-compatibility.sh; launcher="$name Launcher"; programs="obot obot-gui" ;;
   macos) top=$low-macos; app=$name.app/Contents; exe=$app/MacOS/$name; pck=$app/Resources/$name.pck
     lib=$app/Frameworks/libtruesro_native.dylib; bot=$app/Frameworks/libobot_godot.dylib
     extra="$app/Info.plist $app/_CodeSignature/CodeResources pk2/PUT_YOUR_PK2_FILES_HERE.txt"
-    where="inside $name.app (Contents/Frameworks)"; launcher="Launcher/$name Launcher.app/Contents/MacOS/launcher" ;;
+    where="inside $name.app (Contents/Frameworks)"; launcher="Launcher/$name Launcher.app/Contents/MacOS/launcher"; programs="oBot/obot oBot/obot-gui" ;;
   *) echo "usage: $0 <zip> windows|linux|macos [--run]" >&2; exit 2 ;;
 esac
 pck="${pck:-$name.pck}"
@@ -86,6 +87,10 @@ echo "$zip: $(grep -c . <<< "$listing") entries"
 # never beside the game's .app: see the count of .app below.
 grep -qx "$top/$launcher" <<< "$listing" || bad "$zip has no $top/$launcher"
 [ "$kind" = windows ] || unzip -Z "$zip" "$top/$launcher" 2>/dev/null | grep -q '^-rwx' || bad "$launcher is not marked executable in the zip"
+for f in $programs; do
+  grep -qx "$top/$f" <<< "$listing" || { bad "$zip has no $top/$f"; continue; }
+  [ "$kind" = windows ] || unzip -Z "$zip" "$top/$f" 2>/dev/null | grep -q '^-rwx' || bad "$f is not marked executable in the zip"
+done
 
 tmp=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/var/tmp}}/check_release_zip.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
@@ -164,6 +169,7 @@ if [ -f "$dir/THIRD_PARTY_NOTICES.txt" ]; then
   grep -q '^FULL LICENCE TEXTS OF THE CRATES' "$notices" || bad "THIRD_PARTY_NOTICES.txt lacks the crates' licence texts"
   grep -q '^THE RUST STANDARD LIBRARY' "$notices" || bad "THIRD_PARTY_NOTICES.txt lacks the Rust standard library's texts"
   grep -qF "OpenLauncher $(sed -n 's/^version *= *//p' "$here/../../native/openlauncher.pin"), MIT" "$notices" || bad "THIRD_PARTY_NOTICES.txt does not name the launcher's pinned release"
+  grep -qF "are oBot $(sed -n 's/^version *= *//p' "$here/../../native/obot.pin"), MIT" "$notices" || bad "THIRD_PARTY_NOTICES.txt does not name the pinned release of oBot's programs"
   grep -q '^GODOT ENGINE 4\.' "$notices" || bad "THIRD_PARTY_NOTICES.txt lacks Godot Engine's licence and notices"
   if [ -n "$engine" ] && ! grep -q "^GODOT ENGINE ${engine}" "$notices"; then
     bad "THIRD_PARTY_NOTICES.txt names another Godot release than the executable's $engine"

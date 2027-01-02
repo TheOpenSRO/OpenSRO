@@ -7483,6 +7483,21 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1331 — oBot's programs in the download, one bar in the launcher, no more old-name zips
+
+**What.** Three wishes of the project's owner; all of it is OURS. The zips carry `obot` and `obot-gui` beside the game, on macOS in `oBot/`, since
+the game's updater there takes only a zip with one `.app` and installs nothing but that. They are the packages of oBot's signed release, checked
+against `native/obot.pin`, which now names the release, its list of hashes and its commit: the library in the game and the programs are always the
+same oBot. Until now the zips had the library alone.
+
+**The launcher** v0.5.1 shows one bar with its words in it. The original has two, one for the step and one for the whole.
+
+**No more `opensro-*.zip`.** Round 1320 made every build twice, for installs whose program is still called OpenSRO. v0.1.919 is the last one. Such
+an install asks for its own name, finds none and stays as it is; it has to be downloaded once.
+
+**Where.** `client/tools/get_obot.sh`, `native/obot.pin`, `native/openlauncher.pin`, `.github/workflows/release.yml`,
+`client/tools/check_release_zip.sh` (and its negatives), `client/scripts/update/update_installer.gd` (`PROGRAMS`).
+
 ## Round 1330 — The launcher with a full-size game, its icon and Arabic; signed server updates
 
 **What.** Asked for by the project's owner. A rehearsal with a whole game of 6.5 GB: one launcher in an empty folder installed it from an

@@ -17,6 +17,8 @@ truesro-windows/
 ├── TrueSRO Launcher.exe
 ├── TrueSRO.exe
 ├── TrueSRO.pck
+├── obot-gui.exe
+├── obot.exe
 └── pk2/
     ├── Data.pk2
     ├── Map.pk2
@@ -28,6 +30,13 @@ truesro-windows/
   The client [reads the cursors](protocol/CURSOR.md) from that file. Otherwise it uses the system pointer.
 - **Missing files.** Check the filenames and capitalization, particularly on Linux.
   Keep the archives intact. TrueSRO reads them directly.
+
+### oBot
+
+The bot runs inside the game: **Bot** in the System menu. Its own programs come with the game
+too: `obot-gui` is the desktop app and `obot` is for the command line. On macOS they are in the
+`oBot` folder. They play without the game being open;
+[oBot's guide](https://github.com/TrueSRO/oBot#readme) explains how to set them up.
 
 ### The launcher
 

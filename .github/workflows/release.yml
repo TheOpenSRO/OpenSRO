@@ -143,6 +143,12 @@ jobs:
         timeout-minutes: 5
         run: bash client/tools/get_launcher.sh fetch
 
+      # Round 1331: oBot's own programs, from its signed release at native/obot.pin, the same
+      # oBot as the library above.
+      - name: Fetch oBot's programs (oBot at the pin)
+        timeout-minutes: 5
+        run: bash client/tools/get_obot.sh fetch
+
       - name: Import project
         working-directory: client
         run: |
@@ -185,13 +191,9 @@ jobs:
           the client. This project ships with no game data of its own --
           see docs/LEGAL.md in the source repository for why.
           EOF
-          # Round 1320: the same build for installs from before the rename, whose
-          # updater replaces OpenSRO.exe and starts it again (UpdateChecker).
-          cp -r dist/truesro-windows dist/opensro-windows
-          mv dist/opensro-windows/TrueSRO.exe dist/opensro-windows/OpenSRO.exe
-          mv dist/opensro-windows/TrueSRO.pck dist/opensro-windows/OpenSRO.pck
-          for n in TrueSRO OpenSRO; do bash tools/get_launcher.sh put windows "dist/${n,,}-windows" $n; done
-          cd dist && zip -qr truesro-windows.zip truesro-windows && zip -qr opensro-windows.zip opensro-windows
+          bash tools/get_launcher.sh put windows dist/truesro-windows
+          bash tools/get_obot.sh put windows dist/truesro-windows
+          cd dist && zip -qr truesro-windows.zip truesro-windows
 
       - name: Export Linux
         working-directory: client
@@ -211,11 +213,9 @@ jobs:
           see docs/LEGAL.md in the source repository for why.
           EOF
           chmod +x dist/truesro-linux/TrueSRO.x86_64 dist/truesro-linux/truesro-compatibility.sh || true
-          cp -r dist/truesro-linux dist/opensro-linux
-          mv dist/opensro-linux/TrueSRO.x86_64 dist/opensro-linux/OpenSRO.x86_64
-          mv dist/opensro-linux/TrueSRO.pck dist/opensro-linux/OpenSRO.pck
-          for n in TrueSRO OpenSRO; do bash tools/get_launcher.sh put linux "dist/${n,,}-linux" $n; done
-          cd dist && zip -qr truesro-linux.zip truesro-linux && zip -qr opensro-linux.zip opensro-linux
+          bash tools/get_launcher.sh put linux dist/truesro-linux
+          bash tools/get_obot.sh put linux dist/truesro-linux
+          cd dist && zip -qr truesro-linux.zip truesro-linux
 
       # macOS, Apple silicon (round 1013). The game is TrueSRO.app; the pk2 and
       # setting folders stay beside it (GameFolder). The engine's export puts
@@ -240,14 +240,9 @@ jobs:
           the client. This project ships with no game data of its own --
           see docs/LEGAL.md in the source repository for why.
           EOF
-          # Round 1320: for installs from before the rename. The program's name is inside the
-          # signature, so this is an export of its own, never a renamed file.
-          cp -r dist/truesro-macos dist/opensro-macos && rm -rf dist/opensro-macos/TrueSRO.app
-          sed -i "s/TrueSRO\.app/OpenSRO.app/g" dist/opensro-macos/THIRD_PARTY_NOTICES.txt
-          godot --headless --path . --export-release "macOS (old name)" build/macos/OpenSRO.zip
-          unzip -q build/macos/OpenSRO.zip -d dist/opensro-macos
-          for n in TrueSRO OpenSRO; do bash tools/get_launcher.sh put macos "dist/${n,,}-macos" $n; done
-          cd dist && zip -qr truesro-macos.zip truesro-macos && zip -qr opensro-macos.zip opensro-macos
+          bash tools/get_launcher.sh put macos dist/truesro-macos
+          bash tools/get_obot.sh put macos dist/truesro-macos
+          cd dist && zip -qr truesro-macos.zip truesro-macos
 
       - name: Verify the signed Mac bundle reports the release version
         if: startsWith(github.ref, 'refs/tags/v')
@@ -256,12 +251,11 @@ jobs:
           python3 - <<'PY'
           import os, plistlib, zipfile
           expected = os.environ["GITHUB_REF_NAME"][1:]
-          for name in ("TrueSRO", "OpenSRO"):
-              with zipfile.ZipFile(f"dist/{name.lower()}-macos.zip") as archive:
-                  info = plistlib.loads(archive.read(f"{name.lower()}-macos/{name}.app/Contents/Info.plist"))
-              for key in ("CFBundleShortVersionString", "CFBundleVersion"):
-                  if info.get(key) != expected:
-                      raise SystemExit(f"{name}: {key} is {info.get(key)!r}, expected {expected}")
+          with zipfile.ZipFile("dist/truesro-macos.zip") as archive:
+              info = plistlib.loads(archive.read("truesro-macos/TrueSRO.app/Contents/Info.plist"))
+          for key in ("CFBundleShortVersionString", "CFBundleVersion"):
+              if info.get(key) != expected:
+                  raise SystemExit(f"{key} is {info.get(key)!r}, expected {expected}")
           PY
 
       # Both zips must carry their library where the exported game looks for
@@ -287,11 +281,6 @@ jobs:
           # alone. It cannot be run here.
           bash tools/check_release_zip.sh dist/truesro-macos.zip macos
           bash tools/check_release_zip_test.sh dist/truesro-macos.zip macos
-          # Round 1320: the zips with the old program name.
-          export GAME_NAME=OpenSRO
-          bash tools/check_release_zip.sh dist/opensro-windows.zip windows
-          bash tools/check_release_zip.sh dist/opensro-linux.zip linux --run
-          bash tools/check_release_zip.sh dist/opensro-macos.zip macos
 
       # A test build (workflow_dispatch, no tag) keeps its zips for three days
       # so they can be downloaded and checked without publishing a release.
@@ -302,11 +291,8 @@ jobs:
           name: truesro-test-build
           path: |
             client/dist/truesro-windows.zip
-            client/dist/opensro-windows.zip
             client/dist/truesro-linux.zip
-            client/dist/opensro-linux.zip
             client/dist/truesro-macos.zip
-            client/dist/opensro-macos.zip
           retention-days: 3
 
       # The release body is the tag's own annotation -- the human changelog
@@ -355,10 +341,7 @@ jobs:
           make_latest: ${{ steps.latest.outputs.make_latest }}
           files: |
             client/dist/truesro-windows.zip
-            client/dist/opensro-windows.zip
             client/dist/truesro-linux.zip
-            client/dist/opensro-linux.zip
             client/dist/truesro-macos.zip
-            client/dist/opensro-macos.zip
           body_path: ${{ runner.temp }}/release_body.md
           generate_release_notes: true

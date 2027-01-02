@@ -67,8 +67,10 @@ static func is_newer_version(current_tag: String, latest_tag: String) -> bool:
 ##
 ## Round 1320: an install from before the rename still runs as OpenSRO.exe
 ## (.x86_64, or the program inside its .app). An update replaces files by
-## name and starts the same program again, so such an install takes the zip
-## whose program has that name: the same build, release.yml.
+## name and starts the same program again, so such an install asks for the zip
+## whose program has that name. Round 1331: v0.1.919 was the last version with
+## one (the user's wish), so it finds no update any more, and never one that
+## would put TrueSRO.exe beside it and start the old program for ever.
 static func asset_name_for_os(os_name: String, exe_path: String = "") -> String:
 	var name := "opensro" if exe_path.get_file().get_basename().to_lower() == "opensro" else "truesro"
 	match os_name:

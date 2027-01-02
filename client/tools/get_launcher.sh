@@ -2,7 +2,7 @@
 # Puts the launcher (OpenLauncher, another repository: https://github.com/TrueSRO/OpenLauncher)
 # beside an exported game, for the release zips (round 1326, OURS).
 #   client/tools/get_launcher.sh fetch                      # the pinned release, checked, into $LAUNCHER_DIR
-#   client/tools/get_launcher.sh put windows|linux|macos <folder> [TrueSRO|OpenSRO] [version]
+#   client/tools/get_launcher.sh put windows|linux|macos <folder> [version]
 #   client/tools/get_launcher.sh pin v1.2.3                 # another release: writes the pin
 # The release is the one native/openlauncher.pin names, with the SHA3-384 of its list of
 # hashes: no other list is taken, and every file must be as the list says. `pin` writes that
@@ -59,7 +59,7 @@ case "${1:-}" in
     done
     check; chmod +x "$dir/$tool"; echo "OpenLauncher $version is in $dir" ;;
   put)
-    kind="${2:?windows, linux or macos}"; to="${3:?the folder}"; name="${4:-TrueSRO}"; shown="${5:-${GITHUB_REF_NAME:-}}"
+    kind="${2:?windows, linux or macos}"; to="${3:?the folder}"; name=TrueSRO; shown="${4:-${GITHUB_REF_NAME:-}}"
     [[ "$shown" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+$ ]] || shown=""
     case "$kind" in
       windows) game="$name.exe"; from=openlauncher-windows-x86_64.exe; out="$to/$name Launcher.exe" ;;

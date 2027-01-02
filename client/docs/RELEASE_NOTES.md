@@ -1,5 +1,16 @@
 # Release notes
 
+## v0.1.919 (2027-01-01)
+
+The launcher, tried with a full-size game
+
+- The launcher has TrueSRO's icon, in the folder and in the task bar.
+- It speaks Arabic, and Arabic news and server names stand in the right order.
+- Installing from a patch server asks for no more space than the game takes, doesn't seem to hang near the end, and waits when the server can't be reached instead of giving up.
+- For people who run a server with `deploy/update.sh`: it now takes only updates signed with TrueSRO's key. It needs `gpg` for that. If your server follows another repository, nothing changes.
+
+Your server doesn't need an update.
+
 ## v0.1.918 (2027-01-01)
 
 Monster names and distant fog
@@ -185,13 +196,4 @@ Blue NPC names and player names in the right-click menu
 
 - NPC names now appear in the original light blue, whether the name comes from the game files or the server.
 - Right-clicking a player you already selected now shows their name in the menu every time.
-- Only the client needs an update.
-
-## v0.1.899 (2026-12-30)
-
-NPC names and circular quest markers
-
-- Irina and Sansan now have their names just above their heads. All NPCs use the height in the game data, including those who sit down.
-- A yellow question mark means a new quest is available. A gray question mark means a quest is in progress. A yellow exclamation mark means you can turn one in. Older game files without the circles still show scrolls.
-- Thanks to Zeidev for documenting the fortress war commands in #95.
 - Only the client needs an update.

@@ -12,11 +12,11 @@ zip="${1:?zip path}"
 kind="${2:?windows|linux|macos}"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 case "$kind" in
-  windows) top=truesro-windows; lib=truesro_native.dll; bot=obot_godot.dll; launcher="TrueSRO Launcher.exe" ;;
-  linux) top=truesro-linux; lib=libtruesro_native.so; bot=libobot_godot.so; launcher="TrueSRO Launcher" ;;
+  windows) top=truesro-windows; lib=truesro_native.dll; bot=obot_godot.dll; launcher="TrueSRO Launcher.exe"; program=obot-gui.exe ;;
+  linux) top=truesro-linux; lib=libtruesro_native.so; bot=libobot_godot.so; launcher="TrueSRO Launcher"; program=obot-gui ;;
   macos) top=truesro-macos; app=TrueSRO.app/Contents; exe=$app/MacOS/TrueSRO; pck=$app/Resources/TrueSRO.pck
     lib=$app/Frameworks/libtruesro_native.dylib; bot=$app/Frameworks/libobot_godot.dylib
-    launcher="Launcher/TrueSRO Launcher.app/Contents/MacOS/launcher" ;;
+    launcher="Launcher/TrueSRO Launcher.app/Contents/MacOS/launcher"; program=oBot/obot-gui ;;
   *) echo "usage: $0 <zip> windows|linux|macos" >&2; exit 2 ;;
 esac
 pck="${pck:-TrueSRO.pck}"
@@ -66,6 +66,8 @@ other_launcher() {
 }
 negative "notices of another launcher" "does not name the launcher's pinned release" other_launcher
 negative "no launcher" "has no $top/$launcher" rm "$launcher"
+negative "no $program" "has no $top/$program" rm "$program"
+[ "$kind" = windows ] || negative "$program without its executable bit" "$program is not marked executable" chmod a-x "$program"
 [ "$kind" = windows ] || negative "a launcher without its executable bit" "$launcher is not marked executable" chmod a-x "$launcher"
 negative "$bot with another entry symbol (the readers' library under its name)" "does not export obot_godot_init" cp "$lib" "$bot"
 negative "notices without the bot's library" "does not name the built-in bot's library" cut_bot_notice

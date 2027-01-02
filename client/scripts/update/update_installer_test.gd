@@ -453,6 +453,11 @@ func _test_cleanup_scan() -> void:
 	UpdateInstaller.new(fs).cleanup(I)
 	_check(fs.permissions(launcher) == 493 and fs.permissions(I + "/README.md") == 420, "the launcher becomes a program, and nothing else does")
 	_check(UpdateInstaller.new(fs).cleanup(I).is_empty(), "once")
+	# Round 1331: and oBot's own programs, by their whole names.
+	for program in ["obot", "obot-gui", "obot.txt"]:
+		fs.files[I + "/" + program] = "bot"
+	UpdateInstaller.new(fs).cleanup(I)
+	_check(fs.permissions(I + "/obot") == 493 and fs.permissions(I + "/obot-gui") == 493 and fs.permissions(I + "/obot.txt") == 420, "oBot's programs too")
 	fs.files[S + "/TrueSRO Launcher"] = "newer"
 	fs.perms.clear()
 	UpdateInstaller.new(fs).install(S, I, PackedStringArray(["TrueSRO Launcher"]), "TrueSRO.x86_64")

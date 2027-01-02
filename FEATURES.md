@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.919**, updated 2027-01-01.
+Client **v0.1.920**, updated 2027-01-01.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -454,7 +454,7 @@ Automate hunting and town trips where the server allows it.
 
 | Feature | Status | Notes |
 |---|---|---|
-| External Bot | ✅ Supported | Run oBot without the game client on servers that allow it. |
+| External Bot | ✅ Supported | Run oBot without the game client on servers that allow it. The desktop app and the command-line program come with the game. |
 | Macro Bot | ✅ Supported | Set up automatic hunting, skills, imbues, potions, pickup, party play and trips to town. Each character has its own setup. |
 | Map travel and training | ✅ Supported | Left-click to travel or right-click to set a training spot. Change dungeon floors manually. |
 | Declared bots and the bot policy | ✅ Supported | Allow declared bots, limit them or allow only the built-in bot. Undeclared bots can go undetected. |

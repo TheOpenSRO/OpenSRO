@@ -7,14 +7,22 @@
 # checkout for the notices. native/README.md, "The built-in bot's library",
 # says how to move the pin.
 #
-# name = value, one a line; build_obot.sh reads the three names below and
-# nothing else of this file is run.
+# Round 1331: the zips also carry oBot's own programs, from its signed release
+# `version` (client/tools/get_obot.sh), so the commit is always a release's.
+# `client/tools/get_obot.sh pin <version>` writes version, list and commit.
+#
+# name = value, one a line; the two scripts read the names below and nothing of
+# this file is run.
 
 # Where oBot is (public, MIT).
 repository = https://github.com/TrueSRO/oBot.git
 
-# The commit to build: all forty hexadecimal digits, never a branch or a tag.
-commit = 011ab48e3eeecbd4c9d1c86bd94b55ccb6a86420
+# The release, and the SHA3-384 of its signed SHA3-384SUMS.
+version = v0.2.19
+list = 595a8f24829723998ba777613781171c740aff21a83223bda43949efc64372c5914e652bafa267be24aa9448e096b39a
+
+# The release's commit, which the library is built from: all forty hexadecimal digits, never a branch or a tag.
+commit = 22bea870ac53dbe5fad61a4c524a2c4b9b3887ff
 
 # The library's interface number at that commit (`pub const API` in
 # crates/obot-godot/src/lib.rs). The client's own number is OBotLibrary.API
