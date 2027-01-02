@@ -42,16 +42,20 @@ which runs without a Godot installation.
 
 ## Run a local server
 
-To try TrueSRO locally with Go 1.25, run these commands from the repository root.
+Download and extract the server ZIP, then copy your own `Media.pk2` into its `pk2` folder
+so you can create a character. A local test needs no Go installation or database.
 
-```sh
-cd server
-go run ./cmd/server -in-memory -addr 127.0.0.1:15779
-```
+| Server download | Start from the extracted folder |
+| --- | --- |
+| [Windows (x64)](https://github.com/TrueSRO/TrueSRO/releases/latest/download/truesro-server-windows.zip) | Double-click `truesro-server.exe` |
+| [Linux (x64)](https://github.com/TrueSRO/TrueSRO/releases/latest/download/truesro-server-linux.zip) | Run `./truesro-server` |
+| [macOS (Apple silicon)](https://github.com/TrueSRO/TrueSRO/releases/latest/download/truesro-server-macos.zip) | Run `./truesro-server` |
 
-Connect the client to `127.0.0.1:15779`. This test server keeps accounts and characters
-only until you stop it. To save progress, [run with PostgreSQL](docs/LOCAL_DEVELOPMENT.md).
-For leveling, skills and items, [load the server’s reference data](server/README.md#reference-data).
+Leave it running and connect the client to `127.0.0.1:15779`. With no arguments the
+downloaded server accepts local connections only. **Stopping it clears your test world.**
+
+The ZIP includes tools for [loading your own game data](server/README.md#reference-data).
+See the [server setup guide](https://truesro.com/server/) to save progress with PostgreSQL.
 
 ## Contribute
 

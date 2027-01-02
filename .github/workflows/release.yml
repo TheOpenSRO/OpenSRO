@@ -1,6 +1,6 @@
 name: Release client
 
-# Builds downloadable client binaries (Windows, Linux, macOS on Apple silicon) and attaches them to
+# Builds downloadable client and server binaries (Windows, Linux, macOS on Apple silicon) and attaches them to
 # a GitHub Release. Triggered by pushing a tag like "v0.1.0", or manually via
 # workflow_dispatch for a test build. Never bundles any real game data (see
 # docs/LEGAL.md) -- each build ships with an empty "pk2" folder next to the
@@ -15,7 +15,7 @@ on:
 
 jobs:
   release:
-    name: Build & Release Client
+    name: Build and release client and server
     runs-on: [self-hosted, truesro-release]
     # Bounded (OURS): a stalled step held the only runner for 10+ min on 2026-10-01.
     timeout-minutes: 45
@@ -27,6 +27,18 @@ jobs:
       RUST_TOOLCHAIN: "1.98.1"
     steps:
       - uses: actions/checkout@v5
+
+      # Stamp the server from the clean checkout, before editing the client's version.
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.25"
+          cache: false
+      - name: Package the standalone servers and start the Linux binary
+        run: |
+          (cd server && go test -tags standalone -run ^TestDownloadCatalogue$ ./cmd/server)
+          version=dev
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then version="$GITHUB_REF_NAME"; fi
+          python3 tools/package_server.py server/bin "$version"
 
       # Round 889: these runners keep setup-godot's install folder (~/godot) between runs, and
       # the action links ~/bin/godot to the FIRST Godot executable it lists there (READ, its
@@ -293,6 +305,9 @@ jobs:
             client/dist/truesro-windows.zip
             client/dist/truesro-linux.zip
             client/dist/truesro-macos.zip
+            server/bin/truesro-server-linux.zip
+            server/bin/truesro-server-windows.zip
+            server/bin/truesro-server-macos.zip
           retention-days: 3
 
       # The release body is the tag's own annotation -- the human changelog
@@ -337,11 +352,15 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
+          fail_on_unmatched_files: true
           draft: ${{ vars.UNSIGNED_RELEASES != 'true' }}
           make_latest: ${{ steps.latest.outputs.make_latest }}
           files: |
             client/dist/truesro-windows.zip
             client/dist/truesro-linux.zip
             client/dist/truesro-macos.zip
+            server/bin/truesro-server-linux.zip
+            server/bin/truesro-server-windows.zip
+            server/bin/truesro-server-macos.zip
           body_path: ${{ runner.temp }}/release_body.md
           generate_release_notes: true

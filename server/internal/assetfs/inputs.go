@@ -115,10 +115,8 @@ func (in *Inputs) Expand(args []string) ([]string, error) {
 	return out, nil
 }
 
-// IndexNames reads a client index file (UTF-16LE with a BOM, or UTF-8):
-// one table part a line; blank lines and `//` comments are skipped; names
-// are lower-cased.
-func IndexNames(raw []byte) []string {
+// DecodeText decodes a client text table or its index (UTF-16LE or UTF-8).
+func DecodeText(raw []byte) string {
 	var text string
 	if len(raw) >= 2 && raw[0] == 0xFF && raw[1] == 0xFE {
 		u := make([]uint16, 0, len(raw)/2)
@@ -129,6 +127,14 @@ func IndexNames(raw []byte) []string {
 	} else {
 		text = strings.TrimPrefix(string(raw), "\xef\xbb\xbf")
 	}
+	return text
+}
+
+// IndexNames reads a client index file (UTF-16LE with a BOM, or UTF-8):
+// one table part a line; blank lines and `//` comments are skipped; names
+// are lower-cased.
+func IndexNames(raw []byte) []string {
+	text := DecodeText(raw)
 	var out []string
 	sc := bufio.NewScanner(strings.NewReader(text))
 	for sc.Scan() {

@@ -975,6 +975,9 @@ func serverCapacity(v int, logger *slog.Logger) int {
 	return v
 }
 
+// Set only in standalone server downloads.
+var localCatalogue func() (*refdata.CreatableSet, error)
+
 func main() {
 	addr := flag.String("addr", ":15779", "listen address for the gateway service")
 	postgresDSN := flag.String("postgres-dsn", "postgres://postgres:postgres@localhost:5432/opensro?sslmode=disable",
@@ -1463,6 +1466,12 @@ func main() {
 	// companions. The default, -role all, is one process as before.
 	clusterOpts := registerClusterFlags()
 	flag.Parse()
+	localStart := localCatalogue != nil && len(os.Args) == 1
+	if localStart {
+		*addr, *inMemory = "127.0.0.1:15779", true
+		fmt.Println("TrueSRO local test world on 127.0.0.1:15779")
+		fmt.Println("Progress is temporary. Press Ctrl+C to stop the server and clear this world.")
+	}
 	if oldenv.Taken > 0 {
 		slog.Warn("settings come from OPENSRO_* variables, the project's old name: rename them to TRUESRO_*", "count", oldenv.Taken)
 	}
@@ -2560,6 +2569,13 @@ func main() {
 			logger.Error("loading the creatable catalogue", "path", *chargenCSV, "err", err)
 			os.Exit(1)
 		}
+	} else if localStart {
+		chargen, err = localCatalogue()
+		if err != nil {
+			logger.Warn("To create characters, put your own Media.pk2 in the pk2 folder beside truesro-server and restart", "err", err)
+		}
+	}
+	if chargen != nil {
 		logger.Info("creatable catalogue loaded: characters can be created", "path", *chargenCSV, "ids", chargen.Len())
 		// Round 838: the skin change scroll picks among the same bodies.
 		session.SetSkinCatalogue(chargen)

@@ -1,0 +1,26 @@
+TrueSRO server
+
+Extract the ZIP. Copy your own Media.pk2 into the included pk2 folder
+so the server can load the character list and starting gear. Then run it.
+
+  Windows       Open truesro-server.exe
+  Linux/macOS   Open a terminal in this folder and run ./truesro-server
+
+Leave the window open. In the TrueSRO client, connect to 127.0.0.1:15779
+and register a test account. Only this computer can connect by default.
+
+This is a temporary test world. Press Ctrl+C to stop it. Accounts, items
+and characters disappear when the process exits.
+
+Use -help to see the server options. Supplying arguments switches to the
+normal server command line. Specify -addr 127.0.0.1:15779 to keep the
+gateway local and either -in-memory or -postgres-dsn for storage. With
+arguments you also need -chargen-csv for character creation. The server
+reference below shows how to generate that file.
+
+The server comes without game data. The tools folder contains the exporters
+and importer for your own files. See the server reference for their options.
+
+Setup and saving progress     https://truesro.com/server/
+Client and PK2 requirements   https://truesro.com/client/
+Server reference              https://github.com/TrueSRO/TrueSRO/blob/dev/server/README.md

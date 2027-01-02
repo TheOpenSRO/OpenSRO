@@ -7483,6 +7483,18 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1332 — Standalone server downloads
+
+OURS. The release builds server ZIPs for Windows and Linux x64 and macOS arm64.
+The standalone build alone maps a launch without arguments to `-in-memory -addr
+127.0.0.1:15779` and reads the character creation catalogue from the local `pk2`
+folder beside the executable using the same rules as the exporter. The server with
+no archives still listens and explains how to enable character creation.
+Operators supplying flags and existing source builds keep their
+normal startup behavior. The four data tools are included, game data is separate.
+The release job starts the Linux program without flags and checks the local gateway.
+The existing release signature covers the server ZIPs as well as the game client.
+
 ## Round 1331 — oBot's programs in the download, one bar in the launcher, no more old-name zips
 
 **What.** Three wishes of the project's owner; all of it is OURS. The zips carry `obot` and `obot-gui` beside the game, on macOS in `oBot/`, since

@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.920**, updated 2027-01-01.
+Client **v0.1.921**, updated 2027-01-02.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -24,12 +24,12 @@ Client **v0.1.920**, updated 2027-01-01.
 | [Graphics & effects](#graphics--effects) | 16 |  |  |  | 16 |
 | [Audio](#audio) | 5 |  |  |  | 5 |
 | [OpenFilter](#openfilter) | 17 |  |  |  | 17 |
-| [Server / ops](#server--ops) | 16 |  |  |  | 16 |
+| [Server / ops](#server--ops) | 17 |  |  |  | 17 |
 | [Plugins & customization](#plugins--customization) | 7 | 1 |  |  | 8 |
 | [Bots](#bots) | 7 |  |  |  | 7 |
 | [Launcher](#launcher) | 13 |  |  |  | 13 |
 | [Client platforms](#client-platforms) | 9 |  |  |  | 9 |
-| **All** | 298 | 1 | 0 | 0 | 299 |
+| **All** | 299 | 1 | 0 | 0 | 300 |
 
 ## Biggest gaps
 
@@ -416,6 +416,7 @@ Run a server and manage players, rewards and rules.
 
 | Feature | Status | Notes |
 |---|---|---|
+| Standalone server downloads | ✅ Supported | Start a temporary local world on Windows, Linux or macOS without installing Go. |
 | Postgres persistence | ✅ Supported | Save characters, gear, skills, quests, storage, guilds and friends. |
 | Docker Compose setup | ✅ Supported | Start the server and database with one command. |
 | Server auto-update | ✅ Supported | Check for updates automatically and roll back if the new server fails to start. |

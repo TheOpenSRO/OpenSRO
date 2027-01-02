@@ -10,6 +10,29 @@ This file is guarded by a test (`internal/systems/readme_test.go`): every tool
 under `cmd/` and every flag `cmd/server` registers must be mentioned here, or
 `go test ./...` fails. When you add one, add it here in the same change.
 
+## Run a downloaded server
+
+[Download the ZIP for your platform](https://truesro.com/server/) and extract it.
+Copy `Media.pk2` from your own game files into the server’s `pk2` folder.
+Running `truesro-server` (Windows `truesro-server.exe`) with no arguments starts a
+temporary world on `127.0.0.1:15779`. It reads the character models and
+starting items from those archives. Only the standalone downloads have this shortcut.
+Closing the server clears all progress in this mode.
+
+For persistent storage, create a PostgreSQL database first. Export the character
+list with the included tool, then use your database connection string. For example,
+on Linux and macOS you can run the following from the extracted folder.
+
+```sh
+./tools/export-refdata -archives pk2 -mode chargen -out chargen.csv @characterdata.txt @itemdata.txt
+./truesro-server -addr 127.0.0.1:15779 -chargen-csv chargen.csv -postgres-dsn "postgres://localhost:5432/truesro"
+```
+
+Passing arguments uses the regular command line, including the normal bind
+default. Use `-addr 127.0.0.1:15779` to keep it local. Use `-help` for all options.
+The `tools` directory includes `export-leveldata`, `export-refdata`, `export-navmesh`
+and `import-refdata`. The [reference data](#reference-data) comes from your own files.
+
 ## Build and run
 
 ```
